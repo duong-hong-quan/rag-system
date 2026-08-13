@@ -14,7 +14,7 @@ _MARKER_PATTERN = re.compile(r"\[(\d+)\]")
 class Citation:
     marker_index: int
     passage_id: str
-    document_id: str
+    document_id: str  # DocumentVersion.id — the exact version cited, not the logical document
     snippet: str
     access_tag: str
 

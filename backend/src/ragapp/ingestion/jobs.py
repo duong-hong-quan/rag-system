@@ -22,6 +22,7 @@ class IngestionJob:
     job_id: str
     status: JobStatus
     document_id: str | None = None
+    version_id: str | None = None
     error: str | None = None
 
 
@@ -42,10 +43,11 @@ def mark_running(job_id: str) -> None:
     _JOBS[job_id].status = JobStatus.RUNNING
 
 
-def mark_done(job_id: str, document_id: str) -> None:
+def mark_done(job_id: str, document_id: str, version_id: str) -> None:
     job = _JOBS[job_id]
     job.status = JobStatus.DONE
     job.document_id = document_id
+    job.version_id = version_id
 
 
 def mark_failed(job_id: str, error: str) -> None:

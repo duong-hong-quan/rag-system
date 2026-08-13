@@ -55,7 +55,9 @@ filters *before* scoring, not after.
 | Abstain when unsure | Trustworthiness over completeness — refuse rather than fabricate | `generation/guardrail.py` (threshold `guardrail_tau`) |
 | Give feedback (accept/reject/comment) | Human-in-the-loop signal for future calibration/eval | `feedback/service.py`, `api/routes/feedback.py`, `FeedbackControls.tsx` |
 | Export answer + citations | Answers need to leave the chat UI and enter real workflows (reports, tickets) | `export/service.py`, `api/routes/export.py`, `ExportButton.tsx` |
-| Ingest new documents | Keep the corpus current without engineering involvement | `ingestion/pipeline.py`, `api/routes/ingest.py`, frontend `app/ingest/page.tsx` + `components/ingest/*` |
+| Organize documents into projects | A host organization runs more than one corpus/engagement at once; documents need a grouping unit before anything else | `persistence/models/project.py`, `api/routes/projects.py`, `ProjectSelector.tsx` |
+| Ingest a new document, or a new version of one | Keep the corpus current without engineering involvement, while keeping every prior version's citations valid | `ingestion/pipeline.py`, `api/routes/ingest.py`, frontend `app/ingest/page.tsx` + `components/ingest/*` |
+| View version history, view/download the original file | A citation should be checkable against the actual source file, not just the extracted text chunk | `api/routes/documents.py`, `storage/s3_storage.py`, `DocumentHistoryList.tsx` + `DocumentVersionList.tsx` |
 
 ### Domain glossary (business meaning, not just technical)
 
@@ -84,15 +86,18 @@ filters *before* scoring, not after.
 | RQ3 — marginal value of rewrite/re-rank stages | P95 latency ≤ 6s | Responsiveness is an adoption requirement, not just a nicety |
 | Human evaluation | ≥85% "acceptable or better," Cohen's κ ≥ 0.6, 5+ reviewers, 50+ answers | Automated metrics alone don't establish real-user trust |
 
-**None of these are measured yet** — see the Architecture Map status table: `eval/datasets/build_dataset.py`
-is unimplemented and `eval/reports/` is empty, so RQ1–RQ3 currently have no real numbers.
+**None of these are measured yet.** The dataset-building *tooling* now exists (`dataset_builder.py`
++ `build_dataset.py` — see Eval/Infra in the Architecture Map), but no real corpus has been
+annotated through it and `eval/reports/` is still empty, so RQ1–RQ3 currently have no real numbers.
 
 ### Constraints with business (not just engineering) origin
 
 - **Data confidentiality** — corpus may be confidential; design must support self-hosted/private
   deployment and must never leak documents into public model-training data. This is *why*
   `llm_providers/` is pluggable (stub/Anthropic/OpenAI/self-hosted) rather than hardcoded to one
-  vendor.
+  vendor, and *why* original files sit in self-hosted MinIO (`storage/s3_storage.py`) rather than
+  a third-party SaaS file store — same S3 API, so a real cloud bucket is a config change, not a
+  code change, once/if a host organization decides that tradeoff is acceptable for them.
 - **No assumption of unlimited proprietary API credits** — a real budget constraint, not a
   technical preference; shapes provider choice and default-to-stub behavior.
 - **Access-boundary security testing** — documents must never be returned across access
@@ -145,22 +150,46 @@ backend/api/routes/query.py
 (`retrieval_backend`, `reranker`, `llm_provider`) and wires concrete implementations. **Default
 config wires every stage to its stub/no-op implementation** — see the status table below.
 
+### Request flow (ingest path)
+
+```
+frontend (Next.js)
+  └─ ProjectSelector.tsx ──▶ projectApi.ts ──▶ POST/GET /projects
+  └─ DocumentUploadForm.tsx ──▶ ingestApi.ts ──▶ POST /ingest (project_id, access_tag, document_id?)
+
+api/routes/ingest.py  (202 Accepted, runs in a FastAPI BackgroundTask)
+  └─ ingestion/pipeline.py
+       ├─ document_id omitted -> new Document (v1); document_id set -> new DocumentVersion on it
+       ├─ parsers/* -> chunking/* -> embedding/sbert_embedder.py
+       ├─ storage/s3_storage.py.upload()   (original bytes -> MinIO/S3, key stored on DocumentVersion)
+       └─ persistence: Project -> Document -> DocumentVersion -> Chunk (chunks reference the version)
+
+ingestion/jobs.py tracks status in-memory; frontend polls GET /ingest/{job_id} until done/failed,
+then re-fetches GET /projects/{id}/documents (the "document history" list).
+
+Viewing/downloading: DocumentVersionList.tsx -> documentApi.ts -> GET /documents/{id}/versions/
+{version_id}/url?disposition=inline|attachment -> a presigned MinIO/S3 URL (see
+storage/s3_storage.py's dual-endpoint handling for why docker-compose sets a public vs. internal
+MinIO hostname) -> browser fetches the file directly from storage, not proxied through the API.
+```
+
 ### Backend layers
 
 | Layer | Path | Responsibility |
 |---|---|---|
-| API | `backend/src/ragapp/api/` | FastAPI routes (`query`, `ingest`, `feedback`, `export`, `health`), request/response schemas, middleware (structured logging) |
+| API | `backend/src/ragapp/api/` | FastAPI routes (`query`, `ingest`, `projects`, `documents`, `feedback`, `export`, `health`), request/response schemas, middleware (structured logging) |
 | Orchestration | `backend/src/ragapp/orchestration/` | `factory.py` builds the pipeline from config; `query_pipeline.py` runs rewrite → retrieve → filter → rerank → generate |
-| Ingestion | `backend/src/ragapp/ingestion/` | Parsers (pdf/docx/markdown/text) → chunkers (`fixed_window` real, `hierarchical_semantic` unimplemented) → metadata/access-tag extraction → `jobs.py` (in-memory job status) |
+| Ingestion | `backend/src/ragapp/ingestion/` | `pipeline.py` (project/document/version-aware, uploads original bytes to `storage/`) — Parsers (pdf/docx/markdown/text) → chunkers (`fixed_window` real, `hierarchical_semantic` unimplemented) → metadata/access-tag extraction → `jobs.py` (in-memory job status, carries `document_id`+`version_id`) |
+| Object storage | `backend/src/ragapp/storage/s3_storage.py` | Original uploaded files, S3-compatible (MinIO locally). Postgres only stores the object key. Two-endpoint design: backend uploads via an internal hostname, presigned view/download URLs are signed with a browser-reachable public hostname |
 | Embedding | `backend/src/ragapp/embedding/` | `sbert_embedder.py` — Sentence-Transformers embedder, real |
 | Retrieval | `backend/src/ragapp/retrieval/` | `bm25_retriever.py`, `dense_retriever.py`, `hybrid_retriever.py` (real, need Postgres+pgvector), `stub_retriever.py` (default, canned), `access_filter.py` (real, filters before scoring) |
 | Reranking | `backend/src/ragapp/reranking/` | `cross_encoder_reranker.py` (real), `colbert_reranker.py` (`NotImplementedError`, falls back to identity), `identity_reranker.py` (default, no-op) |
 | Generation | `backend/src/ragapp/generation/` | `prompt_builder.py`, `citation_mapper.py`, `guardrail.py` (abstention check, **uncalibrated** `guardrail_tau`), `llm_providers/` (`anthropic_provider.py`, `openai_provider.py` real; `stub_provider.py` default, canned) |
 | Rewriting | `backend/src/ragapp/rewriting/` | `prompt_rewriter.py`, `llm_rewriter.py` — query rewriting before retrieval |
-| Persistence | `backend/src/ragapp/persistence/` | `db.py` (async SQLAlchemy engine/session), `models/` (chunk, document, feedback, eval_record), `repositories/` (real queries incl. `cosine_distance`) |
+| Persistence | `backend/src/ragapp/persistence/` | `db.py` (async SQLAlchemy engine/session + `session_scope()` for scripts), `models/` (`project` → `document` (logical) → `document_version` (one per upload, holds content_hash/access_tag/storage_key) → `chunk` (references a version, not the logical document) — plus `feedback`, `eval_record`), `repositories/` (real queries incl. `cosine_distance`) |
 | Security | `backend/src/ragapp/core/security.py` | `resolve_caller_identity()` — **hardcoded** `demo-user`/`demo-admin` table keyed off `X-User-Id` header; stand-in for real SSO/IAM |
 | Feedback / Export | `backend/src/ragapp/feedback/`, `backend/src/ragapp/export/` | Thin services backing the corresponding API routes |
-| Evaluation | `backend/src/ragapp/evaluation/` | `harness.py` (CLI, only `stub` retriever wired), `retrieval_metrics.py` (Recall@k, MRR — real), `ragas_eval.py` (real, unrun against non-stub generation), `human_eval/` (rubric + Cohen's kappa) |
+| Evaluation | `backend/src/ragapp/evaluation/` | `harness.py` (CLI, only `stub` retriever wired), `dataset_builder.py` (real retriever → annotator candidate pool, see Eval/Infra), `retrieval_metrics.py` (Recall@k, MRR — real), `ragas_eval.py` (real, unrun against non-stub generation), `human_eval/` (rubric + Cohen's kappa) |
 | Telemetry | `backend/src/ragapp/telemetry/` | `metrics.py`, `tracing.py` |
 
 ### Frontend layers
@@ -169,20 +198,27 @@ config wires every stage to its stub/no-op implementation** — see the status t
 |---|---|
 | `frontend/src/app/` | Next.js App Router entry — `page.tsx` (chat) and `ingest/page.tsx` (document upload), both under the shared `layout.tsx` |
 | `frontend/src/components/chat/` | Query input, answer panel, citation sidebar/card, confidence badge, abstention notice, feedback controls, conversation history |
-| `frontend/src/components/ingest/` | Document upload form, per-job status badge, access-tag badge — the UI for `POST /ingest` + polling `GET /ingest/{job_id}` |
+| `frontend/src/components/ingest/` | Document upload form (project + optional "new version of an existing document" picker), per-job status badge, access-tag badge — the UI for `POST /ingest` + polling `GET /ingest/{job_id}` |
+| `frontend/src/components/projects/` | `ProjectSelector` (pick/create a project), `DocumentHistoryList` (per-project logical-document list, expandable), `DocumentVersionList` (per-document version rows with View/Download) |
 | `frontend/src/components/ui/` | Design-system primitives (Button, Card, Badge, Tooltip, Skeleton, Textarea, Select, Avatar, Divider) |
 | `frontend/src/lib/api/queryApi.ts` | Real `fetch`-based client to backend `/query`, `/feedback`. Gated by `NEXT_PUBLIC_API_MODE`, **defaults to mock** |
 | `frontend/src/lib/api/ingestApi.ts` | Real `fetch`-based client to backend `/ingest` (multipart upload + job-status poll). Same `NEXT_PUBLIC_API_MODE` gate, **defaults to mock** |
+| `frontend/src/lib/api/projectApi.ts` | Real `fetch`-based client to `/projects`, `/projects/{id}/documents`. Same gate, **defaults to mock** |
+| `frontend/src/lib/api/documentApi.ts` | Real `fetch`-based client to `/documents/{id}/versions` + the presigned `/url` endpoint. Same gate, **defaults to mock** |
 | `frontend/src/lib/mock/mockQueryApi.ts` | Canned chat responses for frontend-only dev; also what `e2e/` tests run against |
-| `frontend/src/lib/mock/mockIngestApi.ts` | Canned ingestion jobs that progress pending→running→done (or →failed for a filename containing "fail") on a timer, for frontend-only dev |
+| `frontend/src/lib/mock/mockIngestApi.ts` | Canned ingestion jobs that progress pending→running→done (or →failed for a filename containing "fail") on a timer; on "done", registers the document/version into `mockProjectApi`'s store |
+| `frontend/src/lib/mock/mockProjectApi.ts` | In-memory mock projects/documents/versions — the single source of truth the other mock modules read/write through |
+| `frontend/src/lib/mock/mockDocumentApi.ts` | Mock version list + `blob:` URL for View/Download (deliberately not `data:` — Chrome blocks `window.open()` on data: URLs, an anti-phishing restriction; blob: behaves like the real https:// S3 URL it stands in for) |
 | `frontend/src/lib/theme/` | Theme tokens + provider (light/dark) |
 
 ### Eval / Infra
 
 | Path | Responsibility |
 |---|---|
-| `eval/datasets/build_dataset.py` | **Unimplemented** — labelled-set construction protocol not started |
-| `eval/datasets/queries.jsonl` | 2 hand-written placeholder query/answer pairs |
+| `backend/src/ragapp/evaluation/dataset_builder.py` | Step 1 of the labelling protocol: `generate-candidates` runs a real retriever against the ingested corpus and writes a bounded per-query candidate pool for annotators to judge. Needs a live DB (run via `python -m ragapp.evaluation.dataset_builder`) |
+| `eval/datasets/build_dataset.py` | Steps 2-4: pure-Python `merge` (two annotator files → agreement/Cohen's κ + disagreements.jsonl) and `finalize` (→ final `queries.jsonl`). **Tooling is implemented; no real corpus has been annotated through it yet** — running it end-to-end still requires ingesting a real corpus and two+ human annotators |
+| `eval/datasets/queries_seed.example.jsonl` | Format example for step 1's input: raw sampled queries (no labels yet) |
+| `eval/datasets/queries.jsonl` | 2 hand-written placeholder query/answer pairs (stub passage IDs, not from the real pipeline above) |
 | `eval/ci_mini_corpus/` | Small regression-guard corpus for CI smoke tests, not a representative eval sample |
 | `eval/reports/` | Empty — no real evaluation run has ever produced output here |
 | `infra/docker/`, `infra/docker-compose.yml` | Backend + frontend Dockerfiles, compose for local stack |
@@ -197,7 +233,12 @@ config wires every stage to its stub/no-op implementation** — see the status t
 | Reranking | `IdentityReranker` — passthrough | `CrossEncoderReranker` (real) / `ColBERTReranker` (unimplemented) | `RAGAPP_RERANKER=cross_encoder` |
 | Generation | `StubLLMProvider` — canned text | `AnthropicProvider` / `OpenAIProvider` | `RAGAPP_LLM_PROVIDER=anthropic\|openai` + API key |
 | Frontend API (chat) | `mockQueryApi.ts` | `queryApi.ts` real fetch client | `NEXT_PUBLIC_API_MODE=live` |
-| Frontend API (ingest) | `mockIngestApi.ts` | `ingestApi.ts` real fetch client | `NEXT_PUBLIC_API_MODE=live` |
+| Frontend API (ingest/projects/documents) | `mockIngestApi.ts` / `mockProjectApi.ts` / `mockDocumentApi.ts` | real fetch clients | `NEXT_PUBLIC_API_MODE=live` |
+
+**Object storage has no stub.** Unlike retrieval/reranking/generation, ingest always writes the
+original file to S3/MinIO (`storage/s3_storage.py`) — there's no canned fallback, so `docker
+compose up minio` (or an equivalent S3-compatible endpoint) must be reachable for any ingest to
+succeed at all, even against `retrieval_backend=stub`.
 
 See prior conversation / project history for the full incomplete-parts inventory; this table
 tracks only the routing logic, not every open TODO.
@@ -217,7 +258,8 @@ Auto-generated — do not edit by hand.
 ├── backend/
 │   ├── alembic/
 │   │   ├── versions/
-│   │   │   └── 0001_initial.py
+│   │   │   ├── 0001_initial.py
+│   │   │   └── 0002_projects_and_versions.py
 │   │   ├── env.py
 │   │   └── script.py.mako
 │   ├── src/
@@ -228,16 +270,20 @@ Auto-generated — do not edit by hand.
 │   │       │   │   └── logging.py
 │   │       │   ├── routes/
 │   │       │   │   ├── __init__.py
+│   │       │   │   ├── documents.py
 │   │       │   │   ├── export.py
 │   │       │   │   ├── feedback.py
 │   │       │   │   ├── health.py
 │   │       │   │   ├── ingest.py
+│   │       │   │   ├── projects.py
 │   │       │   │   └── query.py
 │   │       │   ├── schemas/
 │   │       │   │   ├── __init__.py
+│   │       │   │   ├── document.py
 │   │       │   │   ├── export.py
 │   │       │   │   ├── feedback.py
 │   │       │   │   ├── ingest.py
+│   │       │   │   ├── project.py
 │   │       │   │   └── query.py
 │   │       │   ├── __init__.py
 │   │       │   └── deps.py
@@ -257,6 +303,7 @@ Auto-generated — do not edit by hand.
 │   │       │   │   └── rubric.py
 │   │       │   ├── __init__.py
 │   │       │   ├── ablations.py
+│   │       │   ├── dataset_builder.py
 │   │       │   ├── harness.py
 │   │       │   ├── ragas_eval.py
 │   │       │   └── retrieval_metrics.py
@@ -307,13 +354,17 @@ Auto-generated — do not edit by hand.
 │   │       │   │   ├── __init__.py
 │   │       │   │   ├── chunk.py
 │   │       │   │   ├── document.py
+│   │       │   │   ├── document_version.py
 │   │       │   │   ├── eval_record.py
-│   │       │   │   └── feedback.py
+│   │       │   │   ├── feedback.py
+│   │       │   │   └── project.py
 │   │       │   ├── repositories/
 │   │       │   │   ├── __init__.py
 │   │       │   │   ├── chunk_repo.py
 │   │       │   │   ├── document_repo.py
-│   │       │   │   └── feedback_repo.py
+│   │       │   │   ├── document_version_repo.py
+│   │       │   │   ├── feedback_repo.py
+│   │       │   │   └── project_repo.py
 │   │       │   ├── __init__.py
 │   │       │   └── db.py
 │   │       ├── reranking/
@@ -336,6 +387,9 @@ Auto-generated — do not edit by hand.
 │   │       │   ├── base.py
 │   │       │   ├── llm_rewriter.py
 │   │       │   └── prompt_rewriter.py
+│   │       ├── storage/
+│   │       │   ├── __init__.py
+│   │       │   └── s3_storage.py
 │   │       ├── telemetry/
 │   │       │   ├── __init__.py
 │   │       │   ├── metrics.py
@@ -366,7 +420,8 @@ Auto-generated — do not edit by hand.
 │   │   └── sample_policy.md
 │   ├── datasets/
 │   │   ├── build_dataset.py
-│   │   └── queries.jsonl
+│   │   ├── queries.jsonl
+│   │   └── queries_seed.example.jsonl
 │   └── reports/
 │       └── .gitkeep
 ├── frontend/
@@ -399,6 +454,10 @@ Auto-generated — do not edit by hand.
 │   │   │   ├── layout/
 │   │   │   │   ├── ThemeToggle.tsx
 │   │   │   │   └── TopBar.tsx
+│   │   │   ├── projects/
+│   │   │   │   ├── DocumentHistoryList.tsx
+│   │   │   │   ├── DocumentVersionList.tsx
+│   │   │   │   └── ProjectSelector.tsx
 │   │   │   └── ui/
 │   │   │       ├── Avatar.tsx
 │   │   │       ├── Badge.tsx
@@ -411,10 +470,14 @@ Auto-generated — do not edit by hand.
 │   │   │       └── Tooltip.tsx
 │   │   ├── lib/
 │   │   │   ├── api/
+│   │   │   │   ├── documentApi.ts
 │   │   │   │   ├── ingestApi.ts
+│   │   │   │   ├── projectApi.ts
 │   │   │   │   └── queryApi.ts
 │   │   │   ├── mock/
+│   │   │   │   ├── mockDocumentApi.ts
 │   │   │   │   ├── mockIngestApi.ts
+│   │   │   │   ├── mockProjectApi.ts
 │   │   │   │   └── mockQueryApi.ts
 │   │   │   └── theme/
 │   │   │       ├── ThemeProvider.tsx

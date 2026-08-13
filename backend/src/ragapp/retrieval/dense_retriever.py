@@ -22,7 +22,7 @@ class DenseRetriever:
         return [
             ScoredPassage(
                 passage_id=str(chunk.id),
-                document_id=str(chunk.document_id),
+                document_id=str(chunk.document_version_id),
                 text=chunk.text,
                 # cosine_distance: smaller is better -> convert to a similarity score
                 score=1.0 - float(distance),

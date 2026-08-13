@@ -12,4 +12,5 @@ class IngestJobStatusResponse(BaseModel):
     job_id: str
     status: JobStatus
     document_id: str | None = None
+    version_id: str | None = None
     error: str | None = None

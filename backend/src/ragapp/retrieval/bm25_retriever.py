@@ -36,7 +36,7 @@ class BM25Retriever:
         return [
             ScoredPassage(
                 passage_id=str(chunk.id),
-                document_id=str(chunk.document_id),
+                document_id=str(chunk.document_version_id),
                 text=chunk.text,
                 score=float(score),
                 access_tag=chunk.access_tag,
