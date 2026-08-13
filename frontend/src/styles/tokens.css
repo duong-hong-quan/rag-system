@@ -1,0 +1,112 @@
+/*
+ * Design tokens — structural description of a Claude.ai-like feel (warm
+ * neutral surfaces, one restrained accent, soft corners, calm motion),
+ * expressed as tokens rather than copying any literal brand asset.
+ * See the implementation plan §2 for the rationale behind each choice.
+ */
+
+:root {
+  /* Surfaces: warm off-white, not cold Tailwind-slate default */
+  --bg-canvas: #f7f5f1;
+  --bg-surface: #ffffff;
+  --bg-surface-raised: #fbf9f6;
+
+  /* Text */
+  --fg-primary: #211f1c;
+  --fg-secondary: #57534d;
+  --fg-muted: #8a8479;
+
+  /* Accent: a single warm clay/terracotta, used sparingly */
+  --accent: #b3552c;
+  --accent-subtle: #f1e2d8;
+
+  /* Semantic */
+  --success: #3f7d52;
+  --warning: #b8862c;
+  --danger: #b3402c;
+  --info: #3f6a8a;
+  --citation-highlight: #f5e6a8;
+
+  /* Type scale (base 16px, ~1.2 modular scale) */
+  --text-xs: 0.694rem;
+  --text-sm: 0.833rem;
+  --text-base: 1rem;
+  --text-lg: 1.2rem;
+  --text-xl: 1.44rem;
+  --text-2xl: 1.728rem;
+  --text-3xl: 2.074rem;
+  --font-sans: -apple-system, "Inter", "Segoe UI", sans-serif;
+  --font-serif: "Iowan Old Style", "Georgia", serif;
+  --font-mono: "SFMono-Regular", "Menlo", monospace;
+
+  /* Spacing (4px base unit) */
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-6: 24px;
+  --space-8: 32px;
+  --space-12: 48px;
+  --space-16: 64px;
+
+  /* Radius */
+  --radius-sm: 6px;
+  --radius-md: 10px;
+  --radius-lg: 16px;
+  --radius-pill: 999px;
+
+  /* Motion */
+  --duration-fast: 150ms;
+  --duration-base: 250ms;
+  --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+
+  /* Elevation: minimal, soft, diffuse — no hard drop shadows */
+  --shadow-sm: 0 1px 2px rgba(33, 31, 28, 0.06);
+  --shadow-md: 0 4px 16px rgba(33, 31, 28, 0.08);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg-canvas: #201e1b;
+    --bg-surface: #2a2825;
+    --bg-surface-raised: #322f2b;
+
+    --fg-primary: #f2efe9;
+    --fg-secondary: #c9c3b8;
+    --fg-muted: #8a8479;
+
+    --accent: #e08a5c;
+    --accent-subtle: #4a362a;
+
+    --success: #6fbf85;
+    --warning: #e0ac5c;
+    --danger: #e0805c;
+    --info: #7ba8cc;
+    --citation-highlight: #4a4326;
+
+    --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.3);
+    --shadow-md: 0 4px 16px rgba(0, 0, 0, 0.4);
+  }
+}
+
+:root[data-theme="dark"] {
+  --bg-canvas: #201e1b;
+  --bg-surface: #2a2825;
+  --bg-surface-raised: #322f2b;
+
+  --fg-primary: #f2efe9;
+  --fg-secondary: #c9c3b8;
+  --fg-muted: #8a8479;
+
+  --accent: #e08a5c;
+  --accent-subtle: #4a362a;
+
+  --success: #6fbf85;
+  --warning: #e0ac5c;
+  --danger: #e0805c;
+  --info: #7ba8cc;
+  --citation-highlight: #4a4326;
+
+  --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.3);
+  --shadow-md: 0 4px 16px rgba(0, 0, 0, 0.4);
+}
