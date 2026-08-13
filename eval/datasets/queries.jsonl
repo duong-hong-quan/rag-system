@@ -1,0 +1,2 @@
+{"query": "What does the compliance policy say about logging access requests?", "relevant_passage_ids": ["stub-1"], "access_tag": "public"}
+{"query": "How is the on-call rotation scheduled?", "relevant_passage_ids": ["stub-2"], "access_tag": "internal"}

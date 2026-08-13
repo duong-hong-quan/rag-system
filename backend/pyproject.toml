@@ -1,0 +1,69 @@
+[build-system]
+requires = ["setuptools>=68", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "ragapp"
+version = "0.1.0"
+description = "Modular RAG service: ingestion, hybrid retrieval, re-ranking, grounded generation, evaluation harness."
+requires-python = ">=3.11"
+dependencies = [
+  "fastapi>=0.115",
+  "uvicorn[standard]>=0.30",
+  "pydantic>=2.8",
+  "pydantic-settings>=2.4",
+  "sqlalchemy[asyncio]>=2.0",
+  "asyncpg>=0.29",
+  "pgvector>=0.3",
+  "alembic>=1.13",
+  "sentence-transformers>=3.0",
+  "anthropic>=0.34",
+  "openai>=1.40",
+  "rank-bm25>=0.2.2",
+  "numpy>=1.26",
+  "python-multipart>=0.0.9",
+  "pypdf>=4.3",
+  "python-docx>=1.1",
+  "structlog>=24.4",
+  "httpx>=0.27",
+]
+
+[project.optional-dependencies]
+eval = [
+  "ragas>=0.1",
+  "datasets>=2.20",
+  "locust>=2.29",
+]
+dev = [
+  "pytest>=8.3",
+  "pytest-asyncio>=0.24",
+  "pytest-cov>=5.0",
+  "ruff>=0.6",
+  "black>=24.8",
+  "mypy>=1.11",
+]
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.ruff]
+line-length = 100
+src = ["src", "tests"]
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B"]
+
+[tool.black]
+line-length = 100
+
+[tool.mypy]
+# Matches what numpy's shipped .pyi stubs require to parse (PEP 695 `type`
+# statements), independent of the package's runtime floor (requires-python
+# above stays >=3.11) — this only affects how mypy parses stub syntax.
+python_version = "3.12"
+packages = ["ragapp"]
+ignore_missing_imports = true
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+asyncio_mode = "auto"
