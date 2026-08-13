@@ -55,7 +55,7 @@ filters *before* scoring, not after.
 | Abstain when unsure | Trustworthiness over completeness — refuse rather than fabricate | `generation/guardrail.py` (threshold `guardrail_tau`) |
 | Give feedback (accept/reject/comment) | Human-in-the-loop signal for future calibration/eval | `feedback/service.py`, `api/routes/feedback.py`, `FeedbackControls.tsx` |
 | Export answer + citations | Answers need to leave the chat UI and enter real workflows (reports, tickets) | `export/service.py`, `api/routes/export.py`, `ExportButton.tsx` |
-| Ingest new documents | Keep the corpus current without engineering involvement | `ingestion/pipeline.py`, `api/routes/ingest.py` |
+| Ingest new documents | Keep the corpus current without engineering involvement | `ingestion/pipeline.py`, `api/routes/ingest.py`, frontend `app/ingest/page.tsx` + `components/ingest/*` |
 
 ### Domain glossary (business meaning, not just technical)
 
@@ -167,11 +167,14 @@ config wires every stage to its stub/no-op implementation** — see the status t
 
 | Path | Responsibility |
 |---|---|
-| `frontend/src/app/` | Next.js App Router entry (`layout.tsx`, `page.tsx`) |
+| `frontend/src/app/` | Next.js App Router entry — `page.tsx` (chat) and `ingest/page.tsx` (document upload), both under the shared `layout.tsx` |
 | `frontend/src/components/chat/` | Query input, answer panel, citation sidebar/card, confidence badge, abstention notice, feedback controls, conversation history |
-| `frontend/src/components/ui/` | Design-system primitives (Button, Card, Badge, Tooltip, Skeleton, Textarea, Avatar, Divider) |
+| `frontend/src/components/ingest/` | Document upload form, per-job status badge, access-tag badge — the UI for `POST /ingest` + polling `GET /ingest/{job_id}` |
+| `frontend/src/components/ui/` | Design-system primitives (Button, Card, Badge, Tooltip, Skeleton, Textarea, Select, Avatar, Divider) |
 | `frontend/src/lib/api/queryApi.ts` | Real `fetch`-based client to backend `/query`, `/feedback`. Gated by `NEXT_PUBLIC_API_MODE`, **defaults to mock** |
-| `frontend/src/lib/mock/mockQueryApi.ts` | Canned responses for frontend-only dev; also what `e2e/` tests run against |
+| `frontend/src/lib/api/ingestApi.ts` | Real `fetch`-based client to backend `/ingest` (multipart upload + job-status poll). Same `NEXT_PUBLIC_API_MODE` gate, **defaults to mock** |
+| `frontend/src/lib/mock/mockQueryApi.ts` | Canned chat responses for frontend-only dev; also what `e2e/` tests run against |
+| `frontend/src/lib/mock/mockIngestApi.ts` | Canned ingestion jobs that progress pending→running→done (or →failed for a filename containing "fail") on a timer, for frontend-only dev |
 | `frontend/src/lib/theme/` | Theme tokens + provider (light/dark) |
 
 ### Eval / Infra
@@ -193,7 +196,8 @@ config wires every stage to its stub/no-op implementation** — see the status t
 | Retrieval | `StubRetriever` — 2 hardcoded passages | `BM25Retriever` / `DenseRetriever` / `HybridRetriever` | `RAGAPP_RETRIEVAL_BACKEND=bm25\|dense\|hybrid` + live Postgres+pgvector |
 | Reranking | `IdentityReranker` — passthrough | `CrossEncoderReranker` (real) / `ColBERTReranker` (unimplemented) | `RAGAPP_RERANKER=cross_encoder` |
 | Generation | `StubLLMProvider` — canned text | `AnthropicProvider` / `OpenAIProvider` | `RAGAPP_LLM_PROVIDER=anthropic\|openai` + API key |
-| Frontend API | `mockQueryApi.ts` | `queryApi.ts` real fetch client | `NEXT_PUBLIC_API_MODE=live` |
+| Frontend API (chat) | `mockQueryApi.ts` | `queryApi.ts` real fetch client | `NEXT_PUBLIC_API_MODE=live` |
+| Frontend API (ingest) | `mockIngestApi.ts` | `ingestApi.ts` real fetch client | `NEXT_PUBLIC_API_MODE=live` |
 
 See prior conversation / project history for the full incomplete-parts inventory; this table
 tracks only the routing logic, not every open TODO.
@@ -370,6 +374,8 @@ Auto-generated — do not edit by hand.
 │   │   └── query-flow.spec.ts
 │   ├── src/
 │   │   ├── app/
+│   │   │   ├── ingest/
+│   │   │   │   └── page.tsx
 │   │   │   ├── favicon.ico
 │   │   │   ├── layout.tsx
 │   │   │   └── page.tsx
@@ -385,6 +391,11 @@ Auto-generated — do not edit by hand.
 │   │   │   │   ├── ExportButton.tsx
 │   │   │   │   ├── FeedbackControls.tsx
 │   │   │   │   └── QueryInput.tsx
+│   │   │   ├── ingest/
+│   │   │   │   ├── AccessTagBadge.tsx
+│   │   │   │   ├── DocumentUploadForm.tsx
+│   │   │   │   ├── IngestJobList.tsx
+│   │   │   │   └── JobStatusBadge.tsx
 │   │   │   ├── layout/
 │   │   │   │   ├── ThemeToggle.tsx
 │   │   │   │   └── TopBar.tsx
@@ -394,13 +405,16 @@ Auto-generated — do not edit by hand.
 │   │   │       ├── Button.tsx
 │   │   │       ├── Card.tsx
 │   │   │       ├── Divider.tsx
+│   │   │       ├── Select.tsx
 │   │   │       ├── Skeleton.tsx
 │   │   │       ├── Textarea.tsx
 │   │   │       └── Tooltip.tsx
 │   │   ├── lib/
 │   │   │   ├── api/
+│   │   │   │   ├── ingestApi.ts
 │   │   │   │   └── queryApi.ts
 │   │   │   ├── mock/
+│   │   │   │   ├── mockIngestApi.ts
 │   │   │   │   └── mockQueryApi.ts
 │   │   │   └── theme/
 │   │   │       ├── ThemeProvider.tsx
