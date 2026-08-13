@@ -1,0 +1,19 @@
+#!/usr/bin/env bash
+# Regenerates docs/KNOWLEDGE_TREE.md's directory-tree section whenever a commit
+# touches tracked source files, and stages the update so it lands in the same commit.
+# Installed via: git config core.hooksPath .githooks
+set -euo pipefail
+
+repo_root="$(git rev-parse --show-toplevel)"
+cd "$repo_root"
+
+staged_files="$(git diff --cached --name-only --diff-filter=ACMR)"
+
+if [ -z "$staged_files" ]; then
+  exit 0
+fi
+
+if echo "$staged_files" | grep -qv '^docs/KNOWLEDGE_TREE\.md$'; then
+  python3 scripts/gen_knowledge_tree.py
+  git add docs/KNOWLEDGE_TREE.md
+fi
