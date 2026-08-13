@@ -36,3 +36,19 @@ export interface ConversationTurn {
   query: string;
   response: QueryResponse;
 }
+
+export type AccessTag = "public" | "internal" | "confidential";
+
+export type IngestJobStatus = "pending" | "running" | "done" | "failed";
+
+export interface IngestAcceptedResponse {
+  job_id: string;
+  status: IngestJobStatus;
+}
+
+export interface IngestJobStatusResponse {
+  job_id: string;
+  status: IngestJobStatus;
+  document_id?: string | null;
+  error?: string | null;
+}
