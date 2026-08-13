@@ -50,5 +50,45 @@ export interface IngestJobStatusResponse {
   job_id: string;
   status: IngestJobStatus;
   document_id?: string | null;
+  version_id?: string | null;
   error?: string | null;
+}
+
+export interface Project {
+  id: string;
+  name: string;
+  description: string | null;
+  created_at: string;
+}
+
+export interface ProjectCreateRequest {
+  name: string;
+  description?: string;
+}
+
+/** One row per logical document — the "document history" list for a project. */
+export interface DocumentSummary {
+  id: string;
+  title: string;
+  version_count: number;
+  latest_version_number: number | null;
+  latest_access_tag: AccessTag | null;
+  latest_uploaded_at: string | null;
+}
+
+export interface DocumentVersion {
+  id: string;
+  version_number: number;
+  access_tag: AccessTag;
+  original_filename: string;
+  source_format: string;
+  size_bytes: number;
+  created_at: string;
+}
+
+export type FileDisposition = "inline" | "attachment";
+
+export interface FileUrl {
+  url: string;
+  expires_in_seconds: number;
 }

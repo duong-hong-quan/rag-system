@@ -11,13 +11,17 @@ const API_BASE_URL = process.env.NEXT_PUBLIC_API_BASE_URL ?? "http://localhost:8
 
 export async function uploadDocument(
   file: File,
+  projectId: string,
   accessTag: AccessTag,
+  documentId: string | null,
 ): Promise<IngestAcceptedResponse> {
-  if (API_MODE === "mock") return mockUploadDocument(file, accessTag);
+  if (API_MODE === "mock") return mockUploadDocument(file, projectId, accessTag, documentId);
 
   const formData = new FormData();
   formData.append("file", file);
+  formData.append("project_id", projectId);
   formData.append("access_tag", accessTag);
+  if (documentId) formData.append("document_id", documentId);
 
   const response = await fetch(`${API_BASE_URL}/ingest`, { method: "POST", body: formData });
   if (!response.ok) throw new Error(`Ingest failed: ${response.status}`);

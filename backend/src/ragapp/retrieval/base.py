@@ -14,6 +14,9 @@ class ScoredPassage:
     into the generator's citation mapping."""
 
     passage_id: str
+    # The DocumentVersion whose text this passage came from, not the logical
+    # Document — a citation must point at the exact version that was
+    # embedded, since a later version's chunks/wording may differ.
     document_id: str
     text: str
     score: float

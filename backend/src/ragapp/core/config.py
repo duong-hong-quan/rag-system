@@ -17,6 +17,20 @@ class Settings(BaseSettings):
     # --- Persistence ---
     database_url: str = "postgresql+asyncpg://ragapp:ragapp@localhost:5432/ragapp"
 
+    # --- Object storage (original uploaded files; S3-compatible, MinIO locally) ---
+    s3_endpoint_url: str = "http://localhost:9000"
+    # Only needed when the backend reaches storage via an internal hostname
+    # (e.g. docker-compose's "minio:9000") that a browser can't resolve —
+    # presigned URLs must be signed with a host the browser can actually hit.
+    # Defaults to `s3_endpoint_url` when unset (the local-dev case, where
+    # both backend and browser use localhost).
+    s3_public_endpoint_url: str | None = None
+    s3_access_key_id: str = "ragapp"
+    s3_secret_access_key: str = "ragapp-secret"
+    s3_bucket: str = "ragapp-documents"
+    s3_region: str = "us-east-1"
+    s3_presigned_url_expires_seconds: int = 300
+
     # --- LLM providers ---
     llm_provider: Literal["anthropic", "openai", "stub"] = "stub"
     llm_model: str = "claude-sonnet-5"
