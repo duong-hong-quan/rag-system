@@ -1,0 +1,438 @@
+# Knowledge Tree
+
+A living map of this repo: **why it exists, who it's for, and how it's built** — plus which
+parts are real vs. stubbed. The **Directory Tree** section at the bottom is regenerated
+automatically by a pre-commit hook (`.githooks/pre-commit` → `scripts/gen_knowledge_tree.py`)
+whenever tracked files change — do not hand-edit anything between the `TREE:START`/`TREE:END`
+markers, it will be overwritten on the next commit.
+
+The **Business Context** and **Architecture Map** sections below are narrative/semantic and are
+*not* auto-generated. When you add, remove, or substantially change a module — or when the
+business requirement behind a module changes — update the relevant section by hand in the same
+commit. Source of truth for the business content is the thesis proposal (`../proposal.tex`,
+one level above this repo); if that document changes, re-sync this section.
+
+## Business Context
+
+### Problem this system solves
+
+Organizations accumulate large private document corpora (policies, manuals, reports, contracts,
+wikis) that lose value once they're too large to search effectively. Three concrete failures
+motivate this project, each mapped to the module that addresses it:
+
+- **Shallow retrieval** — keyword search returns whole documents, not the passage that actually
+  answers the question, forcing users to read broadly to find a little.
+  → addressed by `retrieval/hybrid_retriever.py` (BM25 + dense fusion) and `reranking/*`.
+- **Untraceable answers** — a generated statement with no traceable source undermines trust and
+  auditability.
+  → addressed by `generation/citation_mapper.py` (maps claims to source passages) and the
+  frontend `CitationCard`/`CitationSidebar` components.
+- **Confidentiality risk from naive LLM use** — sending private documents to a general-purpose
+  hosted chatbot risks data-residency/training-data leakage; general chatbots also hallucinate
+  and can't point to an authoritative source.
+  → addressed by `retrieval/access_filter.py` (permission-aware filtering) and the
+  self-hostable/pluggable `llm_providers/*` design (swap providers, self-host if required).
+
+### Stakeholders / personas
+
+| Stakeholder | Business role | Where it shows up in code |
+|---|---|---|
+| End users / knowledge workers | Submit natural-language queries, consume cited answers | `frontend/src/components/chat/*`, `api/routes/query.py` |
+| Content owners | Maintain/update the source corpus, define what's confidential | `ingestion/*`, `ingestion/metadata/access_tags.py` |
+| IT / security administrators | Define access-control boundaries over confidential documents | `core/security.py` (currently a placeholder `demo-user`/`demo-admin` table standing in for real IAM/SSO) |
+| Engineering team | Operate and extend the system | Everything else — this repo |
+
+The `public` / `internal` / `confidential` access tags exist because **filtering must happen at
+retrieval time, not post-hoc** — the proposal is explicit that even the fact a restricted
+document ranked highly is itself sensitive (a ranking side-channel), so `access_filter.py`
+filters *before* scoring, not after.
+
+### Core use cases (user journeys)
+
+| Use case | Business intent | Code path |
+|---|---|---|
+| Ask a question, get a cited answer | Verifiable knowledge retrieval, not blind trust | `query.py` → `query_pipeline.py` → `generation/service.py` |
+| Abstain when unsure | Trustworthiness over completeness — refuse rather than fabricate | `generation/guardrail.py` (threshold `guardrail_tau`) |
+| Give feedback (accept/reject/comment) | Human-in-the-loop signal for future calibration/eval | `feedback/service.py`, `api/routes/feedback.py`, `FeedbackControls.tsx` |
+| Export answer + citations | Answers need to leave the chat UI and enter real workflows (reports, tickets) | `export/service.py`, `api/routes/export.py`, `ExportButton.tsx` |
+| Ingest new documents | Keep the corpus current without engineering involvement | `ingestion/pipeline.py`, `api/routes/ingest.py` |
+
+### Domain glossary (business meaning, not just technical)
+
+- **Grounding** — answers are derived from retrieved evidence, not the model's memory. The core
+  anti-hallucination mechanism; without it, "verifiable" isn't possible.
+- **Citation verification** — every claim maps back to a source passage a human can check —
+  functions as an audit trail.
+- **Abstention / guardrail** — declining to answer under low confidence rather than guessing;
+  trades completeness for trust. Implemented but **uncalibrated** (`guardrail_tau=0.35` is a
+  placeholder — see Architecture Map status table).
+- **Faithfulness** (RAGAS metric, target ≥0.90) — whether generated statements are actually
+  supported by retrieved text. This is the number that stands in for "won't create legal/
+  compliance exposure."
+- **Hallucination** — fabricated, unverifiable content; the risk the entire pipeline exists to
+  suppress.
+- **Hybrid retrieval / RRF (Reciprocal Rank Fusion)** — combining exact-term (BM25) and semantic
+  (dense) search so both jargon-heavy queries (IDs, acronyms) and loosely-phrased ones succeed,
+  merged without needing comparable score scales.
+
+### Research questions & success metrics
+
+| RQ | Target | Why it matters to the business case |
+|---|---|---|
+| RQ1 — retrieval accuracy vs. keyword baseline | Recall@5 ≥ 0.85, MRR ≥ 0.75, ≥10pp over BM25-only | Missed evidence caps every downstream stage — retrieval quality is the ceiling on answer quality |
+| RQ2 — faithful, attributed generation | RAGAS faithfulness ≥ 0.90, answer relevancy ≥ 0.85, context precision ≥ 0.80 | Directly maps to "can this be trusted without legal/compliance exposure" |
+| RQ3 — marginal value of rewrite/re-rank stages | P95 latency ≤ 6s | Responsiveness is an adoption requirement, not just a nicety |
+| Human evaluation | ≥85% "acceptable or better," Cohen's κ ≥ 0.6, 5+ reviewers, 50+ answers | Automated metrics alone don't establish real-user trust |
+
+**None of these are measured yet** — see the Architecture Map status table: `eval/datasets/build_dataset.py`
+is unimplemented and `eval/reports/` is empty, so RQ1–RQ3 currently have no real numbers.
+
+### Constraints with business (not just engineering) origin
+
+- **Data confidentiality** — corpus may be confidential; design must support self-hosted/private
+  deployment and must never leak documents into public model-training data. This is *why*
+  `llm_providers/` is pluggable (stub/Anthropic/OpenAI/self-hosted) rather than hardcoded to one
+  vendor.
+- **No assumption of unlimited proprietary API credits** — a real budget constraint, not a
+  technical preference; shapes provider choice and default-to-stub behavior.
+- **Access-boundary security testing** — documents must never be returned across access
+  boundaries; this is a testable requirement (`tests/unit/test_access_filter.py`), not aspirational.
+
+### Explicit scope boundaries (and why)
+
+Out of scope for this capstone, by design: OCR/complex tables, foundation-model training,
+autonomous document authoring ("answers queries, does not replace a human writer"), deep
+write-back integration into third-party enterprise tools, **enterprise SSO / full audit
+compliance certification / multi-tenant billing**, and any large-scale longitudinal study across
+a whole organization. Justification given: fits a 16-week capstone scope; deferred to future
+work. This is *why* `core/security.py` is a placeholder table instead of real IAM — it's a
+declared, justified simplification, not an oversight.
+
+### Contribution claim
+
+What this thesis claims as novel, in plain terms: (1) an integrated pipeline evaluated
+end-to-end on a private corpus, rather than benchmarked per-stage on public datasets; (2)
+permission-aware filtering built into the retrieval stage itself — "a property most RAG
+pipelines do not test for"; (3) a reusable evaluation harness a host organization can re-run as
+its own corpus evolves. Net claim: a system an organization can point at its own confidential
+corpus and trust — retrieval that respects document permissions by construction, and answers a
+user can verify against the cited source rather than take on faith.
+
+## Architecture Map
+
+### Request flow (query path)
+
+```
+frontend (Next.js)
+  └─ queryApi.ts ──[NEXT_PUBLIC_API_MODE=live]──▶ backend/api/routes/query.py
+                  ──[default: mock]────────────▶ lib/mock/mockQueryApi.ts (canned responses)
+
+backend/api/routes/query.py
+  └─ orchestration/query_pipeline.py
+       ├─ rewriting/*           (query rewriting, optional)
+       ├─ retrieval/*           (via orchestration/factory.py)
+       │    └─ retrieval/access_filter.py   (tag-based filtering, applied before scoring)
+       ├─ reranking/*           (via orchestration/factory.py)
+       ├─ generation/service.py
+       │    ├─ generation/prompt_builder.py
+       │    ├─ generation/llm_providers/*   (via generation/llm_providers/factory.py)
+       │    ├─ generation/citation_mapper.py
+       │    └─ generation/guardrail.py      (abstention threshold check)
+       └─ persistence/repositories/*        (chunk/document/feedback, SQLAlchemy + pgvector)
+```
+
+`orchestration/factory.py` is the single switchboard: it reads `core/config.py` settings
+(`retrieval_backend`, `reranker`, `llm_provider`) and wires concrete implementations. **Default
+config wires every stage to its stub/no-op implementation** — see the status table below.
+
+### Backend layers
+
+| Layer | Path | Responsibility |
+|---|---|---|
+| API | `backend/src/ragapp/api/` | FastAPI routes (`query`, `ingest`, `feedback`, `export`, `health`), request/response schemas, middleware (structured logging) |
+| Orchestration | `backend/src/ragapp/orchestration/` | `factory.py` builds the pipeline from config; `query_pipeline.py` runs rewrite → retrieve → filter → rerank → generate |
+| Ingestion | `backend/src/ragapp/ingestion/` | Parsers (pdf/docx/markdown/text) → chunkers (`fixed_window` real, `hierarchical_semantic` unimplemented) → metadata/access-tag extraction → `jobs.py` (in-memory job status) |
+| Embedding | `backend/src/ragapp/embedding/` | `sbert_embedder.py` — Sentence-Transformers embedder, real |
+| Retrieval | `backend/src/ragapp/retrieval/` | `bm25_retriever.py`, `dense_retriever.py`, `hybrid_retriever.py` (real, need Postgres+pgvector), `stub_retriever.py` (default, canned), `access_filter.py` (real, filters before scoring) |
+| Reranking | `backend/src/ragapp/reranking/` | `cross_encoder_reranker.py` (real), `colbert_reranker.py` (`NotImplementedError`, falls back to identity), `identity_reranker.py` (default, no-op) |
+| Generation | `backend/src/ragapp/generation/` | `prompt_builder.py`, `citation_mapper.py`, `guardrail.py` (abstention check, **uncalibrated** `guardrail_tau`), `llm_providers/` (`anthropic_provider.py`, `openai_provider.py` real; `stub_provider.py` default, canned) |
+| Rewriting | `backend/src/ragapp/rewriting/` | `prompt_rewriter.py`, `llm_rewriter.py` — query rewriting before retrieval |
+| Persistence | `backend/src/ragapp/persistence/` | `db.py` (async SQLAlchemy engine/session), `models/` (chunk, document, feedback, eval_record), `repositories/` (real queries incl. `cosine_distance`) |
+| Security | `backend/src/ragapp/core/security.py` | `resolve_caller_identity()` — **hardcoded** `demo-user`/`demo-admin` table keyed off `X-User-Id` header; stand-in for real SSO/IAM |
+| Feedback / Export | `backend/src/ragapp/feedback/`, `backend/src/ragapp/export/` | Thin services backing the corresponding API routes |
+| Evaluation | `backend/src/ragapp/evaluation/` | `harness.py` (CLI, only `stub` retriever wired), `retrieval_metrics.py` (Recall@k, MRR — real), `ragas_eval.py` (real, unrun against non-stub generation), `human_eval/` (rubric + Cohen's kappa) |
+| Telemetry | `backend/src/ragapp/telemetry/` | `metrics.py`, `tracing.py` |
+
+### Frontend layers
+
+| Path | Responsibility |
+|---|---|
+| `frontend/src/app/` | Next.js App Router entry (`layout.tsx`, `page.tsx`) |
+| `frontend/src/components/chat/` | Query input, answer panel, citation sidebar/card, confidence badge, abstention notice, feedback controls, conversation history |
+| `frontend/src/components/ui/` | Design-system primitives (Button, Card, Badge, Tooltip, Skeleton, Textarea, Avatar, Divider) |
+| `frontend/src/lib/api/queryApi.ts` | Real `fetch`-based client to backend `/query`, `/feedback`. Gated by `NEXT_PUBLIC_API_MODE`, **defaults to mock** |
+| `frontend/src/lib/mock/mockQueryApi.ts` | Canned responses for frontend-only dev; also what `e2e/` tests run against |
+| `frontend/src/lib/theme/` | Theme tokens + provider (light/dark) |
+
+### Eval / Infra
+
+| Path | Responsibility |
+|---|---|
+| `eval/datasets/build_dataset.py` | **Unimplemented** — labelled-set construction protocol not started |
+| `eval/datasets/queries.jsonl` | 2 hand-written placeholder query/answer pairs |
+| `eval/ci_mini_corpus/` | Small regression-guard corpus for CI smoke tests, not a representative eval sample |
+| `eval/reports/` | Empty — no real evaluation run has ever produced output here |
+| `infra/docker/`, `infra/docker-compose.yml` | Backend + frontend Dockerfiles, compose for local stack |
+| `infra/ci/README.md` | Placeholder; real CI lives in `.github/workflows/ci.yml` |
+| `.github/workflows/ci.yml` | Backend lint/mypy/pytest+coverage, eval-harness smoke run (`--retriever stub`), frontend lint/typecheck/build. No e2e, no RAGAS, no real-DB test |
+
+### Stub vs. real status (default config = fully canned)
+
+| Stage | Default (stub/mock) | Real implementation | Enable via |
+|---|---|---|---|
+| Retrieval | `StubRetriever` — 2 hardcoded passages | `BM25Retriever` / `DenseRetriever` / `HybridRetriever` | `RAGAPP_RETRIEVAL_BACKEND=bm25\|dense\|hybrid` + live Postgres+pgvector |
+| Reranking | `IdentityReranker` — passthrough | `CrossEncoderReranker` (real) / `ColBERTReranker` (unimplemented) | `RAGAPP_RERANKER=cross_encoder` |
+| Generation | `StubLLMProvider` — canned text | `AnthropicProvider` / `OpenAIProvider` | `RAGAPP_LLM_PROVIDER=anthropic\|openai` + API key |
+| Frontend API | `mockQueryApi.ts` | `queryApi.ts` real fetch client | `NEXT_PUBLIC_API_MODE=live` |
+
+See prior conversation / project history for the full incomplete-parts inventory; this table
+tracks only the routing logic, not every open TODO.
+
+## Directory Tree
+
+Auto-generated — do not edit by hand.
+
+<!-- TREE:START -->
+```
+.
+├── .githooks/
+│   └── pre-commit
+├── .github/
+│   └── workflows/
+│       └── ci.yml
+├── backend/
+│   ├── alembic/
+│   │   ├── versions/
+│   │   │   └── 0001_initial.py
+│   │   ├── env.py
+│   │   └── script.py.mako
+│   ├── src/
+│   │   └── ragapp/
+│   │       ├── api/
+│   │       │   ├── middleware/
+│   │       │   │   ├── __init__.py
+│   │       │   │   └── logging.py
+│   │       │   ├── routes/
+│   │       │   │   ├── __init__.py
+│   │       │   │   ├── export.py
+│   │       │   │   ├── feedback.py
+│   │       │   │   ├── health.py
+│   │       │   │   ├── ingest.py
+│   │       │   │   └── query.py
+│   │       │   ├── schemas/
+│   │       │   │   ├── __init__.py
+│   │       │   │   ├── export.py
+│   │       │   │   ├── feedback.py
+│   │       │   │   ├── ingest.py
+│   │       │   │   └── query.py
+│   │       │   ├── __init__.py
+│   │       │   └── deps.py
+│   │       ├── core/
+│   │       │   ├── __init__.py
+│   │       │   ├── config.py
+│   │       │   ├── logging.py
+│   │       │   └── security.py
+│   │       ├── embedding/
+│   │       │   ├── __init__.py
+│   │       │   ├── base.py
+│   │       │   └── sbert_embedder.py
+│   │       ├── evaluation/
+│   │       │   ├── human_eval/
+│   │       │   │   ├── __init__.py
+│   │       │   │   ├── kappa.py
+│   │       │   │   └── rubric.py
+│   │       │   ├── __init__.py
+│   │       │   ├── ablations.py
+│   │       │   ├── harness.py
+│   │       │   ├── ragas_eval.py
+│   │       │   └── retrieval_metrics.py
+│   │       ├── export/
+│   │       │   ├── __init__.py
+│   │       │   └── service.py
+│   │       ├── feedback/
+│   │       │   ├── __init__.py
+│   │       │   └── service.py
+│   │       ├── generation/
+│   │       │   ├── llm_providers/
+│   │       │   │   ├── __init__.py
+│   │       │   │   ├── anthropic_provider.py
+│   │       │   │   ├── base.py
+│   │       │   │   ├── factory.py
+│   │       │   │   ├── openai_provider.py
+│   │       │   │   └── stub_provider.py
+│   │       │   ├── __init__.py
+│   │       │   ├── citation_mapper.py
+│   │       │   ├── guardrail.py
+│   │       │   ├── prompt_builder.py
+│   │       │   └── service.py
+│   │       ├── ingestion/
+│   │       │   ├── chunking/
+│   │       │   │   ├── base.py
+│   │       │   │   ├── fixed_window.py
+│   │       │   │   └── hierarchical_semantic.py
+│   │       │   ├── metadata/
+│   │       │   │   ├── __init__.py
+│   │       │   │   ├── access_tags.py
+│   │       │   │   └── extractor.py
+│   │       │   ├── parsers/
+│   │       │   │   ├── base.py
+│   │       │   │   ├── docx_parser.py
+│   │       │   │   ├── markdown_parser.py
+│   │       │   │   ├── pdf_parser.py
+│   │       │   │   ├── registry.py
+│   │       │   │   └── text_parser.py
+│   │       │   ├── __init__.py
+│   │       │   ├── jobs.py
+│   │       │   └── pipeline.py
+│   │       ├── orchestration/
+│   │       │   ├── __init__.py
+│   │       │   ├── factory.py
+│   │       │   └── query_pipeline.py
+│   │       ├── persistence/
+│   │       │   ├── models/
+│   │       │   │   ├── __init__.py
+│   │       │   │   ├── chunk.py
+│   │       │   │   ├── document.py
+│   │       │   │   ├── eval_record.py
+│   │       │   │   └── feedback.py
+│   │       │   ├── repositories/
+│   │       │   │   ├── __init__.py
+│   │       │   │   ├── chunk_repo.py
+│   │       │   │   ├── document_repo.py
+│   │       │   │   └── feedback_repo.py
+│   │       │   ├── __init__.py
+│   │       │   └── db.py
+│   │       ├── reranking/
+│   │       │   ├── __init__.py
+│   │       │   ├── base.py
+│   │       │   ├── colbert_reranker.py
+│   │       │   ├── cross_encoder_reranker.py
+│   │       │   └── identity_reranker.py
+│   │       ├── retrieval/
+│   │       │   ├── __init__.py
+│   │       │   ├── access_filter.py
+│   │       │   ├── base.py
+│   │       │   ├── bm25_retriever.py
+│   │       │   ├── dense_retriever.py
+│   │       │   ├── fusion.py
+│   │       │   ├── hybrid_retriever.py
+│   │       │   └── stub_retriever.py
+│   │       ├── rewriting/
+│   │       │   ├── __init__.py
+│   │       │   ├── base.py
+│   │       │   ├── llm_rewriter.py
+│   │       │   └── prompt_rewriter.py
+│   │       ├── telemetry/
+│   │       │   ├── __init__.py
+│   │       │   ├── metrics.py
+│   │       │   └── tracing.py
+│   │       ├── __init__.py
+│   │       └── main.py
+│   ├── tests/
+│   │   ├── integration/
+│   │   │   ├── __init__.py
+│   │   │   └── test_query_api.py
+│   │   └── unit/
+│   │       ├── __init__.py
+│   │       ├── test_access_filter.py
+│   │       ├── test_citation_mapper.py
+│   │       ├── test_fixed_window_chunker.py
+│   │       ├── test_fusion.py
+│   │       └── test_guardrail.py
+│   ├── .env.example
+│   ├── alembic.ini
+│   └── pyproject.toml
+├── docs/
+│   ├── openapi/
+│   │   └── README.md
+│   └── KNOWLEDGE_TREE.md
+├── eval/
+│   ├── ci_mini_corpus/
+│   │   ├── README.md
+│   │   └── sample_policy.md
+│   ├── datasets/
+│   │   ├── build_dataset.py
+│   │   └── queries.jsonl
+│   └── reports/
+│       └── .gitkeep
+├── frontend/
+│   ├── e2e/
+│   │   └── query-flow.spec.ts
+│   ├── src/
+│   │   ├── app/
+│   │   │   ├── favicon.ico
+│   │   │   ├── layout.tsx
+│   │   │   └── page.tsx
+│   │   ├── components/
+│   │   │   ├── chat/
+│   │   │   │   ├── AbstentionNotice.tsx
+│   │   │   │   ├── AnswerPanel.tsx
+│   │   │   │   ├── CitationCard.tsx
+│   │   │   │   ├── CitationSidebar.tsx
+│   │   │   │   ├── ConfidenceBadge.tsx
+│   │   │   │   ├── ConversationHistory.tsx
+│   │   │   │   ├── ConversationListItem.tsx
+│   │   │   │   ├── ExportButton.tsx
+│   │   │   │   ├── FeedbackControls.tsx
+│   │   │   │   └── QueryInput.tsx
+│   │   │   ├── layout/
+│   │   │   │   ├── ThemeToggle.tsx
+│   │   │   │   └── TopBar.tsx
+│   │   │   └── ui/
+│   │   │       ├── Avatar.tsx
+│   │   │       ├── Badge.tsx
+│   │   │       ├── Button.tsx
+│   │   │       ├── Card.tsx
+│   │   │       ├── Divider.tsx
+│   │   │       ├── Skeleton.tsx
+│   │   │       ├── Textarea.tsx
+│   │   │       └── Tooltip.tsx
+│   │   ├── lib/
+│   │   │   ├── api/
+│   │   │   │   └── queryApi.ts
+│   │   │   ├── mock/
+│   │   │   │   └── mockQueryApi.ts
+│   │   │   └── theme/
+│   │   │       ├── ThemeProvider.tsx
+│   │   │       └── tokens.ts
+│   │   ├── styles/
+│   │   │   ├── globals.css
+│   │   │   └── tokens.css
+│   │   └── types/
+│   │       └── api.ts
+│   ├── .env.example
+│   ├── AGENTS.md
+│   ├── CLAUDE.md
+│   ├── eslint.config.mjs
+│   ├── next-env.d.ts
+│   ├── next.config.mjs
+│   ├── package-lock.json
+│   ├── package.json
+│   ├── playwright.config.ts
+│   ├── postcss.config.mjs
+│   ├── tailwind.config.ts
+│   └── tsconfig.json
+├── infra/
+│   ├── ci/
+│   │   └── README.md
+│   ├── docker/
+│   │   ├── backend.Dockerfile
+│   │   └── frontend.Dockerfile
+│   └── docker-compose.yml
+├── scripts/
+│   └── gen_knowledge_tree.py
+├── .dockerignore
+├── .gitignore
+└── README.md
+```
+<!-- TREE:END -->
