@@ -15,6 +15,10 @@ def get_llm_provider() -> LLMProvider:
         from ragapp.generation.llm_providers.openai_provider import OpenAIProvider
 
         return OpenAIProvider()
+    if settings.llm_provider == "gemini":
+        from ragapp.generation.llm_providers.gemini_provider import GeminiProvider
+
+        return GeminiProvider()
 
     from ragapp.generation.llm_providers.stub_provider import StubLLMProvider
 

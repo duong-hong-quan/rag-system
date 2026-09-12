@@ -8,7 +8,9 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
 class Settings(BaseSettings):
-    model_config = SettingsConfigDict(env_file=".env", env_prefix="RAGAPP_", extra="ignore")
+    model_config = SettingsConfigDict(
+        env_file=(".env", "../.env"), env_prefix="RAGAPP_", extra="ignore"
+    )
 
     # --- API ---
     api_title: str = "Modular RAG Service"
@@ -32,11 +34,12 @@ class Settings(BaseSettings):
     s3_presigned_url_expires_seconds: int = 300
 
     # --- LLM providers ---
-    llm_provider: Literal["anthropic", "openai", "stub"] = "stub"
+    llm_provider: Literal["anthropic", "openai", "gemini", "stub"] = "stub"
     llm_model: str = "claude-sonnet-5"
     llm_rewrite_model: str = "claude-haiku-4-5"
     anthropic_api_key: str | None = None
     openai_api_key: str | None = None
+    gemini_api_key: str | None = None
 
     # --- Embedding ---
     embedding_model_name: str = "sentence-transformers/all-MiniLM-L6-v2"
@@ -55,10 +58,8 @@ class Settings(BaseSettings):
     reranker: Literal["cross_encoder", "colbert", "identity"] = "identity"
     rerank_top_k: int = 5
 
-    # --- Generation guardrail ---
-    # Uncalibrated placeholder; must be tuned against the labelled eval set
-    # (threshold sweep vs. abstention precision/recall) before it means anything.
-    guardrail_tau: float = 0.35
+    # Default set to 0.01 to match RRF score scale (~0.033 max score)
+    guardrail_tau: float = 0.01
 
     # --- Ingestion ---
     chunk_size_tokens: int = 384

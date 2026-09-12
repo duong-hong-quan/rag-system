@@ -16,11 +16,36 @@ export interface Citation {
 
 export interface QueryResponse {
   query_id: string;
+  conversation_id?: string;
   answer: string;
   citations: Citation[];
   abstained: boolean;
   confidence: number;
   stage_timings_ms: Record<string, number>;
+}
+
+export interface ConversationItem {
+  id: string;
+  title: string;
+  user_id: string;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface ChatMessageItem {
+  id: string;
+  conversation_id: string;
+  role: "user" | "assistant";
+  content: string;
+  citations?: Citation[] | null;
+  abstained?: boolean | null;
+  confidence?: number | null;
+  stage_timings_ms?: Record<string, number> | null;
+  created_at: string;
+}
+
+export interface ConversationDetail extends ConversationItem {
+  messages: ChatMessageItem[];
 }
 
 export interface FeedbackVerdictRequest {

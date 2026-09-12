@@ -7,7 +7,7 @@ import { AccessTagBadge } from "@/components/ingest/AccessTagBadge";
 import { uploadDocument } from "@/lib/api/ingestApi";
 import type { AccessTag, DocumentSummary } from "@/types/api";
 
-const ACCEPTED_EXTENSIONS = ".pdf,.docx,.md,.markdown,.txt";
+const ACCEPTED_EXTENSIONS = ".pdf,.docx,.xlsx,.xls,.md,.markdown,.txt";
 const ACCESS_TAGS: AccessTag[] = ["public", "internal", "confidential"];
 const NEW_DOCUMENT = "__new__";
 
@@ -82,7 +82,7 @@ export function DocumentUploadForm({
             file:mr-3 file:rounded-md file:border-0 file:bg-surface-raised file:px-3 file:py-2
             file:text-sm file:font-medium file:text-fg-primary hover:file:bg-accent-subtle"
         />
-        <p className="mt-1 text-xs text-fg-muted">PDF, DOCX, Markdown, or plain text.</p>
+        <p className="mt-1 text-xs text-fg-muted">PDF, DOCX, Excel (XLSX), Markdown, or plain text.</p>
       </div>
 
       <div>

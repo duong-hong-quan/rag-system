@@ -2,7 +2,7 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from ragapp.api.middleware.logging import RequestLoggingMiddleware
-from ragapp.api.routes import documents, export, feedback, health, ingest, projects, query
+from ragapp.api.routes import conversations, documents, export, feedback, health, ingest, projects, query
 from ragapp.core.config import get_settings
 from ragapp.core.logging import configure_logging
 
@@ -23,6 +23,7 @@ def create_app() -> FastAPI:
 
     app.include_router(health.router)
     app.include_router(query.router)
+    app.include_router(conversations.router)
     app.include_router(projects.router)
     app.include_router(documents.router)
     app.include_router(ingest.router)

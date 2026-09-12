@@ -18,6 +18,19 @@ class GuardrailDecision:
     confidence: float
 
 
+MAX_RRF_SCORE = 2.0 / 61.0  # ~0.032786885 for top-1 in BM25 + Dense RRF fusion
+
+
 def evaluate_guardrail(passages: list[ScoredPassage], tau: float) -> GuardrailDecision:
-    top_score = passages[0].score if passages else 0.0
-    return GuardrailDecision(should_abstain=top_score < tau, confidence=top_score)
+    if not passages:
+        return GuardrailDecision(should_abstain=True, confidence=0.0)
+
+    top_score = passages[0].score
+    # Normalize RRF scores (< 0.1 scale) to 0.0 - 1.0 confidence range for UI & eval
+    if top_score <= 0.1:
+        normalized_confidence = min(1.0, top_score / MAX_RRF_SCORE)
+    else:
+        normalized_confidence = min(1.0, max(0.0, top_score))
+
+    should_abstain = top_score < tau
+    return GuardrailDecision(should_abstain=should_abstain, confidence=normalized_confidence)

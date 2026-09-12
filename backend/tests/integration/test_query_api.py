@@ -1,9 +1,32 @@
 """End-to-end against the stub pipeline (retrieval_backend=stub, llm_provider=stub
 by default) — exercises the full API wiring without needing Postgres running."""
 
+import pytest
 from fastapi.testclient import TestClient
 
+from ragapp.core.config import get_settings
+from ragapp.generation.llm_providers.factory import get_llm_provider
 from ragapp.main import app
+
+
+from unittest.mock import AsyncMock
+from ragapp.persistence.db import get_session
+
+async def mock_get_session():
+    yield AsyncMock()
+
+@pytest.fixture(autouse=True)
+def stub_env(monkeypatch):
+    monkeypatch.setenv("RAGAPP_LLM_PROVIDER", "stub")
+    monkeypatch.setenv("RAGAPP_RETRIEVAL_BACKEND", "stub")
+    app.dependency_overrides[get_session] = mock_get_session
+    get_settings.cache_clear()
+    get_llm_provider.cache_clear()
+    yield
+    app.dependency_overrides.clear()
+    get_settings.cache_clear()
+    get_llm_provider.cache_clear()
+
 
 client = TestClient(app)
 
