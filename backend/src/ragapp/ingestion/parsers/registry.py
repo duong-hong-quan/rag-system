@@ -6,12 +6,14 @@ from ragapp.ingestion.parsers.docx_parser import DocxParser
 from ragapp.ingestion.parsers.markdown_parser import MarkdownParser
 from ragapp.ingestion.parsers.pdf_parser import PdfParser
 from ragapp.ingestion.parsers.text_parser import TextParser
+from ragapp.ingestion.parsers.xlsx_parser import XlsxParser
 
 _PARSERS: dict[str, Parser] = {
     "pdf": PdfParser(),
     "docx": DocxParser(),
     "markdown": MarkdownParser(),
     "text": TextParser(),
+    "xlsx": XlsxParser(),
 }
 
 _EXTENSION_TO_FORMAT = {
@@ -20,6 +22,8 @@ _EXTENSION_TO_FORMAT = {
     ".md": "markdown",
     ".markdown": "markdown",
     ".txt": "text",
+    ".xlsx": "xlsx",
+    ".xls": "xlsx",
 }
 
 

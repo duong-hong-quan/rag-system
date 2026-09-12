@@ -1,0 +1,99 @@
+import uuid
+
+from fastapi import APIRouter, HTTPException, status
+
+from ragapp.api.deps import Caller, DbSession
+from ragapp.api.schemas.conversation import (
+    ChatMessageOut,
+    ConversationDetailOut,
+    ConversationOut,
+    CreateConversationRequest,
+)
+from ragapp.api.schemas.query import CitationOut
+from ragapp.persistence.repositories.conversation_repo import ConversationRepository
+
+router = APIRouter(prefix="/conversations", tags=["conversations"])
+
+
+@router.get("", response_model=list[ConversationOut])
+async def list_conversations(caller: Caller, session: DbSession) -> list[ConversationOut]:
+    repo = ConversationRepository(session)
+    conversations = await repo.list_by_user(caller.user_id)
+    return [
+        ConversationOut(
+            id=str(c.id),
+            title=c.title,
+            user_id=c.user_id,
+            created_at=c.created_at,
+            updated_at=c.updated_at,
+        )
+        for c in conversations
+    ]
+
+
+@router.post("", response_model=ConversationOut, status_code=status.HTTP_201_CREATED)
+async def create_conversation(
+    request: CreateConversationRequest, caller: Caller, session: DbSession
+) -> ConversationOut:
+    repo = ConversationRepository(session)
+    title = request.title or "Cuộc trò chuyện mới"
+    c = await repo.create(title=title, user_id=caller.user_id)
+    await session.commit()
+    return ConversationOut(
+        id=str(c.id),
+        title=c.title,
+        user_id=c.user_id,
+        created_at=c.created_at,
+        updated_at=c.updated_at,
+    )
+
+
+@router.get("/{conversation_id}", response_model=ConversationDetailOut)
+async def get_conversation(
+    conversation_id: uuid.UUID, caller: Caller, session: DbSession
+) -> ConversationDetailOut:
+    repo = ConversationRepository(session)
+    c = await repo.get(conversation_id)
+    if not c or c.user_id != caller.user_id:
+        raise HTTPException(status_code=404, detail="Conversation not found")
+
+    messages_out = []
+    for m in c.messages:
+        citations_out = None
+        if m.citations:
+            citations_out = [CitationOut(**cit) for cit in m.citations]
+        messages_out.append(
+            ChatMessageOut(
+                id=str(m.id),
+                conversation_id=str(m.conversation_id),
+                role=m.role,
+                content=m.content,
+                citations=citations_out,
+                abstained=m.abstained,
+                confidence=m.confidence,
+                stage_timings_ms=m.stage_timings_ms,
+                created_at=m.created_at,
+            )
+        )
+
+    return ConversationDetailOut(
+        id=str(c.id),
+        title=c.title,
+        user_id=c.user_id,
+        created_at=c.created_at,
+        updated_at=c.updated_at,
+        messages=messages_out,
+    )
+
+
+@router.delete("/{conversation_id}", status_code=status.HTTP_204_NO_CONTENT)
+async def delete_conversation(
+    conversation_id: uuid.UUID, caller: Caller, session: DbSession
+) -> None:
+    repo = ConversationRepository(session)
+    c = await repo.get(conversation_id)
+    if not c or c.user_id != caller.user_id:
+        raise HTTPException(status_code=404, detail="Conversation not found")
+
+    await repo.delete(conversation_id)
+    await session.commit()

@@ -5,9 +5,12 @@ recover a str->source mapping from the model's inline citation output."""
 from ragapp.retrieval.base import ScoredPassage
 
 _SYSTEM_INSTRUCTIONS = (
-    "Answer the question using ONLY the numbered source passages below. "
-    "Cite every claim inline as [n], matching the passage number. "
-    "If the passages do not contain enough information to answer, say so explicitly."
+    "Bạn là trợ lý AI trả lời câu hỏi dựa trên các tài liệu nội bộ được cung cấp.\n"
+    "HƯỚNG DẪN QUAN TRỌNG:\n"
+    "1. Hãy trả lời câu hỏi bằng tiếng Việt một cách rõ ràng, đầy đủ, mạch lạc và sử dụng định dạng Markdown (tiêu đề, gạch đầu dòng, in đậm).\n"
+    "2. Chỉ sử dụng thông tin có trong các đoạn văn bản nguồn được đánh số [n] bên dưới. Trích dẫn nguồn dạng [n] ngay sau câu hoặc ý tương ứng.\n"
+    "3. Đảm bảo câu trả lời hoàn chỉnh, KHÔNG ngắt chừng giữa câu.\n"
+    "4. Nếu thông tin trong các nguồn không đủ để trả lời, hãy thông báo rõ ràng bằng tiếng Việt."
 )
 
 

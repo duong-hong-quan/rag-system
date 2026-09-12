@@ -2,8 +2,9 @@ import uuid
 
 from fastapi import APIRouter
 
-from ragapp.api.deps import Caller, QueryPipelineDep
+from ragapp.api.deps import Caller, DbSession, QueryPipelineDep
 from ragapp.api.schemas.query import CitationOut, QueryRequest, QueryResponse
+from ragapp.persistence.repositories.conversation_repo import ConversationRepository
 from ragapp.retrieval.access_filter import AccessFilter
 from ragapp.telemetry.metrics import record_query_timings
 
@@ -12,15 +13,51 @@ router = APIRouter(prefix="/query", tags=["query"])
 
 @router.post("", response_model=QueryResponse)
 async def run_query(
-    request: QueryRequest, caller: Caller, pipeline: QueryPipelineDep
+    request: QueryRequest, caller: Caller, session: DbSession, pipeline: QueryPipelineDep
 ) -> QueryResponse:
+    repo = ConversationRepository(session)
+    conv = None
+    conv_uuid = None
+    if request.conversation_id:
+        try:
+            conv_uuid = uuid.UUID(request.conversation_id)
+            conv = await repo.get(conv_uuid)
+        except ValueError:
+            conv_uuid = None
+
+    if not conv:
+        title = request.query.strip()
+        if len(title) > 40:
+            title = title[:40] + "..."
+        conv = await repo.create(title=title, user_id=caller.user_id, conversation_id=conv_uuid)
+
+    # Save user prompt
+    await repo.add_message(conversation_id=conv.id, role="user", content=request.query)
+
     access_filter = AccessFilter.from_tags(caller.access_tags)
     result = await pipeline.run(request.query, access_filter)
     record_query_timings(result.stage_timings_ms)
+
+    citations_list = [c.__dict__ for c in result.citations]
+
+    # Save assistant response
+    msg = await repo.add_message(
+        conversation_id=conv.id,
+        role="assistant",
+        content=result.answer,
+        citations=citations_list,
+        abstained=result.abstained,
+        confidence=result.confidence,
+        stage_timings_ms=result.stage_timings_ms,
+    )
+
+    await session.commit()
+
     return QueryResponse(
-        query_id=str(uuid.uuid4()),
+        query_id=str(msg.id),
+        conversation_id=str(conv.id),
         answer=result.answer,
-        citations=[CitationOut(**c.__dict__) for c in result.citations],
+        citations=[CitationOut(**c) for c in citations_list],
         abstained=result.abstained,
         confidence=result.confidence,
         stage_timings_ms=result.stage_timings_ms,

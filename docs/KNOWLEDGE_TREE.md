@@ -259,7 +259,8 @@ Auto-generated — do not edit by hand.
 │   ├── alembic/
 │   │   ├── versions/
 │   │   │   ├── 0001_initial.py
-│   │   │   └── 0002_projects_and_versions.py
+│   │   │   ├── 0002_projects_and_versions.py
+│   │   │   └── 0003_conversations_and_chat_messages.py
 │   │   ├── env.py
 │   │   └── script.py.mako
 │   ├── src/
@@ -270,6 +271,7 @@ Auto-generated — do not edit by hand.
 │   │       │   │   └── logging.py
 │   │       │   ├── routes/
 │   │       │   │   ├── __init__.py
+│   │       │   │   ├── conversations.py
 │   │       │   │   ├── documents.py
 │   │       │   │   ├── export.py
 │   │       │   │   ├── feedback.py
@@ -279,6 +281,7 @@ Auto-generated — do not edit by hand.
 │   │       │   │   └── query.py
 │   │       │   ├── schemas/
 │   │       │   │   ├── __init__.py
+│   │       │   │   ├── conversation.py
 │   │       │   │   ├── document.py
 │   │       │   │   ├── export.py
 │   │       │   │   ├── feedback.py
@@ -319,6 +322,7 @@ Auto-generated — do not edit by hand.
 │   │       │   │   ├── anthropic_provider.py
 │   │       │   │   ├── base.py
 │   │       │   │   ├── factory.py
+│   │       │   │   ├── gemini_provider.py
 │   │       │   │   ├── openai_provider.py
 │   │       │   │   └── stub_provider.py
 │   │       │   ├── __init__.py
@@ -341,7 +345,8 @@ Auto-generated — do not edit by hand.
 │   │       │   │   ├── markdown_parser.py
 │   │       │   │   ├── pdf_parser.py
 │   │       │   │   ├── registry.py
-│   │       │   │   └── text_parser.py
+│   │       │   │   ├── text_parser.py
+│   │       │   │   └── xlsx_parser.py
 │   │       │   ├── __init__.py
 │   │       │   ├── jobs.py
 │   │       │   └── pipeline.py
@@ -353,6 +358,7 @@ Auto-generated — do not edit by hand.
 │   │       │   ├── models/
 │   │       │   │   ├── __init__.py
 │   │       │   │   ├── chunk.py
+│   │       │   │   ├── conversation.py
 │   │       │   │   ├── document.py
 │   │       │   │   ├── document_version.py
 │   │       │   │   ├── eval_record.py
@@ -361,6 +367,7 @@ Auto-generated — do not edit by hand.
 │   │       │   ├── repositories/
 │   │       │   │   ├── __init__.py
 │   │       │   │   ├── chunk_repo.py
+│   │       │   │   ├── conversation_repo.py
 │   │       │   │   ├── document_repo.py
 │   │       │   │   ├── document_version_repo.py
 │   │       │   │   ├── feedback_repo.py
@@ -399,6 +406,7 @@ Auto-generated — do not edit by hand.
 │   ├── tests/
 │   │   ├── integration/
 │   │   │   ├── __init__.py
+│   │   │   ├── test_conversations_api.py
 │   │   │   └── test_query_api.py
 │   │   └── unit/
 │   │       ├── __init__.py
@@ -406,7 +414,9 @@ Auto-generated — do not edit by hand.
 │   │       ├── test_citation_mapper.py
 │   │       ├── test_fixed_window_chunker.py
 │   │       ├── test_fusion.py
-│   │       └── test_guardrail.py
+│   │       ├── test_gemini_provider.py
+│   │       ├── test_guardrail.py
+│   │       └── test_xlsx_parser.py
 │   ├── .env.example
 │   ├── alembic.ini
 │   └── pyproject.toml
@@ -470,6 +480,7 @@ Auto-generated — do not edit by hand.
 │   │   │       └── Tooltip.tsx
 │   │   ├── lib/
 │   │   │   ├── api/
+│   │   │   │   ├── conversationApi.ts
 │   │   │   │   ├── documentApi.ts
 │   │   │   │   ├── ingestApi.ts
 │   │   │   │   ├── projectApi.ts
@@ -509,6 +520,7 @@ Auto-generated — do not edit by hand.
 ├── scripts/
 │   └── gen_knowledge_tree.py
 ├── .dockerignore
+├── .env.example
 ├── .gitignore
 └── README.md
 ```

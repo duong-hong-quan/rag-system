@@ -7,6 +7,7 @@ from pydantic import BaseModel, Field
 
 class QueryRequest(BaseModel):
     query: str = Field(min_length=1, max_length=2000)
+    conversation_id: str | None = None
 
 
 class CitationOut(BaseModel):
@@ -19,6 +20,7 @@ class CitationOut(BaseModel):
 
 class QueryResponse(BaseModel):
     query_id: str
+    conversation_id: str | None = None
     answer: str
     citations: list[CitationOut]
     abstained: bool

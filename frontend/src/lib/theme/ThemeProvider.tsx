@@ -18,9 +18,14 @@ function readStoredTheme(): ThemeMode {
 }
 
 export function ThemeProvider({ children }: { children: ReactNode }) {
-  // Lazy initializer instead of an effect + setState: avoids the cascading
-  // re-render an effect-driven restore would cause on every mount.
-  const [theme, setThemeState] = useState<ThemeMode>(readStoredTheme);
+  const [theme, setThemeState] = useState<ThemeMode>("system");
+
+  useEffect(() => {
+    const stored = readStoredTheme();
+    if (stored !== "system") {
+      setThemeState(stored);
+    }
+  }, []);
 
   useEffect(() => {
     const root = document.documentElement;
