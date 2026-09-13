@@ -2,15 +2,14 @@
 
 import { useEffect, useState } from "react";
 import { AccessTagBadge } from "@/components/ingest/AccessTagBadge";
-import { Card } from "@/components/ui/Card";
 import { Skeleton } from "@/components/ui/Skeleton";
 import { DocumentVersionList } from "@/components/projects/DocumentVersionList";
 import { listProjectDocuments } from "@/lib/api/projectApi";
 import type { DocumentSummary } from "@/types/api";
+import { FileTextOutlined, RightOutlined, DownOutlined } from "@ant-design/icons";
 
 interface DocumentHistoryListProps {
   projectId: string;
-  /** Bump this to force a re-fetch (e.g. after an ingest job completes). */
   refreshToken: number;
   onLoaded?: (documents: DocumentSummary[]) => void;
 }
@@ -34,7 +33,6 @@ export function DocumentHistoryList({ projectId, refreshToken, onLoaded }: Docum
     return () => {
       cancelled = true;
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [projectId, refreshToken]);
 
   const toggle = (documentId: string) => {
@@ -46,7 +44,7 @@ export function DocumentHistoryList({ projectId, refreshToken, onLoaded }: Docum
     });
   };
 
-  if (error) return <p className="text-sm text-danger">{error}</p>;
+  if (error) return <p className="text-sm text-red-500">{error}</p>;
   if (documents === null) {
     return (
       <div className="space-y-2">
@@ -56,35 +54,55 @@ export function DocumentHistoryList({ projectId, refreshToken, onLoaded }: Docum
     );
   }
   if (documents.length === 0) {
-    return <p className="text-sm text-fg-muted">No documents in this project yet.</p>;
+    return <p className="text-sm text-gray-400 italic">Chưa có tài liệu nào trong dự án này.</p>;
   }
 
   return (
-    <div className="space-y-2">
-      {documents.map((doc) => (
-        <Card key={doc.id} className="p-0">
-          <button
-            type="button"
-            onClick={() => toggle(doc.id)}
-            className="flex w-full items-center justify-between gap-3 px-4 py-3 text-left"
+    <div className="space-y-3">
+      {documents.map((doc) => {
+        const isExpanded = expanded.has(doc.id);
+        return (
+          <div
+            key={doc.id}
+            className="rounded-xl border border-gray-200 bg-white overflow-hidden shadow-2xs transition-all hover:border-blue-300"
           >
-            <div className="min-w-0">
-              <p className="truncate text-sm font-medium text-fg-primary">{doc.title}</p>
-              <p className="text-xs text-fg-muted">
-                {doc.version_count} version{doc.version_count === 1 ? "" : "s"}
-                {doc.latest_uploaded_at &&
-                  ` · last uploaded ${new Date(doc.latest_uploaded_at).toLocaleString()}`}
-              </p>
-            </div>
-            {doc.latest_access_tag && <AccessTagBadge tag={doc.latest_access_tag} />}
-          </button>
-          {expanded.has(doc.id) && (
-            <div className="border-t border-black/5 px-4 py-2">
-              <DocumentVersionList documentId={doc.id} />
-            </div>
-          )}
-        </Card>
-      ))}
+            <button
+              type="button"
+              onClick={() => toggle(doc.id)}
+              className="flex w-full items-center justify-between gap-3 px-4 py-3.5 text-left hover:bg-gray-50/50 transition-all"
+            >
+              <div className="flex items-center gap-3 min-w-0">
+                <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-blue-50 text-blue-600">
+                  <FileTextOutlined className="text-lg" />
+                </div>
+                <div className="min-w-0">
+                  <p className="truncate text-sm font-semibold text-gray-900">{doc.title}</p>
+                  <p className="text-xs text-gray-500">
+                    {doc.version_count} phiên bản
+                    {doc.latest_uploaded_at &&
+                      ` · Tải lên gần nhất ${new Date(doc.latest_uploaded_at).toLocaleString()}`}
+                  </p>
+                </div>
+              </div>
+
+              <div className="flex items-center gap-3">
+                {doc.latest_access_tag && <AccessTagBadge tag={doc.latest_access_tag} />}
+                {isExpanded ? (
+                  <DownOutlined className="text-xs text-gray-400" />
+                ) : (
+                  <RightOutlined className="text-xs text-gray-400" />
+                )}
+              </div>
+            </button>
+            {isExpanded && (
+              <div className="border-t border-gray-100 bg-gray-50/50 px-4 py-3">
+                <DocumentVersionList documentId={doc.id} />
+              </div>
+            )}
+          </div>
+        );
+      })}
     </div>
   );
 }
+

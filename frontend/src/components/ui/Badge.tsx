@@ -5,11 +5,11 @@ interface BadgeProps extends HTMLAttributes<HTMLSpanElement> {
 }
 
 const TONE_CLASSES: Record<NonNullable<BadgeProps["tone"]>, string> = {
-  neutral: "bg-surface-raised text-fg-secondary",
-  accent: "bg-accent-subtle text-accent",
-  success: "bg-success/15 text-success",
-  warning: "bg-warning/15 text-warning",
-  danger: "bg-danger/15 text-danger",
+  neutral: "bg-gray-100 text-gray-700",
+  accent: "bg-blue-50 text-blue-600 font-semibold",
+  success: "bg-green-50 text-green-600 font-semibold",
+  warning: "bg-amber-50 text-amber-600 font-semibold",
+  danger: "bg-red-50 text-red-600 font-semibold",
 };
 
 export function Badge({ tone = "neutral", className = "", ...props }: BadgeProps) {

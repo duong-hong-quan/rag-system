@@ -1,0 +1,25 @@
+from pydantic import BaseModel, Field
+
+
+class QueryRequest(BaseModel):
+    query: str = Field(min_length=1, max_length=2000)
+    conversation_id: str | None = None
+    project_id: str | None = None
+
+
+class CitationOut(BaseModel):
+    marker_index: int
+    passage_id: str
+    document_id: str
+    snippet: str
+    access_tag: str
+
+
+class QueryResponse(BaseModel):
+    query_id: str
+    conversation_id: str | None = None
+    answer: str
+    citations: list[CitationOut]
+    abstained: bool
+    confidence: float
+    stage_timings_ms: dict[str, float]

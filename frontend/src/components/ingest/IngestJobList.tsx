@@ -1,7 +1,6 @@
 "use client";
 
 import { useEffect } from "react";
-import { Card } from "@/components/ui/Card";
 import { JobStatusBadge } from "@/components/ingest/JobStatusBadge";
 import { getIngestStatus } from "@/lib/api/ingestApi";
 import type { IngestJobStatus } from "@/types/api";
@@ -41,35 +40,40 @@ export function IngestJobList({ jobs, onUpdate }: IngestJobListProps) {
             error: status.error,
           });
         } catch {
-          // transient poll failure; retry on the next tick
+          // transient poll failure; retry on next tick
         }
       }
     }, POLL_INTERVAL_MS);
 
     return () => clearInterval(timer);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [pendingIds]);
 
   if (jobs.length === 0) {
-    return <p className="text-sm text-fg-muted">No documents uploaded yet.</p>;
+    return <p className="text-sm text-gray-400 italic">Chưa có tiến trình upload nào.</p>;
   }
 
   return (
     <div className="space-y-2">
       {jobs.map((job) => (
-        <Card key={job.jobId} className="flex items-center justify-between gap-3">
+        <div
+          key={job.jobId}
+          className="flex items-center justify-between gap-3 p-3.5 rounded-xl border border-gray-200 bg-white shadow-2xs"
+        >
           <div className="min-w-0">
-            <p className="truncate text-sm font-medium text-fg-primary">{job.filename}</p>
+            <p className="truncate text-sm font-semibold text-gray-900">{job.filename}</p>
             {job.status === "failed" && job.error && (
-              <p className="truncate text-xs text-danger">{job.error}</p>
+              <p className="truncate text-xs text-red-500 mt-0.5">{job.error}</p>
             )}
             {job.status === "done" && job.documentId && (
-              <p className="truncate text-xs text-fg-muted">document_id: {job.documentId}</p>
+              <p className="truncate text-xs text-gray-400 mt-0.5 font-mono">
+                id: {job.documentId}
+              </p>
             )}
           </div>
           <JobStatusBadge status={job.status} />
-        </Card>
+        </div>
       ))}
     </div>
   );
 }
+

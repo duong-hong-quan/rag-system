@@ -1,13 +1,15 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { TopBar } from "@/components/layout/TopBar";
-import { DocumentUploadForm } from "@/components/ingest/DocumentUploadForm";
-import { IngestJobList, type IngestJobEntry } from "@/components/ingest/IngestJobList";
-import { ProjectSelector } from "@/components/projects/ProjectSelector";
-import { DocumentHistoryList } from "@/components/projects/DocumentHistoryList";
-import { listProjects } from "@/lib/api/projectApi";
-import type { DocumentSummary, Project } from "@/types/api";
+import { TopBar } from "@/modules/shared/components/TopBar";
+import { ProjectModal } from "@/modules/projects/components/ProjectModal";
+import { DocumentUploadForm } from "@/modules/ingest/components/DocumentUploadForm";
+import { IngestJobList, type IngestJobEntry } from "@/modules/ingest/components/IngestJobList";
+import { ProjectSelector } from "@/modules/projects/components/ProjectSelector";
+import { DocumentHistoryList } from "@/modules/projects/components/DocumentHistoryList";
+import { OpenProjectSyncCard } from "@/modules/openproject/components/OpenProjectSyncCard";
+import { listProjects } from "@/modules/projects/api/projectApi";
+import type { DocumentSummary, Project } from "@/modules/shared/types/api";
 
 export default function IngestPage() {
   const [projects, setProjects] = useState<Project[]>([]);
@@ -52,19 +54,20 @@ export default function IngestPage() {
   }, []);
 
   return (
-    <div className="flex h-screen flex-col bg-canvas">
+    <div className="flex h-screen flex-col bg-gray-50/50">
       <TopBar />
-      <main className="mx-auto w-full max-w-2xl flex-1 space-y-6 overflow-y-auto p-6">
+      <ProjectModal />
+
+      <main className="mx-auto w-full max-w-4xl flex-1 space-y-6 overflow-y-auto p-8">
         <div>
-          <h1 className="text-lg font-semibold text-fg-primary">Import document</h1>
-          <p className="text-sm text-fg-muted">
-            Documents belong to a project. Pick or create one, then upload a new document or a new
-            version of an existing one.
+          <h1 className="text-xl font-bold text-gray-900">Quản lý tài liệu dự án</h1>
+          <p className="text-sm text-gray-500 mt-1">
+            Mỗi tài liệu thuộc về một dự án cụ thể và được phân quyền truy cập nghiêm ngặt.
           </p>
         </div>
 
-        <div>
-          <h2 className="mb-2 text-sm font-medium text-fg-secondary">Project</h2>
+        <div className="bg-white p-6 rounded-2xl border border-gray-200 shadow-xs space-y-4">
+          <h2 className="text-sm font-semibold text-gray-700 uppercase tracking-wider">Dự án chọn</h2>
           <ProjectSelector
             projects={projects}
             selectedProjectId={selectedProjectId}
@@ -75,19 +78,26 @@ export default function IngestPage() {
 
         {selectedProjectId && (
           <>
-            <DocumentUploadForm
-              projectId={selectedProjectId}
-              existingDocuments={documents}
-              onJobCreated={handleJobCreated}
-            />
+            <OpenProjectSyncCard projectId={selectedProjectId} />
 
-            <div>
-              <h2 className="mb-2 text-sm font-medium text-fg-secondary">Uploads</h2>
-              <IngestJobList jobs={jobs} onUpdate={handleUpdate} />
+            <div className="bg-white p-6 rounded-2xl border border-gray-200 shadow-xs space-y-4">
+              <h2 className="text-sm font-semibold text-gray-700 uppercase tracking-wider">Tải tài liệu mới</h2>
+              <DocumentUploadForm
+                projectId={selectedProjectId}
+                existingDocuments={documents}
+                onJobCreated={handleJobCreated}
+              />
             </div>
 
-            <div>
-              <h2 className="mb-2 text-sm font-medium text-fg-secondary">Document history</h2>
+            {jobs.length > 0 && (
+              <div className="bg-white p-6 rounded-2xl border border-gray-200 shadow-xs space-y-4">
+                <h2 className="text-sm font-semibold text-gray-700 uppercase tracking-wider">Tiến trình Upload</h2>
+                <IngestJobList jobs={jobs} onUpdate={handleUpdate} />
+              </div>
+            )}
+
+            <div className="bg-white p-6 rounded-2xl border border-gray-200 shadow-xs space-y-4">
+              <h2 className="text-sm font-semibold text-gray-700 uppercase tracking-wider">Lịch sử tài liệu</h2>
               <DocumentHistoryList
                 projectId={selectedProjectId}
                 refreshToken={refreshToken}

@@ -1,19 +1,18 @@
+import uuid
+from datetime import datetime, timezone
+from unittest.mock import AsyncMock, MagicMock
+
 import pytest
 from fastapi.testclient import TestClient
 
 from ragapp.core.config import get_settings
-from ragapp.generation.llm_providers.factory import get_llm_provider
+from ragapp.core.db import get_session
 from ragapp.main import app
-
-
-from datetime import datetime, timezone
-import uuid
-from unittest.mock import AsyncMock, MagicMock
-from ragapp.persistence.db import get_session
-from ragapp.persistence.models.conversation import Conversation, ChatMessage
-from ragapp.api.schemas.query import CitationOut
+from ragapp.modules.conversations.models import ChatMessage, Conversation
+from ragapp.modules.generation.factory import get_llm_provider
 
 TEST_ID = uuid.UUID("8c07cfec-698c-4378-9259-bc7b5327df72")
+
 
 async def mock_get_session():
     mock_s = AsyncMock()

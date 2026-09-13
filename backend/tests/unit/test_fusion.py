@@ -1,5 +1,5 @@
-from ragapp.retrieval.base import ScoredPassage
-from ragapp.retrieval.fusion import reciprocal_rank_fusion
+from ragapp.modules.retrieval.base import ScoredPassage
+from ragapp.modules.retrieval.fusion import reciprocal_rank_fusion
 
 
 def _passage(pid: str) -> ScoredPassage:

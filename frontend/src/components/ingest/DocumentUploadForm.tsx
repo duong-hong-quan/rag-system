@@ -1,13 +1,14 @@
 "use client";
 
-import { useRef, useState, type FormEvent } from "react";
-import { Button } from "@/components/ui/Button";
-import { Select } from "@/components/ui/Select";
-import { AccessTagBadge } from "@/components/ingest/AccessTagBadge";
+import { useState } from "react";
+import { Upload, Select, Button, message } from "antd";
+import { InboxOutlined, UploadOutlined } from "@ant-design/icons";
 import { uploadDocument } from "@/lib/api/ingestApi";
 import type { AccessTag, DocumentSummary } from "@/types/api";
+import { AccessTagBadge } from "@/components/ingest/AccessTagBadge";
 
-const ACCEPTED_EXTENSIONS = ".pdf,.docx,.xlsx,.xls,.md,.markdown,.txt";
+const { Dragger } = Upload;
+
 const ACCESS_TAGS: AccessTag[] = ["public", "internal", "confidential"];
 const NEW_DOCUMENT = "__new__";
 
@@ -26,94 +27,103 @@ export function DocumentUploadForm({
   const [accessTag, setAccessTag] = useState<AccessTag>("internal");
   const [targetDocumentId, setTargetDocumentId] = useState<string>(NEW_DOCUMENT);
   const [submitting, setSubmitting] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const inputRef = useRef<HTMLInputElement>(null);
 
-  const handleSubmit = async (event: FormEvent) => {
-    event.preventDefault();
-    if (!file) return;
+  const handleUpload = async () => {
+    if (!file) {
+      message.warning("Vui lòng chọn file tài liệu để upload.");
+      return;
+    }
 
     setSubmitting(true);
-    setError(null);
     try {
       const documentId = targetDocumentId === NEW_DOCUMENT ? null : targetDocumentId;
       const accepted = await uploadDocument(file, projectId, accessTag, documentId);
       onJobCreated(accepted.job_id, file.name);
+      message.success(`Đã nhận file "${file.name}" vào tiến trình xử lý!`);
       setFile(null);
-      if (inputRef.current) inputRef.current.value = "";
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Upload failed");
+    } catch (err: any) {
+      message.error(err.message || "Upload tài liệu thất bại.");
     } finally {
       setSubmitting(false);
     }
   };
 
+  const docOptions = [
+    { label: "Tạo tài liệu mới (New document)", value: NEW_DOCUMENT },
+    ...existingDocuments.map((doc) => ({
+      label: `Tạo phiên bản mới cho "${doc.title}" (v${doc.latest_version_number})`,
+      value: doc.id,
+    })),
+  ];
+
   return (
-    <form onSubmit={handleSubmit} className="space-y-3">
+    <div className="space-y-4">
       <div>
-        <label className="mb-1 block text-xs font-medium text-fg-secondary" htmlFor="ingest-target">
-          Document
-        </label>
+        <label className="mb-1.5 block text-xs font-semibold text-gray-700">Tài liệu đích</label>
         <Select
-          id="ingest-target"
           value={targetDocumentId}
-          onChange={(event) => setTargetDocumentId(event.target.value)}
-        >
-          <option value={NEW_DOCUMENT}>New document</option>
-          {existingDocuments.map((doc) => (
-            <option key={doc.id} value={doc.id}>
-              New version of &quot;{doc.title}&quot; (currently v{doc.latest_version_number})
-            </option>
-          ))}
-        </Select>
-      </div>
-
-      <div>
-        <label className="mb-1 block text-xs font-medium text-fg-secondary" htmlFor="ingest-file">
-          File
-        </label>
-        <input
-          id="ingest-file"
-          ref={inputRef}
-          type="file"
-          accept={ACCEPTED_EXTENSIONS}
-          onChange={(event) => setFile(event.target.files?.[0] ?? null)}
-          className="block w-full text-sm text-fg-secondary
-            file:mr-3 file:rounded-md file:border-0 file:bg-surface-raised file:px-3 file:py-2
-            file:text-sm file:font-medium file:text-fg-primary hover:file:bg-accent-subtle"
+          onChange={setTargetDocumentId}
+          options={docOptions}
+          size="large"
+          className="w-full"
         />
-        <p className="mt-1 text-xs text-fg-muted">PDF, DOCX, Excel (XLSX), Markdown, or plain text.</p>
       </div>
 
       <div>
-        <label className="mb-1 block text-xs font-medium text-fg-secondary" htmlFor="ingest-access-tag">
-          Access tag
-        </label>
-        <div className="flex items-center gap-2">
+        <label className="mb-1.5 block text-xs font-semibold text-gray-700">Tải file tài liệu</label>
+        <Dragger
+          name="file"
+          multiple={false}
+          beforeUpload={(selectedFile) => {
+            setFile(selectedFile);
+            return false;
+          }}
+          onRemove={() => setFile(null)}
+          fileList={file ? [file as any] : []}
+          className="bg-gray-50/50 hover:border-blue-500 rounded-xl"
+        >
+          <p className="ant-upload-drag-icon text-blue-600">
+            <InboxOutlined className="text-4xl text-blue-600" />
+          </p>
+          <p className="ant-upload-text text-sm font-medium text-gray-800">
+            Nhấn hoặc kéo thả file vào đây để tải lên
+          </p>
+          <p className="ant-upload-hint text-xs text-gray-500">
+            Hỗ trợ định dạng PDF, DOCX, Excel (XLSX, XLS), Markdown (.md), hoặc Text (.txt)
+          </p>
+        </Dragger>
+      </div>
+
+      <div>
+        <label className="mb-1.5 block text-xs font-semibold text-gray-700">Cấp độ bảo mật tài liệu</label>
+        <div className="flex items-center gap-3">
           <Select
-            id="ingest-access-tag"
             value={accessTag}
-            onChange={(event) => setAccessTag(event.target.value as AccessTag)}
+            onChange={(val) => setAccessTag(val as AccessTag)}
+            options={ACCESS_TAGS.map((tag) => ({ label: tag.toUpperCase(), value: tag }))}
+            size="large"
             className="flex-1"
-          >
-            {ACCESS_TAGS.map((tag) => (
-              <option key={tag} value={tag}>
-                {tag}
-              </option>
-            ))}
-          </Select>
+          />
           <AccessTagBadge tag={accessTag} />
         </div>
-        <p className="mt-1 text-xs text-fg-muted">
-          Controls which callers can retrieve this document&apos;s chunks at query time.
+        <p className="mt-1 text-xs text-gray-500">
+          Quyết định quyền của người dùng có thể tra cứu các đoạn trích của tài liệu này.
         </p>
       </div>
 
-      {error && <p className="text-xs text-danger">{error}</p>}
-
-      <Button type="submit" disabled={!file || submitting}>
-        {submitting ? "Uploading…" : "Upload document"}
+      <Button
+        type="primary"
+        icon={<UploadOutlined />}
+        size="large"
+        loading={submitting}
+        disabled={!file}
+        onClick={handleUpload}
+        block
+        className="bg-blue-600 hover:bg-blue-500 font-semibold shadow-xs"
+      >
+        {submitting ? "Đang tải lên..." : "Tải tài liệu lên"}
       </Button>
-    </form>
+    </div>
   );
 }
+

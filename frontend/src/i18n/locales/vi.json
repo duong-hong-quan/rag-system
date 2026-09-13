@@ -1,0 +1,54 @@
+{
+  "app": {
+    "title": "Enterprise Document QA",
+    "subtitle": "Tra cứu thông tin chính xác từ kho tài liệu dự án"
+  },
+  "project": {
+    "select_placeholder": "Chọn dự án",
+    "create_button": "Tạo dự án mới",
+    "create_title": "Khởi tạo Dự án Mới",
+    "name_label": "Tên dự án",
+    "name_placeholder": "Ví dụ: Dự án Hợp đồng Sales",
+    "desc_label": "Mô tả dự án",
+    "desc_placeholder": "Mô tả ngắn gọn về mục đích của dự án",
+    "security_label": "Cấp độ bảo mật dự án",
+    "security_public": "Public (Công khai)",
+    "security_internal": "Internal (Nội bộ)",
+    "security_confidential": "Confidential (Bảo mật cao)",
+    "cancel": "Hủy",
+    "submit": "Tạo dự án",
+    "success_create": "Tạo dự án thành công!"
+  },
+  "chat": {
+    "new_chat": "Cuộc trò chuyện mới",
+    "history_title": "Lịch sử cuộc trò chuyện",
+    "no_conversations": "Chưa có cuộc trò chuyện nào trong dự án này.",
+    "input_placeholder": "Đặt câu hỏi về tài liệu của bạn (Nhấn Enter để gửi)...",
+    "send": "Gửi",
+    "copy": "Sao chép",
+    "copied": "Đã sao chép",
+    "feedback_thanks": "Cảm ơn phản hồi của bạn!",
+    "export_md": "Xuất MD",
+    "export_json": "Xuất JSON",
+    "dislike_placeholder": "Gợi ý cải thiện cho câu trả lời...",
+    "dislike_submit": "Gửi",
+    "welcome_title": "Enterprise Document QA System",
+    "welcome_desc": "Hệ thống RAG hỗ trợ tra cứu thông tin chính xác từ kho tài liệu dự án được phân quyền.",
+    "suggestions_title": "Gợi ý câu hỏi:",
+    "thinking": "Đang tìm kiếm & suy luận từ kho tài liệu..."
+  },
+  "sources": {
+    "title": "Nguồn trích dẫn",
+    "empty": "Chưa có trích dẫn nào cho lượt trả lời này.",
+    "view_source": "Xem nguồn trích dẫn"
+  },
+  "documents": {
+    "title": "Quản lý tài liệu dự án",
+    "upload_button": "Tải tài liệu lên",
+    "drop_zone": "Kéo thả file PDF, Docx, CSV, XLSX vào đây để upload",
+    "col_title": "Tên tài liệu",
+    "col_versions": "Số phiên bản",
+    "col_access": "Cấp độ bảo mật",
+    "col_date": "Ngày tải lên"
+  }
+}

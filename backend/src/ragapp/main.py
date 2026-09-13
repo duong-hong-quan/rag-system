@@ -2,9 +2,16 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from ragapp.api.middleware.logging import RequestLoggingMiddleware
-from ragapp.api.routes import conversations, documents, export, feedback, health, ingest, projects, query
+from ragapp.api.routes import health
 from ragapp.core.config import get_settings
 from ragapp.core.logging import configure_logging
+from ragapp.modules.conversations.router import router as conversations_router
+from ragapp.modules.export.router import router as export_router
+from ragapp.modules.feedback.router import router as feedback_router
+from ragapp.modules.identity_project.router import router as projects_router
+from ragapp.modules.ingestion.router import router as ingestion_router
+from ragapp.modules.openproject_sync.router import router as openproject_router
+from ragapp.modules.query_pipeline.router import router as query_router
 
 
 def create_app() -> FastAPI:
@@ -22,13 +29,13 @@ def create_app() -> FastAPI:
     app.add_middleware(RequestLoggingMiddleware)
 
     app.include_router(health.router)
-    app.include_router(query.router)
-    app.include_router(conversations.router)
-    app.include_router(projects.router)
-    app.include_router(documents.router)
-    app.include_router(ingest.router)
-    app.include_router(feedback.router)
-    app.include_router(export.router)
+    app.include_router(query_router)
+    app.include_router(conversations_router)
+    app.include_router(projects_router)
+    app.include_router(ingestion_router)
+    app.include_router(openproject_router)
+    app.include_router(feedback_router)
+    app.include_router(export_router)
 
     return app
 

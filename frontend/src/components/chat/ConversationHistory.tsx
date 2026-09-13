@@ -1,5 +1,9 @@
+import { Button, Typography } from "antd";
+import { PlusOutlined, MessageOutlined, DeleteOutlined } from "@ant-design/icons";
+import { useTranslation } from "react-i18next";
 import type { ConversationItem } from "@/types/api";
-import { ConversationListItem } from "@/components/chat/ConversationListItem";
+
+const { Text } = Typography;
 
 interface ConversationHistoryProps {
   conversations: ConversationItem[];
@@ -16,36 +20,62 @@ export function ConversationHistory({
   onNewChat,
   onDelete,
 }: ConversationHistoryProps) {
-  return (
-    <aside className="flex w-64 shrink-0 flex-col gap-2 border-r border-black/5 p-3 bg-surface-raised/30">
-      <button
-        type="button"
-        onClick={onNewChat}
-        className="flex items-center justify-center gap-2 w-full rounded-lg bg-surface border border-black/10 px-3 py-2 text-sm font-medium text-fg-primary shadow-sm hover:bg-surface-raised transition-all"
-      >
-        <svg className="w-4 h-4 text-accent" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 4v16m8-8H4" />
-        </svg>
-        <span>Cuộc trò chuyện mới</span>
-      </button>
+  const { t } = useTranslation();
 
-      <div className="flex flex-col gap-1 overflow-y-auto flex-1 pt-2">
-        <span className="px-3 pb-1 text-xs font-semibold uppercase tracking-wider text-fg-muted">
-          Lịch sử trò chuyện
-        </span>
+  return (
+    <aside className="flex w-64 shrink-0 flex-col gap-3 border-r border-gray-200 p-3 bg-gray-50/50">
+      <Button
+        type="primary"
+        icon={<PlusOutlined />}
+        onClick={onNewChat}
+        size="large"
+        block
+        className="bg-blue-600 hover:bg-blue-500 font-semibold shadow-xs"
+      >
+        {t("chat.new_chat")}
+      </Button>
+
+      <div className="flex flex-col gap-1 overflow-y-auto flex-1 pt-1">
+        <Text className="px-2 pb-1 text-[11px] font-bold uppercase tracking-wider text-gray-400">
+          {t("chat.history_title")}
+        </Text>
         {conversations.length === 0 && (
-          <p className="px-3 text-xs text-fg-muted italic pt-2">Chưa có lịch sử chat.</p>
+          <Text className="px-2 text-xs text-gray-400 italic pt-2">
+            {t("chat.no_conversations")}
+          </Text>
         )}
-        {conversations.map((item) => (
-          <ConversationListItem
-            key={item.id}
-            title={item.title}
-            active={item.id === activeId}
-            onClick={() => onSelect(item.id)}
-            onDelete={() => onDelete(item.id)}
-          />
-        ))}
+        {conversations.map((item) => {
+          const isActive = item.id === activeId;
+          return (
+            <div
+              key={item.id}
+              onClick={() => onSelect(item.id)}
+              className={`group flex items-center justify-between px-3 py-2.5 rounded-lg text-xs font-medium cursor-pointer transition-all ${
+                isActive
+                  ? "bg-blue-50 text-blue-600 font-semibold shadow-2xs"
+                  : "text-gray-700 hover:bg-gray-200/60 hover:text-gray-900"
+              }`}
+            >
+              <div className="flex items-center gap-2 truncate">
+                <MessageOutlined className={isActive ? "text-blue-600" : "text-gray-400"} />
+                <span className="truncate">{item.title}</span>
+              </div>
+              <button
+                type="button"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  onDelete(item.id);
+                }}
+                className="opacity-0 group-hover:opacity-100 p-1 hover:text-red-500 transition-opacity"
+                title="Xóa hội thoại"
+              >
+                <DeleteOutlined />
+              </button>
+            </div>
+          );
+        })}
       </div>
     </aside>
   );
 }
+

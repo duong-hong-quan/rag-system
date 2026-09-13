@@ -1,10 +1,10 @@
 "use client";
 
-import { useState, type FormEvent } from "react";
-import { Button } from "@/components/ui/Button";
-import { Select } from "@/components/ui/Select";
-import { Textarea } from "@/components/ui/Textarea";
-import { createProject } from "@/lib/api/projectApi";
+import { Select, Button } from "antd";
+import { PlusOutlined, FolderOutlined } from "@ant-design/icons";
+import { useTranslation } from "react-i18next";
+import { useAppDispatch } from "@/store/store";
+import { setCreateProjectModalOpen } from "@/store/uiSlice";
 import type { Project } from "@/types/api";
 
 interface ProjectSelectorProps {
@@ -18,82 +18,40 @@ export function ProjectSelector({
   projects,
   selectedProjectId,
   onSelect,
-  onProjectCreated,
 }: ProjectSelectorProps) {
-  const [creating, setCreating] = useState(false);
-  const [name, setName] = useState("");
-  const [description, setDescription] = useState("");
-  const [submitting, setSubmitting] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const { t } = useTranslation();
+  const dispatch = useAppDispatch();
 
-  const handleCreate = async (event: FormEvent) => {
-    event.preventDefault();
-    if (!name.trim()) return;
-
-    setSubmitting(true);
-    setError(null);
-    try {
-      const project = await createProject({ name: name.trim(), description: description || undefined });
-      onProjectCreated(project);
-      setName("");
-      setDescription("");
-      setCreating(false);
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to create project");
-    } finally {
-      setSubmitting(false);
-    }
-  };
-
-  if (creating) {
-    return (
-      <form onSubmit={handleCreate} className="space-y-2 rounded-md border border-black/10 p-3">
-        <input
-          autoFocus
-          value={name}
-          onChange={(event) => setName(event.target.value)}
-          placeholder="Project name"
-          className="w-full rounded-md border border-black/10 bg-surface px-3 py-2 text-sm
-            text-fg-primary placeholder:text-fg-muted focus:outline-none focus:ring-2 focus:ring-accent-subtle"
-        />
-        <Textarea
-          value={description}
-          onChange={(event) => setDescription(event.target.value)}
-          placeholder="Description (optional)"
-          rows={2}
-        />
-        {error && <p className="text-xs text-danger">{error}</p>}
-        <div className="flex gap-2">
-          <Button type="submit" disabled={!name.trim() || submitting}>
-            {submitting ? "Creating…" : "Create project"}
-          </Button>
-          <Button type="button" variant="ghost" onClick={() => setCreating(false)}>
-            Cancel
-          </Button>
-        </div>
-      </form>
-    );
-  }
+  const options = projects.map((p) => ({
+    label: (
+      <div className="flex items-center gap-2">
+        <FolderOutlined className="text-blue-600" />
+        <span className="font-medium text-gray-900">{p.name}</span>
+      </div>
+    ),
+    value: p.id,
+  }));
 
   return (
-    <div className="flex items-center gap-2">
+    <div className="flex items-center gap-3">
       <Select
-        value={selectedProjectId ?? ""}
-        onChange={(event) => onSelect(event.target.value)}
+        value={selectedProjectId}
+        onChange={onSelect}
+        placeholder={t("project.select_placeholder")}
+        options={options}
+        size="large"
         className="flex-1"
+      />
+      <Button
+        type="primary"
+        icon={<PlusOutlined />}
+        size="large"
+        onClick={() => dispatch(setCreateProjectModalOpen(true))}
+        className="bg-blue-600 hover:bg-blue-500 font-medium"
       >
-        <option value="" disabled>
-          {projects.length ? "Select a project…" : "No projects yet"}
-        </option>
-        {projects.map((project) => (
-          <option key={project.id} value={project.id}>
-            {project.name}
-          </option>
-        ))}
-      </Select>
-      <Button type="button" variant="secondary" onClick={() => setCreating(true)}>
-        New project
+        {t("project.create_button")}
       </Button>
     </div>
   );
 }
+

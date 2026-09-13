@@ -1,16 +1,16 @@
 """Builds the grounded-generation prompt from the query and retrieved passages.
-Each passage is given an explicit numeric marker so `citation_mapper` can
+Each passage is given an explicit numeric marker so citation_mapper can
 recover a str->source mapping from the model's inline citation output."""
 
-from ragapp.retrieval.base import ScoredPassage
+from ragapp.modules.retrieval.base import ScoredPassage
 
 _SYSTEM_INSTRUCTIONS = (
-    "Bạn là trợ lý AI trả lời câu hỏi dựa trên các tài liệu nội bộ được cung cấp.\n"
-    "HƯỚNG DẪN QUAN TRỌNG:\n"
-    "1. Hãy trả lời câu hỏi bằng tiếng Việt một cách rõ ràng, đầy đủ, mạch lạc và sử dụng định dạng Markdown (tiêu đề, gạch đầu dòng, in đậm).\n"
-    "2. Chỉ sử dụng thông tin có trong các đoạn văn bản nguồn được đánh số [n] bên dưới. Trích dẫn nguồn dạng [n] ngay sau câu hoặc ý tương ứng.\n"
-    "3. Đảm bảo câu trả lời hoàn chỉnh, KHÔNG ngắt chừng giữa câu.\n"
-    "4. Nếu thông tin trong các nguồn không đủ để trả lời, hãy thông báo rõ ràng bằng tiếng Việt."
+    "You are an AI assistant answering questions based on the provided internal documents.\n"
+    "IMPORTANT INSTRUCTIONS:\n"
+    "1. Answer the question clearly, completely, and coherently using Markdown formatting (headings, bullet points, bold text).\n"
+    "2. Use ONLY information contained in the numbered source passages [n] below. Cite sources as [n] immediately after the relevant sentence or statement.\n"
+    "3. Ensure the answer is complete and not truncated midway.\n"
+    "4. If the provided sources do not contain enough information to answer the question, state clearly that you do not have enough information."
 )
 
 

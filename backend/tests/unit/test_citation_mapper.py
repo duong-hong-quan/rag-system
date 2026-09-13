@@ -1,5 +1,5 @@
-from ragapp.generation.citation_mapper import map_citations
-from ragapp.retrieval.base import ScoredPassage
+from ragapp.modules.query_pipeline.citation_mapper import map_citations
+from ragapp.modules.retrieval.base import ScoredPassage
 
 
 def _passage(pid: str, text: str) -> ScoredPassage:

@@ -260,7 +260,9 @@ Auto-generated — do not edit by hand.
 │   │   ├── versions/
 │   │   │   ├── 0001_initial.py
 │   │   │   ├── 0002_projects_and_versions.py
-│   │   │   └── 0003_conversations_and_chat_messages.py
+│   │   │   ├── 0003_conversations_and_chat_messages.py
+│   │   │   ├── 0004_add_project_id_to_conversations.py
+│   │   │   └── 0005_openproject_tables.py
 │   │   ├── env.py
 │   │   └── script.py.mako
 │   ├── src/
@@ -293,6 +295,7 @@ Auto-generated — do not edit by hand.
 │   │       ├── core/
 │   │       │   ├── __init__.py
 │   │       │   ├── config.py
+│   │       │   ├── db.py
 │   │       │   ├── logging.py
 │   │       │   └── security.py
 │   │       ├── embedding/
@@ -350,6 +353,86 @@ Auto-generated — do not edit by hand.
 │   │       │   ├── __init__.py
 │   │       │   ├── jobs.py
 │   │       │   └── pipeline.py
+│   │       ├── modules/
+│   │       │   ├── conversations/
+│   │       │   │   ├── __init__.py
+│   │       │   │   ├── models.py
+│   │       │   │   ├── repository.py
+│   │       │   │   ├── router.py
+│   │       │   │   └── schemas.py
+│   │       │   ├── export/
+│   │       │   │   ├── __init__.py
+│   │       │   │   └── router.py
+│   │       │   ├── feedback/
+│   │       │   │   ├── __init__.py
+│   │       │   │   └── router.py
+│   │       │   ├── generation/
+│   │       │   │   ├── __init__.py
+│   │       │   │   ├── anthropic_provider.py
+│   │       │   │   ├── base.py
+│   │       │   │   ├── factory.py
+│   │       │   │   ├── gemini_provider.py
+│   │       │   │   ├── openai_provider.py
+│   │       │   │   ├── prompt_builder.py
+│   │       │   │   └── stub_provider.py
+│   │       │   ├── identity_project/
+│   │       │   │   ├── __init__.py
+│   │       │   │   ├── models.py
+│   │       │   │   ├── repository.py
+│   │       │   │   ├── router.py
+│   │       │   │   └── schemas.py
+│   │       │   ├── ingestion/
+│   │       │   │   ├── chunking/
+│   │       │   │   │   ├── base.py
+│   │       │   │   │   ├── fixed_window.py
+│   │       │   │   │   └── hierarchical_semantic.py
+│   │       │   │   ├── metadata/
+│   │       │   │   │   ├── __init__.py
+│   │       │   │   │   ├── access_tags.py
+│   │       │   │   │   └── extractor.py
+│   │       │   │   ├── parsers/
+│   │       │   │   │   ├── base.py
+│   │       │   │   │   ├── docx_parser.py
+│   │       │   │   │   ├── markdown_parser.py
+│   │       │   │   │   ├── pdf_parser.py
+│   │       │   │   │   ├── registry.py
+│   │       │   │   │   ├── text_parser.py
+│   │       │   │   │   └── xlsx_parser.py
+│   │       │   │   ├── __init__.py
+│   │       │   │   ├── jobs.py
+│   │       │   │   ├── models.py
+│   │       │   │   ├── pipeline.py
+│   │       │   │   ├── repository.py
+│   │       │   │   ├── router.py
+│   │       │   │   └── schemas.py
+│   │       │   ├── openproject_sync/
+│   │       │   │   ├── __init__.py
+│   │       │   │   ├── formatter.py
+│   │       │   │   ├── models.py
+│   │       │   │   ├── openproject_client.py
+│   │       │   │   ├── router.py
+│   │       │   │   ├── scheduler.py
+│   │       │   │   ├── schemas.py
+│   │       │   │   └── sync_service.py
+│   │       │   ├── query_pipeline/
+│   │       │   │   ├── __init__.py
+│   │       │   │   ├── citation_mapper.py
+│   │       │   │   ├── guardrail.py
+│   │       │   │   ├── intent_classifier.py
+│   │       │   │   ├── pipeline.py
+│   │       │   │   ├── router.py
+│   │       │   │   └── schemas.py
+│   │       │   └── retrieval/
+│   │       │       ├── __init__.py
+│   │       │       ├── access_filter.py
+│   │       │       ├── base.py
+│   │       │       ├── bm25_retriever.py
+│   │       │       ├── dense_retriever.py
+│   │       │       ├── fusion.py
+│   │       │       ├── hybrid_retriever.py
+│   │       │       ├── models.py
+│   │       │       ├── repository.py
+│   │       │       └── stub_retriever.py
 │   │       ├── orchestration/
 │   │       │   ├── __init__.py
 │   │       │   ├── factory.py
@@ -416,6 +499,8 @@ Auto-generated — do not edit by hand.
 │   │       ├── test_fusion.py
 │   │       ├── test_gemini_provider.py
 │   │       ├── test_guardrail.py
+│   │       ├── test_intent_classifier.py
+│   │       ├── test_openproject_sync.py
 │   │       └── test_xlsx_parser.py
 │   ├── .env.example
 │   ├── alembic.ini
@@ -423,6 +508,7 @@ Auto-generated — do not edit by hand.
 ├── docs/
 │   ├── openapi/
 │   │   └── README.md
+│   ├── CODING_RULES.md
 │   └── KNOWLEDGE_TREE.md
 ├── eval/
 │   ├── ci_mini_corpus/
@@ -455,6 +541,7 @@ Auto-generated — do not edit by hand.
 │   │   │   │   ├── ConversationListItem.tsx
 │   │   │   │   ├── ExportButton.tsx
 │   │   │   │   ├── FeedbackControls.tsx
+│   │   │   │   ├── MessageActions.tsx
 │   │   │   │   └── QueryInput.tsx
 │   │   │   ├── ingest/
 │   │   │   │   ├── AccessTagBadge.tsx
@@ -467,6 +554,7 @@ Auto-generated — do not edit by hand.
 │   │   │   ├── projects/
 │   │   │   │   ├── DocumentHistoryList.tsx
 │   │   │   │   ├── DocumentVersionList.tsx
+│   │   │   │   ├── ProjectModal.tsx
 │   │   │   │   └── ProjectSelector.tsx
 │   │   │   └── ui/
 │   │   │       ├── Avatar.tsx
@@ -478,6 +566,15 @@ Auto-generated — do not edit by hand.
 │   │   │       ├── Skeleton.tsx
 │   │   │       ├── Textarea.tsx
 │   │   │       └── Tooltip.tsx
+│   │   ├── hooks/
+│   │   │   ├── useChatQuery.ts
+│   │   │   ├── useConversations.ts
+│   │   │   └── useProjects.ts
+│   │   ├── i18n/
+│   │   │   ├── locales/
+│   │   │   │   ├── en.json
+│   │   │   │   └── vi.json
+│   │   │   └── i18n.ts
 │   │   ├── lib/
 │   │   │   ├── api/
 │   │   │   │   ├── conversationApi.ts
@@ -491,13 +588,102 @@ Auto-generated — do not edit by hand.
 │   │   │   │   ├── mockProjectApi.ts
 │   │   │   │   └── mockQueryApi.ts
 │   │   │   └── theme/
+│   │   │       ├── AntdProvider.tsx
 │   │   │       ├── ThemeProvider.tsx
 │   │   │       └── tokens.ts
+│   │   ├── modules/
+│   │   │   ├── chat/
+│   │   │   │   ├── api/
+│   │   │   │   │   └── queryApi.ts
+│   │   │   │   ├── components/
+│   │   │   │   │   ├── AbstentionNotice.tsx
+│   │   │   │   │   ├── AnswerPanel.tsx
+│   │   │   │   │   ├── CitationCard.tsx
+│   │   │   │   │   ├── CitationSidebar.tsx
+│   │   │   │   │   ├── ConfidenceBadge.tsx
+│   │   │   │   │   ├── ExportButton.tsx
+│   │   │   │   │   ├── FeedbackControls.tsx
+│   │   │   │   │   ├── MessageActions.tsx
+│   │   │   │   │   └── QueryInput.tsx
+│   │   │   │   └── hooks/
+│   │   │   │       └── useChatQuery.ts
+│   │   │   ├── conversations/
+│   │   │   │   ├── api/
+│   │   │   │   │   └── conversationApi.ts
+│   │   │   │   ├── components/
+│   │   │   │   │   ├── ConversationHistory.tsx
+│   │   │   │   │   └── ConversationListItem.tsx
+│   │   │   │   ├── hooks/
+│   │   │   │   │   └── useConversations.ts
+│   │   │   │   └── store/
+│   │   │   │       └── conversationSlice.ts
+│   │   │   ├── ingest/
+│   │   │   │   ├── api/
+│   │   │   │   │   └── ingestApi.ts
+│   │   │   │   └── components/
+│   │   │   │       ├── AccessTagBadge.tsx
+│   │   │   │       ├── DocumentUploadForm.tsx
+│   │   │   │       ├── IngestJobList.tsx
+│   │   │   │       └── JobStatusBadge.tsx
+│   │   │   ├── openproject/
+│   │   │   │   ├── api/
+│   │   │   │   │   └── openprojectApi.ts
+│   │   │   │   ├── components/
+│   │   │   │   │   └── OpenProjectSyncCard.tsx
+│   │   │   │   └── hooks/
+│   │   │   │       └── useOpenProjectSync.ts
+│   │   │   ├── projects/
+│   │   │   │   ├── api/
+│   │   │   │   │   ├── documentApi.ts
+│   │   │   │   │   └── projectApi.ts
+│   │   │   │   ├── components/
+│   │   │   │   │   ├── DocumentHistoryList.tsx
+│   │   │   │   │   ├── DocumentVersionList.tsx
+│   │   │   │   │   ├── ProjectModal.tsx
+│   │   │   │   │   └── ProjectSelector.tsx
+│   │   │   │   ├── hooks/
+│   │   │   │   │   └── useProjects.ts
+│   │   │   │   └── store/
+│   │   │   │       └── projectSlice.ts
+│   │   │   └── shared/
+│   │   │       ├── components/
+│   │   │       │   ├── ui/
+│   │   │       │   │   ├── Avatar.tsx
+│   │   │       │   │   ├── Badge.tsx
+│   │   │       │   │   ├── Button.tsx
+│   │   │       │   │   ├── Card.tsx
+│   │   │       │   │   ├── Divider.tsx
+│   │   │       │   │   ├── Select.tsx
+│   │   │       │   │   ├── Skeleton.tsx
+│   │   │       │   │   ├── Textarea.tsx
+│   │   │       │   │   └── Tooltip.tsx
+│   │   │       │   ├── ThemeToggle.tsx
+│   │   │       │   └── TopBar.tsx
+│   │   │       ├── i18n/
+│   │   │       │   ├── locales/
+│   │   │       │   │   ├── en.json
+│   │   │       │   │   └── vi.json
+│   │   │       │   └── i18n.ts
+│   │   │       ├── store/
+│   │   │       │   ├── store.ts
+│   │   │       │   └── uiSlice.ts
+│   │   │       ├── theme/
+│   │   │       │   ├── AntdProvider.tsx
+│   │   │       │   ├── ThemeProvider.tsx
+│   │   │       │   └── tokens.ts
+│   │   │       └── types/
+│   │   │           └── api.ts
+│   │   ├── store/
+│   │   │   ├── conversationSlice.ts
+│   │   │   ├── projectSlice.ts
+│   │   │   ├── store.ts
+│   │   │   └── uiSlice.ts
 │   │   ├── styles/
 │   │   │   ├── globals.css
 │   │   │   └── tokens.css
 │   │   └── types/
-│   │       └── api.ts
+│   │       ├── api.ts
+│   │       └── markdown.d.ts
 │   ├── .env.example
 │   ├── AGENTS.md
 │   ├── CLAUDE.md
@@ -515,7 +701,8 @@ Auto-generated — do not edit by hand.
 │   │   └── README.md
 │   ├── docker/
 │   │   ├── backend.Dockerfile
-│   │   └── frontend.Dockerfile
+│   │   ├── frontend.Dockerfile
+│   │   └── nginx.conf
 │   └── docker-compose.yml
 ├── scripts/
 │   └── gen_knowledge_tree.py

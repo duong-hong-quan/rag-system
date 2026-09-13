@@ -16,14 +16,24 @@ router = APIRouter(prefix="/conversations", tags=["conversations"])
 
 
 @router.get("", response_model=list[ConversationOut])
-async def list_conversations(caller: Caller, session: DbSession) -> list[ConversationOut]:
+async def list_conversations(
+    caller: Caller, session: DbSession, project_id: str | None = None
+) -> list[ConversationOut]:
     repo = ConversationRepository(session)
-    conversations = await repo.list_by_user(caller.user_id)
+    p_uuid = None
+    if project_id:
+        try:
+            p_uuid = uuid.UUID(project_id)
+        except ValueError:
+            p_uuid = None
+
+    conversations = await repo.list_by_user(caller.user_id, project_id=p_uuid)
     return [
         ConversationOut(
             id=str(c.id),
             title=c.title,
             user_id=c.user_id,
+            project_id=str(c.project_id) if c.project_id else None,
             created_at=c.created_at,
             updated_at=c.updated_at,
         )
@@ -37,12 +47,20 @@ async def create_conversation(
 ) -> ConversationOut:
     repo = ConversationRepository(session)
     title = request.title or "Cuộc trò chuyện mới"
-    c = await repo.create(title=title, user_id=caller.user_id)
+    p_uuid = None
+    if request.project_id:
+        try:
+            p_uuid = uuid.UUID(request.project_id)
+        except ValueError:
+            p_uuid = None
+
+    c = await repo.create(title=title, user_id=caller.user_id, project_id=p_uuid)
     await session.commit()
     return ConversationOut(
         id=str(c.id),
         title=c.title,
         user_id=c.user_id,
+        project_id=str(c.project_id) if c.project_id else None,
         created_at=c.created_at,
         updated_at=c.updated_at,
     )

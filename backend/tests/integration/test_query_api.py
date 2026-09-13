@@ -1,19 +1,17 @@
-"""End-to-end against the stub pipeline (retrieval_backend=stub, llm_provider=stub
-by default) — exercises the full API wiring without needing Postgres running."""
+from unittest.mock import AsyncMock
 
 import pytest
 from fastapi.testclient import TestClient
 
 from ragapp.core.config import get_settings
-from ragapp.generation.llm_providers.factory import get_llm_provider
+from ragapp.core.db import get_session
 from ragapp.main import app
+from ragapp.modules.generation.factory import get_llm_provider
 
-
-from unittest.mock import AsyncMock
-from ragapp.persistence.db import get_session
 
 async def mock_get_session():
     yield AsyncMock()
+
 
 @pytest.fixture(autouse=True)
 def stub_env(monkeypatch):

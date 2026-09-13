@@ -2,8 +2,8 @@ import io
 
 import openpyxl
 
-from ragapp.ingestion.parsers.registry import detect_format, get_parser
-from ragapp.ingestion.parsers.xlsx_parser import XlsxParser
+from ragapp.modules.ingestion.parsers.registry import detect_format, get_parser
+from ragapp.modules.ingestion.parsers.xlsx_parser import XlsxParser
 
 
 def test_xlsx_parser():
