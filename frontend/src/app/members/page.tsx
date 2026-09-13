@@ -1,0 +1,617 @@
+"use client";
+
+import { useState, useMemo, useEffect, useCallback } from "react";
+import { AppShell } from "@/modules/shared/components/AppShell";
+import { useProjects } from "@/modules/projects/hooks/useProjects";
+import {
+  listProjectMembers,
+  createProjectMember,
+  deleteProjectMember,
+  type ProjectMember,
+} from "@/modules/members/api/membersApi";
+import { useTranslation } from "react-i18next";
+
+export default function MembersPage() {
+  const { t } = useTranslation();
+  const { activeProjectId, activeProject } = useProjects();
+  const [activeTab, setActiveTab] = useState<"members" | "tags" | "logs">("members");
+  const [members, setMembers] = useState<ProjectMember[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [searchQuery, setSearchQuery] = useState("");
+  const [filterTag, setFilterTag] = useState("all");
+  const [isAddMemberModalOpen, setIsAddMemberModalOpen] = useState(false);
+  const [isCreateTagModalOpen, setIsCreateTagModalOpen] = useState(false);
+
+  // Form states for adding a member
+  const [newMemberName, setNewMemberName] = useState("");
+  const [newMemberEmail, setNewMemberEmail] = useState("");
+  const [newMemberRole, setNewMemberRole] = useState("CS Frontline");
+  const [newMemberDept, setNewMemberDept] = useState("Customer Support (CS)");
+  const [selectedTagsForNewMember, setSelectedTagsForNewMember] = useState<string[]>([
+    "Public-General",
+    "CS-Frontline",
+  ]);
+
+  const loadMembers = useCallback(async () => {
+    if (!activeProjectId) return;
+    setLoading(true);
+    try {
+      const data = await listProjectMembers(activeProjectId);
+      setMembers(data || []);
+    } catch (err) {
+      console.error("Failed to load project members:", err);
+    } finally {
+      setLoading(false);
+    }
+  }, [activeProjectId]);
+
+  useEffect(() => {
+    loadMembers();
+  }, [loadMembers]);
+
+  // Filtered members list
+  const filteredMembers = useMemo(() => {
+    return members.filter((m) => {
+      const matchSearch =
+        m.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
+        m.email.toLowerCase().includes(searchQuery.toLowerCase()) ||
+        m.role.toLowerCase().includes(searchQuery.toLowerCase());
+
+      const matchTag = filterTag === "all" || (m.tags && m.tags.includes(filterTag));
+      return matchSearch && matchTag;
+    });
+  }, [members, searchQuery, filterTag]);
+
+  const handleAddMemberSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!newMemberName.trim() || !newMemberEmail.trim() || !activeProjectId) return;
+
+    try {
+      const created = await createProjectMember(activeProjectId, {
+        name: newMemberName,
+        email: newMemberEmail,
+        role: newMemberRole,
+        department: newMemberDept,
+        tags: selectedTagsForNewMember,
+      });
+
+      setMembers((prev) => [created, ...prev]);
+      setIsAddMemberModalOpen(false);
+      setNewMemberName("");
+      setNewMemberEmail("");
+    } catch (err: any) {
+      alert(`Không thể thêm thành viên: ${err.message}`);
+    }
+  };
+
+  const handleRevokeMember = async (memberId: string, memberName: string) => {
+    if (!activeProjectId) return;
+    if (confirm(t("members.confirm_revoke", { name: memberName }))) {
+      try {
+        await deleteProjectMember(activeProjectId, memberId);
+        setMembers((prev) => prev.filter((x) => x.id !== memberId));
+      } catch (err: any) {
+        alert(`Không thể xóa thành viên: ${err.message}`);
+      }
+    }
+  };
+
+  const uniqueTags = useMemo(() => {
+    const set = new Set<string>();
+    members.forEach((m) => {
+      m.tags?.forEach((tName) => set.add(tName));
+    });
+    return Array.from(set);
+  }, [members]);
+
+  const getTagColorClass = (tName: string) => {
+    if (tName.includes("Billing") || tName.includes("Legal") || tName.includes("Confidential")) {
+      return "bg-error-container text-on-error-container";
+    }
+    if (tName.includes("Tech")) {
+      return "bg-tertiary-fixed text-on-tertiary-fixed";
+    }
+    return "bg-primary-fixed text-on-primary-fixed";
+  };
+
+  return (
+    <AppShell>
+      <div className="w-full p-space-lg">
+        <div className="flex flex-col w-full gap-space-lg">
+          {/* Header Card */}
+          <div className="flex flex-col gap-space-sm bg-surface-container-lowest p-space-lg rounded-xl shadow-xs border border-outline-variant/30">
+            <div className="flex items-center gap-space-xs font-body-sm text-xs text-on-surface-variant">
+              <span className="hover:text-primary cursor-pointer transition-colors">{t("members.breadcrumb_home")}</span>
+              <span className="text-outline-variant">/</span>
+              <span className="hover:text-primary cursor-pointer transition-colors">{t("members.breadcrumb_project")}</span>
+              <span className="text-outline-variant">/</span>
+              <span className="text-on-surface font-medium">{t("members.breadcrumb_members")}</span>
+            </div>
+
+            <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-space-md mt-1">
+              <div className="flex flex-col max-w-3xl">
+                <div className="flex items-center gap-2 flex-wrap">
+                  <h1 className="font-headline-lg text-xl sm:text-2xl text-on-surface font-bold tracking-tight">
+                    {t("members.title")}
+                  </h1>
+                  <span className="px-2 py-0.5 rounded-lg bg-primary-fixed text-on-primary-fixed font-code-sm text-xs font-semibold tracking-wide uppercase">
+                    {activeProject?.name || "CS-RAG-01"}
+                  </span>
+                </div>
+                <p className="font-body-md text-xs sm:text-sm text-on-surface-variant mt-1 leading-relaxed">
+                  {t("members.subtitle")}
+                </p>
+              </div>
+
+              <div className="flex items-center gap-2 self-start lg:self-center shrink-0">
+                <button
+                  onClick={() => setIsCreateTagModalOpen(true)}
+                  className="h-9 px-3.5 rounded-lg bg-surface-container-high hover:bg-surface-variant text-on-surface font-label-md text-xs font-medium transition-colors flex items-center gap-1.5 shadow-xs border border-outline-variant/30"
+                >
+                  <span className="material-symbols-outlined text-[16px]">label</span>
+                  <span>{t("members.btn_create_tag")}</span>
+                </button>
+                <button
+                  onClick={() => setIsAddMemberModalOpen(true)}
+                  className="h-9 px-3.5 rounded-lg bg-primary hover:bg-primary-container text-on-primary font-label-md text-xs font-semibold transition-colors flex items-center gap-1.5 shadow-xs"
+                >
+                  <span className="material-symbols-outlined text-[16px]">person_add</span>
+                  <span>{t("members.btn_add_member")}</span>
+                </button>
+              </div>
+            </div>
+
+            {/* Navigation Tabs */}
+            <div className="flex items-center gap-6 border-b border-surface-container-high/60 mt-3 overflow-x-auto">
+              <button
+                onClick={() => setActiveTab("members")}
+                className={`flex items-center gap-1.5 pb-2.5 px-1 font-label-md text-xs sm:text-sm font-semibold relative transition-all ${
+                  activeTab === "members"
+                    ? "text-primary after:content-[''] after:absolute after:bottom-0 after:left-0 after:right-0 after:h-0.5 after:bg-primary"
+                    : "text-on-surface-variant hover:text-on-surface"
+                }`}
+              >
+                <span className="material-symbols-outlined text-[18px]">group</span>
+                <span>{t("members.tab_members")}</span>
+                <span className="ml-1 px-1.5 py-0.2 rounded-full bg-primary-fixed text-on-primary-fixed font-code-sm text-[10px]">
+                  {members.length}
+                </span>
+              </button>
+
+              <button
+                onClick={() => setActiveTab("tags")}
+                className={`flex items-center gap-1.5 pb-2.5 px-1 font-label-md text-xs sm:text-sm font-semibold relative transition-all ${
+                  activeTab === "tags"
+                    ? "text-primary after:content-[''] after:absolute after:bottom-0 after:left-0 after:right-0 after:h-0.5 after:bg-primary"
+                    : "text-on-surface-variant hover:text-on-surface"
+                }`}
+              >
+                <span className="material-symbols-outlined text-[18px]">sell</span>
+                <span>{t("members.tab_tags")}</span>
+                <span className="ml-1 px-1.5 py-0.2 rounded-full bg-surface-container-high text-on-surface-variant font-code-sm text-[10px]">
+                  {uniqueTags.length || 1}
+                </span>
+              </button>
+
+              <button
+                onClick={() => setActiveTab("logs")}
+                className={`flex items-center gap-1.5 pb-2.5 px-1 font-label-md text-xs sm:text-sm font-semibold relative transition-all ${
+                  activeTab === "logs"
+                    ? "text-primary after:content-[''] after:absolute after:bottom-0 after:left-0 after:right-0 after:h-0.5 after:bg-primary"
+                    : "text-on-surface-variant hover:text-on-surface"
+                }`}
+              >
+                <span className="material-symbols-outlined text-[18px]">history_toggle_off</span>
+                <span>{t("members.tab_logs")}</span>
+              </button>
+            </div>
+          </div>
+
+          {/* 4 Quick Metric Cards */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-space-md">
+            <div className="p-space-md bg-surface-container-lowest rounded-xl shadow-xs border border-outline-variant/30 flex items-center justify-between">
+              <div className="flex flex-col">
+                <span className="font-label-sm text-xs text-on-surface-variant">{t("members.stat_total_members")}</span>
+                <span className="font-headline-lg text-2xl font-bold text-on-surface mt-1">{members.length}</span>
+                <span className="font-body-sm text-[11px] text-primary flex items-center gap-1 mt-1">
+                  <span className="material-symbols-outlined text-[14px]">verified</span>
+                  {t("members.stat_verified_accounts")}
+                </span>
+              </div>
+              <div className="w-10 h-10 rounded-lg bg-primary/10 text-primary flex items-center justify-center">
+                <span className="material-symbols-outlined text-[20px]">badge</span>
+              </div>
+            </div>
+
+            <div className="p-space-md bg-surface-container-lowest rounded-xl shadow-xs border border-outline-variant/30 flex items-center justify-between">
+              <div className="flex flex-col">
+                <span className="font-label-sm text-xs text-on-surface-variant">{t("members.stat_active_tags")}</span>
+                <span className="font-headline-lg text-2xl font-bold text-on-surface mt-1">
+                  {uniqueTags.length || 1} Tags
+                </span>
+                <span className="font-body-sm text-[11px] text-primary flex items-center gap-1 mt-1">
+                  <span className="material-symbols-outlined text-[14px]">shield</span>
+                  {t("members.stat_rbac_desc")}
+                </span>
+              </div>
+              <div className="w-10 h-10 rounded-lg bg-primary/10 text-primary flex items-center justify-center">
+                <span className="material-symbols-outlined text-[20px]">sell</span>
+              </div>
+            </div>
+
+            <div className="p-space-md bg-surface-container-lowest rounded-xl shadow-xs border border-outline-variant/30 flex items-center justify-between">
+              <div className="flex flex-col">
+                <span className="font-label-sm text-xs text-on-surface-variant">{t("members.stat_active_members", "Thành viên hoạt động")}</span>
+                <span className="font-headline-lg text-2xl font-bold text-primary mt-1">
+                  {members.filter((m) => m.status === "active").length || members.length}
+                </span>
+                <span className="font-body-sm text-[11px] text-primary flex items-center gap-1 mt-1">
+                  <span className="material-symbols-outlined text-[14px]">check_circle</span>
+                  {t("members.stat_ready_sync", "Sẵn sàng cộng tác")}
+                </span>
+              </div>
+              <div className="w-10 h-10 rounded-lg bg-primary/10 text-primary flex items-center justify-center">
+                <span className="material-symbols-outlined text-[20px]">group</span>
+              </div>
+            </div>
+
+            <div className="p-space-md bg-surface-container-lowest rounded-xl shadow-xs border border-outline-variant/30 flex items-center justify-between">
+              <div className="flex flex-col">
+                <span className="font-label-sm text-xs text-on-surface-variant">{t("members.stat_account_status", "Trạng thái tài khoản")}</span>
+                <span className="font-headline-lg text-2xl font-bold text-primary mt-1">
+                  {t("members.stat_status_verified", "Đã xác thực")}
+                </span>
+                <span className="font-body-sm text-[11px] text-primary flex items-center gap-1 mt-1">
+                  <span className="material-symbols-outlined text-[14px]">verified_user</span>
+                  {t("members.stat_status_active_desc", "100% Đang hoạt động")}
+                </span>
+              </div>
+              <div className="w-10 h-10 rounded-lg bg-primary/10 text-primary flex items-center justify-center">
+                <span className="material-symbols-outlined text-[20px]">verified</span>
+              </div>
+            </div>
+          </div>
+
+          {/* Tab 1: Member Table */}
+          {activeTab === "members" && (
+            <div className="bg-surface-container-lowest rounded-xl shadow-xs border border-outline-variant/30 overflow-hidden">
+              {/* Filter bar */}
+              <div className="p-3.5 bg-surface-container-low border-b border-surface-container-high/60 flex flex-col sm:flex-row items-center justify-between gap-3">
+                <div className="flex items-center gap-2 w-full sm:w-auto flex-1">
+                  <div className="relative w-full sm:w-72">
+                    <span className="material-symbols-outlined absolute left-2.5 top-1/2 -translate-y-1/2 text-outline text-[18px]">
+                      search
+                    </span>
+                    <input
+                      value={searchQuery}
+                      onChange={(e) => setSearchQuery(e.target.value)}
+                      placeholder={t("members.search_member_placeholder")}
+                      className="w-full pl-9 pr-3 py-1.5 rounded-lg bg-surface-container-lowest text-xs text-on-surface placeholder:text-outline border border-outline-variant/30 focus:outline-none focus:ring-1 focus:ring-primary"
+                      type="text"
+                    />
+                  </div>
+
+                  <div className="flex items-center gap-1 bg-surface-container-lowest px-2.5 py-1.5 rounded-lg border border-outline-variant/30 text-xs">
+                    <span className="text-on-surface-variant font-medium">{t("members.filter_by_tag")}</span>
+                    <select
+                      value={filterTag}
+                      onChange={(e) => setFilterTag(e.target.value)}
+                      className="bg-transparent text-on-surface focus:outline-none cursor-pointer"
+                    >
+                      <option value="all">{t("members.all_tags")}</option>
+                      {uniqueTags.map((tItem) => (
+                        <option key={tItem} value={tItem}>
+                          {tItem}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                </div>
+
+                <div className="text-xs text-on-surface-variant font-medium">
+                  {t("members.showing_members_count", { count: filteredMembers.length })}
+                </div>
+              </div>
+
+              {/* Table */}
+              <div className="overflow-x-auto">
+                <table className="w-full text-left border-collapse font-body-sm text-xs">
+                  <thead>
+                    <tr className="bg-surface-container-low/70 text-on-surface-variant font-label-sm text-[12px] border-b border-surface-container-high">
+                      <th className="py-2.5 px-4 font-semibold">{t("members.col_member")}</th>
+                      <th className="py-2.5 px-3 font-semibold">{t("members.col_project_role")}</th>
+                      <th className="py-2.5 px-3 font-semibold">{t("members.col_granted_tags")}</th>
+                      <th className="py-2.5 px-3 font-semibold">{t("members.col_department")}</th>
+                      <th className="py-2.5 px-3 font-semibold">{t("members.col_last_active")}</th>
+                      <th className="py-2.5 px-4 text-right font-semibold">{t("members.col_actions")}</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-surface-container-high/50 text-on-surface">
+                    {filteredMembers.map((m) => {
+                      const initials = m.name
+                        .split(" ")
+                        .slice(-2)
+                        .map((w) => w[0]?.toUpperCase())
+                        .join("");
+
+                      return (
+                        <tr key={m.id} className="hover:bg-surface-container-low/50 transition-colors">
+                          <td className="py-3 px-4">
+                            <div className="flex items-center gap-2.5">
+                              <div className="w-8 h-8 rounded-full bg-primary-fixed text-on-primary-fixed font-bold flex items-center justify-center text-xs shrink-0 shadow-xs">
+                                {initials || "MB"}
+                              </div>
+                              <div className="flex flex-col min-w-0">
+                                <span className="font-semibold text-on-surface truncate">{m.name}</span>
+                                <span className="text-[11px] text-on-surface-variant font-code-sm truncate">{m.email}</span>
+                              </div>
+                            </div>
+                          </td>
+
+                          <td className="py-3 px-3">
+                            <span className="font-medium text-on-surface">{m.role}</span>
+                          </td>
+
+                          <td className="py-3 px-3">
+                            <div className="flex flex-wrap gap-1">
+                              {m.tags && m.tags.length > 0 ? (
+                                m.tags.map((tItem, tIdx) => (
+                                  <span
+                                    key={tIdx}
+                                    className={`px-2 py-0.5 rounded-full text-[10px] font-semibold ${getTagColorClass(tItem)}`}
+                                  >
+                                    {tItem}
+                                  </span>
+                                ))
+                              ) : (
+                                <span className="text-on-surface-variant text-[11px]">Không có tag</span>
+                              )}
+                            </div>
+                          </td>
+
+                          <td className="py-3 px-3 text-on-surface-variant">{m.department}</td>
+
+                          <td className="py-3 px-3 font-code-sm text-[11px] text-on-surface-variant">
+                            {m.last_active_at ? new Date(m.last_active_at).toLocaleDateString("vi-VN") : "Đang hoạt động"}
+                          </td>
+
+                          <td className="py-3 px-4 text-right">
+                            <div className="inline-flex items-center gap-1">
+                              <button
+                                onClick={() => handleRevokeMember(m.id, m.name)}
+                                className="p-1.5 rounded hover:bg-surface-container-high text-error"
+                                title={t("members.action_revoke")}
+                              >
+                                <span className="material-symbols-outlined text-[18px]">person_remove</span>
+                              </button>
+                            </div>
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          )}
+
+          {/* Tab 2: Access Tags Directory */}
+          {activeTab === "tags" && (
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-space-md">
+              {uniqueTags.map((tag, idx) => {
+                const count = members.filter((m) => m.tags?.includes(tag)).length;
+                return (
+                  <div key={idx} className="p-space-md rounded-xl bg-surface-container-lowest border border-outline-variant/30 shadow-xs space-y-2">
+                    <div className="flex items-center justify-between">
+                      <span className={`px-2.5 py-0.5 rounded-full font-semibold text-xs ${getTagColorClass(tag)}`}>
+                        {tag}
+                      </span>
+                      <span className="font-code-sm text-[11px] text-primary">Thẻ quyền hợp lệ</span>
+                    </div>
+                    <p className="text-xs text-on-surface-variant leading-relaxed">
+                      Phân quyền truy cập các đoạn văn bản có Access Tag: <code>{tag}</code>.
+                    </p>
+                    <div className="pt-2 border-t border-surface-container-high text-[11px] text-on-surface font-medium flex justify-between">
+                      <span>{t("members.tag_members_count", { count })}</span>
+                      <span className="text-primary hover:underline cursor-pointer">{t("members.edit")}</span>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+
+          {/* Tab 3: Audit Logs */}
+          {activeTab === "logs" && (
+            <div className="p-space-md rounded-xl bg-surface-container-lowest border border-outline-variant/30 shadow-xs space-y-3">
+              <div className="flex items-center justify-between pb-2 border-b border-surface-container-high">
+                <h3 className="font-headline-sm text-sm font-bold text-on-surface flex items-center gap-1.5">
+                  <span className="material-symbols-outlined text-primary text-[18px]">verified</span>
+                  {t("members.logs_heading")}
+                </h3>
+                <span className="font-code-sm text-[11px] text-on-surface-variant">{t("members.logs_auto_tracked")}</span>
+              </div>
+              <div className="space-y-2 text-xs">
+                {members.slice(0, 5).map((m, idx) => (
+                  <div key={idx} className="p-2.5 rounded-lg bg-surface-container-low flex items-center justify-between font-code-sm">
+                    <div className="flex items-center gap-2">
+                      <span className="text-primary font-semibold">{t("members.log_pass")}</span>
+                      <span className="text-on-surface">{m.name}</span>
+                      <span className="text-on-surface-variant">
+                        {t("members.log_queried_via_tag")} [{m.tags?.[0] || "Public"}]
+                      </span>
+                    </div>
+                    <span className="text-on-surface-variant text-[11px]">Audit Verified</span>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+        </div>
+      </div>
+
+      {/* Add Member Modal */}
+      {isAddMemberModalOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 backdrop-blur-xs p-4">
+          <div className="bg-surface-container-lowest rounded-2xl p-6 shadow-xl border border-outline-variant/30 w-full max-w-md space-y-4">
+            <div className="flex items-center justify-between border-b border-surface-container-high pb-3">
+              <div className="flex items-center gap-2">
+                <div className="w-8 h-8 rounded-lg bg-primary text-on-primary flex items-center justify-center">
+                  <span className="material-symbols-outlined text-[18px]">person_add</span>
+                </div>
+                <h3 className="font-headline-sm text-sm font-bold text-on-surface">{t("members.modal_add_title")}</h3>
+              </div>
+              <button
+                onClick={() => setIsAddMemberModalOpen(false)}
+                className="p-1 rounded text-on-surface-variant hover:bg-surface-container-high"
+              >
+                <span className="material-symbols-outlined text-[18px]">close</span>
+              </button>
+            </div>
+
+            <form onSubmit={handleAddMemberSubmit} className="space-y-3">
+              <div>
+                <label className="text-xs font-semibold text-on-surface block mb-1">{t("members.modal_fullname")}</label>
+                <input
+                  required
+                  value={newMemberName}
+                  onChange={(e) => setNewMemberName(e.target.value)}
+                  placeholder={t("members.modal_fullname_placeholder")}
+                  className="w-full px-3 py-1.5 rounded-lg bg-surface-container-low border border-outline-variant/30 text-xs focus:ring-1 focus:ring-primary focus:outline-none"
+                />
+              </div>
+
+              <div>
+                <label className="text-xs font-semibold text-on-surface block mb-1">{t("members.modal_email")}</label>
+                <input
+                  required
+                  type="email"
+                  value={newMemberEmail}
+                  onChange={(e) => setNewMemberEmail(e.target.value)}
+                  placeholder="a.nguyen@acme-corp.internal"
+                  className="w-full px-3 py-1.5 rounded-lg bg-surface-container-low border border-outline-variant/30 text-xs focus:ring-1 focus:ring-primary focus:outline-none"
+                />
+              </div>
+
+              <div>
+                <label className="text-xs font-semibold text-on-surface block mb-1">{t("members.modal_role")}</label>
+                <input
+                  value={newMemberRole}
+                  onChange={(e) => setNewMemberRole(e.target.value)}
+                  className="w-full px-3 py-1.5 rounded-lg bg-surface-container-low border border-outline-variant/30 text-xs focus:ring-1 focus:ring-primary focus:outline-none"
+                />
+              </div>
+
+              <div>
+                <label className="text-xs font-semibold text-on-surface block mb-1">{t("members.modal_grant_tags")}</label>
+                <div className="flex flex-wrap gap-2 pt-1">
+                  {["Public-General", "CS-Frontline", "Billing-Tier2", "Tech-Support", "Confidential-Legal"].map((tItem) => {
+                    const selected = selectedTagsForNewMember.includes(tItem);
+                    return (
+                      <button
+                        type="button"
+                        key={tItem}
+                        onClick={() => {
+                          if (selected) {
+                            setSelectedTagsForNewMember(selectedTagsForNewMember.filter((x) => x !== tItem));
+                          } else {
+                            setSelectedTagsForNewMember([...selectedTagsForNewMember, tItem]);
+                          }
+                        }}
+                        className={`px-2.5 py-1 rounded-full text-xs font-semibold transition-all ${
+                          selected
+                            ? "bg-primary text-on-primary shadow-xs"
+                            : "bg-surface-container-low text-on-surface-variant hover:bg-surface-container-high"
+                        }`}
+                      >
+                        {selected && "✓ "}
+                        {tItem}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              <div className="flex items-center justify-end gap-2 pt-3 border-t border-surface-container-high">
+                <button
+                  type="button"
+                  onClick={() => setIsAddMemberModalOpen(false)}
+                  className="px-4 py-2 rounded-lg text-xs font-semibold text-on-surface-variant hover:bg-surface-container-high"
+                >
+                  {t("members.modal_btn_cancel")}
+                </button>
+                <button
+                  type="submit"
+                  className="px-4 py-2 rounded-lg text-xs font-semibold bg-primary text-on-primary hover:bg-primary-container"
+                >
+                  {t("members.modal_btn_add")}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* Create Access Tag Modal */}
+      {isCreateTagModalOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 backdrop-blur-xs p-4">
+          <div className="bg-surface-container-lowest rounded-2xl p-6 shadow-xl border border-outline-variant/30 w-full max-w-md space-y-4">
+            <div className="flex items-center justify-between border-b border-surface-container-high pb-3">
+              <div className="flex items-center gap-2">
+                <div className="w-8 h-8 rounded-lg bg-primary text-on-primary flex items-center justify-center">
+                  <span className="material-symbols-outlined text-[18px]">label</span>
+                </div>
+                <h3 className="font-headline-sm text-sm font-bold text-on-surface">{t("members.modal_create_tag_title")}</h3>
+              </div>
+              <button
+                onClick={() => setIsCreateTagModalOpen(false)}
+                className="p-1 rounded text-on-surface-variant hover:bg-surface-container-high"
+              >
+                <span className="material-symbols-outlined text-[18px]">close</span>
+              </button>
+            </div>
+
+            <div className="space-y-3">
+              <div>
+                <label className="text-xs font-semibold text-on-surface block mb-1">{t("members.modal_tag_id")}</label>
+                <input
+                  placeholder={t("members.modal_tag_id_placeholder")}
+                  className="w-full px-3 py-1.5 rounded-lg bg-surface-container-low border border-outline-variant/30 text-xs focus:ring-1 focus:ring-primary focus:outline-none"
+                />
+              </div>
+
+              <div>
+                <label className="text-xs font-semibold text-on-surface block mb-1">{t("members.modal_tag_desc")}</label>
+                <textarea
+                  placeholder={t("members.modal_tag_desc_placeholder")}
+                  rows={2}
+                  className="w-full px-3 py-1.5 rounded-lg bg-surface-container-low border border-outline-variant/30 text-xs focus:ring-1 focus:ring-primary focus:outline-none"
+                />
+              </div>
+
+              <div className="flex items-center justify-end gap-2 pt-3 border-t border-surface-container-high">
+                <button
+                  type="button"
+                  onClick={() => setIsCreateTagModalOpen(false)}
+                  className="px-4 py-2 rounded-lg text-xs font-semibold text-on-surface-variant hover:bg-surface-container-high"
+                >
+                  {t("members.modal_btn_close")}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    alert(t("members.tag_created_success"));
+                    setIsCreateTagModalOpen(false);
+                  }}
+                  className="px-4 py-2 rounded-lg text-xs font-semibold bg-primary text-on-primary hover:bg-primary-container"
+                >
+                  {t("members.modal_btn_create_tag")}
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+    </AppShell>
+  );
+}

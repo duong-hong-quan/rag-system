@@ -1,103 +1,140 @@
 "use client";
 
-import Link from "next/link";
-import { usePathname } from "next/navigation";
-import { Layout, Select, Button, Space, Avatar, Dropdown } from "antd";
-import {
-  FolderOutlined,
-  PlusOutlined,
-  GlobalOutlined,
-  UserOutlined,
-  FileTextOutlined,
-  MessageOutlined,
-} from "@ant-design/icons";
+import { useState, useEffect } from "react";
+import { Dropdown, type MenuProps } from "antd";
 import { useTranslation } from "react-i18next";
 import { useProjects } from "@/modules/projects/hooks/useProjects";
+import { getProjectStats, getGlobalStats } from "@/modules/projects/api/projectApi";
 import { useAppDispatch, useAppSelector } from "@/modules/shared/store/store";
 import { setCreateProjectModalOpen, setLanguage } from "@/modules/shared/store/uiSlice";
 
-const { Header } = Layout;
-
 export function TopBar() {
-  const pathname = usePathname();
   const { t, i18n } = useTranslation();
   const dispatch = useAppDispatch();
-  const { projects, activeProjectId, switchProject, loading } = useProjects();
+  const { projects, activeProjectId, activeProject, switchProject } = useProjects();
   const currentLang = useAppSelector((state) => state.ui.language);
+  const [chunkCount, setChunkCount] = useState<number | null>(null);
+  const [mounted, setMounted] = useState(false);
+
+  useEffect(() => {
+    setMounted(true);
+  }, []);
+
+  useEffect(() => {
+    let isMounted = true;
+    const fetchStats = async () => {
+      try {
+        if (activeProjectId) {
+          const stats = await getProjectStats(activeProjectId);
+          if (isMounted) setChunkCount(stats.total_chunks);
+        } else {
+          const stats = await getGlobalStats();
+          if (isMounted) setChunkCount(stats.total_chunks);
+        }
+      } catch {
+        // Silent fallback
+      }
+    };
+    fetchStats();
+    const interval = setInterval(fetchStats, 20000);
+    return () => {
+      isMounted = false;
+      clearInterval(interval);
+    };
+  }, [activeProjectId]);
 
   const toggleLanguage = (lang: "vi" | "en") => {
     dispatch(setLanguage(lang));
     i18n.changeLanguage(lang);
   };
 
-  const projectOptions = projects.map((p) => ({
-    label: (
-      <div className="flex items-center gap-2">
-        <FolderOutlined className="text-accent" />
-        <span className="font-medium">{p.name}</span>
-      </div>
-    ),
-    value: p.id,
-  }));
+  const projectMenuItems: MenuProps["items"] = [
+    ...projects.map((p) => ({
+      key: p.id,
+      label: (
+        <div className="flex flex-col py-1">
+          <span className="font-semibold text-sm text-on-surface">{p.name}</span>
+          <span className="text-[11px] font-code-sm text-on-surface-variant">{p.id}</span>
+        </div>
+      ),
+      onClick: () => switchProject(p.id),
+    })),
+    {
+      type: "divider",
+    },
+    {
+      key: "new-project",
+      label: (
+        <div className="flex items-center gap-1.5 text-primary font-medium py-1">
+          <span className="material-symbols-outlined text-[16px]">add_circle</span>
+          <span>{t("topbar.create_project", "+ Tạo dự án RAG mới")}</span>
+        </div>
+      ),
+      onClick: () => dispatch(setCreateProjectModalOpen(true)),
+    },
+  ];
 
   return (
-    <Header className="flex items-center justify-between px-6 bg-white border-b border-gray-200 h-16 shadow-xs z-10">
-      <div className="flex items-center gap-8">
-        <Link href="/" className="flex items-center gap-2.5 text-gray-900 font-bold text-base hover:opacity-90">
-          <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-blue-600 text-white font-bold text-sm shadow-xs">
-            QA
+    <header className="fixed top-0 left-60 right-0 h-16 bg-surface-container-lowest z-40 px-space-lg shadow-[0_1px_8px_rgba(0,0,0,0.04)] border-b border-outline-variant/30 flex items-center justify-between gap-space-md">
+      {/* Left: Project selector & breadcrumb */}
+      <div className="flex items-center gap-space-md min-w-0">
+        <Dropdown menu={{ items: projectMenuItems }} trigger={["click"]}>
+          <div className="flex items-center gap-2 px-3 py-1.5 rounded-lg bg-surface-container-low hover:bg-surface-container-high cursor-pointer transition-colors border border-outline-variant/30">
+            <span className="material-symbols-outlined text-primary text-[18px]">source_environment</span>
+            <div className="flex flex-col text-left">
+              <span className="font-label-sm text-[13px] text-on-surface font-semibold truncate max-w-[260px]" suppressHydrationWarning>
+                {activeProject
+                  ? `${t("topbar.project_prefix", "Dự án:")} ${activeProject.name}`
+                  : t("topbar.select_project", "Chọn dự án RAG")}
+              </span>
+              <span className="font-code-sm text-[10px] text-on-surface-variant font-medium" suppressHydrationWarning>
+                {activeProject
+                  ? `ID: ${activeProjectId?.slice(0, 8)}`
+                  : (mounted ? t("topbar.ready", "Sẵn sàng") : "")}
+              </span>
+            </div>
+            <span className="material-symbols-outlined text-on-surface-variant text-[16px]">expand_more</span>
           </div>
-          <span className="tracking-tight text-blue-600">Enterprise QA</span>
-        </Link>
+        </Dropdown>
 
-        <div className="flex items-center gap-2 bg-gray-50 p-1 rounded-lg border border-gray-200">
-          <Select
-            value={activeProjectId}
-            onChange={switchProject}
-            placeholder={t("project.select_placeholder")}
-            loading={loading}
-            options={projectOptions}
-            className="w-56"
-            variant="borderless"
-          />
-          <Button
-            type="primary"
-            icon={<PlusOutlined />}
-            size="small"
-            onClick={() => dispatch(setCreateProjectModalOpen(true))}
-            className="bg-blue-600 hover:bg-blue-500 font-medium"
-          >
-            {t("project.create_button")}
-          </Button>
+        <div className="hidden xl:flex items-center gap-1.5 font-body-sm text-xs text-on-surface-variant">
+          <span className="hover:text-on-surface cursor-pointer">{t("topbar.kb_breadcrumb", "Knowledge Base")}</span>
+          <span>/</span>
+          <span className="hover:text-on-surface cursor-pointer">{t("topbar.cs_breadcrumb", "Customer Service")}</span>
+          <span>/</span>
+          <span className="text-on-surface font-medium">{t("topbar.workspace_breadcrumb", "Workspace")}</span>
         </div>
-
-        <nav className="flex items-center gap-1">
-          <Link
-            href="/"
-            className={`flex items-center gap-1.5 px-3 py-1.5 rounded-md text-sm font-medium transition-all ${
-              pathname === "/"
-                ? "bg-blue-50 text-blue-600 font-semibold"
-                : "text-gray-600 hover:text-gray-900 hover:bg-gray-100"
-            }`}
-          >
-            <MessageOutlined />
-            Chat
-          </Link>
-          <Link
-            href="/ingest"
-            className={`flex items-center gap-1.5 px-3 py-1.5 rounded-md text-sm font-medium transition-all ${
-              pathname === "/ingest"
-                ? "bg-blue-50 text-blue-600 font-semibold"
-                : "text-gray-600 hover:text-gray-900 hover:bg-gray-100"
-            }`}
-          >
-            <FileTextOutlined />
-            Quản lý tài liệu
-          </Link>
-        </nav>
       </div>
 
-      <Space size="middle">
+      {/* Right: Quick search, Index stats, notifications, profile */}
+      <div className="flex items-center gap-3">
+        {/* Quick Search */}
+        <div className="relative hidden md:flex items-center">
+          <span className="material-symbols-outlined absolute left-2.5 text-outline text-[16px]">search</span>
+          <input
+            className="pl-8 pr-12 py-1.5 bg-surface-container-low rounded-lg font-body-sm text-xs text-on-surface placeholder:text-outline border border-outline-variant/20 focus:outline-none focus:ring-1 focus:ring-primary w-64 transition-all"
+            placeholder={t("topbar.quick_search_placeholder", "Tìm kiếm nhanh kiến thức... (Ctrl+K)")}
+            type="text"
+          />
+          <span className="font-code-sm text-[10px] px-1.5 py-0.5 bg-surface-container-high text-on-surface-variant rounded absolute right-1.5 font-medium">
+            ⌘K
+          </span>
+        </div>
+
+        {/* Index Chunks Badge */}
+        <div className="hidden lg:flex items-center gap-1.5 px-2.5 py-1 bg-surface-container-low rounded-lg font-code-sm text-xs text-on-surface-variant border border-outline-variant/20 shadow-xs">
+          <span className="material-symbols-outlined text-primary text-[14px]">database</span>
+          <span>
+            {chunkCount !== null
+              ? t("topbar.index_chunks_dynamic", {
+                  count: chunkCount.toLocaleString(),
+                  defaultValue: `Index: ${chunkCount.toLocaleString()} chunks`,
+                })
+              : t("topbar.index_chunks_loading", "Index: đang tải...")}
+          </span>
+        </div>
+
+        {/* Language selector */}
         <Dropdown
           menu={{
             items: [
@@ -107,13 +144,39 @@ export function TopBar() {
           }}
           placement="bottomRight"
         >
-          <Button icon={<GlobalOutlined />} type="text" className="text-gray-600 uppercase font-semibold">
-            {currentLang}
-          </Button>
+          <button className="px-2 py-1 rounded-lg text-on-surface-variant hover:bg-surface-container-high text-xs font-code-sm font-semibold border border-outline-variant/20">
+            {currentLang.toUpperCase()}
+          </button>
         </Dropdown>
 
-        <Avatar icon={<UserOutlined />} className="bg-blue-600 cursor-pointer" />
-      </Space>
-    </Header>
+        {/* Notifications */}
+        <button
+          className="relative p-1.5 rounded-lg text-on-surface-variant hover:bg-surface-container-high hover:text-on-surface transition-colors"
+          title={t("topbar.notifications_tooltip", "Thông báo hệ thống")}
+        >
+          <span className="material-symbols-outlined text-[20px]">notifications</span>
+          <span className="absolute top-1 right-1 h-2 w-2 rounded-full bg-error"></span>
+        </button>
+
+        {/* Documentation link */}
+        <button
+          className="p-1.5 rounded-lg text-on-surface-variant hover:bg-surface-container-high hover:text-on-surface transition-colors hidden sm:inline-flex"
+          title={t("topbar.docs_tooltip", "Tài liệu hướng dẫn RAG Studio")}
+        >
+          <span className="material-symbols-outlined text-[20px]">menu_book</span>
+        </button>
+
+        {/* User Profile */}
+        <div className="flex items-center gap-2 pl-1 border-l border-surface-container-high/60">
+          <div className="w-8 h-8 rounded-full bg-primary flex items-center justify-center text-on-primary font-bold text-xs shadow-xs">
+            AD
+          </div>
+          <div className="hidden sm:flex flex-col text-left">
+            <span className="font-label-sm text-xs font-semibold text-on-surface">Alex Dang</span>
+            <span className="font-code-sm text-[10px] text-on-surface-variant">{t("topbar.role_admin", "Admin")}</span>
+          </div>
+        </div>
+      </div>
+    </header>
   );
 }

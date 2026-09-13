@@ -1,8 +1,11 @@
-import { mockGetIngestStatus, mockUploadDocument } from "@/lib/mock/mockIngestApi";
 import type { AccessTag, IngestAcceptedResponse, IngestJobStatusResponse } from "@/modules/shared/types/api";
 
-const API_MODE = process.env.NEXT_PUBLIC_API_MODE ?? "mock";
-const API_BASE_URL = process.env.NEXT_PUBLIC_API_BASE_URL ?? "http://localhost:8000";
+const API_BASE_URL =
+  process.env.NEXT_PUBLIC_API_BASE_URL !== undefined && process.env.NEXT_PUBLIC_API_BASE_URL !== ""
+    ? process.env.NEXT_PUBLIC_API_BASE_URL
+    : typeof window !== "undefined" && window.location.port === "3000" && !window.location.hostname.includes("backend")
+    ? ""
+    : "http://localhost:8000";
 
 export async function uploadDocument(
   file: File,
@@ -10,8 +13,6 @@ export async function uploadDocument(
   accessTag: AccessTag,
   documentId: string | null,
 ): Promise<IngestAcceptedResponse> {
-  if (API_MODE === "mock") return mockUploadDocument(file, projectId, accessTag, documentId);
-
   const formData = new FormData();
   formData.append("file", file);
   formData.append("project_id", projectId);
@@ -24,9 +25,8 @@ export async function uploadDocument(
 }
 
 export async function getIngestStatus(jobId: string): Promise<IngestJobStatusResponse> {
-  if (API_MODE === "mock") return mockGetIngestStatus(jobId);
-
   const response = await fetch(`${API_BASE_URL}/ingest/${jobId}`);
   if (!response.ok) throw new Error(`Status check failed: ${response.status}`);
   return response.json();
 }
+

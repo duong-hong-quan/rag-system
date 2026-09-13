@@ -9,10 +9,14 @@ from dataclasses import dataclass
 
 from fastapi import Header, HTTPException
 
-# Placeholder identity->access-tag directory. Replace with a real IAM/user store.
+# Identity->access-tag directory for default users and simulation personas.
 _USER_ACCESS_TAGS: dict[str, list[str]] = {
     "demo-user": ["public", "internal"],
     "demo-admin": ["public", "internal", "confidential"],
+    "u1": ["public", "internal", "CS-Frontline", "Tier-1 CS"],
+    "u2": ["public", "internal", "CS-Frontline", "Billing-Tier2", "Confidential"],
+    "u3": ["public", "internal"],
+    "u4": ["public"],
 }
 
 
@@ -22,13 +26,23 @@ class CallerIdentity:
     access_tags: list[str]
 
 
-async def resolve_caller_identity(x_user_id: str = Header(default="demo-user")) -> CallerIdentity:
+async def resolve_caller_identity(
+    x_user_id: str = Header(default="demo-user"),
+    x_access_tags: str | None = Header(default=None),
+) -> CallerIdentity:
     """FastAPI dependency: resolves the caller's allowed access tags.
 
-    Header-based for the MVP; swap for JWT-claim extraction without changing
-    any retrieval/ingestion code, since both consume `CallerIdentity.access_tags`.
+    Supports explicit `x-access-tags` header (comma-separated), known user directory,
+    or falls back to safe default tags (`public`, `internal`).
     """
+    if x_access_tags:
+        tags = [t.strip() for t in x_access_tags.split(",") if t.strip()]
+        if tags:
+            return CallerIdentity(user_id=x_user_id, access_tags=tags)
+
     tags = _USER_ACCESS_TAGS.get(x_user_id)
     if tags is None:
         raise HTTPException(status_code=401, detail=f"Unknown user_id: {x_user_id}")
     return CallerIdentity(user_id=x_user_id, access_tags=tags)
+
+

@@ -12,7 +12,12 @@ export interface Citation {
   document_id: string;
   snippet: string;
   access_tag: string;
+  document_title?: string | null;
+  file_name?: string | null;
+  page_number?: number | null;
+  score?: number | null;
 }
+
 
 export interface QueryResponse {
   query_id: string;

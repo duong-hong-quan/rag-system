@@ -14,8 +14,13 @@ from ragapp.modules.openproject_sync.formatter import (
     format_project_summary_to_markdown,
     format_work_package_to_markdown,
 )
+from ragapp.modules.identity_project.models import ProjectMember
+from ragapp.modules.identity_project.repository import ProjectMemberRepository
 from ragapp.modules.openproject_sync.models import OpenProjectConfig, OpenProjectSyncRecord
-from ragapp.modules.openproject_sync.openproject_client import OpenProjectClient
+from ragapp.modules.openproject_sync.openproject_client import (
+    OpenProjectClient,
+    sanitize_to_ascii_email,
+)
 
 
 class OpenProjectSyncService:
@@ -144,6 +149,51 @@ class OpenProjectSyncService:
                     synced_at=datetime.now(timezone.utc),
                 )
                 self._session.add(new_summary_record)
+
+        # Synchronize authentic users & members from OpenProject to project_members table
+        if work_packages:
+            try:
+                member_repo = ProjectMemberRepository(self._session)
+                existing_members = await member_repo.list_by_project(project_id)
+                existing_by_name = {m.name.strip().lower(): m for m in existing_members}
+                existing_by_email = {m.email.strip().lower(): m for m in existing_members}
+
+                # 1. Clean up any existing corrupted rows in the database (e.g. role in Bug/Task or non-ASCII emails)
+                for m in existing_members:
+                    if m.role in ("Bug", "Task", "Feature"):
+                        m.role = "Developer"
+                    if any(ord(c) > 127 for c in m.email):
+                        m.email = sanitize_to_ascii_email(m.name)
+
+                # 2. Fetch authentic project members directly from OpenProject API
+                op_members = await client.fetch_project_members(config.openproject_project_identifier)
+                for mem_info in op_members:
+                    name = mem_info["name"].strip()
+                    email = mem_info["email"].strip().lower()
+                    role = mem_info.get("role", "Member")
+                    department = mem_info.get("department", "Engineering")
+
+                    matched_member = existing_by_name.get(name.lower()) or existing_by_email.get(email)
+                    if matched_member:
+                        matched_member.role = role
+                        if any(ord(c) > 127 for c in matched_member.email):
+                            matched_member.email = email
+                        continue
+
+                    new_member = ProjectMember(
+                        project_id=project_id,
+                        name=name,
+                        email=email,
+                        role=role,
+                        department=department,
+                        tags=["internal", "openproject"],
+                        status="active",
+                    )
+                    await member_repo.add(new_member)
+                    existing_by_name[name.lower()] = new_member
+                    existing_by_email[email] = new_member
+            except Exception as member_sync_err:
+                print(f"[OpenProjectSyncService] Error mapping members: {member_sync_err}")
 
         config.last_synced_at = datetime.now(timezone.utc)
         await self._session.commit()

@@ -262,7 +262,8 @@ Auto-generated — do not edit by hand.
 │   │   │   ├── 0002_projects_and_versions.py
 │   │   │   ├── 0003_conversations_and_chat_messages.py
 │   │   │   ├── 0004_add_project_id_to_conversations.py
-│   │   │   └── 0005_openproject_tables.py
+│   │   │   ├── 0005_openproject_tables.py
+│   │   │   └── 0006_project_members.py
 │   │   ├── env.py
 │   │   └── script.py.mako
 │   ├── src/
@@ -525,7 +526,17 @@ Auto-generated — do not edit by hand.
 │   │   └── query-flow.spec.ts
 │   ├── src/
 │   │   ├── app/
+│   │   │   ├── chat/
+│   │   │   │   └── page.tsx
+│   │   │   ├── documents/
+│   │   │   │   └── page.tsx
 │   │   │   ├── ingest/
+│   │   │   │   └── page.tsx
+│   │   │   ├── members/
+│   │   │   │   └── page.tsx
+│   │   │   ├── playground/
+│   │   │   │   └── page.tsx
+│   │   │   ├── settings/
 │   │   │   │   └── page.tsx
 │   │   │   ├── favicon.ico
 │   │   │   ├── layout.tsx
@@ -625,6 +636,9 @@ Auto-generated — do not edit by hand.
 │   │   │   │       ├── DocumentUploadForm.tsx
 │   │   │   │       ├── IngestJobList.tsx
 │   │   │   │       └── JobStatusBadge.tsx
+│   │   │   ├── members/
+│   │   │   │   └── api/
+│   │   │   │       └── membersApi.ts
 │   │   │   ├── openproject/
 │   │   │   │   ├── api/
 │   │   │   │   │   └── openprojectApi.ts
@@ -657,6 +671,8 @@ Auto-generated — do not edit by hand.
 │   │   │       │   │   ├── Skeleton.tsx
 │   │   │       │   │   ├── Textarea.tsx
 │   │   │       │   │   └── Tooltip.tsx
+│   │   │       │   ├── AppShell.tsx
+│   │   │       │   ├── Sidebar.tsx
 │   │   │       │   ├── ThemeToggle.tsx
 │   │   │       │   └── TopBar.tsx
 │   │   │       ├── i18n/

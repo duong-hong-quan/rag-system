@@ -27,3 +27,25 @@ def test_dedupes_repeated_markers():
     passages = [_passage("a", "text A")]
     citations = map_citations("Claim [1]. Same claim again [1].", passages)
     assert len(citations) == 1
+
+
+def test_extracts_rich_metadata_and_score():
+    passage = ScoredPassage(
+        passage_id="p1",
+        document_id="doc1",
+        text="[Page 3] Financial report statement",
+        score=0.92,
+        access_tag="public",
+        metadata={
+            "document_title": "Annual Report 2025",
+            "file_name": "annual_report.pdf",
+            "page_number": 3,
+        },
+    )
+    citations = map_citations("Here is the statement [1].", [passage])
+    assert len(citations) == 1
+    assert citations[0].document_title == "Annual Report 2025"
+    assert citations[0].file_name == "annual_report.pdf"
+    assert citations[0].page_number == 3
+    assert citations[0].score == 0.92
+

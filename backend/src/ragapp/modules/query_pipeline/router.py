@@ -1,6 +1,9 @@
+import json
 import uuid
+from collections.abc import AsyncIterator
 
 from fastapi import APIRouter
+from fastapi.responses import StreamingResponse
 
 from ragapp.api.deps import Caller, DbSession, QueryPipelineDep
 from ragapp.modules.conversations.repository import ConversationRepository
@@ -11,11 +14,9 @@ from ragapp.telemetry.metrics import record_query_timings
 router = APIRouter(prefix="/query", tags=["query"])
 
 
-@router.post("", response_model=QueryResponse)
-async def run_query(
-    request: QueryRequest, caller: Caller, session: DbSession, pipeline: QueryPipelineDep
-) -> QueryResponse:
-    repo = ConversationRepository(session)
+async def _resolve_conversation_and_history(
+    request: QueryRequest, caller: Caller, repo: ConversationRepository
+):
     conv = None
     conv_uuid = None
     if request.conversation_id:
@@ -32,6 +33,14 @@ async def run_query(
         except ValueError:
             project_uuid = None
 
+    history: list[dict[str, str]] = []
+    if conv and conv.messages:
+        history = [
+            {"role": m.role, "content": m.content}
+            for m in conv.messages
+            if m.role in ("user", "assistant") and m.content
+        ]
+
     if not conv:
         title = request.query.strip()
         if len(title) > 40:
@@ -47,8 +56,17 @@ async def run_query(
 
     effective_project_id = project_uuid or conv.project_id
     access_filter = AccessFilter.from_tags(caller.access_tags, project_id=effective_project_id)
+    return conv, history, access_filter
 
-    result = await pipeline.run(request.query, access_filter)
+
+@router.post("", response_model=QueryResponse)
+async def run_query(
+    request: QueryRequest, caller: Caller, session: DbSession, pipeline: QueryPipelineDep
+) -> QueryResponse:
+    repo = ConversationRepository(session)
+    conv, history, access_filter = await _resolve_conversation_and_history(request, caller, repo)
+
+    result = await pipeline.run(request.query, access_filter, conversation_history=history)
     record_query_timings(result.stage_timings_ms)
 
     citations_list = [c.__dict__ for c in result.citations]
@@ -75,3 +93,67 @@ async def run_query(
         confidence=result.confidence,
         stage_timings_ms=result.stage_timings_ms,
     )
+
+
+@router.post("/stream")
+async def run_query_stream(
+    request: QueryRequest, caller: Caller, session: DbSession, pipeline: QueryPipelineDep
+):
+    """Server-Sent Events endpoint streaming pipeline progress, answer tokens, and citations."""
+    repo = ConversationRepository(session)
+    conv, history, access_filter = await _resolve_conversation_and_history(request, caller, repo)
+
+    async def event_generator() -> AsyncIterator[str]:
+        final_answer = ""
+        final_citations = []
+        final_abstained = False
+        final_confidence = 0.0
+        final_stage_timings = {}
+
+        async for event in pipeline.run_stream(
+            request.query, access_filter, conversation_history=history
+        ):
+            if event.get("type") == "done":
+                final_answer = event["answer"]
+                final_citations = [c.__dict__ for c in event["citations"]]
+                final_abstained = event["abstained"]
+                final_confidence = event["confidence"]
+                final_stage_timings = event["stage_timings_ms"]
+                record_query_timings(final_stage_timings)
+
+                # Save assistant response to DB
+                msg = await repo.add_message(
+                    conversation_id=conv.id,
+                    role="assistant",
+                    content=final_answer,
+                    citations=final_citations,
+                    abstained=final_abstained,
+                    confidence=final_confidence,
+                    stage_timings_ms=final_stage_timings,
+                )
+                await session.commit()
+
+                done_payload = {
+                    "type": "done",
+                    "query_id": str(msg.id),
+                    "conversation_id": str(conv.id),
+                    "answer": final_answer,
+                    "citations": final_citations,
+                    "abstained": final_abstained,
+                    "confidence": final_confidence,
+                    "stage_timings_ms": final_stage_timings,
+                }
+                yield f"data: {json.dumps(done_payload, ensure_ascii=False)}\n\n"
+            else:
+                yield f"data: {json.dumps(event, ensure_ascii=False)}\n\n"
+
+    return StreamingResponse(
+        event_generator(),
+        media_type="text/event-stream",
+        headers={
+            "Cache-Control": "no-cache",
+            "Connection": "keep-alive",
+            "X-Accel-Buffering": "no",
+        },
+    )
+

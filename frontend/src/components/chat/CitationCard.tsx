@@ -51,7 +51,7 @@ export function CitationCard({ citation, active, onClick }: CitationCardProps) {
       </div>
 
       <p className="text-xs text-fg-secondary leading-relaxed line-clamp-4 bg-canvas/50 p-2 rounded-lg border border-black/5 dark:border-white/5 italic">
-        "{citation.snippet}"
+        &ldquo;{citation.snippet}&rdquo;
       </p>
     </div>
   );

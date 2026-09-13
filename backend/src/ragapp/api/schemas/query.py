@@ -17,6 +17,11 @@ class CitationOut(BaseModel):
     document_id: str
     snippet: str
     access_tag: str
+    document_title: str | None = None
+    file_name: str | None = None
+    page_number: int | None = None
+    score: float | None = None
+
 
 
 class QueryResponse(BaseModel):

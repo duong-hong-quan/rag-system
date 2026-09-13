@@ -1,9 +1,17 @@
+import re
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from ragapp.embedding.base import EmbeddingModel
 from ragapp.modules.retrieval.access_filter import AccessFilter
 from ragapp.modules.retrieval.base import ScoredPassage
 from ragapp.modules.retrieval.repository import ChunkRepository
+
+_PAGE_REGEX = re.compile(r"\[Page\s+(\d+)\]", re.IGNORECASE)
+
+
+def _extract_page_number(text: str) -> int | None:
+    match = _PAGE_REGEX.search(text)
+    return int(match.group(1)) if match else None
 
 
 class DenseRetriever:
@@ -23,8 +31,14 @@ class DenseRetriever:
                 text=chunk.text,
                 score=1.0 - float(distance),
                 access_tag=chunk.access_tag,
+                metadata={
+                    "document_title": doc_title,
+                    "file_name": file_name,
+                    "page_number": _extract_page_number(chunk.text),
+                },
                 source_rank=rank,
                 source_retriever="dense",
             )
-            for rank, (chunk, distance) in enumerate(rows, start=1)
+            for rank, (chunk, distance, doc_title, file_name) in enumerate(rows, start=1)
         ]
+

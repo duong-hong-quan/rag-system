@@ -30,12 +30,12 @@ class GeminiProvider:
         except openai.RateLimitError as e:
             logger.error("Gemini API Rate Limit hit: %s", e)
             return (
-                "Rất tiếc, tài khoản Google Gemini API đã đạt giới hạn sử dụng (429 Rate Limit / Exceeded Quota). "
-                "Vui lòng thử lại sau ít phút hoặc đổi model/API key."
+                "Google Gemini API rate limit exceeded (429 Rate Limit / Quota Exceeded). "
+                "Please retry in a few moments or switch the model/API key."
             )
         except openai.APIError as e:
             logger.error("Gemini API error: %s", e)
-            return f"Rất tiếc, đã xảy ra lỗi từ API của Gemini: {e.message}"
+            return f"An error occurred from Gemini API: {e.message}"
 
     async def stream(self, prompt: str, **opts: object) -> AsyncIterator[str]:
         try:
@@ -52,9 +52,10 @@ class GeminiProvider:
         except openai.RateLimitError as e:
             logger.error("Gemini API Rate Limit hit during stream: %s", e)
             yield (
-                "Rất tiếc, tài khoản Google Gemini API đã đạt giới hạn sử dụng (429 Rate Limit / Exceeded Quota). "
-                "Vui lòng thử lại sau ít phút hoặc đổi model/API key."
+                "Google Gemini API rate limit exceeded (429 Rate Limit / Quota Exceeded). "
+                "Please retry in a few moments or switch the model/API key."
             )
         except openai.APIError as e:
             logger.error("Gemini API error during stream: %s", e)
-            yield f"Rất tiếc, đã xảy ra lỗi từ API của Gemini: {e.message}"
+            yield f"An error occurred from Gemini API: {e.message}"
+

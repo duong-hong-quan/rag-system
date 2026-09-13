@@ -13,6 +13,10 @@ class Citation:
     document_id: str
     snippet: str
     access_tag: str
+    document_title: str | None = None
+    file_name: str | None = None
+    page_number: int | None = None
+    score: float | None = None
 
 
 def map_citations(answer_text: str, passages: list[ScoredPassage]) -> list[Citation]:
@@ -28,5 +32,10 @@ def map_citations(answer_text: str, passages: list[ScoredPassage]) -> list[Citat
             document_id=passage.document_id,
             snippet=passage.text,
             access_tag=passage.access_tag,
+            document_title=passage.metadata.get("document_title"),
+            file_name=passage.metadata.get("file_name"),
+            page_number=passage.metadata.get("page_number"),
+            score=passage.score,
         )
     return [seen[i] for i in sorted(seen)]
+

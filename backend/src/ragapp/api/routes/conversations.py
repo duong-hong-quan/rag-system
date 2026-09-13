@@ -66,13 +66,23 @@ async def create_conversation(
     )
 
 
+SIMULATION_USERS = {"demo-user", "demo-admin", "admin", "u1", "u2", "u3", "u4"}
+
+
 @router.get("/{conversation_id}", response_model=ConversationDetailOut)
 async def get_conversation(
     conversation_id: uuid.UUID, caller: Caller, session: DbSession
 ) -> ConversationDetailOut:
     repo = ConversationRepository(session)
     c = await repo.get(conversation_id)
-    if not c or c.user_id != caller.user_id:
+    if not c:
+        raise HTTPException(status_code=404, detail="Conversation not found")
+
+    is_owner = c.user_id == caller.user_id
+    is_admin = caller.user_id in ("admin", "demo-admin")
+    is_sim_match = caller.user_id in SIMULATION_USERS and c.user_id in SIMULATION_USERS
+
+    if not is_owner and not is_admin and not is_sim_match:
         raise HTTPException(status_code=404, detail="Conversation not found")
 
     messages_out = []
@@ -110,7 +120,14 @@ async def delete_conversation(
 ) -> None:
     repo = ConversationRepository(session)
     c = await repo.get(conversation_id)
-    if not c or c.user_id != caller.user_id:
+    if not c:
+        raise HTTPException(status_code=404, detail="Conversation not found")
+
+    is_owner = c.user_id == caller.user_id
+    is_admin = caller.user_id in ("admin", "demo-admin")
+    is_sim_match = caller.user_id in SIMULATION_USERS and c.user_id in SIMULATION_USERS
+
+    if not is_owner and not is_admin and not is_sim_match:
         raise HTTPException(status_code=404, detail="Conversation not found")
 
     await repo.delete(conversation_id)

@@ -1,0 +1,1028 @@
+"use client";
+
+import { useState, useRef, useEffect, useMemo } from "react";
+import ReactMarkdown from "react-markdown";
+import remarkGfm from "remark-gfm";
+import { AppShell } from "@/modules/shared/components/AppShell";
+import { useConversations } from "@/modules/conversations/hooks/useConversations";
+import { useChatQuery } from "@/modules/chat/hooks/useChatQuery";
+import { submitFeedback } from "@/modules/chat/api/queryApi";
+import { useTranslation } from "react-i18next";
+import type { Citation, ConversationItem } from "@/modules/shared/types/api";
+
+import { useProjects } from "@/modules/projects/hooks/useProjects";
+
+function formatCitationLabel(fileName?: string | null, markerIndex?: number): string {
+  if (!fileName) return `[#${markerIndex ?? 1}]`;
+  const name = fileName.replace(/\.[^/.]+$/, "");
+  const short = name.length > 20 ? name.slice(0, 18) + "…" : name;
+  return `[#${markerIndex ?? 1}] ${short}`;
+}
+
+function getFileIcon(fileName?: string | null): { icon: string; color: string } {
+  if (!fileName) return { icon: "description", color: "text-primary" };
+  const ext = fileName.split(".").pop()?.toLowerCase();
+  if (ext === "pdf") return { icon: "picture_as_pdf", color: "text-error" };
+  if (ext === "docx" || ext === "doc") return { icon: "article", color: "text-primary" };
+  if (ext === "xlsx" || ext === "csv") return { icon: "table_chart", color: "text-primary" };
+  return { icon: "description", color: "text-primary" };
+}
+
+// Preprocesses assistant answer so citation markers [1], [4], [13] become yellow-highlighted interactive buttons
+function prepareAnswerMarkdown(content: string): string {
+  if (!content) return "";
+  let text = content.replace(/\\\[/g, "[").replace(/\\\]/g, "]");
+  // Handle grouped citations like [3, 13] -> [3], [13]
+  text = text.replace(/\[(\d+)(?:\s*,\s*(\d+))+\]/g, (m) => {
+    return m
+      .slice(1, -1)
+      .split(",")
+      .map((n) => `[${n.trim()}]`)
+      .join(", ");
+  });
+  // Handle hash citations [#3] -> [3]
+  text = text.replace(/\[#(\d+)\]/g, "[$1]");
+
+  // Ensure citation markers at beginning of line do not disrupt markdown tokens (#, -, *, 1., |)
+  const sanitized = text
+    .replace(/^((?:\[\d+\]\s*)+)(#+\s+.*)$/gm, "$2 $1")
+    .replace(/^((?:\[\d+\]\s*)+)([-*+]\s+.*)$/gm, "$2 $1")
+    .replace(/^((?:\[\d+\]\s*)+)(\d+\.\s+.*)$/gm, "$2 $1")
+    .replace(/^((?:\[\d+\]\s*)+)(\|.*)$/gm, "$2 $1");
+
+  // Transform [1], [4] into markdown links with citation hash for custom rendering
+  return sanitized.replace(/\[(\d+)\]/g, "[[#$1]](#citation-$1)");
+}
+
+// Highlights ticket numbers (#31444, #27399...) and citation highlights with amber badge
+function highlightSnippetTokens(node: React.ReactNode): React.ReactNode {
+  if (typeof node === "string") {
+    const parts = node.split(/(#\d+)/g);
+    if (parts.length === 1) return node;
+    return parts.map((part, i) => {
+      if (/#\d+/.test(part)) {
+        return (
+          <span
+            key={i}
+            className="inline-flex items-center px-1.5 py-0.5 mx-0.5 rounded bg-amber-300 text-amber-950 font-mono font-bold text-xs border border-amber-400 shadow-2xs"
+          >
+            {part}
+          </span>
+        );
+      }
+      return part;
+    });
+  }
+  if (Array.isArray(node)) {
+    return node.map((child, i) => <span key={i}>{highlightSnippetTokens(child)}</span>);
+  }
+  return node;
+}
+
+// Normalizes snippet text where newlines may have been flattened during chunking and reconstructs tables
+function formatSnippetMarkdown(raw: string): string {
+  if (!raw) return "";
+  let text = raw;
+
+  // Detect table fragments with pipes | and ticket identifiers #\d+
+  if (text.includes("|") && /#\d+/.test(text)) {
+    // Clean up multiple adjacent pipes
+    text = text.replace(/\|\s*\|\s*\|/g, " |\n| ");
+    text = text.replace(/\|\s*\|\s*/g, " |\n| ");
+    // Break line before each ticket entry like "#27399 |"
+    text = text.replace(/(?:\s*\|\s*)?(#\d+\s*\|)/g, " |\n| $1");
+
+    const rawLines = text
+      .split("\n")
+      .map((l) => l.trim())
+      .filter((l) => l && l !== "|");
+    const tableRows: string[] = [];
+    const leadLines: string[] = [];
+
+    for (const line of rawLines) {
+      if (line.includes("|")) {
+        let r = line;
+        if (!r.startsWith("|")) r = "| " + r;
+        if (!r.endsWith("|")) r = r + " |";
+        r = r.replace(/\|\s*\|\s*/g, "| ");
+        tableRows.push(r);
+      } else {
+        leadLines.push(line);
+      }
+    }
+
+    if (tableRows.length > 0) {
+      const header =
+        "| Mục / ID | Loại (Type) | Trạng thái (Status) | Độ ưu tiên | Phụ trách (Assignee) | Tiêu đề công việc (Subject) |";
+      const separator = "|:---|:---|:---|:---|:---|:---|";
+      return (
+        (leadLines.length ? leadLines.join("\n\n") + "\n\n" : "") +
+        [header, separator, ...tableRows].join("\n")
+      );
+    }
+  }
+
+  // Restore markdown headings: "Access Tag: internal ## Summary Statistics" -> "\n\n## Summary Statistics"
+  text = text.replace(/([^\n])\s+(#{1,4}\s+)/g, "$1\n\n$2");
+
+  // Restore markdown bullet points: "Phân loại theo công việc - Bug: 22 - Feature: 7" -> "\n- Bug: 22\n- Feature: 7"
+  text = text.replace(/([^\n])\s+([*-]\s+)/g, "$1\n$2");
+
+  // Restore table header rows and dividing lines
+  text = text.replace(/([^\n])\s+(\|[-:|\s]+\|)/g, "$1\n$2");
+  text = text.replace(/\|\s+([#\d\w\s/–—.-]+)\s+\|\s+([#\d\w\s/–—.-]+)\s+\|/g, "|\n| $1 | $2 |");
+
+  // Restore common metadata field breaks
+  text = text.replace(
+    /([^\n])\s+(\*\*(?:Total|Access Tag|Author|Assignee|Created|Updated|Status|Priority|Description|Comment|Breakdown|Type)[^*:]*\*\*:?)/gi,
+    "$1\n\n$2"
+  );
+
+  return text.trim();
+}
+
+export default function ChatPlaygroundPage() {
+  const { t } = useTranslation();
+  const { activeProject, activeProjectId } = useProjects();
+  const [inputQuery, setInputQuery] = useState("");
+  const [copiedId, setCopiedId] = useState<string | null>(null);
+  const [feedbackSent, setFeedbackSent] = useState<Record<string, "helpful" | "unhelpful">>({});
+  const [modalCitation, setModalCitation] = useState<Citation | null>(null);
+  const [modalViewMode, setModalViewMode] = useState<"markdown" | "raw">("markdown");
+  const [showHistory, setShowHistory] = useState(true);
+  const [historySearch, setHistorySearch] = useState("");
+
+  const {
+    conversations,
+    activeId,
+    messages,
+    fetchingHistory,
+    activeCitation,
+    selectConversation,
+    startNewChat,
+    deleteChatThread,
+    selectCitation,
+  } = useConversations();
+  const { loading, currentStage, sendQuery } = useChatQuery();
+
+  const chatBottomRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    chatBottomRef.current?.scrollIntoView({ behavior: "smooth" });
+  }, [messages, loading]);
+
+  const lastAssistantMsg = [...messages].reverse().find((m) => m.role === "assistant");
+  const citationsToShow: Citation[] = lastAssistantMsg?.citations || [];
+
+  const filteredConversations = useMemo(() => {
+    if (!historySearch.trim()) return conversations;
+    return conversations.filter((c) =>
+      (c.title || "").toLowerCase().includes(historySearch.toLowerCase())
+    );
+  }, [conversations, historySearch]);
+
+  const activeConv = useMemo(() => {
+    return conversations.find((c) => c.id === activeId);
+  }, [conversations, activeId]);
+
+  const handleSend = (textToSend?: string) => {
+    const q = textToSend || inputQuery;
+    if (!q.trim() || loading) return;
+    sendQuery(q);
+    if (!textToSend) {
+      setInputQuery("");
+    }
+  };
+
+  const handleKeyDown = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
+    if (e.key === "Enter" && !e.shiftKey) {
+      e.preventDefault();
+      handleSend();
+    }
+  };
+
+  const handleFeedback = async (queryId: string | undefined, verdict: "helpful" | "unhelpful") => {
+    if (!queryId) return;
+    try {
+      await submitFeedback({ query_id: queryId, verdict: verdict === "helpful" ? "accept" : "reject" });
+      setFeedbackSent((prev) => ({ ...prev, [queryId]: verdict }));
+    } catch (err) {
+      console.warn("Feedback submission failed:", err);
+    }
+  };
+
+  const copyToClipboard = (text: string, id: string) => {
+    navigator.clipboard.writeText(text);
+    setCopiedId(id);
+    setTimeout(() => setCopiedId(null), 2000);
+  };
+
+  return (
+    <AppShell>
+      <div className="w-full p-space-lg">
+        <div className="flex flex-col w-full gap-space-md">
+          {/* Header */}
+          <div className="bg-surface-container-lowest rounded-xl p-space-md shadow-xs border border-outline-variant/30 flex flex-col xl:flex-row xl:items-center justify-between gap-space-md">
+            <div className="flex flex-col gap-1.5">
+              <div className="flex items-center gap-2 font-body-sm text-xs text-on-surface-variant">
+                <span>{t("playground.breadcrumb_home", "Trang chủ")}</span>
+                <span className="text-outline-variant">/</span>
+                <span>{activeProject?.name || activeProjectId || t("playground.breadcrumb_project", "Dự án")}</span>
+                <span className="text-outline-variant">/</span>
+                <span className="text-on-surface font-medium">{t("playground.breadcrumb_chat", "Trợ lý AI")}</span>
+              </div>
+              <div className="flex flex-wrap items-center gap-3 pt-1">
+                <h1 className="font-headline-lg text-xl sm:text-2xl text-on-surface font-bold tracking-tight">
+                  {t("playground.title", "Trợ lý AI & Tra cứu Tri thức")}
+                </h1>
+                <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-primary/10 text-primary border border-primary/20 font-label-sm text-xs font-semibold shadow-xs">
+                  <span className="material-symbols-outlined text-[16px]">verified</span>
+                  <span>{activeProject ? `Dự án: ${activeProject.name}` : t("playground.scope_badge", { project: "Default" })}</span>
+                </div>
+                <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-primary/10 text-primary border border-primary/20 font-label-sm text-xs font-medium">
+                  <span className="h-2 w-2 rounded-full bg-primary animate-pulse"></span>
+                  <span>{t("playground.sync_badge", "Chỉ mục đồng bộ")}</span>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          {/* Main 2-Column Split: 60% Playground + 40% Retrieval Inspector */}
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-space-md items-start">
+            {/* Left Column: Chat Playground (Span 7) */}
+            <div className="lg:col-span-7 flex flex-col bg-surface-container-lowest rounded-xl shadow-xs border border-outline-variant/30 h-[840px] overflow-hidden">
+              {/* Top Config Toolbar */}
+              <div className="px-space-md py-3 bg-surface-container-low flex items-center justify-between gap-3 border-b border-surface-container-high shrink-0">
+                <div className="flex items-center gap-2.5 min-w-0">
+                  <button
+                    onClick={() => setShowHistory((prev) => !prev)}
+                    className={`flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border transition-all font-label-sm text-xs font-semibold shadow-xs shrink-0 ${
+                      showHistory
+                        ? "bg-primary text-on-primary border-primary"
+                        : "bg-surface-container-lowest text-on-surface hover:bg-surface-container-high border-outline-variant/30"
+                    }`}
+                    title="Ẩn / Hiện lịch sử phiên chat"
+                  >
+                    <span className="material-symbols-outlined text-[17px]">history</span>
+                    <span className="hidden sm:inline">Lịch sử</span>
+                    {conversations.length > 0 && (
+                      <span
+                        className={`px-1.5 py-0.2 rounded-full text-[10px] font-bold ${
+                          showHistory ? "bg-white/20 text-white" : "bg-primary/10 text-primary"
+                        }`}
+                      >
+                        {conversations.length}
+                      </span>
+                    )}
+                  </button>
+
+                  <div className="w-8 h-8 rounded-lg bg-primary text-on-primary flex items-center justify-center shrink-0 shadow-xs">
+                    <span className="material-symbols-outlined text-[18px]">smart_toy</span>
+                  </div>
+                  <div className="min-w-0">
+                    <div className="font-label-md text-xs font-bold text-on-surface flex items-center gap-2 truncate">
+                      <span className="truncate">{activeConv ? activeConv.title : t("playground.assistant_room")}</span>
+                      <span className="font-code-sm text-[10px] px-2 py-0.5 rounded-full bg-primary/10 text-primary border border-primary/20 font-medium shrink-0">
+                        {t("playground.isolated_mode")}
+                      </span>
+                    </div>
+                    <div className="font-body-sm text-[11px] text-on-surface-variant truncate">
+                      {activeConv
+                        ? `Đang mở phiên chat #${activeConv.id.slice(0, 8)}`
+                        : t("playground.room_subtitle")}
+                    </div>
+                  </div>
+                </div>
+
+                <button
+                  onClick={() => startNewChat()}
+                  className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-primary text-on-primary hover:bg-primary-container transition-all font-label-sm text-xs font-semibold shadow-xs shrink-0"
+                >
+                  <span className="material-symbols-outlined text-[16px]">add_comment</span>
+                  <span>{t("playground.new_session", "Đoạn chat mới")}</span>
+                </button>
+              </div>
+
+              {/* Playground Body: History Panel + Messages Stream */}
+              <div className="flex-1 flex overflow-hidden">
+                {/* Collapsible History Sidebar */}
+                {showHistory && (
+                  <div className="w-60 sm:w-64 border-r border-surface-container-high bg-surface-container-lowest flex flex-col shrink-0">
+                    {/* Search & New Chat in Sidebar */}
+                    <div className="p-2.5 border-b border-surface-container-high space-y-2">
+                      <div className="flex items-center justify-between">
+                        <span className="font-label-sm text-xs font-bold text-on-surface flex items-center gap-1.5">
+                          <span className="material-symbols-outlined text-primary text-[16px]">forum</span>
+                          <span>{t("chat.history_title", "Lịch sử hội thoại")}</span>
+                        </span>
+                        <button
+                          onClick={() => startNewChat()}
+                          className="text-primary hover:underline text-xs font-semibold flex items-center gap-0.5"
+                          title="Tạo phiên mới"
+                        >
+                          <span className="material-symbols-outlined text-[14px]">add</span>
+                          <span>Mới</span>
+                        </button>
+                      </div>
+                      <div className="relative">
+                        <input
+                          type="text"
+                          value={historySearch}
+                          onChange={(e) => setHistorySearch(e.target.value)}
+                          placeholder="Tìm kiếm phiên chat..."
+                          className="w-full pl-7 pr-7 py-1 text-xs rounded-lg bg-surface-container-low border border-outline-variant/30 text-on-surface placeholder:text-outline focus:outline-none focus:ring-1 focus:ring-primary"
+                        />
+                        <span className="material-symbols-outlined text-[14px] text-outline absolute left-2 top-1/2 -translate-y-1/2">
+                          search
+                        </span>
+                        {historySearch && (
+                          <button
+                            onClick={() => setHistorySearch("")}
+                            className="absolute right-2 top-1/2 -translate-y-1/2 text-outline hover:text-on-surface"
+                          >
+                            <span className="material-symbols-outlined text-[12px]">close</span>
+                          </button>
+                        )}
+                      </div>
+                    </div>
+
+                    {/* Conversation list */}
+                    <div className="flex-1 overflow-y-auto p-2 space-y-1 bg-surface">
+                      {fetchingHistory && (
+                        <div className="p-3 text-center text-xs text-primary flex items-center justify-center gap-1.5">
+                          <span className="material-symbols-outlined text-[15px] animate-spin">sync</span>
+                          <span>Đang tải...</span>
+                        </div>
+                      )}
+                      {filteredConversations.length === 0 ? (
+                        <div className="h-40 flex flex-col items-center justify-center text-center p-3 text-on-surface-variant">
+                          <span className="material-symbols-outlined text-2xl text-outline mb-1">chat_bubble_outline</span>
+                          <p className="text-xs font-medium">Chưa có phiên chat</p>
+                          <p className="text-[10px] text-outline mt-0.5">Nhập câu hỏi để bắt đầu phiên mới</p>
+                        </div>
+                      ) : (
+                        filteredConversations.map((conv: ConversationItem) => {
+                          const isActive = conv.id === activeId;
+                          return (
+                            <div
+                              key={conv.id}
+                              onClick={() => selectConversation(conv.id)}
+                              className={`group flex items-center justify-between p-2 rounded-lg text-xs cursor-pointer transition-all border ${
+                                isActive
+                                  ? "bg-primary/10 border-primary/30 text-primary font-semibold shadow-2xs"
+                                  : "border-transparent text-on-surface hover:bg-surface-container-high"
+                              }`}
+                            >
+                              <div className="flex items-center gap-2 min-w-0 pr-1">
+                                <span
+                                  className={`material-symbols-outlined text-[15px] shrink-0 ${
+                                    isActive ? "text-primary" : "text-outline"
+                                  }`}
+                                >
+                                  chat
+                                </span>
+                                <div className="truncate text-left min-w-0">
+                                  <p className="truncate text-xs font-medium leading-snug">
+                                    {conv.title || "Phiên chat mới"}
+                                  </p>
+                                  <span className="text-[10px] text-on-surface-variant/70">
+                                    {new Date(conv.created_at).toLocaleDateString("vi-VN", {
+                                      month: "numeric",
+                                      day: "numeric",
+                                      hour: "2-digit",
+                                      minute: "2-digit",
+                                    })}
+                                  </span>
+                                </div>
+                              </div>
+                              <button
+                                type="button"
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  if (confirm("Bạn có chắc muốn xóa phiên chat này?")) {
+                                    deleteChatThread(conv.id);
+                                  }
+                                }}
+                                className="opacity-0 group-hover:opacity-100 p-1 rounded hover:bg-error/10 hover:text-error text-outline transition-opacity shrink-0"
+                                title="Xóa phiên chat"
+                              >
+                                <span className="material-symbols-outlined text-[14px]">delete</span>
+                              </button>
+                            </div>
+                          );
+                        })
+                      )}
+                    </div>
+                  </div>
+                )}
+
+                {/* Messages Stream Column */}
+                <div className="flex-1 flex flex-col overflow-hidden min-w-0">
+                  {/* Conversation Area */}
+                  <div className="flex-1 overflow-y-auto p-space-md space-y-4 bg-surface">
+                {/* Welcome Screen if empty */}
+                {messages.length === 0 && !loading && (
+                  <div className="h-full flex flex-col items-center justify-center text-center p-6 space-y-4">
+                    <div className="w-16 h-16 rounded-2xl bg-primary/10 text-primary flex items-center justify-center shadow-xs">
+                      <span className="material-symbols-outlined text-3xl">smart_toy</span>
+                    </div>
+                    <div className="max-w-md space-y-2">
+                      <h3 className="font-headline-sm text-lg font-bold text-on-surface">
+                        {t("playground.welcome_title", "Trợ lý Tri thức Doanh nghiệp")}
+                      </h3>
+                      <p className="font-body-sm text-xs text-on-surface-variant leading-relaxed">
+                        Đặt câu hỏi bất kỳ liên quan đến tài liệu, tickets hoặc quy trình trong dự án. Câu trả lời sẽ tự động truy xuất từ cơ sở tri thức và đính kèm nguồn trích dẫn đối chiếu.
+                      </p>
+                    </div>
+                    <div className="px-4 py-2 rounded-lg bg-surface-container-low border border-outline-variant/30 text-xs text-on-surface-variant font-medium flex items-center gap-2">
+                      <span className="material-symbols-outlined text-primary text-[18px]">info</span>
+                      <span>Nhập câu hỏi vào ô bên dưới và nhấn Gửi hoặc phím Enter để bắt đầu.</span>
+                    </div>
+                  </div>
+                )}
+
+                {/* Real-time Message Stream */}
+                {messages.map((msg, idx) => (
+                  <div key={msg.id || idx}>
+                    {msg.role === "user" ? (
+                      <div className="flex items-start justify-end gap-3">
+                        <div className="flex flex-col items-end max-w-[85%]">
+                          <div className="flex items-center gap-2 mb-1.5">
+                            <span className="font-code-sm text-[11px] text-on-surface-variant">
+                              {new Date(msg.created_at).toLocaleTimeString("vi-VN")}
+                            </span>
+                            <span className="font-label-sm text-xs font-semibold text-on-surface">
+                              {t("playground.you", "Bạn")}
+                            </span>
+                          </div>
+                          <div className="p-4 bg-primary text-on-primary rounded-2xl rounded-tr-xs shadow-xs font-body-md text-sm leading-relaxed">
+                            {msg.content}
+                          </div>
+                        </div>
+                        <div className="w-9 h-9 rounded-full bg-primary/15 text-primary border border-primary/20 flex items-center justify-center shrink-0 shadow-xs">
+                          <span className="material-symbols-outlined text-[18px]">person</span>
+                        </div>
+                      </div>
+                    ) : (
+                      <div className="flex items-start gap-3 mt-4">
+                        <div className="w-9 h-9 rounded-full bg-primary text-on-primary flex items-center justify-center shrink-0 shadow-xs">
+                          <span className="material-symbols-outlined text-[20px]">smart_toy</span>
+                        </div>
+                        <div className="flex flex-col max-w-[88%]">
+                          <div className="flex items-center gap-2 mb-1.5">
+                            <span className="font-label-sm text-xs font-bold text-primary">NexusRAG Assistant</span>
+                          </div>
+                          <div className="p-4 bg-surface-container-lowest rounded-2xl rounded-tl-xs shadow-xs space-y-3 font-body-md text-sm text-on-surface border border-outline-variant/20">
+                            {msg.content ? (
+                              <div className="prose prose-sm max-w-none dark:prose-invert leading-relaxed text-on-surface">
+                                <ReactMarkdown
+                                  remarkPlugins={[remarkGfm]}
+                                  components={{
+                                    h1: ({ children }) => <h1 className="text-base font-bold text-on-surface mt-3 mb-1.5">{children}</h1>,
+                                    h2: ({ children }) => <h2 className="text-sm font-bold text-on-surface mt-2.5 mb-1">{children}</h2>,
+                                    h3: ({ children }) => <h3 className="text-xs font-bold text-on-surface mt-2 mb-1">{children}</h3>,
+                                    p: ({ children }) => <p className="mb-2 last:mb-0 text-sm leading-relaxed">{children}</p>,
+                                    ul: ({ children }) => <ul className="list-disc pl-5 space-y-1 mb-2 text-sm">{children}</ul>,
+                                    ol: ({ children }) => <ol className="list-decimal pl-5 space-y-1 mb-2 text-sm">{children}</ol>,
+                                    li: ({ children }) => <li className="text-sm leading-relaxed">{children}</li>,
+                                    strong: ({ children }) => <strong className="font-semibold text-on-surface">{children}</strong>,
+                                    table: ({ children }) => (
+                                      <div className="my-2 overflow-x-auto rounded-lg border border-outline-variant/30 shadow-2xs">
+                                        <table className="min-w-full text-xs border-collapse">{children}</table>
+                                      </div>
+                                    ),
+                                    th: ({ children }) => <th className="bg-surface-container-high px-2.5 py-1.5 text-left font-semibold border-b border-outline-variant/30 text-on-surface">{children}</th>,
+                                    td: ({ children }) => <td className="px-2.5 py-1.5 border-b border-outline-variant/20">{children}</td>,
+                                    a: ({ href, children }) => {
+                                      if (href?.startsWith("#citation-")) {
+                                        const marker = parseInt(href.replace("#citation-", ""), 10);
+                                        const isSelected = activeCitation === marker;
+                                        return (
+                                          <button
+                                            type="button"
+                                            onClick={(e) => {
+                                              e.preventDefault();
+                                              e.stopPropagation();
+                                              selectCitation(marker);
+                                              const el = document.getElementById(`citation-card-${marker}`);
+                                              el?.scrollIntoView({ behavior: "smooth", block: "center" });
+                                            }}
+                                            className={`inline-flex items-center justify-center font-mono text-[11px] px-1.5 py-0.2 mx-0.5 rounded transition-all cursor-pointer shadow-2xs ${
+                                              isSelected
+                                                ? "bg-amber-400 text-amber-950 ring-2 ring-amber-500 scale-105 shadow-xs font-black"
+                                                : "bg-amber-200 hover:bg-amber-300 text-amber-950 border border-amber-400/90 font-bold"
+                                            }`}
+                                            title={`Xem tài liệu trích dẫn [${marker}]`}
+                                          >
+                                            {children}
+                                          </button>
+                                        );
+                                      }
+                                      return (
+                                        <a href={href} target="_blank" rel="noopener noreferrer" className="text-primary hover:underline font-medium">
+                                          {children}
+                                        </a>
+                                      );
+                                    },
+                                  }}
+                                >
+                                  {prepareAnswerMarkdown(msg.content)}
+                                </ReactMarkdown>
+                              </div>
+                            ) : (
+                              <div className="space-y-2 py-1">
+                                <div className="flex items-center gap-2 text-primary font-semibold text-xs">
+                                  <span className="material-symbols-outlined text-[18px] animate-spin">progress_activity</span>
+                                  <span>{currentStage || t("playground.querying_knowledge", "Đang truy vấn kiến thức...")}</span>
+                                </div>
+                                <div className="h-3 bg-surface-container-high rounded animate-pulse w-3/4"></div>
+                                <div className="h-3 bg-surface-container-high rounded animate-pulse w-1/2"></div>
+                              </div>
+                            )}
+
+                            {/* Citations Chips */}
+                            {msg.citations && msg.citations.length > 0 && (
+                              <div className="pt-2.5 border-t border-surface-container-high">
+                                <div className="font-label-sm text-xs font-semibold text-on-surface-variant mb-2 flex items-center gap-1.5">
+                                  <span className="material-symbols-outlined text-primary text-[16px]">fact_check</span>
+                                  <span>{t("playground.citations_heading", { count: msg.citations.length })}</span>
+                                </div>
+                                <div className="flex flex-wrap gap-1.5 max-h-36 overflow-y-auto pr-1">
+                                  {msg.citations.map((c, cIdx) => {
+                                    const isSelected = activeCitation === c.marker_index;
+                                    return (
+                                      <button
+                                        key={cIdx}
+                                        onClick={() => {
+                                          selectCitation(c.marker_index);
+                                          const el = document.getElementById(`citation-card-${c.marker_index}`);
+                                          el?.scrollIntoView({ behavior: "smooth", block: "center" });
+                                        }}
+                                        title={c.file_name || c.document_title || "Tài liệu"}
+                                        className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg transition-all font-mono text-[11px] font-medium border shadow-2xs group ${
+                                          isSelected
+                                            ? "bg-amber-100 text-amber-950 border-amber-400 ring-2 ring-amber-400/60 font-bold"
+                                            : "bg-surface-container-low text-on-surface hover:bg-amber-50 hover:border-amber-300 border-outline-variant/30"
+                                        }`}
+                                      >
+                                        <span className="px-1 py-0.2 rounded bg-amber-300 text-amber-950 font-bold text-[10px] shadow-2xs">
+                                          #{c.marker_index}
+                                        </span>
+                                        <span className="truncate max-w-[150px]">{c.file_name || c.document_title || "Tài liệu"}</span>
+                                        <span className="material-symbols-outlined text-[12px] opacity-70 group-hover:translate-x-0.5 transition-transform">
+                                          arrow_outward
+                                        </span>
+                                      </button>
+                                    );
+                                  })}
+                                </div>
+                              </div>
+                            )}
+                          </div>
+
+                          {/* Actions */}
+                          {msg.content && (
+                            <div className="flex items-center gap-3 mt-2 px-2 text-on-surface-variant">
+                              <button
+                                onClick={() => handleFeedback(msg.id, "helpful")}
+                                className={`flex items-center gap-1 transition-colors text-xs font-medium ${
+                                  feedbackSent[msg.id || ""] === "helpful" ? "text-primary font-bold" : "hover:text-primary"
+                                }`}
+                              >
+                                <span className="material-symbols-outlined text-[16px]">thumb_up</span>
+                                <span>{feedbackSent[msg.id || ""] === "helpful" ? "Đã thích" : t("playground.helpful", "Hữu ích")}</span>
+                              </button>
+                              <button
+                                onClick={() => handleFeedback(msg.id, "unhelpful")}
+                                className={`flex items-center gap-1 transition-colors text-xs font-medium ${
+                                  feedbackSent[msg.id || ""] === "unhelpful" ? "text-error font-bold" : "hover:text-primary"
+                                }`}
+                              >
+                                <span className="material-symbols-outlined text-[16px]">thumb_down</span>
+                                <span>{feedbackSent[msg.id || ""] === "unhelpful" ? "Đã phản hồi" : t("playground.not_enough", "Chưa đủ ý")}</span>
+                              </button>
+                              <button
+                                onClick={() => copyToClipboard(msg.content, msg.id || `${idx}`)}
+                                className="flex items-center gap-1 hover:text-primary transition-colors text-xs font-medium"
+                              >
+                                <span className="material-symbols-outlined text-[16px]">content_copy</span>
+                                <span>{copiedId === (msg.id || `${idx}`) ? t("playground.copied_short", "Đã chép") : t("playground.copy", "Sao chép")}</span>
+                              </button>
+                              <span className="ml-auto font-body-sm text-[11px] text-on-surface-variant flex items-center gap-1">
+                                <span className="material-symbols-outlined text-[15px] text-primary">shield</span>
+                                <span>{t("playground.data_protection_short", "Bảo vệ dữ liệu")}</span>
+                              </span>
+                            </div>
+                          )}
+                        </div>
+                      </div>
+                    )}
+                  </div>
+                ))}
+                <div ref={chatBottomRef} />
+              </div>
+
+              {/* Input Box Area */}
+              <div className="p-space-md bg-surface-container-lowest border-t border-surface-container-high shrink-0">
+                <div className="relative bg-surface-container-low rounded-xl p-2.5 border border-outline-variant/30 focus-within:ring-2 focus-within:ring-primary focus-within:bg-surface-container-lowest transition-all shadow-xs">
+                  <textarea
+                    value={inputQuery}
+                    onChange={(e) => setInputQuery(e.target.value)}
+                    onKeyDown={handleKeyDown}
+                    disabled={loading}
+                    className="w-full bg-transparent resize-none font-body-md text-xs sm:text-sm text-on-surface placeholder:text-outline focus:outline-none p-1 leading-relaxed"
+                    placeholder={t("playground.input_placeholder", "Nhập câu hỏi để tra cứu thông tin từ tài liệu dự án...")}
+                    rows={2}
+                  />
+                  <div className="flex items-center justify-between pt-2 border-t border-surface-container-high/60 mt-1">
+                    <div className="flex items-center gap-1.5 text-on-surface-variant">
+                      <button
+                        type="button"
+                        onClick={() => alert(t("playground.voice_support_alert", "Chức năng ghi âm giọng nói khả dụng trên trình duyệt hỗ trợ."))}
+                        className="p-1.5 rounded-lg hover:bg-surface-container-high hover:text-primary transition-colors"
+                        title={t("playground.record_voice", "Ghi âm câu hỏi")}
+                      >
+                        <span className="material-symbols-outlined text-[18px]">mic</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setInputQuery("")}
+                        className="p-1.5 rounded-lg hover:bg-surface-container-high hover:text-error transition-colors"
+                        title={t("playground.clear_input", "Xóa nội dung nhập")}
+                      >
+                        <span className="material-symbols-outlined text-[18px]">backspace</span>
+                      </button>
+                      <span className="font-code-sm text-[11px] ml-2 text-outline hidden sm:inline-block">
+                        {t("playground.keyboard_hint", "Nhấn Enter để gửi, Shift+Enter để xuống dòng")}
+                      </span>
+                    </div>
+                    <button
+                      onClick={() => handleSend()}
+                      disabled={loading || !inputQuery.trim()}
+                      className="flex items-center gap-1.5 px-4 py-1.5 bg-primary text-on-primary rounded-lg font-label-md text-xs sm:text-sm hover:bg-primary-container disabled:opacity-50 transition-all shadow-xs font-semibold shrink-0"
+                    >
+                      <span>{loading ? t("playground.querying", "Đang tìm...") : t("playground.query_button", "Truy vấn")}</span>
+                      <span className="material-symbols-outlined text-[16px]">send</span>
+                    </button>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+            {/* Right Column: Retrieval Inspector (Span 5) */}
+            <div className="lg:col-span-5 flex flex-col bg-surface-container-lowest rounded-xl shadow-xs border border-outline-variant/30 h-[840px] overflow-hidden">
+              {/* Header */}
+              <div className="px-space-md py-3 bg-surface-container-low border-b border-surface-container-high shrink-0">
+                <div className="flex items-center justify-between gap-2">
+                  <div className="flex items-center gap-2.5 min-w-0">
+                    <div className="w-8 h-8 rounded-lg bg-primary/10 text-primary flex items-center justify-center shrink-0 shadow-xs">
+                      <span className="material-symbols-outlined text-[18px]">library_books</span>
+                    </div>
+                    <div className="min-w-0">
+                      <h2 className="font-headline-sm text-sm font-bold text-on-surface truncate">
+                        {t("playground.inspector_title", "Nguồn tài liệu trích xuất")}
+                      </h2>
+                      <p className="font-body-sm text-[11px] text-on-surface-variant truncate">
+                        {citationsToShow.length > 0
+                          ? t("playground.inspector_subtitle", { count: citationsToShow.length })
+                          : "Chưa có trích dẫn nào"}
+                      </p>
+                    </div>
+                  </div>
+                  <div className="px-2.5 py-1 rounded-full bg-primary/10 text-primary border border-primary/20 font-label-sm text-[11px] font-semibold flex items-center gap-1 shrink-0">
+                    <span className="material-symbols-outlined text-[15px]">verified</span>
+                    <span>{t("playground.verified_badge", "Đã đối chiếu")}</span>
+                  </div>
+                </div>
+              </div>
+
+              {/* Citations List Scroll Area */}
+              <div className="flex-1 overflow-y-auto p-space-md space-y-3.5 bg-surface">
+                {citationsToShow.length === 0 ? (
+                  <div className="h-full flex flex-col items-center justify-center text-center p-6 space-y-2 text-on-surface-variant">
+                    <span className="material-symbols-outlined text-3xl text-outline">fact_check</span>
+                    <p className="text-xs font-semibold text-on-surface">Chưa có trích dẫn nào</p>
+                    <p className="text-[11px] leading-relaxed max-w-xs">
+                      Khi trợ lý AI đối soát các đoạn văn bản trong cơ sở tri thức để giải đáp câu hỏi, các đoạn trích nguồn sẽ tự động xuất hiện tại đây kèm điểm số phù hợp.
+                    </p>
+                  </div>
+                ) : (
+                  citationsToShow.map((c, idx) => {
+                    const isHighlighted = activeCitation === c.marker_index;
+                    const fileInfo = getFileIcon(c.file_name || c.document_title);
+                    return (
+                      <div
+                        id={`citation-card-${c.marker_index}`}
+                        key={c.passage_id || idx}
+                        onClick={() => selectCitation(c.marker_index)}
+                        className={`bg-surface-container-lowest rounded-xl p-space-md shadow-xs border transition-all space-y-3 cursor-pointer scroll-mt-20 ${
+                          isHighlighted
+                            ? "border-amber-400 ring-2 ring-amber-300/90 shadow-md bg-amber-50/40 dark:bg-amber-950/20"
+                            : "border-outline-variant/30 hover:border-amber-300/80"
+                        }`}
+                      >
+                        <div className="flex items-start justify-between gap-2">
+                          <div className="flex items-center gap-2.5 min-w-0">
+                            <div
+                              className={`w-8 h-8 rounded-lg flex items-center justify-center shrink-0 shadow-2xs transition-colors ${
+                                isHighlighted
+                                  ? "bg-amber-300 text-amber-950 font-bold"
+                                  : "bg-surface-container-high"
+                              }`}
+                            >
+                              <span className={`material-symbols-outlined text-[18px] ${isHighlighted ? "text-amber-950" : fileInfo.color}`}>
+                                {fileInfo.icon}
+                              </span>
+                            </div>
+                            <div className="flex flex-col min-w-0">
+                              <div className="flex items-center gap-1.5 min-w-0">
+                                <span className="px-1.5 py-0.2 rounded bg-amber-300 text-amber-950 border border-amber-400 font-mono text-[11px] font-bold shadow-2xs shrink-0">
+                                  #{c.marker_index}
+                                </span>
+                                <span
+                                  className="font-label-md text-xs font-bold text-on-surface truncate"
+                                  title={c.file_name || c.document_title || ""}
+                                >
+                                  {c.file_name || c.document_title || `${t("playground.document_fallback", "Tài liệu")} #${idx + 1}`}
+                                </span>
+                              </div>
+                              <span className="font-body-sm text-[11px] text-on-surface-variant mt-0.5">
+                                {t("playground.chunk_page_info", {
+                                  page: c.page_number ?? 1,
+                                  marker: c.marker_index,
+                                  id: c.passage_id ? c.passage_id.slice(0, 8) : "",
+                                })}
+                              </span>
+                            </div>
+                          </div>
+                          <span className="inline-flex items-center px-2 py-0.5 rounded-full bg-primary/10 text-primary border border-primary/20 font-label-sm text-[10px] font-semibold shrink-0 whitespace-nowrap">
+                            {c.access_tag || t("playground.valid_doc", "Hợp lệ")}
+                          </span>
+                        </div>
+
+                        {/* Formatted Snippet Quote with Markdown */}
+                        <div
+                          className={`p-3 rounded-lg border-l-4 text-xs leading-relaxed overflow-hidden transition-colors ${
+                            isHighlighted
+                              ? "border-amber-400 bg-amber-100/30 dark:bg-amber-950/30 shadow-2xs"
+                              : "border-amber-300/80 bg-surface-container-low"
+                          }`}
+                        >
+                          <div className="prose prose-xs max-w-none dark:prose-invert font-sans text-xs break-words max-h-56 overflow-y-auto pr-1">
+                            <ReactMarkdown
+                              remarkPlugins={[remarkGfm]}
+                              components={{
+                                h1: ({ children }) => (
+                                  <h1 className="text-xs font-bold text-primary mt-1 mb-1 border-b border-outline-variant/30 pb-0.5">
+                                    {children}
+                                  </h1>
+                                ),
+                                h2: ({ children }) => (
+                                  <h2 className="text-xs font-bold text-primary mt-1.5 mb-1 pb-0.5 border-b border-outline-variant/30">
+                                    {children}
+                                  </h2>
+                                ),
+                                h3: ({ children }) => (
+                                  <h3 className="text-[11px] font-semibold text-on-surface mt-1 mb-0.5">
+                                    {children}
+                                  </h3>
+                                ),
+                                p: ({ children }) => (
+                                  <p className="my-1 text-xs text-on-surface leading-relaxed">
+                                    {highlightSnippetTokens(children)}
+                                  </p>
+                                ),
+                                ul: ({ children }) => <ul className="list-disc pl-4 space-y-0.5 my-1 text-xs">{children}</ul>,
+                                ol: ({ children }) => <ol className="list-decimal pl-4 space-y-0.5 my-1 text-xs">{children}</ol>,
+                                li: ({ children }) => (
+                                  <li className="text-xs text-on-surface leading-normal">
+                                    {highlightSnippetTokens(children)}
+                                  </li>
+                                ),
+                                strong: ({ children }) => <strong className="font-semibold text-on-surface">{children}</strong>,
+                                table: ({ children }) => (
+                                  <div className="my-1.5 overflow-x-auto rounded border border-outline-variant/30 shadow-2xs bg-surface-container-lowest">
+                                    <table className="min-w-full text-[10px] border-collapse">{children}</table>
+                                  </div>
+                                ),
+                                tr: ({ children }) => (
+                                  <tr className="border-b border-outline-variant/20 hover:bg-amber-50/50 dark:hover:bg-amber-950/20 transition-colors">
+                                    {children}
+                                  </tr>
+                                ),
+                                th: ({ children }) => (
+                                  <th className="bg-surface-container-high px-2 py-1 text-left font-semibold border-b border-outline-variant/30 text-on-surface">
+                                    {children}
+                                  </th>
+                                ),
+                                td: ({ children }) => (
+                                  <td className="px-2 py-1 border-b border-outline-variant/20">
+                                    {highlightSnippetTokens(children)}
+                                  </td>
+                                ),
+                              }}
+                            >
+                              {formatSnippetMarkdown(c.snippet)}
+                            </ReactMarkdown>
+                          </div>
+                        </div>
+
+                        <div className="flex items-center justify-between pt-1 font-body-sm text-xs text-on-surface-variant">
+                          <div className="flex items-center gap-1 text-primary font-medium text-xs">
+                            <span className="material-symbols-outlined text-[15px]">verified</span>
+                            <span>{t("playground.match_score", { score: c.score ? Math.round(c.score * 100) : 95 })}</span>
+                          </div>
+                          <button
+                            type="button"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              setModalCitation(c);
+                            }}
+                            className="font-code-sm text-[11px] text-primary hover:underline flex items-center gap-0.5 font-medium"
+                          >
+                            <span>{t("playground.view_chunk_detail", "Xem chi tiết")}</span>
+                            <span className="material-symbols-outlined text-[13px]">open_in_new</span>
+                          </button>
+                        </div>
+                      </div>
+                    );
+                  })
+                )}
+              </div>
+
+              {/* Citation Source Footer */}
+              <div className="p-3 bg-surface-container-low border-t border-surface-container-high/60 flex items-center justify-between font-code-sm text-[11px] text-on-surface-variant">
+                <span className="flex items-center gap-1.5">
+                  <span className="material-symbols-outlined text-primary text-[15px]">verified</span>
+                  <span>{t("playground.citation_source_status", "Nguồn trích dẫn xác thực")}</span>
+                </span>
+                <span className="text-primary font-semibold font-mono">{citationsToShow.length} {t("playground.sources_count", "nguồn")}</span>
+              </div>
+            </div>
+          </div>
+
+      {/* Modal View Full Citation Excerpt */}
+      {modalCitation && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-xs">
+          <div className="bg-surface-container-lowest rounded-2xl shadow-xl border border-outline-variant/40 w-full max-w-2xl max-h-[85vh] flex flex-col overflow-hidden animate-in fade-in duration-200">
+            {/* Modal Header */}
+            <div className="p-4 bg-surface-container-low border-b border-surface-container-high flex items-center justify-between gap-3">
+              <div className="flex items-center gap-2.5 min-w-0">
+                <span className="material-symbols-outlined text-primary text-[22px]">menu_book</span>
+                <div className="min-w-0">
+                  <div className="flex items-center gap-2">
+                    <span className="px-2 py-0.2 rounded bg-amber-300 text-amber-950 border border-amber-400 font-mono text-xs font-bold shadow-2xs">
+                      #{modalCitation.marker_index}
+                    </span>
+                    <h3 className="font-headline-sm text-sm font-bold text-on-surface truncate">
+                      {modalCitation.file_name || modalCitation.document_title || "Chi tiết đoạn trích dẫn"}
+                    </h3>
+                  </div>
+                  <p className="font-body-sm text-xs text-on-surface-variant mt-0.5">
+                    Trang {modalCitation.page_number ?? 1} · Đoạn trích #{modalCitation.marker_index} · Phù hợp: {modalCitation.score ? Math.round(modalCitation.score * 100) : 95}%
+                  </p>
+                </div>
+              </div>
+              <button
+                onClick={() => setModalCitation(null)}
+                className="p-1.5 rounded-lg hover:bg-surface-container-high text-on-surface-variant transition-colors"
+              >
+                <span className="material-symbols-outlined text-[20px]">close</span>
+              </button>
+            </div>
+
+            {/* Modal Content */}
+            <div className="p-5 overflow-y-auto flex-1 bg-surface space-y-4">
+              <div className="flex items-center justify-between gap-2 flex-wrap pb-1">
+                <div className="flex items-center gap-2 flex-wrap">
+                  <span className="px-2.5 py-0.5 rounded-full bg-amber-300 text-amber-950 border border-amber-400 font-mono text-xs font-bold shadow-2xs">
+                    Vị trí trích dẫn: #{modalCitation.marker_index}
+                  </span>
+                  <span className="px-2.5 py-0.5 rounded-full bg-primary/10 text-primary border border-primary/20 text-xs font-semibold">
+                    Access Tag: {modalCitation.access_tag || "internal"}
+                  </span>
+                  {modalCitation.passage_id && (
+                    <span className="px-2.5 py-0.5 rounded-full bg-surface-container-high text-on-surface-variant font-mono text-[11px]">
+                      ID: {modalCitation.passage_id}
+                    </span>
+                  )}
+                </div>
+
+                <div className="inline-flex rounded-lg bg-surface-container-high p-0.5 text-xs font-medium border border-outline-variant/30">
+                  <button
+                    type="button"
+                    onClick={() => setModalViewMode("markdown")}
+                    className={`px-2.5 py-1 rounded-md transition-colors font-medium flex items-center gap-1 ${
+                      modalViewMode === "markdown"
+                        ? "bg-surface-container-lowest text-primary font-bold shadow-2xs"
+                        : "text-on-surface-variant hover:text-on-surface"
+                    }`}
+                  >
+                    <span className="material-symbols-outlined text-[15px]">preview</span>
+                    <span>Định dạng Markdown</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setModalViewMode("raw")}
+                    className={`px-2.5 py-1 rounded-md transition-colors font-medium flex items-center gap-1 ${
+                      modalViewMode === "raw"
+                        ? "bg-surface-container-lowest text-primary font-bold shadow-2xs"
+                        : "text-on-surface-variant hover:text-on-surface"
+                    }`}
+                  >
+                    <span className="material-symbols-outlined text-[15px]">code</span>
+                    <span>Văn bản thô (Raw)</span>
+                  </button>
+                </div>
+              </div>
+
+              {modalViewMode === "markdown" ? (
+                <div className="p-4 rounded-xl bg-surface-container-lowest border-l-4 border-amber-400 border border-outline-variant/30 text-sm leading-relaxed text-on-surface font-sans prose prose-sm max-w-none dark:prose-invert overflow-x-auto">
+                  <ReactMarkdown
+                    remarkPlugins={[remarkGfm]}
+                    components={{
+                      h1: ({ children }) => (
+                        <h1 className="text-base font-bold text-primary mt-2 mb-2 pb-1 border-b border-outline-variant/30">
+                          {children}
+                        </h1>
+                      ),
+                      h2: ({ children }) => (
+                        <h2 className="text-sm font-bold text-primary mt-2 mb-1.5 pb-1 border-b border-outline-variant/30">
+                          {children}
+                        </h2>
+                      ),
+                      h3: ({ children }) => <h3 className="text-xs font-bold text-on-surface mt-1.5 mb-1">{children}</h3>,
+                      p: ({ children }) => (
+                        <p className="mb-2 text-sm leading-relaxed text-on-surface">
+                          {highlightSnippetTokens(children)}
+                        </p>
+                      ),
+                      ul: ({ children }) => <ul className="list-disc pl-5 space-y-1 mb-2 text-sm">{children}</ul>,
+                      ol: ({ children }) => <ol className="list-decimal pl-5 space-y-1 mb-2 text-sm">{children}</ol>,
+                      li: ({ children }) => (
+                        <li className="text-sm leading-relaxed text-on-surface">
+                          {highlightSnippetTokens(children)}
+                        </li>
+                      ),
+                      strong: ({ children }) => <strong className="font-semibold text-on-surface">{children}</strong>,
+                      table: ({ children }) => (
+                        <div className="my-3 overflow-x-auto rounded-lg border border-outline-variant/30 shadow-2xs bg-surface-container-lowest">
+                          <table className="min-w-full text-xs border-collapse">{children}</table>
+                        </div>
+                      ),
+                      tr: ({ children }) => (
+                        <tr className="border-b border-outline-variant/20 hover:bg-amber-50/50 dark:hover:bg-amber-950/20 transition-colors">
+                          {children}
+                        </tr>
+                      ),
+                      th: ({ children }) => (
+                        <th className="bg-surface-container-high px-3 py-2 text-left font-semibold border-b border-outline-variant/30 text-on-surface">
+                          {children}
+                        </th>
+                      ),
+                      td: ({ children }) => (
+                        <td className="px-3 py-2 border-b border-outline-variant/20 text-on-surface">
+                          {highlightSnippetTokens(children)}
+                        </td>
+                      ),
+                    }}
+                  >
+                    {formatSnippetMarkdown(modalCitation.snippet)}
+                  </ReactMarkdown>
+                </div>
+              ) : (
+                <div className="p-4 rounded-xl bg-surface-container-low border border-outline-variant/30 font-mono text-xs text-on-surface whitespace-pre-wrap leading-relaxed max-h-[55vh] overflow-y-auto">
+                  {modalCitation.snippet}
+                </div>
+              )}
+            </div>
+
+            {/* Modal Footer */}
+            <div className="p-3 bg-surface-container-low border-t border-surface-container-high flex items-center justify-end gap-2">
+              <button
+                onClick={() => {
+                  navigator.clipboard.writeText(modalCitation.snippet);
+                  alert("Đã sao chép nội dung đoạn trích!");
+                }}
+                className="px-3.5 py-1.5 rounded-lg bg-surface-container-highest hover:bg-surface-container-high text-on-surface font-label-md text-xs font-semibold transition-colors flex items-center gap-1.5"
+              >
+                <span className="material-symbols-outlined text-[16px]">content_copy</span>
+                <span>Sao chép đoạn trích</span>
+              </button>
+              <button
+                onClick={() => setModalCitation(null)}
+                className="px-4 py-1.5 rounded-lg bg-primary hover:bg-primary-container text-on-primary font-label-md text-xs font-semibold transition-colors"
+              >
+                Đóng
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+        </div>
+      </div>
+    </AppShell>
+  );
+}

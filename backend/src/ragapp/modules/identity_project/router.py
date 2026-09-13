@@ -3,10 +3,18 @@ import uuid
 from fastapi import APIRouter, HTTPException
 
 from ragapp.api.deps import DbSession
-from ragapp.modules.identity_project.models import Project
-from ragapp.modules.identity_project.repository import ProjectRepository
-from ragapp.modules.identity_project.schemas import DocumentSummaryOut, ProjectCreateRequest, ProjectOut
+from ragapp.modules.identity_project.models import Project, ProjectMember
+from ragapp.modules.identity_project.repository import ProjectMemberRepository, ProjectRepository
+from ragapp.modules.identity_project.schemas import (
+    DocumentSummaryOut,
+    ProjectCreateRequest,
+    ProjectMemberCreate,
+    ProjectMemberOut,
+    ProjectOut,
+    ProjectStatsOut,
+)
 from ragapp.modules.ingestion.repository import DocumentRepository
+from ragapp.modules.openproject_sync.openproject_client import sanitize_to_ascii_email
 
 router = APIRouter(prefix="/projects", tags=["projects"])
 
@@ -20,12 +28,41 @@ def _to_project_out(project: Project) -> ProjectOut:
     )
 
 
+def _to_member_out(m: ProjectMember) -> ProjectMemberOut:
+    return ProjectMemberOut(
+        id=str(m.id),
+        project_id=str(m.project_id),
+        name=m.name,
+        email=m.email,
+        role=m.role,
+        department=m.department,
+        tags=list(m.tags) if m.tags else [],
+        status=m.status,
+        created_at=m.created_at,
+        last_active_at=m.last_active_at,
+    )
+
+
 @router.post("", response_model=ProjectOut, status_code=201)
 async def create_project(request: ProjectCreateRequest, session: DbSession) -> ProjectOut:
     repo = ProjectRepository(session)
     if await repo.get_by_name(request.name) is not None:
         raise HTTPException(status_code=409, detail=f"Project '{request.name}' already exists")
     project = await repo.add(Project(name=request.name, description=request.description))
+
+    # Auto-seed initial project admin
+    member_repo = ProjectMemberRepository(session)
+    await member_repo.add(
+        ProjectMember(
+            project_id=project.id,
+            name="Alex Dang",
+            email="alex.dang@acme-corp.internal",
+            role="Project Admin",
+            department="Engineering / AI Platform",
+            tags=["Public-General", "CS-Frontline", "Billing-Tier2", "Tech-Support", "Confidential-Legal"],
+            status="active",
+        )
+    )
     await session.commit()
     return _to_project_out(project)
 
@@ -34,6 +71,63 @@ async def create_project(request: ProjectCreateRequest, session: DbSession) -> P
 async def list_projects(session: DbSession) -> list[ProjectOut]:
     projects = await ProjectRepository(session).list_all()
     return [_to_project_out(p) for p in projects]
+
+
+@router.get("/stats/summary", response_model=ProjectStatsOut)
+async def get_global_stats(session: DbSession) -> ProjectStatsOut:
+    """Returns global totals across all projects for chunks, documents, and members."""
+    from sqlalchemy import func, select
+    from ragapp.persistence.models.chunk import Chunk
+    from ragapp.persistence.models.document import Document
+
+    chunk_stmt = select(func.count(Chunk.id))
+    total_chunks = (await session.execute(chunk_stmt)).scalar_one() or 0
+
+    doc_stmt = select(func.count(Document.id))
+    total_docs = (await session.execute(doc_stmt)).scalar_one() or 0
+
+    member_stmt = select(func.count(ProjectMember.id))
+    total_members = (await session.execute(member_stmt)).scalar_one() or 0
+
+    return ProjectStatsOut(
+        project_id=None,
+        total_documents=total_docs,
+        total_chunks=total_chunks,
+        total_members=total_members,
+    )
+
+
+@router.get("/{project_id}/stats", response_model=ProjectStatsOut)
+async def get_project_stats(project_id: uuid.UUID, session: DbSession) -> ProjectStatsOut:
+    """Returns totals for a specific project: chunks, documents, and members."""
+    from sqlalchemy import func, select
+    from ragapp.persistence.models.chunk import Chunk
+    from ragapp.persistence.models.document_version import DocumentVersion
+    from ragapp.persistence.models.document import Document
+
+    if await ProjectRepository(session).get(project_id) is None:
+        raise HTTPException(status_code=404, detail="Unknown project_id")
+
+    chunk_stmt = (
+        select(func.count(Chunk.id))
+        .join(DocumentVersion, Chunk.document_version_id == DocumentVersion.id)
+        .join(Document, DocumentVersion.document_id == Document.id)
+        .where(Document.project_id == project_id)
+    )
+    total_chunks = (await session.execute(chunk_stmt)).scalar_one() or 0
+
+    doc_stmt = select(func.count(Document.id)).where(Document.project_id == project_id)
+    total_docs = (await session.execute(doc_stmt)).scalar_one() or 0
+
+    member_stmt = select(func.count(ProjectMember.id)).where(ProjectMember.project_id == project_id)
+    total_members = (await session.execute(member_stmt)).scalar_one() or 0
+
+    return ProjectStatsOut(
+        project_id=str(project_id),
+        total_documents=total_docs,
+        total_chunks=total_chunks,
+        total_members=total_members,
+    )
 
 
 @router.get("/{project_id}", response_model=ProjectOut)
@@ -68,3 +162,66 @@ async def list_project_documents(
             )
         )
     return summaries
+
+
+@router.get("/{project_id}/members", response_model=list[ProjectMemberOut])
+async def list_project_members(
+    project_id: uuid.UUID, session: DbSession
+) -> list[ProjectMemberOut]:
+    if await ProjectRepository(session).get(project_id) is None:
+        raise HTTPException(status_code=404, detail="Unknown project_id")
+
+    repo = ProjectMemberRepository(session)
+    members = await repo.list_by_project(project_id)
+
+    # Clean up and normalize any legacy rows with invalid task types as roles or non-ASCII emails
+    dirty = False
+    for m in members:
+        if m.role in ("Bug", "Task", "Feature"):
+            m.role = "Developer"
+            dirty = True
+        if any(ord(c) > 127 for c in m.email):
+            m.email = sanitize_to_ascii_email(m.name)
+            dirty = True
+    if dirty:
+        await session.commit()
+
+    return [_to_member_out(m) for m in members]
+
+
+@router.post("/{project_id}/members", response_model=ProjectMemberOut, status_code=201)
+async def create_project_member(
+    project_id: uuid.UUID, request: ProjectMemberCreate, session: DbSession
+) -> ProjectMemberOut:
+    if await ProjectRepository(session).get(project_id) is None:
+        raise HTTPException(status_code=404, detail="Unknown project_id")
+
+    repo = ProjectMemberRepository(session)
+    member = await repo.add(
+        ProjectMember(
+            project_id=project_id,
+            name=request.name,
+            email=request.email,
+            role=request.role,
+            department=request.department,
+            tags=request.tags,
+            status="active",
+        )
+    )
+    await session.commit()
+    return _to_member_out(member)
+
+
+@router.delete("/{project_id}/members/{member_id}", status_code=204)
+async def delete_project_member(
+    project_id: uuid.UUID, member_id: uuid.UUID, session: DbSession
+) -> None:
+    if await ProjectRepository(session).get(project_id) is None:
+        raise HTTPException(status_code=404, detail="Unknown project_id")
+
+    repo = ProjectMemberRepository(session)
+    deleted = await repo.delete(member_id)
+    if not deleted:
+        raise HTTPException(status_code=404, detail="Unknown member_id")
+    await session.commit()
+

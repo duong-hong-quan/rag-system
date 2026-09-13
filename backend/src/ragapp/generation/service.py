@@ -24,6 +24,9 @@ class GenerationResult:
     confidence: float
 
 
+from collections.abc import AsyncIterator
+
+
 class GroundedGenerationService:
     def __init__(self, provider: LLMProvider, guardrail_tau: float) -> None:
         self._provider = provider
@@ -45,3 +48,40 @@ class GroundedGenerationService:
         return GenerationResult(
             answer=answer_text, citations=citations, abstained=False, confidence=decision.confidence
         )
+
+    async def stream_generate(
+        self, query: str, passages: list[ScoredPassage]
+    ) -> AsyncIterator[tuple[str | None, GenerationResult | None]]:
+        """Streams response tokens and yields (token, None) then (None, final_result)."""
+        decision = evaluate_guardrail(passages, self._tau)
+        if decision.should_abstain:
+            result = GenerationResult(
+                answer=_ABSTENTION_MESSAGE,
+                citations=[],
+                abstained=True,
+                confidence=decision.confidence,
+            )
+            yield (_ABSTENTION_MESSAGE, result)
+            return
+
+        prompt = build_prompt(query, passages)
+        tokens: list[str] = []
+        if hasattr(self._provider, "stream"):
+            async for delta in self._provider.stream(prompt):
+                tokens.append(delta)
+                yield (delta, None)
+        else:
+            answer_text = await self._provider.complete(prompt)
+            tokens.append(answer_text)
+            yield (answer_text, None)
+
+        full_answer = "".join(tokens)
+        citations = map_citations(full_answer, passages)
+        final_result = GenerationResult(
+            answer=full_answer,
+            citations=citations,
+            abstained=False,
+            confidence=decision.confidence,
+        )
+        yield (None, final_result)
+

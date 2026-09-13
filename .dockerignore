@@ -1,21 +1,28 @@
-# Ignore heavy node_modules & python venv
-frontend/node_modules
-frontend/.next
-frontend/out
-backend/.venv
-backend/__pycache__
-backend/*/__pycache__
-backend/*/*/__pycache__
+# Ignore heavy dependencies, build artifacts & virtual environments
+**/.venv/
+**/node_modules/
+**/.next/
+**/out/
+**/dist/
+**/build/
+**/__pycache__/
+**/*.pyc
+**/*.pyo
+**/*.pyd
+**/.pytest_cache/
+**/.ruff_cache/
+**/.mypy_cache/
 
 # Ignore git & IDE files
-.git
+.git/
 .gitignore
-.gemini
-.idea
-.vscode
+.gemini/
+.idea/
+.vscode/
 
 # Ignore eval & docs temp data
 eval/
 infra/data/
 *.log
 *.tmp
+

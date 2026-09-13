@@ -18,14 +18,8 @@ function readStoredTheme(): ThemeMode {
 }
 
 export function ThemeProvider({ children }: { children: ReactNode }) {
-  const [theme, setThemeState] = useState<ThemeMode>("system");
+  const [theme, setThemeState] = useState<ThemeMode>(() => readStoredTheme());
 
-  useEffect(() => {
-    const stored = readStoredTheme();
-    if (stored !== "system") {
-      setThemeState(stored);
-    }
-  }, []);
 
   useEffect(() => {
     const root = document.documentElement;

@@ -5,14 +5,26 @@ import { AntdProvider } from "@/modules/shared/theme/AntdProvider";
 import "@/styles/globals.css";
 
 export const metadata: Metadata = {
-  title: "Enterprise Document QA",
-  description: "Grounded, citation-verified question answering over private document corpora.",
+  title: "NexusRAG Pro | Studio Enterprise",
+  description: "Enterprise Multi-Tenant RAG Knowledge Base with RBAC Access Tags",
 };
 
 export default function RootLayout({ children }: { children: ReactNode }) {
   return (
     <html lang="vi" suppressHydrationWarning>
-      <body>
+      <head>
+        <link rel="preconnect" href="https://fonts.googleapis.com" />
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="" />
+        <link
+          href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap"
+          rel="stylesheet"
+        />
+        <link
+          href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@20..48,100..700,0..1,-50..200"
+          rel="stylesheet"
+        />
+      </head>
+      <body className="bg-surface-container font-sans text-on-surface antialiased">
         <ThemeProvider>
           <AntdProvider>{children}</AntdProvider>
         </ThemeProvider>
