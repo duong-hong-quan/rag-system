@@ -16,7 +16,14 @@ export function AnswerPanel({ response, activeCitation, onCitationClick }: Answe
     return <AbstentionNotice message={response.answer} />;
   }
 
-  const preparedMarkdown = response.answer.replace(/\[(\d+)\]/g, "[$1](#cite-$1)");
+  // Preprocess Markdown so citation markers like [1] at line beginnings don't break block tokens (#, -, *, 1., |)
+  const sanitizedMarkdown = response.answer
+    .replace(/^((?:\[\d+\]\s*)+)(#+\s+.*)$/gm, "$2 $1")
+    .replace(/^((?:\[\d+\]\s*)+)([-*+]\s+.*)$/gm, "$2 $1")
+    .replace(/^((?:\[\d+\]\s*)+)(\d+\.\s+.*)$/gm, "$2 $1")
+    .replace(/^((?:\[\d+\]\s*)+)(\|.*)$/gm, "$2 $1");
+
+  const preparedMarkdown = sanitizedMarkdown.replace(/\[(\d+)\]/g, "[$1](#cite-$1)");
   const citationMap = new Map(response.citations.map((c) => [c.marker_index, c]));
 
   return (
@@ -56,6 +63,36 @@ export function AnswerPanel({ response, activeCitation, onCitationClick }: Answe
                 {children}
               </code>
             ),
+            table: ({ children }: { children?: ReactNode }) => (
+              <div className="my-3 w-full overflow-x-auto rounded-lg border border-black/10 dark:border-white/10">
+                <table className="w-full text-left text-sm border-collapse">{children}</table>
+              </div>
+            ),
+            thead: ({ children }: { children?: ReactNode }) => (
+              <thead className="bg-surface-raised text-fg-primary font-semibold border-b border-black/10 dark:border-white/10">
+                {children}
+              </thead>
+            ),
+            tbody: ({ children }: { children?: ReactNode }) => (
+              <tbody className="divide-y divide-black/5 dark:divide-white/5 bg-surface">{children}</tbody>
+            ),
+            tr: ({ children }: { children?: ReactNode }) => (
+              <tr className="hover:bg-surface-raised/50 transition-colors">{children}</tr>
+            ),
+            th: ({ children }: { children?: ReactNode }) => (
+              <th className="px-3 py-2 text-xs font-semibold text-fg-secondary uppercase tracking-wider">
+                {children}
+              </th>
+            ),
+            td: ({ children }: { children?: ReactNode }) => (
+              <td className="px-3 py-2 text-sm text-fg-primary whitespace-pre-wrap">{children}</td>
+            ),
+            blockquote: ({ children }: { children?: ReactNode }) => (
+              <blockquote className="border-l-4 border-accent/40 pl-3 py-1 my-2 text-fg-secondary italic bg-accent/5 rounded-r">
+                {children}
+              </blockquote>
+            ),
+            hr: () => <hr className="my-3 border-t border-black/10 dark:border-white/10" />,
             a: ({ href, children }: { href?: string; children?: ReactNode }) => {
               if (href?.startsWith("#cite-")) {
                 const markerIndex = Number(href.replace("#cite-", ""));
