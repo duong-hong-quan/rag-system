@@ -46,10 +46,9 @@ class Settings(BaseSettings):
     embedding_dim: int = 384
 
     # --- Retrieval ---
-    # "stub" wires the fake end-to-end pipeline (plan §3b step 2) so the API
-    # and frontend can be built/tested before Postgres+pgvector is running.
-    retrieval_backend: Literal["stub", "hybrid"] = "stub"
+    retrieval_backend: Literal["stub", "hybrid"] = "hybrid"
     retrieval_top_k: int = 50
+
     rrf_k: int = 60
     hybrid_bm25_weight: float = 1.0
     hybrid_dense_weight: float = 1.0

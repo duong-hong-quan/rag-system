@@ -10,7 +10,10 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from ragapp.embedding.sbert_embedder import get_embedder
 from ragapp.modules.ingestion.chunking.fixed_window import FixedWindowChunker
 from ragapp.modules.ingestion.pipeline import IngestionPipeline
-from ragapp.modules.openproject_sync.formatter import format_work_package_to_markdown
+from ragapp.modules.openproject_sync.formatter import (
+    format_project_summary_to_markdown,
+    format_work_package_to_markdown,
+)
 from ragapp.modules.openproject_sync.models import OpenProjectConfig, OpenProjectSyncRecord
 from ragapp.modules.openproject_sync.openproject_client import OpenProjectClient
 
@@ -92,7 +95,58 @@ class OpenProjectSyncService:
                 self._session.add(new_record)
                 tickets_updated += 1
 
+        # Master Summary Document Generation for Parent Document / Summary Indexing
+        if work_packages:
+            summary_markdown = format_project_summary_to_markdown(
+                work_packages, config.openproject_project_identifier
+            )
+            summary_bytes = summary_markdown.encode("utf-8")
+            summary_hash = hashlib.sha256(summary_bytes).hexdigest()
+            summary_filename = (
+                f"openproject_project_summary_{config.openproject_project_identifier}.md"
+            )
+
+            # Reserved work_package_id = 0 for Master Summary Record
+            stmt = select(OpenProjectSyncRecord).where(
+                OpenProjectSyncRecord.project_id == project_id,
+                OpenProjectSyncRecord.work_package_id == 0,
+            )
+            result = await self._session.execute(stmt)
+            summary_record = result.scalar_one_or_none()
+
+            if summary_record is not None:
+                if summary_record.content_hash != summary_hash:
+                    version = await pipeline.ingest(
+                        project_id=project_id,
+                        filename=summary_filename,
+                        file_bytes=summary_bytes,
+                        access_tag="internal",
+                        document_id=summary_record.document_id,
+                    )
+                    summary_record.latest_version_id = version.id
+                    summary_record.content_hash = summary_hash
+                    summary_record.synced_at = datetime.now(timezone.utc)
+            else:
+                version = await pipeline.ingest(
+                    project_id=project_id,
+                    filename=summary_filename,
+                    file_bytes=summary_bytes,
+                    access_tag="internal",
+                    document_id=None,
+                )
+                new_summary_record = OpenProjectSyncRecord(
+                    id=uuid.uuid4(),
+                    project_id=project_id,
+                    work_package_id=0,
+                    document_id=version.document_id,
+                    latest_version_id=version.id,
+                    content_hash=summary_hash,
+                    synced_at=datetime.now(timezone.utc),
+                )
+                self._session.add(new_summary_record)
+
         config.last_synced_at = datetime.now(timezone.utc)
         await self._session.commit()
 
         return tickets_processed, tickets_updated
+

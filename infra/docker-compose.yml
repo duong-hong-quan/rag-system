@@ -41,8 +41,10 @@ services:
     env_file: ../.env
     environment:
       RAGAPP_DATABASE_URL: ${RAGAPP_DOCKER_DATABASE_URL:-postgresql+asyncpg://ragapp:ragapp@postgres:5432/ragapp}
+      RAGAPP_RETRIEVAL_BACKEND: hybrid
       RAGAPP_API_CORS_ORIGINS: '["http://localhost:3000"]'
       RAGAPP_S3_ENDPOINT_URL: ${RAGAPP_DOCKER_S3_ENDPOINT_URL:-http://minio:9000}
+
       RAGAPP_S3_PUBLIC_ENDPOINT_URL: http://localhost:9000
     ports:
       - "8000:8000"
