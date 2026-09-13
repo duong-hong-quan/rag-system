@@ -470,7 +470,7 @@ export default function ChatPlaygroundPage() {
                         </div>
                         <div className="flex flex-col max-w-[88%]">
                           <div className="flex items-center gap-2 mb-1.5">
-                            <span className="font-label-sm text-xs font-bold text-primary">NexusRAG Assistant</span>
+                            <span className="font-label-sm text-xs font-bold text-primary">TGL Solutions Assistant</span>
                           </div>
                           <div className="p-4 bg-surface-container-lowest rounded-2xl rounded-tl-xs shadow-xs space-y-3 font-body-md text-sm text-on-surface border border-outline-variant/20">
                             {msg.content ? (

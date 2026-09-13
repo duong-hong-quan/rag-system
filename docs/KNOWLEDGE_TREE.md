@@ -524,6 +524,8 @@ Auto-generated — do not edit by hand.
 ├── frontend/
 │   ├── e2e/
 │   │   └── query-flow.spec.ts
+│   ├── public/
+│   │   └── logo.svg
 │   ├── src/
 │   │   ├── app/
 │   │   │   ├── chat/

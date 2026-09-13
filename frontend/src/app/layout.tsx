@@ -5,8 +5,13 @@ import { AntdProvider } from "@/modules/shared/theme/AntdProvider";
 import "@/styles/globals.css";
 
 export const metadata: Metadata = {
-  title: "NexusRAG Pro | Studio Enterprise",
+  title: "TGL Solutions RAG Pro | Studio Enterprise",
   description: "Enterprise Multi-Tenant RAG Knowledge Base with RBAC Access Tags",
+  icons: {
+    icon: "/logo.svg",
+    shortcut: "/logo.svg",
+    apple: "/logo.svg",
+  },
 };
 
 export default function RootLayout({ children }: { children: ReactNode }) {
