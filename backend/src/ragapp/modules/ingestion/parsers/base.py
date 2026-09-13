@@ -1,0 +1,17 @@
+"""Strategy interface so a new format is a drop-in `Parser`, registered in
+`registry.py`, with no changes to the ingestion pipeline itself."""
+
+from dataclasses import dataclass, field
+from typing import Protocol
+
+
+@dataclass(frozen=True)
+class ParsedDocument:
+    text: str
+    # Raw, format-specific hints (e.g. docx core-properties, PDF /Info dict)
+    # for metadata.extractor to turn into title/author/version/headings.
+    raw_metadata: dict = field(default_factory=dict)
+
+
+class Parser(Protocol):
+    def parse(self, file_bytes: bytes) -> ParsedDocument: ...

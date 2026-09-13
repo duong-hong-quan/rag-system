@@ -1,0 +1,143 @@
+import uuid
+from typing import Annotated
+
+from fastapi import APIRouter, BackgroundTasks, Form, HTTPException, Query, UploadFile
+
+from ragapp.api.deps import DbSession
+from ragapp.core.config import get_settings
+from ragapp.embedding.sbert_embedder import get_embedder
+from ragapp.modules.ingestion.chunking.fixed_window import FixedWindowChunker
+from ragapp.modules.ingestion.jobs import (
+    JobStatus,
+    create_job,
+    get_job,
+    mark_done,
+    mark_failed,
+    mark_running,
+)
+from ragapp.modules.ingestion.pipeline import IngestionPipeline
+from ragapp.modules.ingestion.repository import DocumentRepository, DocumentVersionRepository
+from ragapp.modules.ingestion.schemas import (
+    DocumentVersionOut,
+    FileDisposition,
+    FileUrlOut,
+    IngestAcceptedResponse,
+    IngestJobStatusResponse,
+)
+from ragapp.storage.s3_storage import get_storage
+
+router = APIRouter()
+
+# --- Documents Endpoints ---
+documents_router = APIRouter(prefix="/documents", tags=["documents"])
+
+
+@documents_router.get("/{document_id}/versions", response_model=list[DocumentVersionOut])
+async def list_versions(document_id: uuid.UUID, session: DbSession) -> list[DocumentVersionOut]:
+    """Version history of one document, newest first."""
+    if await DocumentRepository(session).get(document_id) is None:
+        raise HTTPException(status_code=404, detail="Unknown document_id")
+
+    versions = await DocumentVersionRepository(session).list_by_document(document_id)
+    return [
+        DocumentVersionOut(
+            id=str(v.id),
+            version_number=v.version_number,
+            access_tag=v.access_tag,
+            original_filename=v.original_filename,
+            source_format=v.source_format,
+            size_bytes=v.size_bytes,
+            created_at=v.created_at,
+        )
+        for v in versions
+    ]
+
+
+@documents_router.get("/{document_id}/versions/{version_id}/url", response_model=FileUrlOut)
+async def get_version_file_url(
+    document_id: uuid.UUID,
+    version_id: uuid.UUID,
+    session: DbSession,
+    disposition: Annotated[FileDisposition, Query()] = "attachment",
+) -> FileUrlOut:
+    """Presigned URL for viewing (`inline`) or downloading (`attachment`) one
+    version's original file."""
+    version = await DocumentVersionRepository(session).get(version_id)
+    if version is None or version.document_id != document_id:
+        raise HTTPException(status_code=404, detail="Unknown document_id/version_id")
+
+    settings = get_settings()
+    url = get_storage().presigned_url(
+        version.storage_key,
+        version.original_filename,
+        disposition=disposition,
+        expires_in=settings.s3_presigned_url_expires_seconds,
+    )
+    return FileUrlOut(url=url, expires_in_seconds=settings.s3_presigned_url_expires_seconds)
+
+
+# --- Ingest Endpoints ---
+ingest_router = APIRouter(prefix="/ingest", tags=["ingest"])
+
+
+async def _run_ingestion(
+    job_id: str,
+    session,
+    project_id: uuid.UUID,
+    filename: str,
+    file_bytes: bytes,
+    access_tag: str,
+    document_id: uuid.UUID | None,
+) -> None:
+    mark_running(job_id)
+    try:
+        pipeline = IngestionPipeline(session, FixedWindowChunker(), get_embedder())
+        version = await pipeline.ingest(project_id, filename, file_bytes, access_tag, document_id)
+        mark_done(job_id, str(version.document_id), str(version.id))
+    except Exception as exc:
+        mark_failed(job_id, str(exc))
+
+
+@ingest_router.post("", response_model=IngestAcceptedResponse, status_code=202)
+async def ingest_document(
+    background_tasks: BackgroundTasks,
+    session: DbSession,
+    file: UploadFile,
+    project_id: Annotated[uuid.UUID, Form()],
+    access_tag: Annotated[str, Form()],
+    document_id: Annotated[uuid.UUID | None, Form()] = None,
+) -> IngestAcceptedResponse:
+    file_bytes = await file.read()
+    if not file.filename:
+        raise HTTPException(status_code=400, detail="Missing filename")
+
+    job = create_job()
+    background_tasks.add_task(
+        _run_ingestion,
+        job.job_id,
+        session,
+        project_id,
+        file.filename,
+        file_bytes,
+        access_tag,
+        document_id,
+    )
+    return IngestAcceptedResponse(job_id=job.job_id, status=JobStatus.PENDING)
+
+
+@ingest_router.get("/{job_id}", response_model=IngestJobStatusResponse)
+async def get_ingestion_status(job_id: str) -> IngestJobStatusResponse:
+    job = get_job(job_id)
+    if job is None:
+        raise HTTPException(status_code=404, detail="Unknown job_id")
+    return IngestJobStatusResponse(
+        job_id=job.job_id,
+        status=job.status,
+        document_id=job.document_id,
+        version_id=job.version_id,
+        error=job.error,
+    )
+
+
+router.include_router(documents_router)
+router.include_router(ingest_router)

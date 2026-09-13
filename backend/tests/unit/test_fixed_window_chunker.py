@@ -1,4 +1,4 @@
-from ragapp.ingestion.chunking.fixed_window import FixedWindowChunker
+from ragapp.modules.ingestion.chunking.fixed_window import FixedWindowChunker
 
 
 def test_chunks_short_text_into_one_chunk():

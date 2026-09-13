@@ -1,12 +1,17 @@
-import { Badge } from "@/components/ui/Badge";
+import { Tag } from "antd";
 import type { AccessTag } from "@/types/api";
 
-const TONE: Record<AccessTag, "neutral" | "accent" | "danger"> = {
-  public: "neutral",
-  internal: "accent",
-  confidential: "danger",
+const COLOR: Record<AccessTag, string> = {
+  public: "green",
+  internal: "blue",
+  confidential: "red",
 };
 
 export function AccessTagBadge({ tag }: { tag: AccessTag }) {
-  return <Badge tone={TONE[tag]}>{tag}</Badge>;
+  return (
+    <Tag color={COLOR[tag]} className="font-semibold uppercase tracking-wider text-[11px] px-2 py-0.5 border-0">
+      {tag}
+    </Tag>
+  );
 }
+

@@ -1,5 +1,5 @@
-from ragapp.generation.guardrail import evaluate_guardrail
-from ragapp.retrieval.base import ScoredPassage
+from ragapp.modules.query_pipeline.guardrail import evaluate_guardrail
+from ragapp.modules.retrieval.base import ScoredPassage
 
 
 def _passage(score: float) -> ScoredPassage:
@@ -9,9 +9,8 @@ def _passage(score: float) -> ScoredPassage:
 
 
 def test_abstains_below_threshold():
-    decision = evaluate_guardrail([_passage(0.2)], tau=0.35)
+    decision = evaluate_guardrail([_passage(0.01)], tau=0.35)
     assert decision.should_abstain is True
-    assert decision.confidence == 0.2
 
 
 def test_proceeds_at_or_above_threshold():

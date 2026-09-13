@@ -25,16 +25,28 @@ async def run_query(
         except ValueError:
             conv_uuid = None
 
+    project_uuid = None
+    if request.project_id:
+        try:
+            project_uuid = uuid.UUID(request.project_id)
+        except ValueError:
+            project_uuid = None
+
     if not conv:
         title = request.query.strip()
         if len(title) > 40:
             title = title[:40] + "..."
-        conv = await repo.create(title=title, user_id=caller.user_id, conversation_id=conv_uuid)
+        conv = await repo.create(
+            title=title, user_id=caller.user_id, conversation_id=conv_uuid, project_id=project_uuid
+        )
+    elif not conv.project_id and project_uuid:
+        conv.project_id = project_uuid
 
     # Save user prompt
     await repo.add_message(conversation_id=conv.id, role="user", content=request.query)
 
-    access_filter = AccessFilter.from_tags(caller.access_tags)
+    effective_project_id = conv.project_id or project_uuid
+    access_filter = AccessFilter.from_tags(caller.access_tags, project_id=effective_project_id)
     result = await pipeline.run(request.query, access_filter)
     record_query_timings(result.stage_timings_ms)
 

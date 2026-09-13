@@ -6,26 +6,26 @@
  */
 
 :root {
-  /* Surfaces: warm off-white, not cold Tailwind-slate default */
-  --bg-canvas: #f7f5f1;
+  /* Surfaces: clean light slate/white */
+  --bg-canvas: #f8fafc;
   --bg-surface: #ffffff;
-  --bg-surface-raised: #fbf9f6;
+  --bg-surface-raised: #f1f5f9;
 
   /* Text */
-  --fg-primary: #211f1c;
-  --fg-secondary: #57534d;
-  --fg-muted: #8a8479;
+  --fg-primary: #0f172a;
+  --fg-secondary: #475569;
+  --fg-muted: #64748b;
 
-  /* Accent: a single warm clay/terracotta, used sparingly */
-  --accent: #b3552c;
-  --accent-subtle: #f1e2d8;
+  /* Accent: Ant Design Blue */
+  --accent: #1677ff;
+  --accent-subtle: #e6f4ff;
 
   /* Semantic */
-  --success: #3f7d52;
-  --warning: #b8862c;
-  --danger: #b3402c;
-  --info: #3f6a8a;
-  --citation-highlight: #f5e6a8;
+  --success: #52c41a;
+  --warning: #faad14;
+  --danger: #ff4d4f;
+  --info: #1677ff;
+  --citation-highlight: #e6f4ff;
 
   /* Type scale (base 16px, ~1.2 modular scale) */
   --text-xs: 0.694rem;

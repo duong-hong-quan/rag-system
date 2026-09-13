@@ -1,6 +1,4 @@
 import type { Citation } from "@/types/api";
-import { Badge } from "@/components/ui/Badge";
-import { Card } from "@/components/ui/Card";
 
 interface CitationCardProps {
   citation: Citation;
@@ -9,22 +7,53 @@ interface CitationCardProps {
 }
 
 export function CitationCard({ citation, active, onClick }: CitationCardProps) {
+  const isInternal = citation.access_tag === "internal";
+  const isConfidential = citation.access_tag === "confidential";
+
   return (
-    <Card
+    <div
       onClick={onClick}
       role="button"
       tabIndex={0}
-      className={`cursor-pointer space-y-2 ${active ? "ring-2 ring-accent" : ""}`}
-      style={active ? { backgroundColor: "var(--citation-highlight)" } : undefined}
+      className={`group cursor-pointer rounded-xl border p-3.5 transition-all space-y-2.5 ${
+        active
+          ? "border-accent bg-accent/5 ring-2 ring-accent/20 shadow-xs"
+          : "border-black/10 dark:border-white/10 bg-surface hover:border-accent/40 hover:bg-black/5 dark:hover:bg-white/5"
+      }`}
     >
-      <div className="flex items-center justify-between">
-        <span className="flex h-5 min-w-5 items-center justify-center rounded-pill bg-accent-subtle px-1 text-xs font-semibold text-accent">
-          {citation.marker_index}
+      <div className="flex items-center justify-between gap-2">
+        <div className="flex items-center gap-2">
+          <span
+            className={`flex h-5 min-w-[20px] items-center justify-center rounded-full px-1 text-[11px] font-bold transition-all ${
+              active ? "bg-accent text-white" : "bg-accent/10 text-accent group-hover:bg-accent group-hover:text-white"
+            }`}
+          >
+            {citation.marker_index}
+          </span>
+          <span className="text-xs font-semibold text-fg-primary truncate max-w-[140px]" title={citation.document_id}>
+            {citation.document_id.length > 20
+              ? `${citation.document_id.slice(0, 10)}...${citation.document_id.slice(-6)}`
+              : citation.document_id}
+          </span>
+        </div>
+
+        <span
+          className={`inline-flex items-center rounded-md px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wider ${
+            isConfidential
+              ? "bg-red-500/10 text-red-600"
+              : isInternal
+              ? "bg-amber-500/10 text-amber-700 dark:text-amber-400"
+              : "bg-emerald-500/10 text-emerald-600"
+          }`}
+        >
+          {citation.access_tag}
         </span>
-        <Badge tone="neutral">{citation.access_tag}</Badge>
       </div>
-      <p className="text-sm text-fg-secondary">{citation.snippet}</p>
-      <p className="font-mono text-xs text-fg-muted">doc: {citation.document_id}</p>
-    </Card>
+
+      <p className="text-xs text-fg-secondary leading-relaxed line-clamp-4 bg-canvas/50 p-2 rounded-lg border border-black/5 dark:border-white/5 italic">
+        "{citation.snippet}"
+      </p>
+    </div>
   );
 }
+

@@ -5,8 +5,11 @@ from alembic import context
 from sqlalchemy.ext.asyncio import create_async_engine
 
 from ragapp.core.config import get_settings
-from ragapp.persistence.db import Base
-from ragapp.persistence.models import *  # noqa: F401,F403 - registers all models on Base.metadata
+from ragapp.core.db import Base
+from ragapp.modules.conversations.models import ChatMessage, Conversation  # noqa: F401
+from ragapp.modules.identity_project.models import Project  # noqa: F401
+from ragapp.modules.ingestion.models import Document, DocumentVersion  # noqa: F401
+from ragapp.modules.retrieval.models import Chunk  # noqa: F401
 
 config = context.config
 if config.config_file_name is not None:

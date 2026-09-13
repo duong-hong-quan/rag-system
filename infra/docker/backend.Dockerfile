@@ -5,7 +5,8 @@ WORKDIR /app
 # Install CPU-only PyTorch first to prevent downloading 2GB+ CUDA wheels
 RUN pip install --no-cache-dir torch --index-url https://download.pytorch.org/whl/cpu
 
-COPY backend/ ./
+# Copy backend source directory and install package
+COPY backend/ /app/
 RUN pip install --no-cache-dir -e .
 
 EXPOSE 8000

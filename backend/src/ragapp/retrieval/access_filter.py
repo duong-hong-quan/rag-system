@@ -7,6 +7,7 @@ Jeong & Lee 2025). BM25 and dense retrievers must both build their queries
 from the same `AccessFilter` so the invariant cannot drift between them.
 """
 
+import uuid
 from dataclasses import dataclass
 
 
@@ -15,21 +16,35 @@ class AccessFilter:
     """Shared filter spec consumed identically by every retriever backend."""
 
     allowed_tags: tuple[str, ...]
+    project_id: uuid.UUID | None = None
 
     @classmethod
-    def from_tags(cls, tags: list[str]) -> "AccessFilter":
-        return cls(allowed_tags=tuple(tags))
+    def from_tags(
+        cls, tags: list[str], project_id: uuid.UUID | str | None = None
+    ) -> "AccessFilter":
+        p_uuid = None
+        if project_id:
+            if isinstance(project_id, str):
+                try:
+                    p_uuid = uuid.UUID(project_id)
+                except ValueError:
+                    p_uuid = None
+            elif isinstance(project_id, uuid.UUID):
+                p_uuid = project_id
+        return cls(allowed_tags=tuple(tags), project_id=p_uuid)
 
     def sql_predicate(self, column: str = "access_tag") -> tuple[str, dict]:
-        """SQL WHERE-clause fragment + bind params, for both the BM25
-        (tsvector) and dense (pgvector kNN) query builders — the single
-        choke point that keeps "filter before scoring" true for both paths.
-        """
+        """SQL WHERE-clause fragment + bind params."""
         if not self.allowed_tags:
             return "1=0", {}
         placeholders = ", ".join(f":tag_{i}" for i in range(len(self.allowed_tags)))
         params = {f"tag_{i}": tag for i, tag in enumerate(self.allowed_tags)}
-        return f"{column} IN ({placeholders})", params
+        pred = f"{column} IN ({placeholders})"
+        if self.project_id:
+            pred += " AND project_id = :project_id"
+            params["project_id"] = str(self.project_id)
+        return pred, params
 
     def allows(self, access_tag: str) -> bool:
         return access_tag in self.allowed_tags
+

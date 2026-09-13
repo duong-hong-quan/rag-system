@@ -14,13 +14,18 @@ class ConversationRepository:
         self._session = session
 
     async def create(
-        self, title: str, user_id: str, conversation_id: uuid.UUID | None = None
+        self,
+        title: str,
+        user_id: str,
+        conversation_id: uuid.UUID | None = None,
+        project_id: uuid.UUID | None = None,
     ) -> Conversation:
         now = datetime.now(timezone.utc)
         conversation = Conversation(
             id=conversation_id or uuid.uuid4(),
             title=title,
             user_id=user_id,
+            project_id=project_id,
             created_at=now,
             updated_at=now,
         )
@@ -37,12 +42,13 @@ class ConversationRepository:
         result = await self._session.execute(stmt)
         return result.scalar_one_or_none()
 
-    async def list_by_user(self, user_id: str) -> list[Conversation]:
-        stmt = (
-            select(Conversation)
-            .where(Conversation.user_id == user_id)
-            .order_by(Conversation.updated_at.desc())
-        )
+    async def list_by_user(
+        self, user_id: str, project_id: uuid.UUID | None = None
+    ) -> list[Conversation]:
+        stmt = select(Conversation).where(Conversation.user_id == user_id)
+        if project_id is not None:
+            stmt = stmt.where(Conversation.project_id == project_id)
+        stmt = stmt.order_by(Conversation.updated_at.desc())
         result = await self._session.execute(stmt)
         return list(result.scalars().all())
 

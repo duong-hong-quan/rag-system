@@ -6,6 +6,7 @@ from ragapp.api.schemas.query import CitationOut
 
 class CreateConversationRequest(BaseModel):
     title: str | None = None
+    project_id: str | None = None
 
 
 class ChatMessageOut(BaseModel):
@@ -24,6 +25,7 @@ class ConversationOut(BaseModel):
     id: str
     title: str
     user_id: str
+    project_id: str | None = None
     created_at: datetime
     updated_at: datetime
 

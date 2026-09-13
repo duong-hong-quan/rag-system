@@ -1,4 +1,4 @@
-from ragapp.retrieval.access_filter import AccessFilter
+from ragapp.modules.retrieval.access_filter import AccessFilter
 
 
 def test_allows_only_listed_tags():

@@ -1,22 +1,18 @@
-"""Assembles a QueryPipeline from current settings. This is the single place
-that decides stub-vs-real for each stage, so swapping `retrieval_backend` or
-`reranker` in config never requires touching route handlers."""
-
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from ragapp.core.config import Settings, get_settings
 from ragapp.embedding.sbert_embedder import get_embedder
-from ragapp.generation.llm_providers.factory import get_llm_provider
 from ragapp.generation.service import GroundedGenerationService
-from ragapp.orchestration.query_pipeline import QueryPipeline
+from ragapp.modules.generation.factory import get_llm_provider
+from ragapp.modules.query_pipeline.pipeline import QueryPipeline
+from ragapp.modules.retrieval.base import Retriever
+from ragapp.modules.retrieval.bm25_retriever import BM25Retriever
+from ragapp.modules.retrieval.dense_retriever import DenseRetriever
+from ragapp.modules.retrieval.hybrid_retriever import HybridRetriever
+from ragapp.modules.retrieval.stub_retriever import StubRetriever
 from ragapp.reranking.base import Reranker
 from ragapp.reranking.cross_encoder_reranker import CrossEncoderReranker
 from ragapp.reranking.identity_reranker import IdentityReranker
-from ragapp.retrieval.base import Retriever
-from ragapp.retrieval.bm25_retriever import BM25Retriever
-from ragapp.retrieval.dense_retriever import DenseRetriever
-from ragapp.retrieval.hybrid_retriever import HybridRetriever
-from ragapp.retrieval.stub_retriever import StubRetriever
 from ragapp.rewriting.prompt_rewriter import PromptRewriter
 
 
@@ -31,8 +27,6 @@ def _build_retriever(session: AsyncSession, settings: Settings) -> Retriever:
 def _build_reranker(settings: Settings) -> Reranker:
     if settings.reranker == "cross_encoder":
         return CrossEncoderReranker()
-    # "colbert" intentionally falls back to identity until implemented
-    # (see reranking/colbert_reranker.py) rather than raising in request path.
     return IdentityReranker()
 
 

@@ -1,0 +1,66 @@
+{
+  "app": {
+    "title": "Enterprise Document QA",
+    "subtitle": "Accurate information retrieval from project document repository"
+  },
+  "project": {
+    "select_placeholder": "Select Project",
+    "create_button": "New Project",
+    "create_title": "Create New Project",
+    "name_label": "Project Name",
+    "name_placeholder": "e.g. Sales Contract Project",
+    "desc_label": "Description",
+    "desc_placeholder": "Brief description of the project purpose",
+    "security_label": "Project Security Level",
+    "security_public": "Public",
+    "security_internal": "Internal",
+    "security_confidential": "Confidential",
+    "cancel": "Cancel",
+    "submit": "Create Project",
+    "success_create": "Project created successfully!"
+  },
+  "chat": {
+    "new_chat": "New Conversation",
+    "history_title": "Conversation History",
+    "no_conversations": "No conversations in this project yet.",
+    "input_placeholder": "Ask a question about your documents (Press Enter to send)...",
+    "send": "Send",
+    "copy": "Copy",
+    "copied": "Copied",
+    "feedback_thanks": "Thank you for your feedback!",
+    "export_md": "Export MD",
+    "export_json": "Export JSON",
+    "dislike_placeholder": "Suggestions to improve this answer...",
+    "dislike_submit": "Submit",
+    "welcome_title": "Enterprise Document QA System",
+    "welcome_desc": "Permission-aware RAG system supporting precise document QA.",
+    "suggestions_title": "Suggested prompts:",
+    "thinking": "Searching & reasoning from documents..."
+  },
+  "sources": {
+    "title": "Sources & Citations",
+    "empty": "No citations for this answer yet.",
+    "view_source": "View Source"
+  },
+  "documents": {
+    "title": "Project Document Management",
+    "upload_button": "Upload Document",
+    "drop_zone": "Drag & drop PDF, Docx, CSV, XLSX files here to upload",
+    "col_title": "Document Title",
+    "col_versions": "Versions",
+    "col_access": "Access Tag",
+    "col_date": "Uploaded Date"
+  },
+  "openproject": {
+    "title": "OpenProject Tickets Sync",
+    "subtitle": "Automatically sync tasks, Work Packages, and comments from OpenProject into RAG system (Every 15 minutes)",
+    "base_url": "OpenProject Base URL",
+    "api_key": "API Access Token / Key",
+    "identifier": "OpenProject Identifier",
+    "save_config": "Save Configuration",
+    "sync_now": "Sync Now",
+    "last_synced": "Last Synced:",
+    "cron_active": "15-min Cron Active",
+    "security_notice": "All synced Work Packages carry default access tag: internal"
+  }
+}

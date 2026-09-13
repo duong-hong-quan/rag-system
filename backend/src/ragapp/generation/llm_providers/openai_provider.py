@@ -15,7 +15,7 @@ class OpenAIProvider:
     async def complete(self, prompt: str, **opts: object) -> str:
         response = await self._client.chat.completions.create(
             model=self._model,
-            max_tokens=int_opt(opts, "max_tokens", 1024),
+            max_tokens=int_opt(opts, "max_tokens", 4096),
             messages=[{"role": "user", "content": prompt}],
         )
         return response.choices[0].message.content or ""
@@ -23,12 +23,10 @@ class OpenAIProvider:
     async def stream(self, prompt: str, **opts: object) -> AsyncIterator[str]:
         stream = await self._client.chat.completions.create(
             model=self._model,
-            max_tokens=int_opt(opts, "max_tokens", 1024),
+            max_tokens=int_opt(opts, "max_tokens", 4096),
             messages=[{"role": "user", "content": prompt}],
             stream=True,
         )
-        # `stream=True` guarantees an AsyncStream at runtime; the SDK's
-        # overloaded signature can't express that from a dynamic call site.
         async for chunk in stream:  # type: ignore[union-attr]
             delta = chunk.choices[0].delta.content
             if delta:

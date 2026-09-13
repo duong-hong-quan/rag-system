@@ -49,14 +49,14 @@ class Settings(BaseSettings):
     # "stub" wires the fake end-to-end pipeline (plan §3b step 2) so the API
     # and frontend can be built/tested before Postgres+pgvector is running.
     retrieval_backend: Literal["stub", "hybrid"] = "stub"
-    retrieval_top_k: int = 20
+    retrieval_top_k: int = 50
     rrf_k: int = 60
     hybrid_bm25_weight: float = 1.0
     hybrid_dense_weight: float = 1.0
 
     # --- Reranking ---
     reranker: Literal["cross_encoder", "colbert", "identity"] = "identity"
-    rerank_top_k: int = 5
+    rerank_top_k: int = 15
 
     # Default set to 0.01 to match RRF score scale (~0.033 max score)
     guardrail_tau: float = 0.01
@@ -68,6 +68,11 @@ class Settings(BaseSettings):
 
     # --- Latency budget (seconds), indicative per proposal §sequence ---
     latency_budget_p95_seconds: float = 6.0
+
+    # --- Query Intent Classification ---
+    intent_aggregate_keywords: list[str] = []
+    intent_enable_zero_shot: bool = False
+
 
 
 @lru_cache

@@ -8,17 +8,24 @@ const HEADERS = {
   "x-user-id": "demo-user",
 };
 
-export async function listConversations(): Promise<ConversationItem[]> {
+export async function listConversations(projectId?: string): Promise<ConversationItem[]> {
   if (API_MODE === "mock") return [];
 
-  const response = await fetch(`${API_BASE_URL}/conversations`, {
+  const url = projectId
+    ? `${API_BASE_URL}/conversations?project_id=${encodeURIComponent(projectId)}`
+    : `${API_BASE_URL}/conversations`;
+
+  const response = await fetch(url, {
     headers: HEADERS,
   });
   if (!response.ok) throw new Error(`List conversations failed: ${response.status}`);
   return response.json();
 }
 
-export async function createConversation(title?: string): Promise<ConversationItem> {
+export async function createConversation(
+  title?: string,
+  projectId?: string
+): Promise<ConversationItem> {
   if (API_MODE === "mock") {
     const id = `conv-${Date.now()}`;
     return {
@@ -33,7 +40,7 @@ export async function createConversation(title?: string): Promise<ConversationIt
   const response = await fetch(`${API_BASE_URL}/conversations`, {
     method: "POST",
     headers: HEADERS,
-    body: JSON.stringify({ title }),
+    body: JSON.stringify({ title, project_id: projectId }),
   });
   if (!response.ok) throw new Error(`Create conversation failed: ${response.status}`);
   return response.json();

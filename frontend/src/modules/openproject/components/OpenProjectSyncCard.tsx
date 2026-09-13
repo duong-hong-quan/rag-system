@@ -1,0 +1,140 @@
+"use client";
+
+import { useEffect } from "react";
+import { Alert, Badge, Button, Card, Form, Input, Space, Tag } from "antd";
+import {
+  CloudSyncOutlined,
+  CheckCircleOutlined,
+  LockOutlined,
+  SyncOutlined,
+  SettingOutlined,
+} from "@ant-design/icons";
+import { useTranslation } from "react-i18next";
+import { useOpenProjectSync } from "../hooks/useOpenProjectSync";
+
+interface OpenProjectSyncCardProps {
+  projectId: string;
+}
+
+export function OpenProjectSyncCard({ projectId }: OpenProjectSyncCardProps) {
+  const { t } = useTranslation();
+  const [form] = Form.useForm();
+  const { config, loading, syncing, saveConfig, triggerSync } = useOpenProjectSync(projectId);
+
+  useEffect(() => {
+    if (config) {
+      form.setFieldsValue({
+        base_url: config.base_url,
+        api_key: config.api_key,
+        openproject_project_identifier: config.openproject_project_identifier,
+      });
+    } else {
+      form.resetFields();
+    }
+  }, [config, form]);
+
+  return (
+    <Card
+      title={
+        <Space>
+          <CloudSyncOutlined className="text-blue-600 text-lg" />
+          <span>{t("openproject.title")}</span>
+        </Space>
+      }
+      extra={
+        config && (
+          <Space>
+            <Tag icon={<CheckCircleOutlined />} color="processing">
+              {t("openproject.cron_active")}
+            </Tag>
+            <Tag icon={<LockOutlined />} color="blue">
+              internal
+            </Tag>
+          </Space>
+        )
+      }
+      className="shadow-xs rounded-2xl border border-gray-200"
+    >
+      <p className="text-sm text-gray-500 mb-4">{t("openproject.subtitle")}</p>
+
+      <Alert
+        message={t("openproject.security_notice")}
+        type="info"
+        showIcon
+        className="mb-4"
+      />
+
+      <Form
+        form={form}
+        layout="vertical"
+        onFinish={saveConfig}
+        initialValues={{
+          base_url: "https://community.openproject.org",
+          api_key: "",
+          openproject_project_identifier: "",
+        }}
+      >
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <Form.Item
+            name="base_url"
+            label={t("openproject.base_url")}
+            rules={[{ required: true, message: "Please input OpenProject Base URL" }]}
+          >
+            <Input placeholder="https://your-openproject-instance.com" size="large" />
+          </Form.Item>
+
+          <Form.Item
+            name="openproject_project_identifier"
+            label={t("openproject.identifier")}
+            rules={[{ required: true, message: "Please input OpenProject Identifier" }]}
+          >
+            <Input placeholder="e.g. sales-rag-project" size="large" />
+          </Form.Item>
+        </div>
+
+        <Form.Item
+          name="api_key"
+          label={t("openproject.api_key")}
+          rules={[{ required: true, message: "Please input API key or access token" }]}
+        >
+          <Input.Password placeholder="Enter OpenProject API token" size="large" />
+        </Form.Item>
+
+        <div className="flex flex-wrap items-center justify-between gap-4 pt-2 border-t border-gray-100">
+          <div>
+            {config?.last_synced_at ? (
+              <span className="text-xs text-gray-500">
+                {t("openproject.last_synced")}{" "}
+                <strong className="text-gray-700">
+                  {new Date(config.last_synced_at).toLocaleString()}
+                </strong>
+              </span>
+            ) : (
+              <span className="text-xs text-gray-400">Chưa từng đồng bộ</span>
+            )}
+          </div>
+
+          <Space>
+            <Button
+              type="default"
+              htmlType="submit"
+              icon={<SettingOutlined />}
+              loading={loading}
+            >
+              {t("openproject.save_config")}
+            </Button>
+
+            <Button
+              type="primary"
+              icon={<SyncOutlined spin={syncing} />}
+              loading={syncing}
+              onClick={triggerSync}
+            >
+              {t("openproject.sync_now")}
+            </Button>
+          </Space>
+        </div>
+      </Form>
+    </Card>
+  );
+}
