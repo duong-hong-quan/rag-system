@@ -45,7 +45,7 @@ class QueryPipeline:
         intent = self._intent_classifier.classify(query)
         if intent == QueryIntent.AGGREGATE_LIST:
             effective_retrieval_k = max(self._retrieval_top_k, 60)
-            effective_rerank_k = max(self._rerank_top_k, 15)
+            effective_rerank_k = max(self._rerank_top_k, 25)
         else:
             effective_retrieval_k = min(self._retrieval_top_k, 25)
             effective_rerank_k = min(self._rerank_top_k, 5)
@@ -54,19 +54,35 @@ class QueryPipeline:
         rewritten = await _timed(timings, "rewrite", self._rewriter.rewrite(query))
         rewritten_query = rewritten if isinstance(rewritten, str) else rewritten[0]
 
+        if intent == QueryIntent.AGGREGATE_LIST:
+            search_query = f"{rewritten_query} Báo Cáo Tổng Hợp Danh Sách Công Việc Project Master Summary Complete Inventory List"
+        else:
+            search_query = rewritten_query
+
         # 3. Hybrid Retrieval
         candidates = await _timed(
             timings,
             "hybrid_retrieval",
-            self._retriever.search(rewritten_query, access_filter, effective_retrieval_k),
+            self._retriever.search(search_query, access_filter, effective_retrieval_k),
         )
+
+        # For AGGREGATE_LIST queries, ensure Master Summary chunks are prioritized at position #1
+        if intent == QueryIntent.AGGREGATE_LIST:
+            summary_candidates = [
+                c for c in candidates if "Master Summary" in c.text or "Báo Cáo Tổng Hợp" in c.text
+            ]
+            other_candidates = [
+                c for c in candidates if c not in summary_candidates
+            ]
+            candidates = summary_candidates + other_candidates
 
         # 4. Reranking
         reranked = await _timed(
             timings,
             "rerank",
-            self._reranker.rerank(rewritten_query, candidates, effective_rerank_k),
+            self._reranker.rerank(search_query, candidates, effective_rerank_k),
         )
+
 
         # 5. Grounded Generation
         result = await _timed(

@@ -1,7 +1,10 @@
 """Unit tests for OpenProject synchronization module."""
 
 import pytest
-from ragapp.modules.openproject_sync.formatter import format_work_package_to_markdown
+from ragapp.modules.openproject_sync.formatter import (
+    format_project_summary_to_markdown,
+    format_work_package_to_markdown,
+)
 from ragapp.modules.openproject_sync.openproject_client import OpenProjectClient
 
 
@@ -36,6 +39,20 @@ def test_format_work_package_to_markdown():
     assert "Draft PR is up for review." in markdown
 
 
+def test_format_project_summary_to_markdown():
+    work_packages = [
+        {"id": 101, "subject": "Refactor auth", "type": "Task", "status": "In Progress", "priority": "High", "assignee": "Alice"},
+        {"id": 102, "subject": "UI setting bug", "type": "Bug", "status": "Tested", "priority": "Normal", "assignee": "Bob"},
+    ]
+    summary_md = format_project_summary_to_markdown(work_packages, "test-proj")
+    assert "# Project Master Summary: Báo Cáo Tổng Hợp" in summary_md
+    assert "(test-proj)" in summary_md
+    assert "**Total Work Packages / Tổng số Công việc & Tickets**: 2" in summary_md
+    assert "| #101 | Task | In Progress | High | Alice | Refactor auth |" in summary_md
+
+    assert "| #102 | Bug | Tested | Normal | Bob | UI setting bug |" in summary_md
+
+
 @pytest.mark.asyncio
 async def test_openproject_mock_fetch_work_packages():
     client = OpenProjectClient(
@@ -47,3 +64,4 @@ async def test_openproject_mock_fetch_work_packages():
     assert len(work_packages) >= 2
     assert work_packages[0]["id"] == 101
     assert "subject" in work_packages[0]
+
