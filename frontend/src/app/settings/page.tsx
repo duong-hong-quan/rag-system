@@ -1,0 +1,336 @@
+"use client";
+
+import { useState, useEffect, useCallback } from "react";
+import { AppShell } from "@/modules/shared/components/AppShell";
+import { useTranslation } from "react-i18next";
+import { useProjects } from "@/modules/projects/hooks/useProjects";
+import { listProjectDocuments, getProjectStats } from "@/modules/projects/api/projectApi";
+import { useOpenProjectSync } from "@/modules/openproject/hooks/useOpenProjectSync";
+
+const API_BASE_URL =
+  process.env.NEXT_PUBLIC_API_BASE_URL !== undefined && process.env.NEXT_PUBLIC_API_BASE_URL !== ""
+    ? process.env.NEXT_PUBLIC_API_BASE_URL
+    : typeof window !== "undefined" && window.location.port === "3000" && !window.location.hostname.includes("backend")
+    ? ""
+    : "http://localhost:8000";
+
+export default function SettingsPage() {
+  const { t } = useTranslation();
+  const { activeProject, activeProjectId } = useProjects();
+  const [healthStatus, setHealthStatus] = useState<"checking" | "connected" | "disconnected">("checking");
+  const [docCount, setDocCount] = useState<number>(0);
+  const [chunkCount, setChunkCount] = useState<number>(0);
+
+  // OpenProject Integration form state
+  const { config, loading: opLoading, syncing: opSyncing, saveConfig, triggerSync } = useOpenProjectSync(activeProjectId);
+  const [opBaseUrl, setOpBaseUrl] = useState("https://community.openproject.org");
+  const [opIdentifier, setOpIdentifier] = useState("");
+  const [opApiKey, setOpApiKey] = useState("");
+  const [opIsActive, setOpIsActive] = useState(true);
+
+  useEffect(() => {
+    if (config) {
+      setOpBaseUrl(config.base_url || "https://community.openproject.org");
+      setOpIdentifier(config.openproject_project_identifier || "");
+      setOpApiKey(config.api_key || "");
+      setOpIsActive(config.is_active ?? true);
+    } else if (activeProjectId) {
+      setOpIdentifier(activeProjectId);
+    }
+  }, [config, activeProjectId]);
+
+  const checkHealthAndStats = useCallback(async () => {
+    try {
+      const res = await fetch(`${API_BASE_URL}/health`);
+      if (res.ok) {
+        setHealthStatus("connected");
+      } else {
+        setHealthStatus("disconnected");
+      }
+    } catch {
+      setHealthStatus("disconnected");
+    }
+
+    if (activeProjectId) {
+      try {
+        const [docs, stats] = await Promise.all([
+          listProjectDocuments(activeProjectId).catch(() => []),
+          getProjectStats(activeProjectId).catch(() => ({ total_chunks: 0 })),
+        ]);
+        setDocCount(docs.length);
+        if ("total_chunks" in stats) {
+          setChunkCount(stats.total_chunks);
+        }
+      } catch {
+        // silent fallback
+      }
+    }
+  }, [activeProjectId]);
+
+  useEffect(() => {
+    checkHealthAndStats();
+  }, [checkHealthAndStats]);
+
+  const handleSaveOpenProject = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!activeProjectId) return;
+    await saveConfig({
+      base_url: opBaseUrl.trim(),
+      openproject_project_identifier: opIdentifier.trim(),
+      api_key: opApiKey.trim(),
+      is_active: opIsActive,
+    });
+  };
+
+  return (
+    <AppShell>
+      <div className="w-full p-space-lg">
+        <div className="flex flex-col w-full max-w-4xl gap-space-lg">
+          {/* Header */}
+          <div className="bg-surface-container-lowest p-space-md sm:p-space-lg rounded-xl shadow-xs border border-outline-variant/30 flex flex-col gap-1">
+            <div className="flex items-center gap-space-xs font-body-sm text-xs text-on-surface-variant">
+              <span>{t("settings.breadcrumb_home", "Trang chủ")}</span>
+              <span>/</span>
+              <span>{activeProject?.name || activeProjectId || t("settings.breadcrumb_project", "Dự án")}</span>
+              <span>/</span>
+              <span className="text-on-surface font-medium">{t("settings.breadcrumb_settings", "Cài đặt")}</span>
+            </div>
+            <h1 className="font-headline-lg text-xl sm:text-2xl text-on-surface font-bold tracking-tight mt-1">
+              {t("settings.title", "Cài đặt Không gian & Cấu hình RAG")}
+            </h1>
+            <p className="font-body-sm text-xs sm:text-sm text-on-surface-variant leading-relaxed">
+              {t("settings.subtitle", "Thông số thực tế hệ thống RAG và tích hợp đồng bộ dữ liệu dự án OpenProject.")}
+            </p>
+          </div>
+
+          <div className="space-y-space-lg">
+            {/* Vector DB & Infrastructure Status */}
+            <div className="bg-surface-container-lowest p-space-md sm:p-space-lg rounded-xl shadow-xs border border-outline-variant/30 space-y-4">
+              <div className="flex items-center justify-between pb-2 border-b border-surface-container-high">
+                <div className="flex items-center gap-2">
+                  <span className="material-symbols-outlined text-primary text-[22px]">database</span>
+                  <h2 className="font-headline-sm text-sm font-bold text-on-surface">
+                    {t("settings.section_vector_db", "Cơ sở Dữ liệu & Trạng thái Kết nối")}
+                  </h2>
+                </div>
+                {healthStatus === "connected" && (
+                  <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-primary text-white text-xs font-semibold shadow-xs">
+                    <span className="material-symbols-outlined text-[14px] text-white">check_circle</span>
+                    <span>{t("settings.connected_status", "Đã kết nối PostgreSQL & Vector")}</span>
+                  </span>
+                )}
+                {healthStatus === "checking" && (
+                  <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-surface-container-high text-on-surface-variant text-xs font-semibold">
+                    <span className="material-symbols-outlined text-[14px] animate-spin">refresh</span>
+                    <span>{t("settings.checking_status", "Đang kiểm tra...")}</span>
+                  </span>
+                )}
+                {healthStatus === "disconnected" && (
+                  <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-error-container text-error text-xs font-semibold">
+                    <span className="material-symbols-outlined text-[14px]">error</span>
+                    <span>{t("settings.disconnected_status", "Mất kết nối")}</span>
+                  </span>
+                )}
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-space-md">
+                <div className="p-3 bg-surface-container-low rounded-lg space-y-1">
+                  <span className="text-[11px] text-on-surface-variant font-medium">Công nghệ Vector</span>
+                  <p className="text-xs font-bold text-on-surface">PostgreSQL 16 + pgvector</p>
+                  <p className="text-[10px] text-on-surface-variant">Cosine Distance / IVFFlat</p>
+                </div>
+                <div className="p-3 bg-surface-container-low rounded-lg space-y-1">
+                  <span className="text-[11px] text-on-surface-variant font-medium">Lưu trữ tệp gốc</span>
+                  <p className="text-xs font-bold text-on-surface">MinIO S3 Storage</p>
+                  <p className="text-[10px] text-on-surface-variant">Bucket: ragapp-documents</p>
+                </div>
+                <div className="p-3 bg-surface-container-low rounded-lg space-y-1">
+                  <span className="text-[11px] text-on-surface-variant font-medium">Quy mô chỉ mục</span>
+                  <p className="text-xs font-bold text-primary">{docCount} tài liệu · {chunkCount.toLocaleString()} chunks</p>
+                  <p className="text-[10px] text-on-surface-variant">Dự án: {activeProject?.name || "Hiện tại"}</p>
+                </div>
+              </div>
+            </div>
+
+            {/* Real Pipeline Configuration Specifications */}
+            <div className="bg-surface-container-lowest p-space-md sm:p-space-lg rounded-xl shadow-xs border border-outline-variant/30 space-y-4">
+              <div className="flex items-center justify-between pb-2 border-b border-surface-container-high">
+                <div className="flex items-center gap-2">
+                  <span className="material-symbols-outlined text-primary text-[22px]">tune</span>
+                  <h2 className="font-headline-sm text-sm font-bold text-on-surface">
+                    Thông số Cấu hình RAG Pipeline (Áp dụng theo Source Code)
+                  </h2>
+                </div>
+                <span className="text-[11px] px-2 py-0.5 rounded bg-primary/10 text-primary font-semibold font-code-sm">
+                  core.config.Settings
+                </span>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-space-md">
+                <div className="p-3 bg-surface-container-low rounded-lg space-y-1">
+                  <span className="text-[11px] text-on-surface-variant font-medium">Mô hình Nhúng (Embedding)</span>
+                  <p className="text-xs font-bold text-primary">sentence-transformers/all-MiniLM-L6-v2</p>
+                  <p className="text-[10px] text-on-surface-variant">Số chiều Vector: 384 dims (Cosine)</p>
+                </div>
+
+                <div className="p-3 bg-surface-container-low rounded-lg space-y-1">
+                  <span className="text-[11px] text-on-surface-variant font-medium">Chiến lược Cắt đoạn (Chunking)</span>
+                  <p className="text-xs font-bold text-on-surface">Fixed Window Chunker</p>
+                  <p className="text-[10px] text-on-surface-variant">Cửa sổ: 384 tokens · Gối đầu: 15% (~57 tokens)</p>
+                </div>
+
+                <div className="p-3 bg-surface-container-low rounded-lg space-y-1">
+                  <span className="text-[11px] text-on-surface-variant font-medium">Chiến lược Truy xuất (Retrieval)</span>
+                  <p className="text-xs font-bold text-on-surface">Hybrid Search (Vector kNN + BM25 FTS)</p>
+                  <p className="text-[10px] text-on-surface-variant">Top-k: 50 chunks ứng viên</p>
+                </div>
+
+                <div className="p-3 bg-surface-container-low rounded-lg space-y-1">
+                  <span className="text-[11px] text-on-surface-variant font-medium">Hợp nhất Thứ hạng (Rank Fusion)</span>
+                  <p className="text-xs font-bold text-on-surface">Reciprocal Rank Fusion (RRF)</p>
+                  <p className="text-[10px] text-on-surface-variant">Hằng số làm mịn k: 60</p>
+                </div>
+
+                <div className="p-3 bg-surface-container-low rounded-lg space-y-1">
+                  <span className="text-[11px] text-on-surface-variant font-medium">Mô đun Sắp xếp lại (Reranker)</span>
+                  <p className="text-xs font-bold text-on-surface">Identity Reranker (theo RRF Score)</p>
+                  <p className="text-[10px] text-on-surface-variant">Top-k trả về LLM: 15 passages</p>
+                </div>
+
+                <div className="p-3 bg-surface-container-low rounded-lg space-y-1">
+                  <span className="text-[11px] text-on-surface-variant font-medium">Ngưỡng Chống Ảo giác (Guardrail)</span>
+                  <p className="text-xs font-bold text-primary">Confidence Threshold τ = 0.01</p>
+                  <p className="text-[10px] text-on-surface-variant">Từ chối trả lời nếu độ tự tin thấp</p>
+                </div>
+              </div>
+            </div>
+
+            {/* OpenProject Integration Configuration & Trigger */}
+            <div className="bg-surface-container-lowest p-space-md sm:p-space-lg rounded-xl shadow-xs border border-outline-variant/30 space-y-4">
+              <div className="flex items-center justify-between pb-2 border-b border-surface-container-high">
+                <div className="flex items-center gap-2">
+                  <span className="material-symbols-outlined text-primary text-[22px]">cloud_sync</span>
+                  <div>
+                    <h2 className="font-headline-sm text-sm font-bold text-on-surface">
+                      Tích hợp & Đồng bộ OpenProject
+                    </h2>
+                    <p className="text-xs text-on-surface-variant">
+                      Tự động nạp Work Packages, bình luận và đồng bộ người dùng vào dự án
+                    </p>
+                  </div>
+                </div>
+                {config?.last_synced_at && (
+                  <span className="text-xs text-on-surface-variant font-code-sm">
+                    Đồng bộ lần cuối: <strong>{new Date(config.last_synced_at).toLocaleString("vi-VN")}</strong>
+                  </span>
+                )}
+              </div>
+
+              <form onSubmit={handleSaveOpenProject} className="space-y-4">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-space-md">
+                  <div>
+                    <label className="text-xs font-semibold text-on-surface block mb-1">
+                      OpenProject Base URL <span className="text-error">*</span>
+                    </label>
+                    <input
+                      type="text"
+                      required
+                      value={opBaseUrl}
+                      onChange={(e) => setOpBaseUrl(e.target.value)}
+                      placeholder="https://community.openproject.org"
+                      className="w-full px-3 py-2 rounded-lg bg-surface-container-low border border-outline-variant/30 text-xs focus:ring-1 focus:ring-primary focus:outline-none"
+                    />
+                  </div>
+
+                  <div>
+                    <label className="text-xs font-semibold text-on-surface block mb-1">
+                      Mã dự án OpenProject (Identifier) <span className="text-error">*</span>
+                    </label>
+                    <input
+                      type="text"
+                      required
+                      value={opIdentifier}
+                      onChange={(e) => setOpIdentifier(e.target.value)}
+                      placeholder="e.g. sales-rag-project"
+                      className="w-full px-3 py-2 rounded-lg bg-surface-container-low border border-outline-variant/30 text-xs focus:ring-1 focus:ring-primary focus:outline-none"
+                    />
+                  </div>
+                </div>
+
+                <div>
+                  <label className="text-xs font-semibold text-on-surface block mb-1">
+                    API Token / Personal Access Token
+                  </label>
+                  <input
+                    type="password"
+                    value={opApiKey}
+                    onChange={(e) => setOpApiKey(e.target.value)}
+                    placeholder="Nhập API Token của OpenProject (hoặc để trống để dùng mock dev)"
+                    className="w-full px-3 py-2 rounded-lg bg-surface-container-low border border-outline-variant/30 text-xs focus:ring-1 focus:ring-primary focus:outline-none"
+                  />
+                  <span className="text-[11px] text-on-surface-variant mt-1 block">
+                    Hệ thống kết nối bảo mật qua HTTP Basic Auth (apikey : token). Dữ liệu được gán Access Tag <code>internal</code>.
+                  </span>
+                </div>
+
+                <div className="flex items-center justify-between pt-2 border-t border-surface-container-high">
+                  <label className="flex items-center gap-2 cursor-pointer text-xs font-medium text-on-surface">
+                    <input
+                      type="checkbox"
+                      checked={opIsActive}
+                      onChange={(e) => setOpIsActive(e.target.checked)}
+                      className="rounded text-primary focus:ring-primary"
+                    />
+                    <span>Kích hoạt tự động quét đồng bộ</span>
+                  </label>
+
+                  <div className="flex items-center gap-2">
+                    <button
+                      type="submit"
+                      disabled={opLoading}
+                      className="px-4 py-2 rounded-lg bg-surface-container-high hover:bg-surface-container-highest text-on-surface font-label-md text-xs font-semibold transition-colors disabled:opacity-50"
+                    >
+                      {opLoading ? "Đang lưu..." : "Lưu cấu hình"}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={triggerSync}
+                      disabled={opSyncing || !activeProjectId}
+                      className="flex items-center gap-1.5 px-4 py-2 rounded-lg bg-primary hover:bg-primary-container text-on-primary font-label-md text-xs font-semibold shadow-xs transition-all disabled:opacity-50"
+                    >
+                      <span className={`material-symbols-outlined text-[16px] ${opSyncing ? "animate-spin" : ""}`}>
+                        sync
+                      </span>
+                      <span>{opSyncing ? "Đang đồng bộ..." : "Đồng bộ ngay"}</span>
+                    </button>
+                  </div>
+                </div>
+              </form>
+            </div>
+
+            {/* Project Data Governance & Security */}
+            <div className="bg-surface-container-lowest p-space-md sm:p-space-lg rounded-xl shadow-xs border border-primary/30 space-y-3">
+              <div className="flex items-center justify-between pb-2 border-b border-surface-container-high">
+                <div className="flex items-center gap-2">
+                  <span className="material-symbols-outlined text-primary text-[22px]">policy</span>
+                  <h2 className="font-headline-sm text-sm font-bold text-on-surface">
+                    {t("settings.section_isolation", "Chính sách quản trị dữ liệu dự án")}
+                  </h2>
+                </div>
+                <span className="font-code-sm text-xs font-bold text-primary">
+                  {t("settings.enforced_badge", "ĐÃ KÍCH HOẠT")}
+                </span>
+              </div>
+              <p className="text-xs text-on-surface-variant leading-relaxed">
+                {t(
+                  "settings.isolation_desc",
+                  "Toàn bộ tài liệu, vector chunks và cấu hình được quản lý tập trung theo không gian dự án đã chọn."
+                )}
+              </p>
+            </div>
+          </div>
+        </div>
+      </div>
+    </AppShell>
+  );
+}

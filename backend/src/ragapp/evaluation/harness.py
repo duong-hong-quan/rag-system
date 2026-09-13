@@ -12,9 +12,16 @@ import asyncio
 import json
 from pathlib import Path
 
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from ragapp.core.db import session_scope
+from ragapp.embedding.sbert_embedder import get_embedder
 from ragapp.evaluation.retrieval_metrics import LabelledQuery, evaluate_retriever
-from ragapp.retrieval.access_filter import AccessFilter
-from ragapp.retrieval.stub_retriever import StubRetriever
+from ragapp.modules.retrieval.access_filter import AccessFilter
+from ragapp.modules.retrieval.bm25_retriever import BM25Retriever
+from ragapp.modules.retrieval.dense_retriever import DenseRetriever
+from ragapp.modules.retrieval.hybrid_retriever import HybridRetriever
+from ragapp.modules.retrieval.stub_retriever import StubRetriever
 
 
 def load_labelled_queries(path: Path) -> list[LabelledQuery]:
@@ -33,13 +40,21 @@ def load_labelled_queries(path: Path) -> list[LabelledQuery]:
     return queries
 
 
-def build_retriever(name: str):
+def build_retriever(name: str, session: AsyncSession | None = None):
     if name == "stub":
         return StubRetriever()
-    raise NotImplementedError(
-        f"Retriever '{name}' requires a live DB session; run via the eval harness "
-        "once Postgres+pgvector is provisioned (see backend/src/ragapp/orchestration/factory.py)."
-    )
+    if session is None:
+        raise ValueError(f"Retriever '{name}' requires an active database session.")
+    if name == "bm25":
+        return BM25Retriever(session)
+    if name == "dense":
+        return DenseRetriever(session, get_embedder())
+    if name == "hybrid":
+        return HybridRetriever(
+            bm25=BM25Retriever(session),
+            dense=DenseRetriever(session, get_embedder()),
+        )
+    raise ValueError(f"Unknown retriever: {name}")
 
 
 async def main() -> None:
@@ -51,13 +66,20 @@ async def main() -> None:
     args = parser.parse_args()
 
     labelled_queries = load_labelled_queries(args.dataset)
-    retriever = build_retriever(args.retriever)
     access_filter = AccessFilter.from_tags(args.access_tags)
 
-    result = await evaluate_retriever(retriever, labelled_queries, access_filter, k=args.k)
-    print(f"num_queries        = {result.num_queries}")
-    print(f"recall@{args.k}          = {result.mean_recall_at_k:.3f}  (target >= 0.85)")
+    if args.retriever == "stub":
+        retriever = build_retriever("stub")
+        result = await evaluate_retriever(retriever, labelled_queries, access_filter, k=args.k)
+    else:
+        async with session_scope() as session:
+            retriever = build_retriever(args.retriever, session=session)
+            result = await evaluate_retriever(retriever, labelled_queries, access_filter, k=args.k)
+
+    print(f"num_queries          = {result.num_queries}")
+    print(f"recall@{args.k}            = {result.mean_recall_at_k:.3f}  (target >= 0.85)")
     print(f"mean_reciprocal_rank = {result.mean_reciprocal_rank:.3f}  (target >= 0.75)")
+
 
 
 if __name__ == "__main__":

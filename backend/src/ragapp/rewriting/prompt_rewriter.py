@@ -8,6 +8,7 @@ import re
 
 
 class PromptRewriter:
-    async def rewrite(self, query: str) -> str:
+    async def rewrite(self, query: str, history: list[dict] | None = None) -> str:
         normalized = re.sub(r"\s+", " ", query).strip()
         return normalized
+

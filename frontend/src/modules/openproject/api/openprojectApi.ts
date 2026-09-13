@@ -1,5 +1,9 @@
-const API_MODE = process.env.NEXT_PUBLIC_API_MODE ?? "mock";
-const API_BASE_URL = process.env.NEXT_PUBLIC_API_BASE_URL ?? "http://localhost:8000";
+const API_BASE_URL =
+  process.env.NEXT_PUBLIC_API_BASE_URL !== undefined && process.env.NEXT_PUBLIC_API_BASE_URL !== ""
+    ? process.env.NEXT_PUBLIC_API_BASE_URL
+    : typeof window !== "undefined" && window.location.port === "3000" && !window.location.hostname.includes("backend")
+    ? ""
+    : "http://localhost:8000";
 
 export interface OpenProjectConfig {
   id?: string;
@@ -45,19 +49,7 @@ function setLocalStorageConfig(projectId: string, config: OpenProjectConfig): vo
 }
 
 export async function getOpenProjectConfig(projectId: string): Promise<OpenProjectConfig | null> {
-  // 1. Try local storage cache first to prevent losing data on F5
   const localSaved = getLocalStorageConfig(projectId);
-
-  if (API_MODE === "mock") {
-    return localSaved ?? {
-      project_id: projectId,
-      base_url: "https://community.openproject.org",
-      api_key: "••••••••••••",
-      openproject_project_identifier: "demo-project",
-      is_active: true,
-      last_synced_at: new Date().toISOString(),
-    };
-  }
 
   try {
     const response = await fetch(`${API_BASE_URL}/openproject/config/${projectId}`);
@@ -88,10 +80,6 @@ export async function saveOpenProjectConfig(
   // Immediately persist to localStorage so F5 refresh preserves form values
   setLocalStorageConfig(projectId, updatedConfig);
 
-  if (API_MODE === "mock") {
-    return updatedConfig;
-  }
-
   try {
     const response = await fetch(`${API_BASE_URL}/openproject/config?project_id=${projectId}`, {
       method: "POST",
@@ -115,18 +103,6 @@ export async function saveOpenProjectConfig(
 
 export async function triggerOpenProjectSync(projectId: string): Promise<SyncTriggerResponse> {
   const currentSaved = getLocalStorageConfig(projectId);
-
-  if (API_MODE === "mock") {
-    if (currentSaved) {
-      currentSaved.last_synced_at = new Date().toISOString();
-      setLocalStorageConfig(projectId, currentSaved);
-    }
-    return {
-      status: "success",
-      synced_count: 2,
-      message: "Đã đồng bộ thành công 2 Work Packages từ OpenProject.",
-    };
-  }
 
   try {
     const response = await fetch(`${API_BASE_URL}/openproject/sync/${projectId}`, {

@@ -33,8 +33,29 @@ export function useOpenProjectSync(projectId: string | null) {
   }, [projectId, message]);
 
   useEffect(() => {
-    fetchConfig();
-  }, [fetchConfig]);
+    let mounted = true;
+    const load = async () => {
+      if (!projectId) {
+        setConfig(null);
+        return;
+      }
+      setLoading(true);
+      try {
+        const data = await getOpenProjectConfig(projectId);
+        if (mounted) setConfig(data);
+      } catch (err: any) {
+        if (mounted) message.error(err.message || "Failed to load OpenProject configuration");
+      } finally {
+        if (mounted) setLoading(false);
+      }
+    };
+    void load();
+    return () => {
+      mounted = false;
+    };
+  }, [projectId, message]);
+
+
 
   const handleSaveConfig = async (values: OpenProjectConfigCreate) => {
     if (!projectId) return;

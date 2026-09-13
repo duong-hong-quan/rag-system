@@ -1,4 +1,4 @@
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from ragapp.modules.ingestion.models import Document, DocumentVersion
@@ -14,37 +14,83 @@ class ChunkRepository:
         self._session.add_all(chunks)
         await self._session.flush()
 
-    async def fetch_allowed(self, access_filter: AccessFilter) -> list[Chunk]:
-        """All chunks visible to the caller — access_tag and project_id filtered."""
+    async def fetch_allowed(
+        self, access_filter: AccessFilter
+    ) -> list[tuple[Chunk, str | None, str | None]]:
+        """All chunks visible to the caller along with document title and original filename."""
         if not access_filter.allowed_tags:
             return []
-        stmt = select(Chunk).where(Chunk.access_tag.in_(access_filter.allowed_tags))
-        if access_filter.project_id is not None:
-            stmt = (
-                stmt.join(DocumentVersion, Chunk.document_version_id == DocumentVersion.id)
-                .join(Document, DocumentVersion.document_id == Document.id)
-                .where(Document.project_id == access_filter.project_id)
+        stmt = (
+            select(
+                Chunk,
+                Document.title.label("document_title"),
+                DocumentVersion.original_filename.label("file_name"),
             )
+            .join(DocumentVersion, Chunk.document_version_id == DocumentVersion.id)
+            .join(Document, DocumentVersion.document_id == Document.id)
+            .where(Chunk.access_tag.in_(access_filter.allowed_tags))
+        )
+        if access_filter.project_id is not None:
+            stmt = stmt.where(Document.project_id == access_filter.project_id)
         result = await self._session.execute(stmt)
-        return list(result.scalars().all())
+        return [(row[0], row[1], row[2]) for row in result.all()]
+
+    async def search_by_text(
+        self, query: str, access_filter: AccessFilter, top_k: int
+    ) -> list[tuple[Chunk, float, str | None, str | None]]:
+        """Search chunks by text. Uses PostgreSQL Full-Text Search when available."""
+        if not access_filter.allowed_tags or not query.strip():
+            return []
+        try:
+            ts_vector = func.to_tsvector("simple", Chunk.text)
+            ts_query = func.plainto_tsquery("simple", query)
+            rank = func.ts_rank_cd(ts_vector, ts_query)
+
+            stmt = (
+                select(
+                    Chunk,
+                    rank.label("score"),
+                    Document.title.label("document_title"),
+                    DocumentVersion.original_filename.label("file_name"),
+                )
+                .join(DocumentVersion, Chunk.document_version_id == DocumentVersion.id)
+                .join(Document, DocumentVersion.document_id == Document.id)
+                .where(Chunk.access_tag.in_(access_filter.allowed_tags))
+                .where(ts_vector.bool_op("@@")(ts_query))
+            )
+            if access_filter.project_id is not None:
+                stmt = stmt.where(Document.project_id == access_filter.project_id)
+            stmt = stmt.order_by(rank.desc()).limit(top_k)
+            result = await self._session.execute(stmt)
+            rows = [(row[0], float(row[1]), row[2], row[3]) for row in result.all()]
+            if rows:
+                return rows
+        except Exception:
+            # Fallback for dialects without native tsvector (e.g. SQLite in unit tests)
+            pass
+        return []
 
     async def search_by_vector(
         self, query_embedding: list[float], access_filter: AccessFilter, top_k: int
-    ) -> list[tuple[Chunk, float]]:
+    ) -> list[tuple[Chunk, float, str | None, str | None]]:
         """pgvector kNN, access-tag and project_id filtered before distance scan."""
         if not access_filter.allowed_tags:
             return []
         distance = Chunk.embedding.cosine_distance(query_embedding)
         stmt = (
-            select(Chunk, distance.label("distance"))
+            select(
+                Chunk,
+                distance.label("distance"),
+                Document.title.label("document_title"),
+                DocumentVersion.original_filename.label("file_name"),
+            )
+            .join(DocumentVersion, Chunk.document_version_id == DocumentVersion.id)
+            .join(Document, DocumentVersion.document_id == Document.id)
             .where(Chunk.access_tag.in_(access_filter.allowed_tags))
         )
         if access_filter.project_id is not None:
-            stmt = (
-                stmt.join(DocumentVersion, Chunk.document_version_id == DocumentVersion.id)
-                .join(Document, DocumentVersion.document_id == Document.id)
-                .where(Document.project_id == access_filter.project_id)
-            )
+            stmt = stmt.where(Document.project_id == access_filter.project_id)
         stmt = stmt.order_by(distance).limit(top_k)
         result = await self._session.execute(stmt)
-        return [(row.Chunk, row.distance) for row in result]
+        return [(row[0], float(row[1]), row[2], row[3]) for row in result.all()]
+

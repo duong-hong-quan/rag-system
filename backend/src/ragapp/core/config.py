@@ -1,9 +1,11 @@
 """Central settings. All tunables the eval harness needs to calibrate (tau, RRF k,
 model names) live here so they are never hardcoded inside a pipeline stage."""
 
+import json
 from functools import lru_cache
-from typing import Literal
+from typing import Any, Literal
 
+from pydantic import field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -14,7 +16,32 @@ class Settings(BaseSettings):
 
     # --- API ---
     api_title: str = "Modular RAG Service"
-    api_cors_origins: list[str] = ["http://localhost:3000"]
+    api_cors_origins: str | list[str] = ["http://localhost:3000"]
+
+    @field_validator("api_cors_origins", mode="before")
+    @classmethod
+    def parse_cors_origins(cls, v: Any) -> list[str]:
+        if isinstance(v, list):
+            return [str(x).strip() for x in v if str(x).strip()]
+        if isinstance(v, str):
+            val = v.strip()
+            # Strip outer quotes if passed from shell / docker-compose
+            if (val.startswith("'") and val.endswith("'")) or (
+                val.startswith('"') and val.endswith('"')
+            ):
+                val = val[1:-1].strip()
+            if not val:
+                return ["*"]
+            if val.startswith("[") and val.endswith("]"):
+                try:
+                    parsed = json.loads(val)
+                    if isinstance(parsed, list):
+                        return [str(x).strip() for x in parsed]
+                except Exception:
+                    pass
+            # Comma-separated list or single origin
+            return [x.strip() for x in val.split(",") if x.strip()]
+        return ["http://localhost:3000"]
 
     # --- Persistence ---
     database_url: str = "postgresql+asyncpg://ragapp:ragapp@localhost:5432/ragapp"

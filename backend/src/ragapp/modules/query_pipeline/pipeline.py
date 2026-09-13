@@ -38,7 +38,12 @@ class QueryPipeline:
         self._rerank_top_k = rerank_top_k
         self._intent_classifier = IntentClassifier()
 
-    async def run(self, query: str, access_filter: AccessFilter) -> QueryPipelineResult:
+    async def run(
+        self,
+        query: str,
+        access_filter: AccessFilter,
+        conversation_history: list[dict] | None = None,
+    ) -> QueryPipelineResult:
         timings: dict[str, float] = {}
 
         # 1. Intent Classification
@@ -50,8 +55,10 @@ class QueryPipeline:
             effective_retrieval_k = min(self._retrieval_top_k, 25)
             effective_rerank_k = min(self._rerank_top_k, 5)
 
-        # 2. Query Rewriting
-        rewritten = await _timed(timings, "rewrite", self._rewriter.rewrite(query))
+        # 2. Query Rewriting (Contextual if history present)
+        rewritten = await _timed(
+            timings, "rewrite", self._rewriter.rewrite(query, history=conversation_history)
+        )
         rewritten_query = rewritten if isinstance(rewritten, str) else rewritten[0]
 
         if intent == QueryIntent.AGGREGATE_LIST:
@@ -83,7 +90,6 @@ class QueryPipeline:
             self._reranker.rerank(search_query, candidates, effective_rerank_k),
         )
 
-
         # 5. Grounded Generation
         result = await _timed(
             timings, "generation", self._generation.generate(query, reranked)
@@ -97,6 +103,88 @@ class QueryPipeline:
             intent=intent,
             stage_timings_ms=timings,
         )
+
+    async def run_stream(
+        self,
+        query: str,
+        access_filter: AccessFilter,
+        conversation_history: list[dict] | None = None,
+    ):
+        """Asynchronous generator that yields stage updates, token chunks, and the final completion."""
+        timings: dict[str, float] = {}
+
+        # Stage 1: Intent
+        yield {"type": "stage", "stage": "intent", "message": "Analyzing query intent..."}
+        t0 = time.perf_counter()
+        intent = self._intent_classifier.classify(query)
+        timings["intent"] = (time.perf_counter() - t0) * 1000
+
+        if intent == QueryIntent.AGGREGATE_LIST:
+            effective_retrieval_k = max(self._retrieval_top_k, 60)
+            effective_rerank_k = max(self._rerank_top_k, 25)
+        else:
+            effective_retrieval_k = min(self._retrieval_top_k, 25)
+            effective_rerank_k = min(self._rerank_top_k, 5)
+
+        # Stage 2: Rewrite
+        yield {"type": "stage", "stage": "rewrite", "message": "Contextualizing search query..."}
+        rewritten = await _timed(
+            timings, "rewrite", self._rewriter.rewrite(query, history=conversation_history)
+        )
+        rewritten_query = rewritten if isinstance(rewritten, str) else rewritten[0]
+
+        if intent == QueryIntent.AGGREGATE_LIST:
+            search_query = f"{rewritten_query} Báo Cáo Tổng Hợp Danh Sách Công Việc Project Master Summary Complete Inventory List"
+        else:
+            search_query = rewritten_query
+
+        # Stage 3: Retrieval
+        yield {"type": "stage", "stage": "hybrid_retrieval", "message": "Searching knowledge base..."}
+        candidates = await _timed(
+            timings,
+            "hybrid_retrieval",
+            self._retriever.search(search_query, access_filter, effective_retrieval_k),
+        )
+
+        if intent == QueryIntent.AGGREGATE_LIST:
+            summary_candidates = [
+                c for c in candidates if "Master Summary" in c.text or "Báo Cáo Tổng Hợp" in c.text
+            ]
+            other_candidates = [c for c in candidates if c not in summary_candidates]
+            candidates = summary_candidates + other_candidates
+
+        # Stage 4: Rerank
+        yield {"type": "stage", "stage": "rerank", "message": "Ranking relevant passages..."}
+        reranked = await _timed(
+            timings,
+            "rerank",
+            self._reranker.rerank(search_query, candidates, effective_rerank_k),
+        )
+
+        # Stage 5: Generation Stream
+        yield {"type": "stage", "stage": "generation", "message": "Synthesizing answer with citations..."}
+        t_gen_start = time.perf_counter()
+        final_gen_result = None
+
+        async for token, res in self._generation.stream_generate(query, reranked):
+            if token is not None:
+                yield {"type": "token", "content": token}
+            if res is not None:
+                final_gen_result = res
+
+        timings["generation"] = (time.perf_counter() - t_gen_start) * 1000
+
+        if final_gen_result:
+            yield {
+                "type": "done",
+                "answer": final_gen_result.answer,
+                "citations": final_gen_result.citations,
+                "abstained": final_gen_result.abstained,
+                "confidence": final_gen_result.confidence,
+                "intent": intent,
+                "stage_timings_ms": timings,
+            }
+
 
 
 async def _timed(timings: dict[str, float], stage: str, coro):

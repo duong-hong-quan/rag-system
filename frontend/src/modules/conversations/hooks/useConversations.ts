@@ -21,9 +21,9 @@ export function useConversations() {
   const { conversations, activeId, messages, fetchingHistory, activeCitation } =
     useAppSelector((state) => state.conversation);
 
-  const fetchConversations = async () => {
+  const fetchConversations = async (userId?: string) => {
     try {
-      const list = await listConversations(activeProjectId || undefined);
+      const list = await listConversations(activeProjectId || undefined, userId);
       dispatch(setConversations(list));
     } catch (err) {
       console.error("Failed to load conversations:", err);
@@ -37,17 +37,27 @@ export function useConversations() {
 
   useEffect(() => {
     if (!activeId) {
-      dispatch(setMessages([]));
       return;
     }
+
+    // Check if the current messages in Redux already belong to this conversation
+    const hasCurrentMessages =
+      messages.length > 0 &&
+      messages.some((m) => m.conversation_id === activeId);
+
+    if (hasCurrentMessages) {
+      return;
+    }
+
     dispatch(setFetchingHistory(true));
     getConversation(activeId)
       .then((detail) => {
-        dispatch(setMessages(detail.messages || []));
+        if (detail?.messages) {
+          dispatch(setMessages(detail.messages));
+        }
       })
       .catch((err) => {
-        console.error("Failed to get conversation detail:", err);
-        dispatch(setMessages([]));
+        console.warn("Failed to get conversation detail:", err);
       })
       .finally(() => {
         dispatch(setFetchingHistory(false));
@@ -55,6 +65,12 @@ export function useConversations() {
   }, [activeId]);
 
   const selectConversation = (id: string | null) => {
+    if (id === null) {
+      dispatch(resetChat());
+      return;
+    }
+    if (id === activeId) return;
+    dispatch(setMessages([]));
     dispatch(setActiveId(id));
   };
 

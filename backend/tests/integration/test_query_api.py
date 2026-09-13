@@ -49,5 +49,24 @@ def test_query_returns_cited_answer():
 
 
 def test_query_rejects_unknown_user():
-    response = client.post("/query", json={"query": "hi"}, headers={"x-user-id": "nobody"})
+    response = client.post(query_url := "/query", json={"query": "hi"}, headers={"x-user-id": "nobody"})
     assert response.status_code == 401
+
+
+def test_query_stream_flow():
+    import json
+    response = client.post(
+        "/query/stream",
+        json={"query": "What does the compliance policy say?"},
+        headers={"x-user-id": "demo-user"},
+    )
+    assert response.status_code == 200
+    assert "text/event-stream" in response.headers["content-type"]
+    data_lines = [line.strip() for line in response.text.split("\n") if line.startswith("data:")]
+    assert len(data_lines) > 0
+    last_event = json.loads(data_lines[-1].removeprefix("data:").strip())
+    assert last_event["type"] == "done"
+    assert "answer" in last_event
+    assert "citations" in last_event
+    assert "stage_timings_ms" in last_event
+

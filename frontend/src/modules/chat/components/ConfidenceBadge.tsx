@@ -1,4 +1,4 @@
-import { Badge } from "@/components/ui/Badge";
+import { Badge } from "@/modules/shared/components/ui/Badge";
 
 export function ConfidenceBadge({ confidence }: { confidence: number }) {
   const tone = confidence >= 0.7 ? "success" : confidence >= 0.4 ? "warning" : "danger";

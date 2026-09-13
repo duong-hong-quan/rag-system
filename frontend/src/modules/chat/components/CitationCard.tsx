@@ -10,6 +10,13 @@ export function CitationCard({ citation, active, onClick }: CitationCardProps) {
   const isInternal = citation.access_tag === "internal";
   const isConfidential = citation.access_tag === "confidential";
 
+  const docDisplayName =
+    citation.document_title ||
+    citation.file_name ||
+    (citation.document_id.length > 20
+      ? `${citation.document_id.slice(0, 10)}...${citation.document_id.slice(-6)}`
+      : citation.document_id);
+
   return (
     <div
       onClick={onClick}
@@ -22,20 +29,29 @@ export function CitationCard({ citation, active, onClick }: CitationCardProps) {
       }`}
     >
       <div className="flex items-center justify-between gap-2">
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-2 min-w-0">
           <span
-            className={`flex h-5 min-w-[20px] items-center justify-center rounded-full px-1 text-[11px] font-bold transition-all ${
+            className={`flex h-5 min-w-[20px] items-center justify-center rounded-full px-1 text-[11px] font-bold transition-all shrink-0 ${
               active ? "bg-accent text-white" : "bg-accent/10 text-accent group-hover:bg-accent group-hover:text-white"
             }`}
           >
             {citation.marker_index}
           </span>
-          <span className="text-xs font-semibold text-fg-primary truncate max-w-[140px]" title={citation.document_id}>
-            {citation.document_id.length > 20
-              ? `${citation.document_id.slice(0, 10)}...${citation.document_id.slice(-6)}`
-              : citation.document_id}
-          </span>
+          <div className="flex flex-col min-w-0">
+            <span
+              className="text-xs font-semibold text-fg-primary truncate max-w-[170px]"
+              title={citation.document_title || citation.file_name || citation.document_id}
+            >
+              {docDisplayName}
+            </span>
+            {citation.page_number ? (
+              <span className="text-[10px] text-blue-600 dark:text-blue-400 font-medium">
+                Trang {citation.page_number}
+              </span>
+            ) : null}
+          </div>
         </div>
+
 
         <span
           className={`inline-flex items-center rounded-md px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wider ${
@@ -51,7 +67,7 @@ export function CitationCard({ citation, active, onClick }: CitationCardProps) {
       </div>
 
       <p className="text-xs text-fg-secondary leading-relaxed line-clamp-4 bg-canvas/50 p-2 rounded-lg border border-black/5 dark:border-white/5 italic">
-        "{citation.snippet}"
+        &ldquo;{citation.snippet}&rdquo;
       </p>
     </div>
   );
