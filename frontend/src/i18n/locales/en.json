@@ -1,6 +1,6 @@
 {
   "app": {
-    "title": "NexusRAG Pro",
+    "title": "TGL Solutions RAG Pro",
     "subtitle": "RAG Studio Enterprise - Enterprise Project Knowledge Platform"
   },
   "nav": {
@@ -10,9 +10,9 @@
     "playground": "RAG Query Playground",
     "settings": "Index & Vector DB Settings",
     "tenant": "Tenant: Org-Acme-RAG",
-    "data_isolation": "NEXUSRAG CORE",
+    "data_isolation": "TGL SOLUTIONS CORE",
     "strict_bound": "ONLINE",
-    "system_status": "NexusRAG Core",
+    "system_status": "TGL Solutions Core",
     "system_ready": "ONLINE",
     "studio_subtitle": "RAG Studio Enterprise"
   },

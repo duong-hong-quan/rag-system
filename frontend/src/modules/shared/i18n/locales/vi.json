@@ -1,6 +1,6 @@
 {
   "app": {
-    "title": "NexusRAG Pro",
+    "title": "TGL Solutions RAG Pro",
     "subtitle": "RAG Studio Enterprise - Hệ thống tri thức dự án thông minh"
   },
   "nav": {
@@ -10,9 +10,9 @@
     "playground": "Thử nghiệm RAG Playground",
     "settings": "Cài đặt Index & Vector DB",
     "tenant": "Tenant: Org-Acme-RAG",
-    "data_isolation": "NEXUSRAG CORE",
+    "data_isolation": "TGL SOLUTIONS CORE",
     "strict_bound": "ONLINE",
-    "system_status": "NexusRAG Core",
+    "system_status": "TGL Solutions Core",
     "system_ready": "ONLINE",
     "studio_subtitle": "RAG Studio Enterprise"
   },

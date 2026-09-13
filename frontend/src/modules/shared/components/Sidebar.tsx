@@ -59,33 +59,17 @@ export function Sidebar() {
   return (
     <aside className="fixed left-0 top-0 h-full w-60 bg-surface-container-lowest z-50 flex flex-col shadow-[0_1px_8px_rgba(0,0,0,0.04)] border-r border-outline-variant/30">
       {/* Brand Header */}
-      <div className="h-16 flex items-center px-space-md gap-space-sm bg-surface-container-lowest border-b border-surface-container-high/50">
-        <svg className="h-8 w-8 shrink-0" viewBox="0 0 40 40" fill="none" xmlns="http://www.w3.org/2000/svg">
-          <rect width="40" height="40" rx="8" fill="#1677FF" />
-          <path
-            d="M12 14C12 12.8954 12.8954 12 14 12H22L28 18V26C28 27.1046 27.1046 28 26 28H14C12.8954 28 12 27.1046 12 26V14Z"
-            fill="white"
-            fillOpacity="0.2"
+      <div className="h-16 flex items-center px-space-md justify-between bg-surface-container-lowest border-b border-surface-container-high/50">
+        <Link href="/" className="flex items-center gap-2 min-w-0" title="TGL Solutions RAG Pro">
+          <img
+            src="/logo.svg"
+            alt="TGL Solutions"
+            className="h-7 w-auto max-w-[142px] shrink-0 object-contain"
           />
-          <path d="M22 12V18H28" stroke="white" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
-          <circle cx="17" cy="23" r="2.5" fill="#BAE0FF" />
-          <circle cx="23" cy="21" r="2" fill="#FFFFFF" />
-          <circle cx="21" cy="27" r="1.5" fill="#BAE0FF" />
-          <path d="M17 23L23 21M17 23L21 27" stroke="white" strokeWidth="1.5" strokeLinecap="round" />
-        </svg>
-        <div className="flex flex-col min-w-0">
-          <div className="flex items-center gap-space-xs">
-            <span className="font-headline-sm text-[16px] text-on-surface tracking-tight font-bold truncate">
-              {t("app.title", "NexusRAG")}
-            </span>
-            <span className="font-code-sm text-[10px] px-1.5 py-0.5 bg-primary-fixed text-on-primary-fixed rounded font-semibold uppercase">
-              Pro
-            </span>
-          </div>
-          <span className="font-body-sm text-[11px] text-on-surface-variant truncate">
-            {t("nav.studio_subtitle", "RAG Studio Enterprise")}
+          <span className="font-code-sm text-[9px] px-1.5 py-0.5 bg-primary text-white rounded font-bold uppercase tracking-wider shrink-0 shadow-2xs">
+            RAG PRO
           </span>
-        </div>
+        </Link>
       </div>
 
       {/* Tenant Indicator */}
@@ -131,7 +115,7 @@ export function Sidebar() {
             <span className="material-symbols-outlined text-primary text-[18px]">dns</span>
             <div className="flex flex-col">
               <span className="font-code-sm text-[10px] text-on-surface-variant uppercase tracking-wider font-semibold" suppressHydrationWarning>
-                {t("nav.system_status", "NexusRAG Core")}
+                {t("nav.system_status", "TGL Solutions Core")}
               </span>
               <span className="font-code-sm text-[11px] font-bold text-primary" suppressHydrationWarning>
                 {t("nav.system_ready", "ONLINE")}
