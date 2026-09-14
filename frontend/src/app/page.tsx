@@ -83,10 +83,10 @@ export default function OverviewPage() {
 
   return (
     <AppShell>
-      <div className="w-full p-space-lg">
-        <div className="flex flex-col w-full gap-space-lg">
+      <div className="w-full p-3 sm:p-4 lg:p-6">
+        <div className="flex flex-col w-full gap-4 sm:gap-6">
           {/* Hero Banner */}
-          <section className="bg-surface-container-lowest rounded-xl border border-outline-variant/40 shadow-sm p-space-md sm:p-space-lg flex flex-col md:flex-row md:items-center justify-between gap-space-md relative overflow-hidden">
+          <section className="bg-surface-container-lowest rounded-xl border border-outline-variant/40 shadow-sm p-4 sm:p-6 flex flex-col md:flex-row md:items-center justify-between gap-4 relative overflow-hidden">
             <div className="flex flex-col gap-1 z-10">
               <div className="flex flex-wrap items-center gap-2">
                 <h1 className="font-headline-md text-xl sm:text-2xl text-on-surface font-bold tracking-tight">
@@ -378,7 +378,7 @@ export default function OverviewPage() {
                   </div>
                 )}
 
-                <div className="grid grid-cols-3 gap-space-sm pt-space-xs mt-1 border-t border-surface-container-high text-center">
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 sm:gap-space-sm pt-space-xs mt-1 border-t border-surface-container-high text-center">
                   <div className="p-2 rounded bg-surface-container-low">
                     <span className="text-[11px] text-on-surface-variant block">{t("dashboard.engine_embedding", "Embedding Engine")}</span>
                     <span className="font-code-sm text-[12px] font-semibold text-primary">all-MiniLM-L6-v2</span>

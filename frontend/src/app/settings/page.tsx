@@ -84,8 +84,8 @@ export default function SettingsPage() {
 
   return (
     <AppShell>
-      <div className="w-full p-space-lg">
-        <div className="flex flex-col w-full max-w-4xl gap-space-lg">
+      <div className="w-full p-3 sm:p-4 lg:p-6">
+        <div className="flex flex-col w-full max-w-4xl gap-4 sm:gap-6">
           {/* Header */}
           <div className="bg-surface-container-lowest p-space-md sm:p-space-lg rounded-xl shadow-xs border border-outline-variant/30 flex flex-col gap-1">
             <div className="flex items-center gap-space-xs font-body-sm text-xs text-on-surface-variant">
@@ -273,7 +273,7 @@ export default function SettingsPage() {
                   </span>
                 </div>
 
-                <div className="flex items-center justify-between pt-2 border-t border-surface-container-high">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-2 border-t border-surface-container-high">
                   <label className="flex items-center gap-2 cursor-pointer text-xs font-medium text-on-surface">
                     <input
                       type="checkbox"
@@ -284,7 +284,7 @@ export default function SettingsPage() {
                     <span>Kích hoạt tự động quét đồng bộ</span>
                   </label>
 
-                  <div className="flex items-center gap-2">
+                  <div className="flex items-center gap-2 justify-end">
                     <button
                       type="submit"
                       disabled={opLoading}

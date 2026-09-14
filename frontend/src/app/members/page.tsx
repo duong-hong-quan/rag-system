@@ -116,10 +116,10 @@ export default function MembersPage() {
 
   return (
     <AppShell>
-      <div className="w-full p-space-lg">
-        <div className="flex flex-col w-full gap-space-lg">
+      <div className="w-full p-3 sm:p-4 lg:p-6">
+        <div className="flex flex-col w-full gap-space-md">
           {/* Header Card */}
-          <div className="flex flex-col gap-space-sm bg-surface-container-lowest p-space-lg rounded-xl shadow-xs border border-outline-variant/30">
+          <div className="flex flex-col gap-space-sm bg-surface-container-lowest p-3.5 sm:p-space-lg rounded-xl shadow-xs border border-outline-variant/30">
             <div className="flex items-center gap-space-xs font-body-sm text-xs text-on-surface-variant">
               <span className="hover:text-primary cursor-pointer transition-colors">{t("members.breadcrumb_home")}</span>
               <span className="text-outline-variant">/</span>
@@ -131,7 +131,7 @@ export default function MembersPage() {
             <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-space-md mt-1">
               <div className="flex flex-col max-w-3xl">
                 <div className="flex items-center gap-2 flex-wrap">
-                  <h1 className="font-headline-lg text-xl sm:text-2xl text-on-surface font-bold tracking-tight">
+                  <h1 className="font-headline-lg text-lg sm:text-2xl text-on-surface font-bold tracking-tight">
                     {t("members.title")}
                   </h1>
                   <span className="px-2 py-0.5 rounded-lg bg-primary-fixed text-on-primary-fixed font-code-sm text-xs font-semibold tracking-wide uppercase">
@@ -143,7 +143,7 @@ export default function MembersPage() {
                 </p>
               </div>
 
-              <div className="flex items-center gap-2 self-start lg:self-center shrink-0">
+              <div className="flex items-center gap-2 self-start lg:self-center shrink-0 flex-wrap">
                 <button
                   onClick={() => setIsCreateTagModalOpen(true)}
                   className="h-9 px-3.5 rounded-lg bg-surface-container-high hover:bg-surface-variant text-on-surface font-label-md text-xs font-medium transition-colors flex items-center gap-1.5 shadow-xs border border-outline-variant/30"
@@ -162,10 +162,10 @@ export default function MembersPage() {
             </div>
 
             {/* Navigation Tabs */}
-            <div className="flex items-center gap-6 border-b border-surface-container-high/60 mt-3 overflow-x-auto">
+            <div className="flex items-center gap-4 sm:gap-6 border-b border-surface-container-high/60 mt-3 overflow-x-auto no-scrollbar">
               <button
                 onClick={() => setActiveTab("members")}
-                className={`flex items-center gap-1.5 pb-2.5 px-1 font-label-md text-xs sm:text-sm font-semibold relative transition-all ${
+                className={`flex items-center gap-1.5 pb-2.5 px-1 font-label-md text-xs sm:text-sm font-semibold relative transition-all whitespace-nowrap ${
                   activeTab === "members"
                     ? "text-primary after:content-[''] after:absolute after:bottom-0 after:left-0 after:right-0 after:h-0.5 after:bg-primary"
                     : "text-on-surface-variant hover:text-on-surface"
@@ -180,7 +180,7 @@ export default function MembersPage() {
 
               <button
                 onClick={() => setActiveTab("tags")}
-                className={`flex items-center gap-1.5 pb-2.5 px-1 font-label-md text-xs sm:text-sm font-semibold relative transition-all ${
+                className={`flex items-center gap-1.5 pb-2.5 px-1 font-label-md text-xs sm:text-sm font-semibold relative transition-all whitespace-nowrap ${
                   activeTab === "tags"
                     ? "text-primary after:content-[''] after:absolute after:bottom-0 after:left-0 after:right-0 after:h-0.5 after:bg-primary"
                     : "text-on-surface-variant hover:text-on-surface"
@@ -189,13 +189,13 @@ export default function MembersPage() {
                 <span className="material-symbols-outlined text-[18px]">sell</span>
                 <span>{t("members.tab_tags")}</span>
                 <span className="ml-1 px-1.5 py-0.2 rounded-full bg-surface-container-high text-on-surface-variant font-code-sm text-[10px]">
-                  {uniqueTags.length || 1}
+                  {uniqueTags.length}
                 </span>
               </button>
 
               <button
                 onClick={() => setActiveTab("logs")}
-                className={`flex items-center gap-1.5 pb-2.5 px-1 font-label-md text-xs sm:text-sm font-semibold relative transition-all ${
+                className={`flex items-center gap-1.5 pb-2.5 px-1 font-label-md text-xs sm:text-sm font-semibold relative transition-all whitespace-nowrap ${
                   activeTab === "logs"
                     ? "text-primary after:content-[''] after:absolute after:bottom-0 after:left-0 after:right-0 after:h-0.5 after:bg-primary"
                     : "text-on-surface-variant hover:text-on-surface"
@@ -208,7 +208,7 @@ export default function MembersPage() {
           </div>
 
           {/* 4 Quick Metric Cards */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-space-md">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-space-md">
             <div className="p-space-md bg-surface-container-lowest rounded-xl shadow-xs border border-outline-variant/30 flex items-center justify-between">
               <div className="flex flex-col">
                 <span className="font-label-sm text-xs text-on-surface-variant">{t("members.stat_total_members")}</span>
@@ -313,8 +313,8 @@ export default function MembersPage() {
                 </div>
               </div>
 
-              {/* Table */}
-              <div className="overflow-x-auto">
+              {/* Desktop / Tablet Table (>= md:) */}
+              <div className="overflow-x-auto hidden md:block">
                 <table className="w-full text-left border-collapse font-body-sm text-xs">
                   <thead>
                     <tr className="bg-surface-container-low/70 text-on-surface-variant font-label-sm text-[12px] border-b border-surface-container-high">
@@ -391,6 +391,75 @@ export default function MembersPage() {
                     })}
                   </tbody>
                 </table>
+              </div>
+
+              {/* Mobile Member Cards (< md:) */}
+              <div className="md:hidden divide-y divide-surface-container-high/60">
+                {filteredMembers.length === 0 ? (
+                  <div className="p-4 text-center text-xs text-on-surface-variant">
+                    {t("members.no_members_found") || "Không tìm thấy thành viên phù hợp"}
+                  </div>
+                ) : (
+                  filteredMembers.map((m) => {
+                    const initials = m.name
+                      .split(" ")
+                      .slice(-2)
+                      .map((w) => w[0]?.toUpperCase())
+                      .join("");
+
+                    return (
+                      <div key={m.id} className="p-3.5 space-y-2.5 hover:bg-surface-container-low/40 transition-colors">
+                        <div className="flex items-start justify-between gap-2">
+                          <div className="flex items-center gap-2.5 min-w-0">
+                            <div className="w-8 h-8 rounded-full bg-primary-fixed text-on-primary-fixed font-bold flex items-center justify-center text-xs shrink-0 shadow-xs">
+                              {initials || "MB"}
+                            </div>
+                            <div className="min-w-0">
+                              <div className="font-semibold text-xs text-on-surface truncate">{m.name}</div>
+                              <div className="text-[11px] text-on-surface-variant font-code-sm truncate">{m.email}</div>
+                            </div>
+                          </div>
+                          <button
+                            onClick={() => handleRevokeMember(m.id, m.name)}
+                            className="p-1.5 rounded-lg hover:bg-surface-container-high text-error shrink-0"
+                            title={t("members.action_revoke")}
+                          >
+                            <span className="material-symbols-outlined text-[18px]">person_remove</span>
+                          </button>
+                        </div>
+
+                        <div className="grid grid-cols-2 gap-2 text-[11px] bg-surface-container-low/60 p-2 rounded-lg">
+                          <div>
+                            <span className="text-on-surface-variant block text-[10px] uppercase font-semibold">{t("members.col_project_role")}</span>
+                            <span className="font-medium text-on-surface">{m.role}</span>
+                          </div>
+                          <div>
+                            <span className="text-on-surface-variant block text-[10px] uppercase font-semibold">{t("members.col_department")}</span>
+                            <span className="text-on-surface truncate block">{m.department || "Chưa phân ban"}</span>
+                          </div>
+                        </div>
+
+                        <div className="space-y-1">
+                          <span className="text-on-surface-variant text-[10px] uppercase font-semibold block">{t("members.col_granted_tags")}</span>
+                          <div className="flex flex-wrap gap-1">
+                            {m.tags && m.tags.length > 0 ? (
+                              m.tags.map((tItem, tIdx) => (
+                                <span
+                                  key={tIdx}
+                                  className={`px-2 py-0.5 rounded-full text-[10px] font-semibold ${getTagColorClass(tItem)}`}
+                                >
+                                  {tItem}
+                                </span>
+                              ))
+                            ) : (
+                              <span className="text-on-surface-variant text-[11px]">Không có tag</span>
+                            )}
+                          </div>
+                        </div>
+                      </div>
+                    );
+                  })
+                )}
               </div>
             </div>
           )}

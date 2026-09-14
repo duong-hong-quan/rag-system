@@ -6,7 +6,7 @@ import { useTranslation } from "react-i18next";
 import { useProjects } from "@/modules/projects/hooks/useProjects";
 import { getProjectStats, getGlobalStats } from "@/modules/projects/api/projectApi";
 import { useAppDispatch, useAppSelector } from "@/modules/shared/store/store";
-import { setCreateProjectModalOpen, setLanguage } from "@/modules/shared/store/uiSlice";
+import { setCreateProjectModalOpen, setLanguage, toggleMobileSidebar } from "@/modules/shared/store/uiSlice";
 
 export function TopBar() {
   const { t, i18n } = useTranslation();
@@ -75,25 +75,33 @@ export function TopBar() {
   ];
 
   return (
-    <header className="fixed top-0 left-60 right-0 h-16 bg-surface-container-lowest z-40 px-space-lg shadow-[0_1px_8px_rgba(0,0,0,0.04)] border-b border-outline-variant/30 flex items-center justify-between gap-space-md">
-      {/* Left: Project selector & breadcrumb */}
-      <div className="flex items-center gap-space-md min-w-0">
+    <header className="fixed top-0 left-0 lg:left-60 right-0 h-16 bg-surface-container-lowest z-40 px-3 sm:px-space-md lg:px-space-lg shadow-[0_1px_8px_rgba(0,0,0,0.04)] border-b border-outline-variant/30 flex items-center justify-between gap-2 sm:gap-space-md">
+      {/* Left: Hamburger menu (mobile/tablet) & Project selector & breadcrumb */}
+      <div className="flex items-center gap-2 sm:gap-space-md min-w-0">
+        <button
+          onClick={() => dispatch(toggleMobileSidebar())}
+          className="p-1.5 -ml-1 rounded-lg text-on-surface-variant hover:bg-surface-container-high lg:hidden shrink-0 flex items-center justify-center transition-colors"
+          aria-label="Mở danh mục điều hướng"
+        >
+          <span className="material-symbols-outlined text-[24px]">menu</span>
+        </button>
+
         <Dropdown menu={{ items: projectMenuItems }} trigger={["click"]}>
-          <div className="flex items-center gap-2 px-3 py-1.5 rounded-lg bg-surface-container-low hover:bg-surface-container-high cursor-pointer transition-colors border border-outline-variant/30">
-            <span className="material-symbols-outlined text-primary text-[18px]">source_environment</span>
-            <div className="flex flex-col text-left">
-              <span className="font-label-sm text-[13px] text-on-surface font-semibold truncate max-w-[260px]" suppressHydrationWarning>
+          <div className="flex items-center gap-1.5 sm:gap-2 px-2.5 sm:px-3 py-1.5 rounded-lg bg-surface-container-low hover:bg-surface-container-high cursor-pointer transition-colors border border-outline-variant/30 max-w-[200px] sm:max-w-[280px] md:max-w-[360px]">
+            <span className="material-symbols-outlined text-primary text-[18px] shrink-0">source_environment</span>
+            <div className="flex flex-col text-left min-w-0">
+              <span className="font-label-sm text-xs sm:text-[13px] text-on-surface font-semibold truncate max-w-[120px] sm:max-w-[190px] md:max-w-[260px]" suppressHydrationWarning>
                 {activeProject
                   ? `${t("topbar.project_prefix", "Dự án:")} ${activeProject.name}`
                   : t("topbar.select_project", "Chọn dự án RAG")}
               </span>
-              <span className="font-code-sm text-[10px] text-on-surface-variant font-medium" suppressHydrationWarning>
+              <span className="font-code-sm text-[10px] text-on-surface-variant font-medium truncate" suppressHydrationWarning>
                 {activeProject
                   ? `ID: ${activeProjectId?.slice(0, 8)}`
                   : (mounted ? t("topbar.ready", "Sẵn sàng") : "")}
               </span>
             </div>
-            <span className="material-symbols-outlined text-on-surface-variant text-[16px]">expand_more</span>
+            <span className="material-symbols-outlined text-on-surface-variant text-[16px] shrink-0">expand_more</span>
           </div>
         </Dropdown>
 

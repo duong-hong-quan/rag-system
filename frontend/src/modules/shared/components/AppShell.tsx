@@ -15,8 +15,8 @@ export function AppShell({ children }: AppShellProps) {
       <Sidebar />
       <TopBar />
       <ProjectModal />
-      <div className="pl-60">
-        <main className="relative pt-16 min-h-screen bg-surface-container">
+      <div className="pl-0 lg:pl-60 transition-all duration-300">
+        <main className="relative pt-16 min-h-screen bg-surface-container overflow-x-hidden">
           {children}
         </main>
       </div>

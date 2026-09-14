@@ -40,6 +40,7 @@ export default function DocumentsPage() {
   const [filterFormat, setFilterFormat] = useState("all");
   const [isUploadModalOpen, setIsUploadModalOpen] = useState(false);
   const [isOpenProjectModalOpen, setIsOpenProjectModalOpen] = useState(false);
+  const [isMobilePreviewOpen, setIsMobilePreviewOpen] = useState(false);
   const [uploadFile, setUploadFile] = useState<File | null>(null);
   const [uploadTag, setUploadTag] = useState<AccessTag>("internal");
   const [uploading, setUploading] = useState(false);
@@ -205,10 +206,10 @@ export default function DocumentsPage() {
 
   return (
     <AppShell>
-      <div className="w-full p-space-lg">
+      <div className="w-full p-3 sm:p-4 lg:p-6">
         <div className="flex flex-col w-full">
           {/* Header */}
-          <div className="flex flex-col xl:flex-row xl:items-center justify-between gap-space-md mb-space-lg">
+          <div className="flex flex-col xl:flex-row xl:items-center justify-between gap-space-md mb-space-md">
             <div className="flex flex-col gap-space-xs min-w-0">
               <div className="flex items-center gap-space-xs font-body-sm text-xs text-on-surface-variant">
                 <span className="hover:text-primary cursor-pointer">{t("documents.breadcrumb_home", "Trang chủ")}</span>
@@ -219,7 +220,7 @@ export default function DocumentsPage() {
               </div>
               <div className="flex items-center gap-space-md mt-1">
                 <div className="flex flex-col gap-1">
-                  <h1 className="font-headline-lg text-xl sm:text-2xl text-on-surface font-bold tracking-tight">
+                  <h1 className="font-headline-lg text-lg sm:text-2xl text-on-surface font-bold tracking-tight">
                     {t("documents.page_title", "Kho tài liệu của dự án")}
                   </h1>
                   <p className="font-body-sm text-xs sm:text-sm text-on-surface-variant">
@@ -258,7 +259,7 @@ export default function DocumentsPage() {
           </div>
 
           {/* 4 Metrics Strip */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-space-md mb-space-lg">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-space-md mb-space-md">
             <div className="bg-surface-container-lowest p-space-md rounded-xl shadow-xs border border-outline-variant/30 flex flex-col justify-between">
               <div className="flex items-center justify-between text-on-surface-variant font-label-sm text-xs">
                 <span>{t("documents.stat_total_docs", "Tổng tài liệu")}</span>
@@ -398,7 +399,7 @@ export default function DocumentsPage() {
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-space-lg items-start">
               {/* Table (Span 8) */}
               <div className="lg:col-span-8 flex flex-col bg-surface-container-lowest rounded-xl shadow-xs border border-outline-variant/30 overflow-hidden">
-                <div className="overflow-x-auto">
+                <div className="overflow-x-auto hidden md:block">
                   <table className="w-full text-left border-collapse">
                     <thead>
                       <tr className="bg-surface-container-low font-label-md text-xs text-on-surface border-b border-surface-container-high">
@@ -508,6 +509,79 @@ export default function DocumentsPage() {
                   </table>
                 </div>
 
+                {/* Mobile Card List (< md:) */}
+                <div className="md:hidden divide-y divide-surface-container-high/40">
+                  {filteredDocs.map((item) => {
+                    const isSelected = selectedDoc?.id === item.id;
+                    return (
+                      <div
+                        key={item.id}
+                        onClick={() => {
+                          setSelectedDoc(item);
+                          setIsMobilePreviewOpen(true);
+                        }}
+                        className={`p-3.5 space-y-2.5 cursor-pointer transition-colors ${
+                          isSelected ? "bg-primary-fixed/20" : "hover:bg-surface-container-low"
+                        }`}
+                      >
+                        <div className="flex items-start justify-between gap-2">
+                          <div className="flex items-center gap-2.5 min-w-0">
+                            <div
+                              className={`w-9 h-9 rounded-lg flex items-center justify-center shrink-0 ${
+                                item.format === "pdf"
+                                  ? "bg-error-container text-on-error-container"
+                                  : item.format === "md"
+                                  ? "bg-surface-container-high text-on-surface"
+                                  : "bg-primary-fixed text-on-primary-fixed"
+                              }`}
+                            >
+                              <span className="material-symbols-outlined text-[20px]">
+                                {item.format === "pdf" ? "picture_as_pdf" : item.format === "md" ? "description" : "article"}
+                              </span>
+                            </div>
+                            <div className="min-w-0">
+                              <h4 className="font-label-md text-xs font-bold text-on-surface truncate">
+                                {item.name}
+                              </h4>
+                              <p className="text-[11px] text-on-surface-variant truncate">
+                                v{item.latestVersionNumber} ({item.versionCount} bản) · {item.date}
+                              </p>
+                            </div>
+                          </div>
+                          <span
+                            className={`px-2 py-0.5 rounded-lg font-label-sm text-[10px] font-semibold shrink-0 inline-flex items-center gap-1 ${
+                              item.tagType === "confidential"
+                                ? "bg-error-container text-on-error-container"
+                                : item.tagType === "tier1"
+                                ? "bg-tertiary-fixed text-on-tertiary-fixed"
+                                : "bg-primary-fixed text-on-primary-fixed"
+                            }`}
+                          >
+                            {item.tagType === "confidential" && <span className="material-symbols-outlined text-[11px]">lock</span>}
+                            {item.tag}
+                          </span>
+                        </div>
+                        <div className="flex items-center justify-between pt-1 text-xs">
+                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-primary/10 text-primary text-[10px] font-semibold">
+                            <span className="material-symbols-outlined text-[12px]">check</span> {t("documents.status_ready", "Sẵn sàng")}
+                          </span>
+                          <button
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              setSelectedDoc(item);
+                              setIsMobilePreviewOpen(true);
+                            }}
+                            className="text-primary hover:underline font-semibold text-xs flex items-center gap-1"
+                          >
+                            <span>Chi tiết & Phiên bản</span>
+                            <span className="material-symbols-outlined text-[14px]">chevron_right</span>
+                          </button>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+
                 {/* Table Footer */}
                 <div className="p-3 bg-surface-container-lowest flex flex-col sm:flex-row items-center justify-between gap-2 border-t border-surface-container-high/60">
                   <span className="text-on-surface-variant font-body-sm text-xs">
@@ -525,7 +599,7 @@ export default function DocumentsPage() {
               </div>
 
               {/* Quick Preview Panel (Span 4) */}
-              <div className="lg:col-span-4 flex flex-col gap-space-md">
+              <div className="lg:col-span-4 hidden lg:flex flex-col gap-space-md">
                 {selectedDoc ? (
                   <div className="bg-surface-container-lowest rounded-xl shadow-xs border border-outline-variant/30 p-space-md flex flex-col gap-3">
                     <div className="flex items-center justify-between pb-2 border-b border-surface-container-high">
@@ -656,6 +730,91 @@ export default function DocumentsPage() {
           )}
         </div>
       </div>
+
+      {/* Mobile Quick Preview Modal (< lg:) */}
+      {isMobilePreviewOpen && selectedDoc && (
+        <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4 bg-black/50 backdrop-blur-xs lg:hidden">
+          <div className="bg-surface-container-lowest rounded-t-2xl sm:rounded-2xl p-5 shadow-2xl border border-outline-variant/30 w-full max-w-lg max-h-[85vh] flex flex-col space-y-4 animate-in slide-in-from-bottom sm:zoom-in-95 duration-200">
+            <div className="flex items-center justify-between border-b border-surface-container-high pb-3">
+              <div className="flex items-center gap-2 min-w-0">
+                <span className="material-symbols-outlined text-primary text-[20px] shrink-0">menu_book</span>
+                <h3 className="font-headline-sm text-sm font-bold text-on-surface truncate">
+                  {selectedDoc.name}
+                </h3>
+              </div>
+              <button
+                onClick={() => setIsMobilePreviewOpen(false)}
+                className="p-1 rounded-lg text-on-surface-variant hover:bg-surface-container-high shrink-0"
+              >
+                <span className="material-symbols-outlined text-[20px]">close</span>
+              </button>
+            </div>
+
+            <div className="overflow-y-auto space-y-3.5 pr-1">
+              <div className="flex items-center gap-2.5 p-2.5 rounded-lg bg-surface-container-low">
+                <div
+                  className={`w-10 h-10 rounded flex items-center justify-center shrink-0 ${
+                    selectedDoc.format === "pdf"
+                      ? "bg-error-container text-on-error-container"
+                      : "bg-primary-fixed text-on-primary-fixed"
+                  }`}
+                >
+                  <span className="material-symbols-outlined text-[22px]">
+                    {selectedDoc.format === "pdf" ? "picture_as_pdf" : "description"}
+                  </span>
+                </div>
+                <div className="flex flex-col min-w-0">
+                  <span className="font-label-md text-xs font-semibold text-on-surface truncate">
+                    {selectedDoc.name}
+                  </span>
+                  <span className="font-body-sm text-[11px] text-on-surface-variant">
+                    v{selectedDoc.latestVersionNumber} · {selectedDoc.date}
+                  </span>
+                </div>
+              </div>
+
+              {/* Version History */}
+              {docVersions.length > 0 && (
+                <div className="space-y-1.5">
+                  <span className="font-label-md text-xs font-semibold text-on-surface flex items-center gap-1">
+                    <span className="material-symbols-outlined text-primary text-[16px]">history</span>
+                    Lịch sử các phiên bản:
+                  </span>
+                  <div className="space-y-1 max-h-48 overflow-y-auto">
+                    {docVersions.map((v) => (
+                      <div
+                        key={v.id}
+                        className="p-2.5 rounded-lg bg-surface-container-low text-xs text-on-surface flex items-center justify-between"
+                      >
+                        <div className="flex items-center gap-2">
+                          <span className="font-code-sm font-bold">v{v.version_number}</span>
+                          <span className="text-[11px] text-on-surface-variant">
+                            {v.size_bytes ? `${(v.size_bytes / 1024).toFixed(1)} KB` : "N/A"}
+                          </span>
+                        </div>
+                        <span className="text-[10px] px-2 py-0.5 rounded bg-primary/10 text-primary font-semibold">
+                          {v.access_tag}
+                        </span>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              {/* Actions */}
+              <div className="pt-2 flex flex-col gap-2">
+                <button
+                  onClick={() => handleOpenFile("attachment")}
+                  className="w-full py-2.5 rounded-lg bg-primary hover:bg-primary-container text-white font-semibold text-xs flex items-center justify-center gap-1.5 shadow-xs"
+                >
+                  <span className="material-symbols-outlined text-[18px]">download</span>
+                  <span>Tải tệp bản mới nhất về</span>
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* Upload Document Modal */}
       {isUploadModalOpen && (

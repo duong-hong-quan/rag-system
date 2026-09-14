@@ -151,6 +151,13 @@ export default function ChatPlaygroundPage() {
   const [modalViewMode, setModalViewMode] = useState<"markdown" | "raw">("markdown");
   const [showHistory, setShowHistory] = useState(true);
   const [historySearch, setHistorySearch] = useState("");
+  const [mobileActiveTab, setMobileActiveTab] = useState<"chat" | "inspector">("chat");
+
+  useEffect(() => {
+    if (typeof window !== "undefined" && window.innerWidth < 1024) {
+      setShowHistory(false);
+    }
+  }, []);
 
   const {
     conversations,
@@ -219,7 +226,7 @@ export default function ChatPlaygroundPage() {
 
   return (
     <AppShell>
-      <div className="w-full p-space-lg">
+      <div className="w-full p-3 sm:p-4 lg:p-6">
         <div className="flex flex-col w-full gap-space-md">
           {/* Header */}
           <div className="bg-surface-container-lowest rounded-xl p-space-md shadow-xs border border-outline-variant/30 flex flex-col xl:flex-row xl:items-center justify-between gap-space-md">
@@ -231,15 +238,15 @@ export default function ChatPlaygroundPage() {
                 <span className="text-outline-variant">/</span>
                 <span className="text-on-surface font-medium">{t("playground.breadcrumb_chat", "Trợ lý AI")}</span>
               </div>
-              <div className="flex flex-wrap items-center gap-3 pt-1">
-                <h1 className="font-headline-lg text-xl sm:text-2xl text-on-surface font-bold tracking-tight">
+              <div className="flex flex-wrap items-center gap-2 sm:gap-3 pt-1">
+                <h1 className="font-headline-lg text-lg sm:text-2xl text-on-surface font-bold tracking-tight">
                   {t("playground.title", "Trợ lý AI & Tra cứu Tri thức")}
                 </h1>
-                <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-primary/10 text-primary border border-primary/20 font-label-sm text-xs font-semibold shadow-xs">
+                <div className="inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-1 rounded-full bg-primary/10 text-primary border border-primary/20 font-label-sm text-xs font-semibold shadow-xs">
                   <span className="material-symbols-outlined text-[16px]">verified</span>
                   <span>{activeProject ? `Dự án: ${activeProject.name}` : t("playground.scope_badge", { project: "Default" })}</span>
                 </div>
-                <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-primary/10 text-primary border border-primary/20 font-label-sm text-xs font-medium">
+                <div className="inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-1 rounded-full bg-primary/10 text-primary border border-primary/20 font-label-sm text-xs font-medium">
                   <span className="h-2 w-2 rounded-full bg-primary animate-pulse"></span>
                   <span>{t("playground.sync_badge", "Chỉ mục đồng bộ")}</span>
                 </div>
@@ -247,10 +254,51 @@ export default function ChatPlaygroundPage() {
             </div>
           </div>
 
+          {/* Mobile / Tablet Tab Switcher (< lg:) */}
+          <div className="flex lg:hidden items-center p-1 bg-surface-container-lowest rounded-xl border border-outline-variant/30 shadow-2xs gap-1">
+            <button
+              onClick={() => setMobileActiveTab("chat")}
+              className={`flex-1 py-2 px-3 rounded-lg text-xs font-bold flex items-center justify-center gap-1.5 transition-all ${
+                mobileActiveTab === "chat"
+                  ? "bg-primary text-white shadow-xs"
+                  : "text-on-surface-variant hover:bg-surface-container-low"
+              }`}
+            >
+              <span className="material-symbols-outlined text-[16px]">smart_toy</span>
+              <span>{t("playground.chat_tab", "Khung trò chuyện")}</span>
+            </button>
+            <button
+              onClick={() => setMobileActiveTab("inspector")}
+              className={`flex-1 py-2 px-3 rounded-lg text-xs font-bold flex items-center justify-center gap-1.5 transition-all ${
+                mobileActiveTab === "inspector"
+                  ? "bg-primary text-white shadow-xs"
+                  : "text-on-surface-variant hover:bg-surface-container-low"
+              }`}
+            >
+              <span className="material-symbols-outlined text-[16px]">library_books</span>
+              <span>{t("playground.inspector_tab", "Nguồn trích dẫn")}</span>
+              {citationsToShow.length > 0 && (
+                <span
+                  className={`px-1.5 py-0.2 rounded-full text-[10px] font-mono font-bold ${
+                    mobileActiveTab === "inspector"
+                      ? "bg-white/20 text-white"
+                      : "bg-primary/10 text-primary"
+                  }`}
+                >
+                  {citationsToShow.length}
+                </span>
+              )}
+            </button>
+          </div>
+
           {/* Main 2-Column Split: 60% Playground + 40% Retrieval Inspector */}
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-space-md items-start">
             {/* Left Column: Chat Playground (Span 7) */}
-            <div className="lg:col-span-7 flex flex-col bg-surface-container-lowest rounded-xl shadow-xs border border-outline-variant/30 h-[840px] overflow-hidden">
+            <div
+              className={`lg:col-span-7 flex-col bg-surface-container-lowest rounded-xl shadow-xs border border-outline-variant/30 h-[calc(100vh-13rem)] min-h-[560px] overflow-hidden ${
+                mobileActiveTab === "chat" ? "flex" : "hidden lg:flex"
+              }`}
+            >
               {/* Top Config Toolbar */}
               <div className="px-space-md py-3 bg-surface-container-low flex items-center justify-between gap-3 border-b border-surface-container-high shrink-0">
                 <div className="flex items-center gap-2.5 min-w-0">
@@ -304,34 +352,52 @@ export default function ChatPlaygroundPage() {
               </div>
 
               {/* Playground Body: History Panel + Messages Stream */}
-              <div className="flex-1 flex overflow-hidden">
-                {/* Collapsible History Sidebar */}
+              <div className="flex-1 flex overflow-hidden relative">
+                {/* Collapsible History Sidebar: Inset on md+, Drawer on mobile */}
                 {showHistory && (
-                  <div className="w-60 sm:w-64 border-r border-surface-container-high bg-surface-container-lowest flex flex-col shrink-0">
-                    {/* Search & New Chat in Sidebar */}
-                    <div className="p-2.5 border-b border-surface-container-high space-y-2">
-                      <div className="flex items-center justify-between">
-                        <span className="font-label-sm text-xs font-bold text-on-surface flex items-center gap-1.5">
-                          <span className="material-symbols-outlined text-primary text-[16px]">forum</span>
-                          <span>{t("chat.history_title", "Lịch sử hội thoại")}</span>
-                        </span>
-                        <button
-                          onClick={() => startNewChat()}
-                          className="text-primary hover:underline text-xs font-semibold flex items-center gap-0.5"
-                          title="Tạo phiên mới"
-                        >
-                          <span className="material-symbols-outlined text-[14px]">add</span>
-                          <span>Mới</span>
-                        </button>
-                      </div>
-                      <div className="relative">
-                        <input
-                          type="text"
-                          value={historySearch}
-                          onChange={(e) => setHistorySearch(e.target.value)}
-                          placeholder="Tìm kiếm phiên chat..."
-                          className="w-full pl-7 pr-7 py-1 text-xs rounded-lg bg-surface-container-low border border-outline-variant/30 text-on-surface placeholder:text-outline focus:outline-none focus:ring-1 focus:ring-primary"
-                        />
+                  <>
+                    <div
+                      className="fixed inset-0 bg-black/40 z-30 md:hidden backdrop-blur-2xs"
+                      onClick={() => setShowHistory(false)}
+                      aria-hidden="true"
+                    />
+                    <div className="fixed md:static inset-y-0 left-0 z-40 md:z-auto w-72 sm:w-64 border-r border-surface-container-high bg-surface-container-lowest flex flex-col shrink-0 shadow-2xl md:shadow-none h-full transition-transform">
+                      {/* Search & New Chat in Sidebar */}
+                      <div className="p-2.5 border-b border-surface-container-high space-y-2">
+                        <div className="flex items-center justify-between">
+                          <span className="font-label-sm text-xs font-bold text-on-surface flex items-center gap-1.5">
+                            <span className="material-symbols-outlined text-primary text-[16px]">forum</span>
+                            <span>{t("chat.history_title", "Lịch sử hội thoại")}</span>
+                          </span>
+                          <div className="flex items-center gap-1">
+                            <button
+                              onClick={() => {
+                                startNewChat();
+                                if (typeof window !== "undefined" && window.innerWidth < 768) setShowHistory(false);
+                              }}
+                              className="text-primary hover:underline text-xs font-semibold flex items-center gap-0.5"
+                              title="Tạo phiên mới"
+                            >
+                              <span className="material-symbols-outlined text-[14px]">add</span>
+                              <span>Mới</span>
+                            </button>
+                            <button
+                              onClick={() => setShowHistory(false)}
+                              className="p-1 rounded text-on-surface-variant hover:bg-surface-container-high md:hidden"
+                              title="Đóng lịch sử"
+                            >
+                              <span className="material-symbols-outlined text-[16px]">close</span>
+                            </button>
+                          </div>
+                        </div>
+                        <div className="relative">
+                          <input
+                            type="text"
+                            value={historySearch}
+                            onChange={(e) => setHistorySearch(e.target.value)}
+                            placeholder="Tìm kiếm phiên chat..."
+                            className="w-full pl-7 pr-7 py-1 text-xs rounded-lg bg-surface-container-low border border-outline-variant/30 text-on-surface placeholder:text-outline focus:outline-none focus:ring-1 focus:ring-primary"
+                          />
                         <span className="material-symbols-outlined text-[14px] text-outline absolute left-2 top-1/2 -translate-y-1/2">
                           search
                         </span>
@@ -366,7 +432,10 @@ export default function ChatPlaygroundPage() {
                           return (
                             <div
                               key={conv.id}
-                              onClick={() => selectConversation(conv.id)}
+                              onClick={() => {
+                                selectConversation(conv.id);
+                                if (typeof window !== "undefined" && window.innerWidth < 768) setShowHistory(false);
+                              }}
                               className={`group flex items-center justify-between p-2 rounded-lg text-xs cursor-pointer transition-all border ${
                                 isActive
                                   ? "bg-primary/10 border-primary/30 text-primary font-semibold shadow-2xs"
@@ -414,7 +483,8 @@ export default function ChatPlaygroundPage() {
                       )}
                     </div>
                   </div>
-                )}
+                </>
+              )}
 
                 {/* Messages Stream Column */}
                 <div className="flex-1 flex flex-col overflow-hidden min-w-0">
@@ -504,6 +574,7 @@ export default function ChatPlaygroundPage() {
                                               e.preventDefault();
                                               e.stopPropagation();
                                               selectCitation(marker);
+                                              setMobileActiveTab("inspector");
                                               const el = document.getElementById(`citation-card-${marker}`);
                                               el?.scrollIntoView({ behavior: "smooth", block: "center" });
                                             }}
@@ -672,7 +743,11 @@ export default function ChatPlaygroundPage() {
         </div>
 
             {/* Right Column: Retrieval Inspector (Span 5) */}
-            <div className="lg:col-span-5 flex flex-col bg-surface-container-lowest rounded-xl shadow-xs border border-outline-variant/30 h-[840px] overflow-hidden">
+            <div
+              className={`lg:col-span-5 flex-col bg-surface-container-lowest rounded-xl shadow-xs border border-outline-variant/30 h-[calc(100vh-13rem)] min-h-[560px] overflow-hidden ${
+                mobileActiveTab === "inspector" ? "flex" : "hidden lg:flex"
+              }`}
+            >
               {/* Header */}
               <div className="px-space-md py-3 bg-surface-container-low border-b border-surface-container-high shrink-0">
                 <div className="flex items-center justify-between gap-2">
