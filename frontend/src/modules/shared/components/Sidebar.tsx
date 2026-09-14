@@ -4,6 +4,9 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useTranslation } from "react-i18next";
 
+import { useAppDispatch, useAppSelector } from "@/modules/shared/store/store";
+import { setMobileSidebarOpen } from "@/modules/shared/store/uiSlice";
+
 interface NavConfig {
   key: "dashboard" | "documents" | "members" | "playground" | "settings";
   href: string;
@@ -48,6 +51,8 @@ const NAV_CONFIGS: NavConfig[] = [
 export function Sidebar() {
   const pathname = usePathname();
   const { t } = useTranslation();
+  const dispatch = useAppDispatch();
+  const mobileOpen = useAppSelector((state) => state.ui.mobileSidebarOpen);
 
   const isCurrentActive = (item: NavConfig) => {
     if (item.href === "/") {
@@ -56,78 +61,115 @@ export function Sidebar() {
     return item.matchPaths.some((p) => pathname.startsWith(p));
   };
 
+  const handleNavClick = () => {
+    if (mobileOpen) {
+      dispatch(setMobileSidebarOpen(false));
+    }
+  };
+
   return (
-    <aside className="fixed left-0 top-0 h-full w-60 bg-surface-container-lowest z-50 flex flex-col shadow-[0_1px_8px_rgba(0,0,0,0.04)] border-r border-outline-variant/30">
-      {/* Brand Header */}
-      <div className="h-16 flex items-center px-space-md justify-between bg-surface-container-lowest border-b border-surface-container-high/50">
-        <Link href="/" className="flex items-center gap-2 min-w-0" title="TGL Solutions RAG Pro">
-          <img
-            src="/logo.svg"
-            alt="TGL Solutions"
-            className="h-7 w-auto max-w-[142px] shrink-0 object-contain"
-          />
-          <span className="font-code-sm text-[9px] px-1.5 py-0.5 bg-primary text-white rounded font-bold uppercase tracking-wider shrink-0 shadow-2xs">
-            RAG PRO
-          </span>
-        </Link>
-      </div>
+    <>
+      {/* Mobile Backdrop Overlay */}
+      {mobileOpen && (
+        <div
+          className="fixed inset-0 bg-black/50 z-40 lg:hidden backdrop-blur-xs transition-opacity"
+          onClick={() => dispatch(setMobileSidebarOpen(false))}
+          aria-hidden="true"
+        />
+      )}
 
-      {/* Tenant Indicator */}
-      <div className="px-space-md py-space-sm">
-        <div className="flex items-center gap-1.5 px-space-sm py-1.5 rounded-lg bg-surface-container-low text-on-surface-variant font-code-sm text-xs border border-outline-variant/20">
-          <span className="material-symbols-outlined text-primary text-[14px]">verified_user</span>
-          <span className="truncate font-medium">{t("nav.tenant", "Tenant: Org-Acme-RAG")}</span>
+      <aside
+        className={`fixed left-0 top-0 h-full w-60 bg-surface-container-lowest z-50 flex flex-col shadow-[0_1px_8px_rgba(0,0,0,0.04)] border-r border-outline-variant/30 transition-transform duration-300 ease-in-out lg:translate-x-0 ${
+          mobileOpen ? "translate-x-0" : "-translate-x-full"
+        }`}
+      >
+        {/* Brand Header */}
+        <div className="h-16 flex items-center px-space-md justify-between bg-surface-container-lowest border-b border-surface-container-high/50">
+          <Link
+            href="/"
+            onClick={handleNavClick}
+            className="flex items-center gap-2 min-w-0"
+            title="TGL Solutions RAG Pro"
+          >
+            <img
+              src="/logo.svg"
+              alt="TGL Solutions"
+              className="h-7 w-auto max-w-[142px] shrink-0 object-contain"
+            />
+            <span className="font-code-sm text-[9px] px-1.5 py-0.5 bg-primary text-white rounded font-bold uppercase tracking-wider shrink-0 shadow-2xs">
+              RAG PRO
+            </span>
+          </Link>
+          <button
+            onClick={() => dispatch(setMobileSidebarOpen(false))}
+            className="p-1 rounded-lg text-on-surface-variant hover:bg-surface-container-high lg:hidden"
+            aria-label="Đóng menu"
+          >
+            <span className="material-symbols-outlined text-[20px]">close</span>
+          </button>
         </div>
-      </div>
 
-      {/* Navigation */}
-      <nav className="flex-1 px-space-sm py-space-xs flex flex-col gap-1 overflow-y-auto">
-        {NAV_CONFIGS.map((item) => {
-          const active = isCurrentActive(item);
-          return (
-            <Link
-              key={item.href}
-              href={item.href}
-              className={`flex items-center gap-2.5 px-3 py-2 rounded-lg text-sm transition-all ${
-                active
-                  ? "bg-primary-container text-on-primary-container font-medium shadow-xs"
-                  : "text-on-surface-variant hover:bg-surface-container-high hover:text-on-surface"
-              }`}
-            >
-              <span className={`material-symbols-outlined text-[18px] ${active ? "text-white" : "text-outline"}`}>
-                {item.icon}
-              </span>
-              <span className="truncate">{t(`nav.${item.key}`)}</span>
-              {item.badge && (
-                <span className="ml-auto text-[10px] font-code-sm px-1.5 py-0.5 rounded-full bg-surface-container-high text-on-surface-variant">
-                  {item.badge}
-                </span>
-              )}
-            </Link>
-          );
-        })}
-      </nav>
-
-      {/* System Status Footer */}
-      <div className="p-space-md bg-surface-container-lowest border-t border-surface-container-high/40">
-        <div className="flex items-center justify-between p-2.5 rounded-lg bg-surface-container-low border border-outline-variant/30">
-          <div className="flex items-center gap-2">
-            <span className="material-symbols-outlined text-primary text-[18px]">dns</span>
-            <div className="flex flex-col">
-              <span className="font-code-sm text-[10px] text-on-surface-variant uppercase tracking-wider font-semibold" suppressHydrationWarning>
-                {t("nav.system_status", "TGL Solutions Core")}
-              </span>
-              <span className="font-code-sm text-[11px] font-bold text-primary" suppressHydrationWarning>
-                {t("nav.system_ready", "ONLINE")}
-              </span>
-            </div>
+        {/* Tenant Indicator */}
+        <div className="px-space-md py-space-sm">
+          <div className="flex items-center gap-1.5 px-space-sm py-1.5 rounded-lg bg-surface-container-low text-on-surface-variant font-code-sm text-xs border border-outline-variant/20">
+            <span className="material-symbols-outlined text-primary text-[14px]">verified_user</span>
+            <span className="truncate font-medium">{t("nav.tenant", "Tenant: Org-Acme-RAG")}</span>
           </div>
-          <span className="relative flex h-2.5 w-2.5">
-            <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-primary opacity-75"></span>
-            <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-primary"></span>
-          </span>
         </div>
-      </div>
-    </aside>
+
+        {/* Navigation */}
+        <nav className="flex-1 px-space-sm py-space-xs flex flex-col gap-1 overflow-y-auto">
+          {NAV_CONFIGS.map((item) => {
+            const active = isCurrentActive(item);
+            return (
+              <Link
+                key={item.href}
+                href={item.href}
+                onClick={handleNavClick}
+                className={`flex items-center gap-2.5 px-3 py-2 rounded-lg text-sm transition-all ${
+                  active
+                    ? "bg-primary-container text-on-primary-container font-medium shadow-xs"
+                    : "text-on-surface-variant hover:bg-surface-container-high hover:text-on-surface"
+                }`}
+              >
+                <span className={`material-symbols-outlined text-[18px] ${active ? "text-white" : "text-outline"}`}>
+                  {item.icon}
+                </span>
+                <span className="truncate">{t(`nav.${item.key}`)}</span>
+                {item.badge && (
+                  <span className="ml-auto text-[10px] font-code-sm px-1.5 py-0.5 rounded-full bg-surface-container-high text-on-surface-variant">
+                    {item.badge}
+                  </span>
+                )}
+              </Link>
+            );
+          })}
+        </nav>
+
+        {/* System Status Footer */}
+        <div className="p-space-md bg-surface-container-lowest border-t border-surface-container-high/40">
+          <div className="flex items-center justify-between p-2.5 rounded-lg bg-surface-container-low border border-outline-variant/30">
+            <div className="flex items-center gap-2">
+              <span className="material-symbols-outlined text-primary text-[18px]">dns</span>
+              <div className="flex flex-col">
+                <span
+                  className="font-code-sm text-[10px] text-on-surface-variant uppercase tracking-wider font-semibold"
+                  suppressHydrationWarning
+                >
+                  {t("nav.system_status", "TGL Solutions Core")}
+                </span>
+                <span className="font-code-sm text-[11px] font-bold text-primary" suppressHydrationWarning>
+                  {t("nav.system_ready", "ONLINE")}
+                </span>
+              </div>
+            </div>
+            <span className="relative flex h-2.5 w-2.5">
+              <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-primary opacity-75"></span>
+              <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-primary"></span>
+            </span>
+          </div>
+        </div>
+      </aside>
+    </>
   );
 }
