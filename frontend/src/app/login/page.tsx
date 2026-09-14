@@ -59,59 +59,67 @@ function LoginContent() {
 
   // Fetch auth config and initialize Google Identity Services
   useEffect(() => {
+    const initGoogleAuthWithId = (clientId: string) => {
+      if (typeof window === "undefined" || !clientId) return;
+
+      const runInit = () => {
+        if (window.google?.accounts?.id) {
+          window.google.accounts.id.initialize({
+            client_id: clientId,
+            callback: handleCredentialResponse,
+            auto_select: false,
+          });
+
+          if (googleBtnContainerRef.current) {
+            googleBtnContainerRef.current.innerHTML = "";
+            window.google.accounts.id.renderButton(
+              googleBtnContainerRef.current,
+              {
+                type: "standard",
+                theme: "outline",
+                size: "large",
+                shape: "rectangular",
+                width: 380,
+                text: "signin_with",
+                locale: "vi",
+              }
+            );
+          }
+        }
+      };
+
+      if (window.google?.accounts?.id) {
+        runInit();
+      } else {
+        const existingScript = document.querySelector('script[src="https://accounts.google.com/gsi/client"]');
+        if (!existingScript) {
+          const script = document.createElement("script");
+          script.src = "https://accounts.google.com/gsi/client";
+          script.async = true;
+          script.defer = true;
+          script.onload = runInit;
+          document.body.appendChild(script);
+        }
+      }
+    };
+
     getAuthConfig()
       .then((cfg) => {
         setAuthConfig(cfg);
-
         const clientId =
           cfg.google_client_id ||
           process.env.NEXT_PUBLIC_GOOGLE_CLIENT_ID ||
           "";
-
-        if (typeof window !== "undefined") {
-          const initGoogleAuth = () => {
-            if (window.google?.accounts?.id && clientId) {
-              // IMPORTANT: auto_select is FALSE, and no hosted_domain is forced,
-              // ensuring Google presents the account chooser freely without defaulting
-              // to any specific user account.
-              window.google.accounts.id.initialize({
-                client_id: clientId,
-                callback: handleCredentialResponse,
-                auto_select: false,
-              });
-
-              if (googleBtnContainerRef.current) {
-                googleBtnContainerRef.current.innerHTML = "";
-                window.google.accounts.id.renderButton(
-                  googleBtnContainerRef.current,
-                  {
-                    type: "standard",
-                    theme: "outline",
-                    size: "large",
-                    shape: "rectangular",
-                    width: 380,
-                    text: "signin_with",
-                    locale: "vi",
-                  }
-                );
-              }
-            }
-          };
-
-          if (window.google?.accounts?.id) {
-            initGoogleAuth();
-          } else {
-            const script = document.createElement("script");
-            script.src = "https://accounts.google.com/gsi/client";
-            script.async = true;
-            script.defer = true;
-            script.onload = initGoogleAuth;
-            document.body.appendChild(script);
-          }
+        if (clientId) {
+          initGoogleAuthWithId(clientId);
         }
       })
       .catch((err) => {
-        console.warn("Failed to load auth config:", err);
+        console.warn("Failed to load auth config from backend, trying env fallback:", err);
+        const fallbackClientId = process.env.NEXT_PUBLIC_GOOGLE_CLIENT_ID || "";
+        if (fallbackClientId) {
+          initGoogleAuthWithId(fallbackClientId);
+        }
       });
   }, [redirectUrl, router]);
 
