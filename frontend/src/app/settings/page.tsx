@@ -307,27 +307,6 @@ export default function SettingsPage() {
                 </div>
               </form>
             </div>
-
-            {/* Project Data Governance & Security */}
-            <div className="bg-surface-container-lowest p-space-md sm:p-space-lg rounded-xl shadow-xs border border-primary/30 space-y-3">
-              <div className="flex items-center justify-between pb-2 border-b border-surface-container-high">
-                <div className="flex items-center gap-2">
-                  <span className="material-symbols-outlined text-primary text-[22px]">policy</span>
-                  <h2 className="font-headline-sm text-sm font-bold text-on-surface">
-                    {t("settings.section_isolation", "Chính sách quản trị dữ liệu dự án")}
-                  </h2>
-                </div>
-                <span className="font-code-sm text-xs font-bold text-primary">
-                  {t("settings.enforced_badge", "ĐÃ KÍCH HOẠT")}
-                </span>
-              </div>
-              <p className="text-xs text-on-surface-variant leading-relaxed">
-                {t(
-                  "settings.isolation_desc",
-                  "Toàn bộ tài liệu, vector chunks và cấu hình được quản lý tập trung theo không gian dự án đã chọn."
-                )}
-              </p>
-            </div>
           </div>
         </div>
       </div>

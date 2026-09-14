@@ -224,7 +224,7 @@ export default function DocumentsPage() {
                     {t("documents.page_title", "Kho tài liệu của dự án")}
                   </h1>
                   <p className="font-body-sm text-xs sm:text-sm text-on-surface-variant">
-                    {t("documents.page_subtitle", "Tải lên và phân loại tài liệu để Trợ lý AI học và trả lời người dùng")}
+                    {t("documents.page_subtitle", "Quản lý và nạp tài liệu vào cơ sở tri thức AI")}
                   </p>
                 </div>
               </div>
@@ -636,14 +636,15 @@ export default function DocumentsPage() {
                       </div>
                     </div>
 
-                    <div className="p-2.5 rounded-lg bg-surface-container-low flex flex-col gap-1">
-                      <div className="flex items-center gap-1 text-on-surface font-semibold text-xs">
-                        <span className="material-symbols-outlined text-primary text-[16px]">summarize</span>
-                        <span>{t("documents.summary_title", "Tóm tắt thông tin:")}</span>
+                    <div className="grid grid-cols-2 gap-2 text-xs">
+                      <div className="p-2 rounded-lg bg-surface-container-low flex flex-col gap-0.5">
+                        <span className="text-[10px] uppercase font-semibold text-on-surface-variant">Phân quyền</span>
+                        <span className="font-semibold text-primary">{selectedDoc.tag}</span>
                       </div>
-                      <p className="font-body-sm text-xs text-on-surface leading-relaxed">
-                        Tài liệu đã được chia đoạn và nạp thành công vào cơ sở dữ liệu Vector. Bạn có thể mở tệp gốc hoặc tải xuống trực tiếp từ MinIO S3 storage.
-                      </p>
+                      <div className="p-2 rounded-lg bg-surface-container-low flex flex-col gap-0.5">
+                        <span className="text-[10px] uppercase font-semibold text-on-surface-variant">Kích thước</span>
+                        <span className="font-semibold text-on-surface">{selectedDoc.size}</span>
+                      </div>
                     </div>
 
                     {/* Version History */}
@@ -653,7 +654,7 @@ export default function DocumentsPage() {
                           <span className="material-symbols-outlined text-primary text-[16px]">history</span>
                           Lịch sử phiên bản:
                         </span>
-                        <div className="flex flex-col gap-1 max-h-36 overflow-y-auto">
+                        <div className="flex flex-col gap-1 max-h-40 overflow-y-auto">
                           {docVersions.map((v) => (
                             <div
                               key={v.id}
@@ -671,23 +672,6 @@ export default function DocumentsPage() {
                         </div>
                       </div>
                     )}
-
-                    <div className="flex flex-col gap-1 p-2 rounded-lg bg-surface-container-low">
-                      <div className="flex items-center justify-between">
-                        <span className="font-label-sm text-xs font-semibold text-on-surface">
-                          {t("documents.who_can_view", "Ai có quyền xem tệp này:")}
-                        </span>
-                        <span className="px-2 py-0.5 rounded bg-primary-fixed text-on-primary-fixed font-label-sm text-[10px] font-semibold">
-                          {selectedDoc.tag}
-                        </span>
-                      </div>
-                      <p className="font-body-sm text-[11px] text-on-surface-variant">
-                        {t(
-                          "documents.access_explanation",
-                          "Chỉ nhân sự thuộc nhóm được phân quyền Access Tag này mới được phép yêu cầu RAG AI trích dẫn văn bản."
-                        )}
-                      </p>
-                    </div>
 
                     <div className="flex items-center gap-2 pt-2 border-t border-surface-container-high">
                       <button
@@ -711,20 +695,6 @@ export default function DocumentsPage() {
                     Chọn một tài liệu trong bảng để xem chi tiết phiên bản và tải xuống.
                   </div>
                 )}
-
-                {/* Data Security Banner */}
-                <div className="bg-surface-container-lowest rounded-xl shadow-xs border border-outline-variant/30 p-space-md flex flex-col gap-1.5">
-                  <div className="flex items-center gap-1.5 text-on-surface font-semibold text-xs">
-                    <span className="material-symbols-outlined text-primary text-[18px]">verified_user</span>
-                    <span>{t("documents.data_security_internal", "Bảo mật dữ liệu nội bộ")}</span>
-                  </div>
-                  <p className="font-body-sm text-xs text-on-surface-variant leading-relaxed">
-                    {t(
-                      "documents.data_security_desc",
-                      "Toàn bộ tài liệu được mã hóa phân vùng riêng cho dự án CS-RAG-01. Không bao giờ chia sẻ hay rò rỉ sang các dự án hoặc bên thứ ba."
-                    )}
-                  </p>
-                </div>
               </div>
             </div>
           )}

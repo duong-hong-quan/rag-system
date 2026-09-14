@@ -222,7 +222,7 @@
     "breadcrumb_project": "Dự án",
     "breadcrumb_members": "Thành viên & Phân quyền",
     "title": "Thành viên Dự án & Ma trận Access Tags",
-    "subtitle": "Quản lý nhân sự thuộc dự án CS-RAG-01 và chỉ định các Access Tags được phép truy vấn dữ liệu. Người dùng chỉ truy vấn được tài liệu chứa tag họ được cấp phép.",
+    "subtitle": "Quản lý nhân sự và phân quyền truy vấn Access Tags theo dự án.",
     "btn_create_tag": "+ Tạo Access Tag mới",
     "btn_add_member": "+ Thêm thành viên vào dự án",
     "tab_members": "Danh sách thành viên & Phân quyền Tag",

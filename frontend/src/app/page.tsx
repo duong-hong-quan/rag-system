@@ -86,7 +86,7 @@ export default function OverviewPage() {
       <div className="w-full p-3 sm:p-4 lg:p-6">
         <div className="flex flex-col w-full gap-4 sm:gap-6">
           {/* Hero Banner */}
-          <section className="bg-surface-container-lowest rounded-xl border border-outline-variant/40 shadow-sm p-4 sm:p-6 flex flex-col md:flex-row md:items-center justify-between gap-4 relative overflow-hidden">
+          <section className="bg-surface-container-lowest rounded-xl border border-outline-variant/40 shadow-sm p-4 sm:p-5 flex flex-col md:flex-row md:items-center justify-between gap-4 relative overflow-hidden">
             <div className="flex flex-col gap-1 z-10">
               <div className="flex flex-wrap items-center gap-2">
                 <h1 className="font-headline-md text-xl sm:text-2xl text-on-surface font-bold tracking-tight">
@@ -96,18 +96,11 @@ export default function OverviewPage() {
                 </h1>
                 <span className="font-code-sm text-[11px] px-2.5 py-0.5 rounded-full bg-primary text-white font-semibold shadow-xs inline-flex items-center gap-1">
                   <span className="material-symbols-outlined text-[13px] text-white">verified</span>
-                  {t("dashboard.workspace_status_badge", "Không gian dự án")}
-                </span>
-                <span className="font-code-sm text-[11px] px-2 py-0.5 rounded-full bg-primary/10 text-primary font-medium border border-primary/20">
-                  {t("dashboard.vector_db_badge", "Vector DB: PostgreSQL FTS & Hybrid")}
+                  <span>Đang hoạt động</span>
                 </span>
               </div>
-              <p className="font-body-sm text-xs sm:text-sm text-on-surface-variant max-w-3xl leading-relaxed mt-1">
-                {activeProject?.description ||
-                  t(
-                    "dashboard.default_description",
-                    "Không gian tri thức chuyên biệt hỗ trợ tra cứu tài liệu, giải đáp thắc mắc đơn hàng, chính sách và kỹ thuật. Tài liệu được phân loại theo Access Tag phục vụ đúng đối tượng nghiệp vụ."
-                  )}
+              <p className="font-body-sm text-xs sm:text-sm text-on-surface-variant max-w-2xl leading-relaxed mt-0.5">
+                {activeProject?.description || "Hệ thống hỏi đáp tài liệu và theo dõi tiến độ công việc dựa trên RAG."}
               </p>
             </div>
             <div className="flex items-center gap-2 shrink-0 z-10">
@@ -396,88 +389,13 @@ export default function OverviewPage() {
             </div>
 
             {/* Right Column (40% - col-span-5) */}
-            <div className="lg:col-span-5 flex flex-col gap-space-lg">
-              {/* Data Safety Principles Card */}
-              <div className="bg-surface-container-lowest rounded-xl border border-primary/30 shadow-sm p-space-md sm:p-space-lg flex flex-col gap-space-md relative overflow-hidden">
-                <div className="absolute top-0 right-0 transform translate-x-3 -translate-y-3 w-28 h-28 bg-primary/5 rounded-full pointer-events-none"></div>
-                <div className="flex items-center justify-between">
-                  <div className="flex items-center gap-2">
-                    <div className="w-8 h-8 rounded-lg bg-primary/15 flex items-center justify-center text-primary">
-                      <span className="material-symbols-outlined text-[20px]">shield</span>
-                    </div>
-                    <h2 className="font-headline-sm text-base sm:text-lg font-bold text-on-surface">
-                      {t("dashboard.data_safety_title", "Tiêu chuẩn quản trị dữ liệu dự án")}
-                    </h2>
-                  </div>
-                  <span className="font-code-sm text-[11px] px-2.5 py-0.5 rounded-full bg-primary text-white font-bold shadow-xs">
-                    {t("dashboard.governance_active_badge", "Active")}
-                  </span>
-                </div>
-                <p className="font-body-sm text-[12.5px] text-on-surface-variant leading-relaxed">
-                  {t(
-                    "dashboard.safety_intro",
-                    "Dữ liệu tri thức và các gói công việc được tổ chức khoa học theo từng không gian dự án chuyên biệt."
-                  )}
-                </p>
-                <div className="flex flex-col gap-2.5">
-                  <div className="flex items-start gap-2.5 p-2.5 rounded-lg bg-surface-container-low border border-outline-variant/30">
-                    <span className="material-symbols-outlined text-primary text-[18px] shrink-0 mt-0.5">folder_shared</span>
-                    <div>
-                      <span className="font-label-sm text-[12.5px] font-bold text-on-surface block">
-                        {t("dashboard.safety_rule_1_title", "Phạm vi truy xuất theo không gian dự án")}
-                      </span>
-                      <span className="text-[11.5px] text-on-surface-variant leading-tight block mt-0.5">
-                        {t(
-                          "dashboard.safety_rule_1_desc",
-                          "Mọi truy vấn vector và tài liệu tham chiếu đều tập trung chính xác theo dự án đang làm việc."
-                        )}
-                      </span>
-                    </div>
-                  </div>
-                  <div className="flex items-start gap-2.5 p-2.5 rounded-lg bg-surface-container-low border border-outline-variant/30">
-                    <span className="material-symbols-outlined text-primary text-[18px] shrink-0 mt-0.5">verified_user</span>
-                    <div>
-                      <span className="font-label-sm text-[12.5px] font-bold text-on-surface block">
-                        {t("dashboard.safety_rule_2_title", "Kiểm soát truy cập theo phân quyền & Access Tag")}
-                      </span>
-                      <span className="text-[11.5px] text-on-surface-variant leading-tight block mt-0.5">
-                        {t(
-                          "dashboard.safety_rule_2_desc",
-                          "Hệ thống tự động đối soát quyền truy cập của nhân sự đối với từng nhóm tài liệu nghiệp vụ."
-                        )}
-                      </span>
-                    </div>
-                  </div>
-                  <div className="flex items-start gap-2.5 p-2.5 rounded-lg bg-surface-container-low border border-outline-variant/30">
-                    <span className="material-symbols-outlined text-tertiary text-[18px] shrink-0 mt-0.5">enhanced_encryption</span>
-                    <div>
-                      <span className="font-label-sm text-[12.5px] font-bold text-on-surface block">
-                        {t("dashboard.safety_rule_3_title", "Mã hóa tiêu chuẩn & Bảo mật lưu trữ")}
-                      </span>
-                      <span className="text-[11.5px] text-on-surface-variant leading-tight block mt-0.5">
-                        {t(
-                          "dashboard.safety_rule_3_desc",
-                          "Dữ liệu được bảo vệ an toàn khi lưu trữ và truyền tải trong hạ tầng nội bộ."
-                        )}
-                      </span>
-                    </div>
-                  </div>
-                </div>
-                <div className="flex items-center justify-between pt-1 border-t border-surface-container-high text-[11px] text-on-surface-variant font-code-sm">
-                  <span>{t("dashboard.audit_log_auto", "Audit Log: Bật tự động ghi vết")}</span>
-                  <span className="text-primary font-semibold flex items-center gap-1">
-                    <span className="h-1.5 w-1.5 rounded-full bg-primary"></span>
-                    {t("dashboard.status_safe", "Trạng thái An toàn")}
-                  </span>
-                </div>
-              </div>
-
-              {/* Recently uploaded documents & Quick Playground CTA */}
-              <div className="bg-surface-container-lowest rounded-xl border border-outline-variant/40 shadow-sm p-space-md sm:p-space-lg flex flex-col gap-space-md">
+            <div className="lg:col-span-5 flex flex-col gap-4 sm:gap-6">
+              {/* Recently uploaded documents */}
+              <div className="bg-surface-container-lowest rounded-xl border border-outline-variant/40 shadow-sm p-4 sm:p-5 flex flex-col gap-3">
                 <div className="flex items-center justify-between">
                   <div className="flex items-center gap-2">
                     <span className="material-symbols-outlined text-primary text-[20px]">upload_file</span>
-                    <h2 className="font-headline-sm text-base sm:text-lg font-bold text-on-surface">
+                    <h2 className="font-headline-sm text-sm sm:text-base font-bold text-on-surface">
                       {t("dashboard.recent_docs_title", "Tài liệu nạp gần đây")}
                     </h2>
                   </div>
@@ -525,12 +443,46 @@ export default function OverviewPage() {
 
                 <Link
                   href="/chat"
-                  className="w-full flex items-center justify-center gap-2 py-2.5 rounded-lg bg-primary hover:bg-primary-container text-on-primary font-label-md text-sm font-semibold transition-all shadow-sm active:scale-[0.98]"
+                  className="w-full flex items-center justify-center gap-2 py-2.5 rounded-lg bg-primary hover:bg-primary-container text-on-primary font-label-md text-xs sm:text-sm font-semibold transition-all shadow-sm active:scale-[0.98]"
                 >
                   <span className="material-symbols-outlined text-[18px]">smart_toy</span>
                   <span>{t("dashboard.try_playground_cta", "Thử nghiệm ngay trong RAG Playground")}</span>
                   <span className="material-symbols-outlined text-[16px]">arrow_forward</span>
                 </Link>
+              </div>
+
+              {/* Compact System & Infrastructure Status */}
+              <div className="bg-surface-container-lowest rounded-xl border border-outline-variant/40 shadow-sm p-4 sm:p-5 flex flex-col gap-3">
+                <div className="flex items-center justify-between pb-2 border-b border-surface-container-high">
+                  <div className="flex items-center gap-2">
+                    <span className="material-symbols-outlined text-primary text-[20px]">dns</span>
+                    <h2 className="font-headline-sm text-sm font-bold text-on-surface">
+                      Hạ tầng & Dịch vụ RAG
+                    </h2>
+                  </div>
+                  <span className="font-code-sm text-[11px] px-2 py-0.5 rounded-full bg-primary/10 text-primary font-semibold">
+                    Đang hoạt động
+                  </span>
+                </div>
+
+                <div className="grid grid-cols-2 gap-2 text-xs">
+                  <div className="p-2.5 rounded-lg bg-surface-container-low flex flex-col gap-0.5">
+                    <span className="text-[10px] uppercase font-semibold text-on-surface-variant">Vector DB</span>
+                    <span className="font-medium text-on-surface">PostgreSQL + pgvector</span>
+                  </div>
+                  <div className="p-2.5 rounded-lg bg-surface-container-low flex flex-col gap-0.5">
+                    <span className="text-[10px] uppercase font-semibold text-on-surface-variant">Lưu trữ tệp</span>
+                    <span className="font-medium text-on-surface">MinIO S3 Bucket</span>
+                  </div>
+                  <div className="p-2.5 rounded-lg bg-surface-container-low flex flex-col gap-0.5">
+                    <span className="text-[10px] uppercase font-semibold text-on-surface-variant">Truy xuất</span>
+                    <span className="font-medium text-on-surface">Hybrid (Vector + FTS)</span>
+                  </div>
+                  <div className="p-2.5 rounded-lg bg-surface-container-low flex flex-col gap-0.5">
+                    <span className="text-[10px] uppercase font-semibold text-on-surface-variant">Đồng bộ</span>
+                    <span className="font-medium text-on-surface">OpenProject Live</span>
+                  </div>
+                </div>
               </div>
             </div>
           </section>
