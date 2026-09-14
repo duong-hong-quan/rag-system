@@ -15,7 +15,9 @@ services:
       retries: 10
 
   minio:
-    image: minio/minio:latest
+    build:
+      context: ..
+      dockerfile: infra/docker/minio.Dockerfile
     command: server /data --console-address ":9001"
     env_file: ../.env
     environment:
@@ -24,7 +26,7 @@ services:
     volumes:
       - miniodata:/data
     healthcheck:
-      test: ["CMD", "mc", "ready", "local"]
+      test: ["CMD-SHELL", "curl -f http://localhost:9000/minio/health/live || exit 1"]
       interval: 5s
       timeout: 5s
       retries: 10
