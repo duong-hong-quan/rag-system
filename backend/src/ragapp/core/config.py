@@ -99,6 +99,13 @@ class Settings(BaseSettings):
     intent_aggregate_keywords: list[str] = []
     intent_enable_zero_shot: bool = False
 
+    # --- Authentication & Google SSO ---
+    google_client_id: str | None = None
+    google_client_secret: str | None = None
+    auth_jwt_secret: str = "ragapp-tgl-solutions-secret-key-production"
+    auth_jwt_expire_minutes: int = 10080  # 7 days
+    auth_allowed_domains: list[str] = ["tgl-sol.com", "tgl-sol.net"]
+
 
 
 @lru_cache

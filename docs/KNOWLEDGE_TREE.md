@@ -355,6 +355,11 @@ Auto-generated — do not edit by hand.
 │   │       │   ├── jobs.py
 │   │       │   └── pipeline.py
 │   │       ├── modules/
+│   │       │   ├── auth/
+│   │       │   │   ├── __init__.py
+│   │       │   │   ├── router.py
+│   │       │   │   ├── schemas.py
+│   │       │   │   └── security.py
 │   │       │   ├── conversations/
 │   │       │   │   ├── __init__.py
 │   │       │   │   ├── models.py
@@ -495,6 +500,7 @@ Auto-generated — do not edit by hand.
 │   │   └── unit/
 │   │       ├── __init__.py
 │   │       ├── test_access_filter.py
+│   │       ├── test_auth.py
 │   │       ├── test_citation_mapper.py
 │   │       ├── test_fixed_window_chunker.py
 │   │       ├── test_fusion.py
@@ -525,6 +531,7 @@ Auto-generated — do not edit by hand.
 │   ├── e2e/
 │   │   └── query-flow.spec.ts
 │   ├── public/
+│   │   ├── logo-icon.svg
 │   │   └── logo.svg
 │   ├── src/
 │   │   ├── app/
@@ -533,6 +540,8 @@ Auto-generated — do not edit by hand.
 │   │   │   ├── documents/
 │   │   │   │   └── page.tsx
 │   │   │   ├── ingest/
+│   │   │   │   └── page.tsx
+│   │   │   ├── login/
 │   │   │   │   └── page.tsx
 │   │   │   ├── members/
 │   │   │   │   └── page.tsx
@@ -605,6 +614,12 @@ Auto-generated — do not edit by hand.
 │   │   │       ├── ThemeProvider.tsx
 │   │   │       └── tokens.ts
 │   │   ├── modules/
+│   │   │   ├── auth/
+│   │   │   │   ├── api/
+│   │   │   │   │   └── authApi.ts
+│   │   │   │   ├── store/
+│   │   │   │   │   └── authSlice.ts
+│   │   │   │   └── types.ts
 │   │   │   ├── chat/
 │   │   │   │   ├── api/
 │   │   │   │   │   └── queryApi.ts
