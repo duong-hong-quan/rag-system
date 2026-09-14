@@ -53,17 +53,17 @@ services:
     build:
       context: ..
       dockerfile: infra/docker/frontend.Dockerfile
+      args:
+        NEXT_PUBLIC_API_MODE: ${NEXT_PUBLIC_API_MODE:-live}
+        NEXT_PUBLIC_API_BASE_URL: ${NEXT_PUBLIC_API_BASE_URL:-}
     env_file: ../.env
     environment:
       NEXT_PUBLIC_API_MODE: ${NEXT_PUBLIC_API_MODE:-live}
       NEXT_PUBLIC_API_BASE_URL: ${NEXT_PUBLIC_API_BASE_URL:-}
+      NODE_ENV: production
     depends_on:
       backend:
         condition: service_healthy
-    volumes:
-      - ../frontend:/app
-      - /app/node_modules
-      - /app/.next
 
   nginx:
     image: nginx:alpine
