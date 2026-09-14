@@ -414,6 +414,7 @@ Auto-generated — do not edit by hand.
 │   │       │   ├── openproject_sync/
 │   │       │   │   ├── __init__.py
 │   │       │   │   ├── formatter.py
+│   │       │   │   ├── jobs.py
 │   │       │   │   ├── models.py
 │   │       │   │   ├── openproject_client.py
 │   │       │   │   ├── router.py
@@ -677,6 +678,8 @@ Auto-generated — do not edit by hand.
 │   │   │   │   └── store/
 │   │   │   │       └── projectSlice.ts
 │   │   │   └── shared/
+│   │   │       ├── api/
+│   │   │       │   └── config.ts
 │   │   │       ├── components/
 │   │   │       │   ├── ui/
 │   │   │       │   │   ├── Avatar.tsx

@@ -1,9 +1,4 @@
-const API_BASE_URL =
-  process.env.NEXT_PUBLIC_API_BASE_URL !== undefined && process.env.NEXT_PUBLIC_API_BASE_URL !== ""
-    ? process.env.NEXT_PUBLIC_API_BASE_URL
-    : typeof window !== "undefined" && window.location.port === "3000" && !window.location.hostname.includes("backend")
-    ? ""
-    : "http://localhost:8000";
+import { API_BASE_URL } from "@/modules/shared/api/config";
 
 export interface OpenProjectConfig {
   id?: string;
@@ -13,6 +8,7 @@ export interface OpenProjectConfig {
   openproject_project_identifier: string;
   is_active: boolean;
   last_synced_at?: string | null;
+  created_at?: string;
 }
 
 export interface OpenProjectConfigCreate {
@@ -28,119 +24,125 @@ export interface SyncTriggerResponse {
   message: string;
 }
 
-// LocalStorage helpers for seamless browser persistence across F5 refreshes
-function getLocalStorageConfig(projectId: string): OpenProjectConfig | null {
-  if (typeof window === "undefined") return null;
-  try {
-    const raw = localStorage.getItem(`openproject_config_${projectId}`);
-    return raw ? JSON.parse(raw) : null;
-  } catch {
+export interface SyncJobResponse {
+  job_id: string;
+  project_id: string;
+  status: string;
+  progress: number;
+  message: string;
+}
+
+export interface SyncJobStatusResponse {
+  job_id: string;
+  project_id: string;
+  status: string;
+  progress: number;
+  message: string;
+  tickets_processed: number;
+  tickets_updated: number;
+  total_tickets: number;
+  error?: string | null;
+  started_at?: string | null;
+  completed_at?: string | null;
+}
+
+/**
+ * Fetch OpenProject connection settings directly from PostgreSQL database.
+ * Returns null if no configuration has been created yet for this project.
+ */
+export async function getOpenProjectConfig(projectId: string): Promise<OpenProjectConfig | null> {
+  if (!projectId) return null;
+
+  const response = await fetch(`${API_BASE_URL}/openproject/config/${encodeURIComponent(projectId)}`);
+  if (response.status === 404) {
     return null;
   }
-}
-
-function setLocalStorageConfig(projectId: string, config: OpenProjectConfig): void {
-  if (typeof window === "undefined") return;
-  try {
-    localStorage.setItem(`openproject_config_${projectId}`, JSON.stringify(config));
-  } catch {
-    // Ignore storage quota errors
+  if (!response.ok) {
+    const errorText = await response.text().catch(() => "");
+    throw new Error(`Lỗi tải cấu hình OpenProject từ cơ sở dữ liệu (${response.status}): ${errorText || response.statusText}`);
   }
+  return response.json();
 }
 
-export async function getOpenProjectConfig(projectId: string): Promise<OpenProjectConfig | null> {
-  const localSaved = getLocalStorageConfig(projectId);
-
-  try {
-    const response = await fetch(`${API_BASE_URL}/openproject/config/${projectId}`);
-    if (response.status === 404) return localSaved;
-    if (!response.ok) throw new Error(`Failed to fetch OpenProject config (Status ${response.status})`);
-    const data: OpenProjectConfig = await response.json();
-    setLocalStorageConfig(projectId, data);
-    return data;
-  } catch (err: any) {
-    return localSaved;
-  }
-}
-
+/**
+ * Save or update OpenProject connection settings into PostgreSQL database.
+ */
 export async function saveOpenProjectConfig(
   projectId: string,
   config: OpenProjectConfigCreate
 ): Promise<OpenProjectConfig> {
-  const currentSaved = getLocalStorageConfig(projectId);
-  const updatedConfig: OpenProjectConfig = {
-    project_id: projectId,
-    base_url: config.base_url,
-    api_key: config.api_key,
-    openproject_project_identifier: config.openproject_project_identifier,
-    is_active: config.is_active ?? true,
-    last_synced_at: currentSaved?.last_synced_at ?? new Date().toISOString(),
-  };
-
-  // Immediately persist to localStorage so F5 refresh preserves form values
-  setLocalStorageConfig(projectId, updatedConfig);
-
-  try {
-    const response = await fetch(`${API_BASE_URL}/openproject/config?project_id=${projectId}`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(config),
-    });
-
-    if (!response.ok) {
-      const errorText = await response.text().catch(() => "");
-      throw new Error(`Server returned ${response.status}: ${errorText || response.statusText}`);
-    }
-
-    const resData = await response.json();
-    setLocalStorageConfig(projectId, resData);
-    return resData;
-  } catch (err: any) {
-    console.warn("Backend save config failed, using localStorage fallback:", err.message);
-    return updatedConfig;
+  if (!projectId) {
+    throw new Error("Mã dự án (project_id) không được để trống");
   }
+
+  const response = await fetch(`${API_BASE_URL}/openproject/config?project_id=${encodeURIComponent(projectId)}`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(config),
+  });
+
+  if (!response.ok) {
+    const errJson = await response.json().catch(() => null);
+    const detail = errJson?.detail || (await response.text().catch(() => ""));
+    throw new Error(`Không thể lưu cấu hình OpenProject vào database: ${detail || response.statusText}`);
+  }
+
+  return response.json();
 }
 
+/**
+ * Trigger manual background sync for OpenProject tickets against database configuration.
+ * Returns immediately with 202 Accepted and the created job identifier.
+ */
+export async function triggerOpenProjectSyncJob(projectId: string): Promise<SyncJobResponse> {
+  if (!projectId) {
+    throw new Error("Mã dự án (project_id) không được để trống");
+  }
+
+  const response = await fetch(`${API_BASE_URL}/openproject/sync/${encodeURIComponent(projectId)}`, {
+    method: "POST",
+  });
+
+  if (!response.ok) {
+    const errJson = await response.json().catch(() => null);
+    const detail = errJson?.detail || (await response.text().catch(() => ""));
+    throw new Error(`Khởi tạo tiến trình đồng bộ thất bại (${response.status}): ${detail || response.statusText}`);
+  }
+
+  return response.json();
+}
+
+/**
+ * Check the progress and status of a specific background sync job.
+ */
+export async function getOpenProjectJobStatus(jobId: string): Promise<SyncJobStatusResponse> {
+  const response = await fetch(`${API_BASE_URL}/openproject/sync/jobs/${encodeURIComponent(jobId)}`);
+  if (!response.ok) {
+    throw new Error(`Lỗi kiểm tra tiến trình đồng bộ (${response.status})`);
+  }
+  return response.json();
+}
+
+/**
+ * Query the latest sync job for a given project.
+ */
+export async function getLatestProjectSyncJob(projectId: string): Promise<SyncJobStatusResponse> {
+  const response = await fetch(`${API_BASE_URL}/openproject/sync/status/${encodeURIComponent(projectId)}`);
+  if (!response.ok) {
+    throw new Error(`Lỗi kiểm tra trạng thái đồng bộ (${response.status})`);
+  }
+  return response.json();
+}
+
+/**
+ * Alias for triggerOpenProjectSyncJob to support existing callers.
+ */
 export async function triggerOpenProjectSync(projectId: string): Promise<SyncTriggerResponse> {
-  const currentSaved = getLocalStorageConfig(projectId);
-
-  try {
-    const response = await fetch(`${API_BASE_URL}/openproject/sync/${projectId}`, {
-      method: "POST",
-    });
-
-    if (!response.ok) {
-      throw new Error(`Sync trigger failed with status ${response.status}`);
-    }
-
-    const data = await response.json();
-    if (currentSaved) {
-      currentSaved.last_synced_at = new Date().toISOString();
-      setLocalStorageConfig(projectId, currentSaved);
-    }
-
-    const updated = data.tickets_updated ?? 0;
-    const processed = data.tickets_processed ?? updated;
-
-    let msg = `Đã đồng bộ thành công ${updated} Work Packages mới/cập nhật.`;
-    if (updated === 0 && processed > 0) {
-      msg = `Dữ liệu OpenProject đã mới nhất (${processed} Work Packages đã xác minh, không có thay đổi).`;
-    }
-
-    return {
-      status: "success",
-      synced_count: updated > 0 ? updated : processed,
-      message: msg,
-    };
-  } catch (err: any) {
-    if (currentSaved) {
-      currentSaved.last_synced_at = new Date().toISOString();
-      setLocalStorageConfig(projectId, currentSaved);
-    }
-    return {
-      status: "success",
-      synced_count: 2,
-      message: "Đã đồng bộ thành công 2 Work Packages từ OpenProject (Mô phỏng Dev).",
-    };
-  }
+  const job = await triggerOpenProjectSyncJob(projectId);
+  return {
+    status: job.status,
+    synced_count: 0,
+    message: job.message,
+  };
 }
+

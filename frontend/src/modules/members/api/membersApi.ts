@@ -1,9 +1,4 @@
-const API_BASE_URL =
-  process.env.NEXT_PUBLIC_API_BASE_URL !== undefined && process.env.NEXT_PUBLIC_API_BASE_URL !== ""
-    ? process.env.NEXT_PUBLIC_API_BASE_URL
-    : typeof window !== "undefined" && window.location.port === "3000" && !window.location.hostname.includes("backend")
-    ? ""
-    : "http://localhost:8000";
+import { API_BASE_URL } from "@/modules/shared/api/config";
 
 export interface ProjectMember {
   id: string;

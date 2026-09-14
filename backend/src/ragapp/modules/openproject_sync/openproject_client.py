@@ -7,7 +7,7 @@ import uuid
 import httpx
 
 
-def sanitize_to_ascii_email(name: str, domain: str = "openproject.internal") -> str:
+def sanitize_to_ascii_email(name: str, domain: str = "tgl-sol.com") -> str:
     """Converts a user full name (including Vietnamese diacritics) into a clean, standard ASCII corporate email."""
     normalized = unicodedata.normalize("NFD", name)
     ascii_name = "".join(c for c in normalized if unicodedata.category(c) != "Mn")
@@ -215,6 +215,34 @@ class OpenProjectClient:
             },
         ]
 
+    async def fetch_system_roles(self) -> dict[str, str]:
+        """Fetch all roles from /api/v3/roles to map role IDs/hrefs to authentic titles."""
+        if self.api_key == "mock" or self.base_url.startswith("mock"):
+            return {
+                "1": "Project Admin",
+                "2": "Member",
+                "3": "Reader",
+                "4": "Project Lead",
+                "5": "Developer",
+            }
+        roles_map: dict[str, str] = {}
+        async with httpx.AsyncClient(timeout=15.0) as client:
+            try:
+                url = f"{self.base_url}/api/v3/roles"
+                response = await client.get(url, auth=self.auth, headers=self.headers)
+                if response.status_code == 200:
+                    data = response.json()
+                    elements = data.get("_embedded", {}).get("elements", [])
+                    for elem in elements:
+                        r_id = str(elem.get("id"))
+                        r_name = elem.get("name") or elem.get("title")
+                        if r_id and r_name:
+                            roles_map[r_id] = r_name
+                            roles_map[f"/api/v3/roles/{r_id}"] = r_name
+            except Exception as e:
+                print(f"[OpenProjectClient] Warning: could not fetch system roles: {e}")
+        return roles_map
+
     async def fetch_project_members(
         self, project_identifier: str
     ) -> list[dict[str, Any]]:
@@ -222,8 +250,10 @@ class OpenProjectClient:
         if self.api_key == "mock" or self.base_url.startswith("mock"):
             return self._generate_mock_project_members(project_identifier)
 
+        system_roles = await self.fetch_system_roles()
         members: list[dict[str, Any]] = []
-        async with httpx.AsyncClient(timeout=20.0) as client:
+
+        async with httpx.AsyncClient(timeout=25.0) as client:
             try:
                 url = f"{self.base_url}/api/v3/projects/{project_identifier}/memberships"
                 response = await client.get(url, auth=self.auth, headers=self.headers)
@@ -232,17 +262,51 @@ class OpenProjectClient:
                     elements = data.get("_embedded", {}).get("elements", [])
                     for elem in elements:
                         links = elem.get("_links", {})
+                        embedded = elem.get("_embedded", {})
                         principal = links.get("principal", {})
                         user_name = principal.get("title", "").strip()
                         if not user_name or user_name.lower() in ("system", "anonymous"):
                             continue
 
-                        # Extract authentic roles
-                        roles_list = links.get("roles", [])
-                        role_titles = [r.get("title") for r in roles_list if r.get("title")]
-                        role = role_titles[0] if role_titles else "Member"
+                        # Extract authentic roles from _embedded and _links
+                        extracted_roles: list[str] = []
+                        # 1) Check embedded roles
+                        for r in embedded.get("roles", []):
+                            name = r.get("name") or r.get("title")
+                            if name:
+                                extracted_roles.append(name)
 
-                        # Try to fetch real email from user profile
+                        # 2) Check linked roles
+                        for r in links.get("roles", []):
+                            title = r.get("title")
+                            href = r.get("href", "")
+                            if title:
+                                extracted_roles.append(title)
+                            elif href and href in system_roles:
+                                extracted_roles.append(system_roles[href])
+                            elif href:
+                                r_id = href.split("/")[-1]
+                                if r_id in system_roles:
+                                    extracted_roles.append(system_roles[r_id])
+
+                        # Pick the most prioritized role if multiple exist
+                        role = "Member"
+                        if extracted_roles:
+                            priority_keywords = [
+                                "project admin", "admin", "project lead", "lead",
+                                "manager", "developer", "engineer", "qa", "member", "reader"
+                            ]
+                            def role_rank(r_title: str) -> int:
+                                lower = r_title.lower()
+                                for idx, kw in enumerate(priority_keywords):
+                                    if kw in lower:
+                                        return idx
+                                return len(priority_keywords)
+
+                            sorted_roles = sorted(set(extracted_roles), key=role_rank)
+                            role = sorted_roles[0]
+
+                        # Fetch real corporate email from user profile
                         email = None
                         user_href = principal.get("href")
                         if user_href:
@@ -253,11 +317,18 @@ class OpenProjectClient:
                                 if user_resp.status_code == 200:
                                     u_data = user_resp.json()
                                     email = u_data.get("email") or u_data.get("mail")
+                                    # If email is hidden in profile, check if login username is an email or corporate handle
+                                    if not email:
+                                        login = u_data.get("login", "")
+                                        if "@" in login:
+                                            email = login
+                                        elif login and len(login) > 2:
+                                            email = f"{login.lower()}@tgl-sol.com"
                             except Exception:
                                 pass
 
                         if not email or any(ord(c) > 127 for c in email):
-                            email = sanitize_to_ascii_email(user_name)
+                            email = sanitize_to_ascii_email(user_name, domain="tgl-sol.com")
 
                         members.append({
                             "name": user_name,
@@ -275,29 +346,29 @@ class OpenProjectClient:
                 return self._generate_mock_project_members(project_identifier)
 
     def _generate_mock_project_members(self, project_identifier: str) -> list[dict[str, Any]]:
-        """Generates realistic mock project members with authentic roles and clean ASCII emails."""
+        """Generates realistic mock project members with authentic roles and corporate ASCII emails."""
         return [
             {
                 "name": "Dương Hồng Quân",
-                "email": "quan.duong@openproject.internal",
+                "email": "quan.duong@tgl-sol.com",
                 "role": "Project Lead",
                 "department": "Engineering",
             },
             {
                 "name": "Nguyễn Văn A",
-                "email": "a.nguyen@openproject.internal",
+                "email": "a.nguyen@tgl-sol.com",
                 "role": "Project Admin",
                 "department": "DevOps & Cloud",
             },
             {
                 "name": "Trần Thị B",
-                "email": "b.tran@openproject.internal",
+                "email": "b.tran@tgl-sol.com",
                 "role": "Developer",
                 "department": "Backend Core",
             },
             {
                 "name": "Lê Văn C",
-                "email": "c.le@openproject.internal",
+                "email": "c.le@tgl-sol.com",
                 "role": "QA Engineer",
                 "department": "Quality Assurance",
             },

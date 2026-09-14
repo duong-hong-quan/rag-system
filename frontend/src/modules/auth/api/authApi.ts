@@ -1,11 +1,5 @@
 import type { AuthConfig, AuthResponse, User } from "../types";
-
-const API_BASE_URL =
-  process.env.NEXT_PUBLIC_API_BASE_URL !== undefined && process.env.NEXT_PUBLIC_API_BASE_URL !== ""
-    ? process.env.NEXT_PUBLIC_API_BASE_URL
-    : typeof window !== "undefined" && (window.location.port === "3000" || window.location.port === "3002") && !window.location.hostname.includes("backend")
-    ? ""
-    : "http://localhost:8000";
+import { API_BASE_URL } from "@/modules/shared/api/config";
 
 export async function getAuthConfig(): Promise<AuthConfig> {
   const response = await fetch(`${API_BASE_URL}/auth/config`);

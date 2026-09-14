@@ -1,11 +1,5 @@
 import type { DocumentSummary, Project, ProjectCreateRequest } from "@/modules/shared/types/api";
-
-const API_BASE_URL =
-  process.env.NEXT_PUBLIC_API_BASE_URL !== undefined && process.env.NEXT_PUBLIC_API_BASE_URL !== ""
-    ? process.env.NEXT_PUBLIC_API_BASE_URL
-    : typeof window !== "undefined" && window.location.port === "3000" && !window.location.hostname.includes("backend")
-    ? ""
-    : "http://localhost:8000";
+import { API_BASE_URL } from "@/modules/shared/api/config";
 
 export async function createProject(request: ProjectCreateRequest): Promise<Project> {
   const response = await fetch(`${API_BASE_URL}/projects`, {

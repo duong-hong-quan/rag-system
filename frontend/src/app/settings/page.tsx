@@ -6,13 +6,7 @@ import { useTranslation } from "react-i18next";
 import { useProjects } from "@/modules/projects/hooks/useProjects";
 import { listProjectDocuments, getProjectStats } from "@/modules/projects/api/projectApi";
 import { useOpenProjectSync } from "@/modules/openproject/hooks/useOpenProjectSync";
-
-const API_BASE_URL =
-  process.env.NEXT_PUBLIC_API_BASE_URL !== undefined && process.env.NEXT_PUBLIC_API_BASE_URL !== ""
-    ? process.env.NEXT_PUBLIC_API_BASE_URL
-    : typeof window !== "undefined" && window.location.port === "3000" && !window.location.hostname.includes("backend")
-    ? ""
-    : "http://localhost:8000";
+import { API_BASE_URL } from "@/modules/shared/api/config";
 
 export default function SettingsPage() {
   const { t } = useTranslation();
@@ -22,7 +16,16 @@ export default function SettingsPage() {
   const [chunkCount, setChunkCount] = useState<number>(0);
 
   // OpenProject Integration form state
-  const { config, loading: opLoading, syncing: opSyncing, saveConfig, triggerSync } = useOpenProjectSync(activeProjectId);
+  const {
+    config,
+    loading: opLoading,
+    syncing: opSyncing,
+    progress: opProgress,
+    jobMessage: opJobMessage,
+    activeJob: opActiveJob,
+    saveConfig,
+    triggerSync,
+  } = useOpenProjectSync(activeProjectId);
   const [opBaseUrl, setOpBaseUrl] = useState("https://community.openproject.org");
   const [opIdentifier, setOpIdentifier] = useState("");
   const [opApiKey, setOpApiKey] = useState("");
@@ -272,6 +275,24 @@ export default function SettingsPage() {
                     Hệ thống kết nối bảo mật qua HTTP Basic Auth (apikey : token). Dữ liệu được gán Access Tag <code>internal</code>.
                   </span>
                 </div>
+
+                {(opSyncing || (opProgress > 0 && opProgress < 100)) && (
+                  <div className="p-3 bg-surface-container-low border border-primary/20 rounded-lg space-y-2">
+                    <div className="flex justify-between items-center text-xs font-semibold text-primary">
+                      <span className="flex items-center gap-1.5">
+                        <span className="material-symbols-outlined text-[16px] animate-spin">sync</span>
+                        <span>{opJobMessage || "Đang xử lý đồng bộ Work Packages và thành viên..."}</span>
+                      </span>
+                      <span className="font-mono">{opProgress}%</span>
+                    </div>
+                    <div className="w-full bg-surface-container-high rounded-full h-2 overflow-hidden">
+                      <div
+                        className="bg-primary h-2 rounded-full transition-all duration-300 ease-out"
+                        style={{ width: `${opProgress}%` }}
+                      />
+                    </div>
+                  </div>
+                )}
 
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-2 border-t border-surface-container-high">
                   <label className="flex items-center gap-2 cursor-pointer text-xs font-medium text-on-surface">

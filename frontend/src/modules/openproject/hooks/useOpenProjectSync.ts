@@ -1,20 +1,45 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
-import { App } from "antd";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { App, notification as antdNotification } from "antd";
 import {
+  getLatestProjectSyncJob,
   getOpenProjectConfig,
+  getOpenProjectJobStatus,
   saveOpenProjectConfig,
-  triggerOpenProjectSync,
+  triggerOpenProjectSyncJob,
   type OpenProjectConfig,
   type OpenProjectConfigCreate,
+  type SyncJobStatusResponse,
 } from "../api/openprojectApi";
 
 export function useOpenProjectSync(projectId: string | null) {
   const [config, setConfig] = useState<OpenProjectConfig | null>(null);
   const [loading, setLoading] = useState<boolean>(false);
   const [syncing, setSyncing] = useState<boolean>(false);
-  const { message } = App.useApp();
+  const [progress, setProgress] = useState<number>(0);
+  const [jobMessage, setJobMessage] = useState<string>("");
+  const [activeJob, setActiveJob] = useState<SyncJobStatusResponse | null>(null);
+
+  const pollTimerRef = useRef<NodeJS.Timeout | null>(null);
+
+  let appNotification: any = null;
+  let appMessage: any = null;
+  try {
+    const app = App.useApp();
+    appNotification = app?.notification;
+    appMessage = app?.message;
+  } catch {
+    // App context fallback
+  }
+  const notify = appNotification || antdNotification;
+
+  const stopPolling = useCallback(() => {
+    if (pollTimerRef.current) {
+      clearInterval(pollTimerRef.current);
+      pollTimerRef.current = null;
+    }
+  }, []);
 
   const fetchConfig = useCallback(async () => {
     if (!projectId) {
@@ -26,36 +51,94 @@ export function useOpenProjectSync(projectId: string | null) {
       const data = await getOpenProjectConfig(projectId);
       setConfig(data);
     } catch (err: any) {
-      message.error(err.message || "Failed to load OpenProject configuration");
+      console.warn("Failed to load OpenProject configuration from DB:", err);
     } finally {
       setLoading(false);
     }
-  }, [projectId, message]);
+  }, [projectId]);
+
+  const pollJobStatus = useCallback(
+    (jobId: string) => {
+      stopPolling();
+
+      pollTimerRef.current = setInterval(async () => {
+        try {
+          const status = await getOpenProjectJobStatus(jobId);
+          setActiveJob(status);
+          setProgress(status.progress);
+          setJobMessage(status.message);
+
+          if (status.status === "done") {
+            stopPolling();
+            setSyncing(false);
+            setProgress(100);
+            notify.success({
+              message: "Đồng bộ OpenProject thành công",
+              description: status.message,
+              placement: "topRight",
+            });
+            await fetchConfig();
+          } else if (status.status === "failed") {
+            stopPolling();
+            setSyncing(false);
+            notify.error({
+              message: "Đồng bộ OpenProject thất bại",
+              description: status.error || status.message,
+              placement: "topRight",
+            });
+          }
+        } catch (err) {
+          console.error("Error polling sync job status:", err);
+        }
+      }, 1000);
+    },
+    [fetchConfig, notify, stopPolling]
+  );
 
   useEffect(() => {
     let mounted = true;
     const load = async () => {
       if (!projectId) {
         setConfig(null);
+        setActiveJob(null);
+        setSyncing(false);
+        setProgress(0);
+        setJobMessage("");
         return;
       }
       setLoading(true);
       try {
-        const data = await getOpenProjectConfig(projectId);
-        if (mounted) setConfig(data);
+        const [configData, latestJob] = await Promise.all([
+          getOpenProjectConfig(projectId),
+          getLatestProjectSyncJob(projectId).catch(() => null),
+        ]);
+
+        if (mounted) {
+          setConfig(configData);
+          if (latestJob && (latestJob.status === "running" || latestJob.status === "pending")) {
+            setActiveJob(latestJob);
+            setSyncing(true);
+            setProgress(latestJob.progress);
+            setJobMessage(latestJob.message);
+            pollJobStatus(latestJob.job_id);
+          } else if (latestJob) {
+            setActiveJob(latestJob);
+          }
+        }
       } catch (err: any) {
-        if (mounted) message.error(err.message || "Failed to load OpenProject configuration");
+        console.warn("Failed to load OpenProject configuration from DB:", err);
       } finally {
         if (mounted) setLoading(false);
       }
     };
+
     void load();
+
     return () => {
       mounted = false;
+      stopPolling();
     };
-  }, [projectId, message]);
-
-
+  }, [projectId, pollJobStatus, stopPolling]);
 
   const handleSaveConfig = async (values: OpenProjectConfigCreate) => {
     if (!projectId) return;
@@ -63,9 +146,25 @@ export function useOpenProjectSync(projectId: string | null) {
     try {
       const updated = await saveOpenProjectConfig(projectId, values);
       setConfig(updated);
-      message.success("Cấu hình tích hợp OpenProject đã được lưu thành công!");
+      if (appMessage?.success) {
+        appMessage.success("Cấu hình tích hợp OpenProject đã được lưu thành công!");
+      } else {
+        notify.success({
+          message: "Thành công",
+          description: "Cấu hình tích hợp OpenProject đã được lưu vào cơ sở dữ liệu!",
+          placement: "topRight",
+        });
+      }
     } catch (err: any) {
-      message.error(err.message || "Không thể lưu cấu hình OpenProject");
+      if (appMessage?.error) {
+        appMessage.error(err.message || "Không thể lưu cấu hình OpenProject");
+      } else {
+        notify.error({
+          message: "Lỗi lưu cấu hình",
+          description: err.message || "Không thể lưu cấu hình OpenProject",
+          placement: "topRight",
+        });
+      }
     } finally {
       setLoading(false);
     }
@@ -74,14 +173,29 @@ export function useOpenProjectSync(projectId: string | null) {
   const handleTriggerSync = async () => {
     if (!projectId) return;
     setSyncing(true);
+    setProgress(5);
+    setJobMessage("Đang khởi tạo tiến trình đồng bộ OpenProject...");
+
     try {
-      const result = await triggerOpenProjectSync(projectId);
-      message.success(result.message || `Đồng bộ thành công ${result.synced_count} tickets.`);
-      await fetchConfig();
+      const jobResp = await triggerOpenProjectSyncJob(projectId);
+      setProgress(jobResp.progress || 10);
+      setJobMessage(jobResp.message || "Tiến trình đồng bộ đang chạy...");
+
+      notify.info({
+        message: "Bắt đầu tiến trình đồng bộ",
+        description: "Hệ thống đang chạy ngầm đồng bộ Work Packages và thành viên. Bạn có thể tiếp tục làm việc bình thường.",
+        placement: "topRight",
+      });
+
+      pollJobStatus(jobResp.job_id);
     } catch (err: any) {
-      message.error(err.message || "Không thể đồng bộ dữ liệu OpenProject");
-    } finally {
       setSyncing(false);
+      setProgress(0);
+      notify.error({
+        message: "Không thể bắt đầu đồng bộ",
+        description: err.message || "Lỗi khi kích hoạt tiến trình đồng bộ OpenProject",
+        placement: "topRight",
+      });
     }
   };
 
@@ -89,6 +203,9 @@ export function useOpenProjectSync(projectId: string | null) {
     config,
     loading,
     syncing,
+    progress,
+    jobMessage,
+    activeJob,
     saveConfig: handleSaveConfig,
     triggerSync: handleTriggerSync,
     refreshConfig: fetchConfig,

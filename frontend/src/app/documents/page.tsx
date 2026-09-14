@@ -48,6 +48,8 @@ export default function DocumentsPage() {
   const {
     config: opConfig,
     syncing: opSyncing,
+    progress: opProgress,
+    jobMessage: opJobMessage,
     triggerSync: triggerOpSync,
   } = useOpenProjectSync(activeProjectId);
 
@@ -945,6 +947,24 @@ export default function DocumentsPage() {
                 </p>
                 Hệ thống sẽ tải toàn bộ work packages, tickets và attachments từ OpenProject, chuyển thành các chunk vector 384 chiều, đồng thời tự động cập nhật người phụ trách vào danh sách thành viên dự án.
               </div>
+
+              {(opSyncing || (opProgress > 0 && opProgress < 100)) && (
+                <div className="p-3 bg-surface-container-low border border-primary/20 rounded-lg space-y-2">
+                  <div className="flex justify-between items-center text-xs font-semibold text-primary">
+                    <span className="flex items-center gap-1.5">
+                      <span className="material-symbols-outlined text-[16px] animate-spin">sync</span>
+                      <span>{opJobMessage || "Đang xử lý đồng bộ Work Packages và thành viên..."}</span>
+                    </span>
+                    <span className="font-mono">{opProgress}%</span>
+                  </div>
+                  <div className="w-full bg-surface-container-high rounded-full h-2 overflow-hidden">
+                    <div
+                      className="bg-primary h-2 rounded-full transition-all duration-300 ease-out"
+                      style={{ width: `${opProgress}%` }}
+                    />
+                  </div>
+                </div>
+              )}
             </div>
 
             <div className="p-3 bg-surface-container-low border-t border-surface-container-high flex items-center justify-between gap-2">

@@ -3,6 +3,7 @@
 import hashlib
 import uuid
 from datetime import datetime, timezone
+from typing import Any, Callable
 
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -28,20 +29,36 @@ class OpenProjectSyncService:
         self._session = session
 
     async def sync_project_tickets(
-        self, project_id: uuid.UUID, config: OpenProjectConfig
+        self,
+        project_id: uuid.UUID,
+        config: OpenProjectConfig,
+        progress_callback: Any | None = None,
     ) -> tuple[int, int]:
         """Synchronizes OpenProject tickets for a given project.
 
         Returns (tickets_processed, tickets_updated).
         """
+        if progress_callback:
+            progress_callback(10, "Đang kết nối và tải Work Packages từ OpenProject...", 0, 0, 0)
+
         client = OpenProjectClient(config.base_url, config.api_key)
         work_packages = await client.fetch_work_packages(config.openproject_project_identifier)
+        total_wp = len(work_packages)
+
+        if progress_callback:
+            progress_callback(
+                25,
+                f"Đã nạp {total_wp} Work Packages. Đang phân đoạn vector và đồng bộ...",
+                0,
+                0,
+                total_wp,
+            )
 
         pipeline = IngestionPipeline(self._session, FixedWindowChunker(), get_embedder())
         tickets_processed = 0
         tickets_updated = 0
 
-        for wp in work_packages:
+        for idx, wp in enumerate(work_packages):
             wp_id = wp.get("id")
             if not wp_id:
                 continue
@@ -65,6 +82,15 @@ class OpenProjectSyncService:
             if record is not None:
                 # Idempotency check: if content_hash has not changed, skip
                 if record.content_hash == content_hash:
+                    if progress_callback:
+                        pct = 25 + int((idx + 1) / max(total_wp, 1) * 55)
+                        progress_callback(
+                            pct,
+                            f"Kiểm tra ticket #{wp_id} ({idx + 1}/{total_wp}): không đổi.",
+                            tickets_processed,
+                            tickets_updated,
+                            total_wp,
+                        )
                     continue
 
                 # Content changed -> append a new DocumentVersion to the existing Document
@@ -99,6 +125,16 @@ class OpenProjectSyncService:
                 )
                 self._session.add(new_record)
                 tickets_updated += 1
+
+            if progress_callback:
+                pct = 25 + int((idx + 1) / max(total_wp, 1) * 55)
+                progress_callback(
+                    pct,
+                    f"Đã xử lý ticket #{wp_id} ({idx + 1}/{total_wp})...",
+                    tickets_processed,
+                    tickets_updated,
+                    total_wp,
+                )
 
         # Master Summary Document Generation for Parent Document / Summary Indexing
         if work_packages:
@@ -152,18 +188,26 @@ class OpenProjectSyncService:
 
         # Synchronize authentic users & members from OpenProject to project_members table
         if work_packages:
+            if progress_callback:
+                progress_callback(
+                    92,
+                    "Đang đồng bộ vai trò thành viên và tài khoản OpenProject...",
+                    tickets_processed,
+                    tickets_updated,
+                    total_wp,
+                )
             try:
                 member_repo = ProjectMemberRepository(self._session)
                 existing_members = await member_repo.list_by_project(project_id)
                 existing_by_name = {m.name.strip().lower(): m for m in existing_members}
                 existing_by_email = {m.email.strip().lower(): m for m in existing_members}
 
-                # 1. Clean up any existing corrupted rows in the database (e.g. role in Bug/Task or non-ASCII emails)
+                # 1. Clean up any existing corrupted rows in the database (e.g. role in Bug/Task or non-ASCII emails or openproject.internal domain)
                 for m in existing_members:
                     if m.role in ("Bug", "Task", "Feature"):
                         m.role = "Developer"
-                    if any(ord(c) > 127 for c in m.email):
-                        m.email = sanitize_to_ascii_email(m.name)
+                    if any(ord(c) > 127 for c in m.email) or m.email.endswith("@openproject.internal"):
+                        m.email = sanitize_to_ascii_email(m.name, domain="tgl-sol.com")
 
                 # 2. Fetch authentic project members directly from OpenProject API
                 op_members = await client.fetch_project_members(config.openproject_project_identifier)
@@ -176,7 +220,7 @@ class OpenProjectSyncService:
                     matched_member = existing_by_name.get(name.lower()) or existing_by_email.get(email)
                     if matched_member:
                         matched_member.role = role
-                        if any(ord(c) > 127 for c in matched_member.email):
+                        if any(ord(c) > 127 for c in matched_member.email) or matched_member.email.endswith("@openproject.internal"):
                             matched_member.email = email
                         continue
 
