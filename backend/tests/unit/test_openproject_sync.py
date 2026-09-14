@@ -65,3 +65,106 @@ async def test_openproject_mock_fetch_work_packages():
     assert work_packages[0]["id"] == 101
     assert "subject" in work_packages[0]
 
+
+def test_openproject_config_schemas():
+    """Verify schemas serialize and retain api_key and identifier."""
+    from datetime import datetime, timezone
+    from ragapp.modules.openproject_sync.schemas import (
+        OpenProjectConfigCreate,
+        OpenProjectConfigOut,
+    )
+
+    create_data = OpenProjectConfigCreate(
+        base_url="https://openproject.tgl-sol.com",
+        api_key="secret-token-12345",
+        openproject_project_identifier="rag-core",
+        is_active=True,
+    )
+    assert create_data.base_url == "https://openproject.tgl-sol.com"
+    assert create_data.api_key == "secret-token-12345"
+    assert create_data.openproject_project_identifier == "rag-core"
+    assert create_data.is_active is True
+
+    # Test optional api_key on update
+    update_data = OpenProjectConfigCreate(
+        base_url="https://openproject.tgl-sol.com",
+        openproject_project_identifier="rag-core",
+    )
+    assert update_data.api_key == ""
+
+    # Test output schema includes api_key
+    now = datetime.now(timezone.utc)
+    out = OpenProjectConfigOut(
+        id="cfg-1",
+        project_id="proj-1",
+        base_url="https://openproject.tgl-sol.com",
+        api_key="secret-token-12345",
+        openproject_project_identifier="rag-core",
+        is_active=True,
+        last_synced_at=now,
+        created_at=now,
+    )
+    dumped = out.model_dump()
+    assert dumped["api_key"] == "secret-token-12345"
+    assert dumped["openproject_project_identifier"] == "rag-core"
+    assert dumped["is_active"] is True
+
+
+def test_sanitize_to_ascii_email():
+    from ragapp.modules.openproject_sync.openproject_client import sanitize_to_ascii_email
+
+    assert sanitize_to_ascii_email("Dương Hồng Quân") == "quan.duong@tgl-sol.com"
+    assert sanitize_to_ascii_email("Nguyễn Văn A") == "a.nguyen@tgl-sol.com"
+    assert sanitize_to_ascii_email("Alice Smith", domain="custom.com") == "smith.alice@custom.com"
+    # Never ends in @openproject.internal
+    assert not sanitize_to_ascii_email("Bob Jones").endswith("@openproject.internal")
+
+
+@pytest.mark.asyncio
+async def test_fetch_project_members_mock():
+    client = OpenProjectClient(base_url="mock://openproject", api_key="mock")
+    members = await client.fetch_project_members("test-project")
+    assert len(members) >= 2
+    for m in members:
+        assert m["email"].endswith("@tgl-sol.com")
+        assert m["role"] in ("Project Admin", "Developer", "Project Lead", "Reader", "Member", "QA Engineer")
+
+
+
+def test_sync_jobs_tracker():
+    from ragapp.modules.openproject_sync.jobs import (
+        create_sync_job,
+        get_latest_project_job,
+        get_sync_job,
+        mark_job_done,
+        mark_job_failed,
+        update_job_progress,
+        SyncJobStatus,
+    )
+
+    proj_id = "test-proj-123"
+    job = create_sync_job(proj_id)
+    assert job.status == SyncJobStatus.PENDING
+    assert job.progress == 0
+
+    retrieved = get_sync_job(job.job_id)
+    assert retrieved is not None
+    assert retrieved.job_id == job.job_id
+
+    latest = get_latest_project_job(proj_id)
+    assert latest is not None
+    assert latest.job_id == job.job_id
+
+    update_job_progress(job.job_id, 45, "Processing items...", tickets_processed=5, total_tickets=10)
+    assert job.status == SyncJobStatus.RUNNING
+    assert job.progress == 45
+    assert job.tickets_processed == 5
+
+    mark_job_done(job.job_id, 10, 2)
+    assert job.status == SyncJobStatus.DONE
+    assert job.progress == 100
+    assert job.tickets_updated == 2
+    assert job.completed_at is not None
+
+
+

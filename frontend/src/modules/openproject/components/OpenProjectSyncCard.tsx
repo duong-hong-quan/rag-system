@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect } from "react";
-import { Alert, Badge, Button, Card, Form, Input, Space, Tag } from "antd";
+import { Alert, Badge, Button, Card, Form, Input, Progress, Space, Tag } from "antd";
 import {
   CloudSyncOutlined,
   CheckCircleOutlined,
@@ -19,7 +19,16 @@ interface OpenProjectSyncCardProps {
 export function OpenProjectSyncCard({ projectId }: OpenProjectSyncCardProps) {
   const { t } = useTranslation();
   const [form] = Form.useForm();
-  const { config, loading, syncing, saveConfig, triggerSync } = useOpenProjectSync(projectId);
+  const {
+    config,
+    loading,
+    syncing,
+    progress,
+    jobMessage,
+    activeJob,
+    saveConfig,
+    triggerSync,
+  } = useOpenProjectSync(projectId);
 
   useEffect(() => {
     if (config) {
@@ -99,6 +108,25 @@ export function OpenProjectSyncCard({ projectId }: OpenProjectSyncCardProps) {
         >
           <Input.Password placeholder="Enter OpenProject API token" size="large" />
         </Form.Item>
+
+        {(syncing || (progress > 0 && progress < 100)) && (
+          <div className="p-3 bg-blue-50/80 border border-blue-100 rounded-xl space-y-1.5 mb-4">
+            <div className="flex justify-between items-center text-xs font-semibold text-blue-900">
+              <span className="flex items-center gap-1.5">
+                <SyncOutlined spin className="text-blue-600" />
+                <span>{jobMessage || "Đang xử lý đồng bộ Work Packages..."}</span>
+              </span>
+              <span className="font-mono">{progress}%</span>
+            </div>
+            <Progress
+              percent={progress}
+              status={activeJob?.status === "failed" ? "exception" : "active"}
+              strokeColor="#2563eb"
+              showInfo={false}
+              size="small"
+            />
+          </div>
+        )}
 
         <div className="flex flex-wrap items-center justify-between gap-4 pt-2 border-t border-gray-100">
           <div>

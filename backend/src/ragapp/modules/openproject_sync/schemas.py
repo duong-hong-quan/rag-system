@@ -6,7 +6,7 @@ from pydantic import BaseModel, Field
 
 class OpenProjectConfigCreate(BaseModel):
     base_url: str = Field(min_length=1, max_length=512)
-    api_key: str = Field(min_length=1, max_length=255)
+    api_key: str = Field(default="", max_length=255)
     openproject_project_identifier: str = Field(min_length=1, max_length=128)
     is_active: bool = True
 
@@ -15,6 +15,7 @@ class OpenProjectConfigOut(BaseModel):
     id: str
     project_id: str
     base_url: str
+    api_key: str = ""
     openproject_project_identifier: str
     is_active: bool
     last_synced_at: datetime | None = None
@@ -26,3 +27,25 @@ class SyncTriggerResponse(BaseModel):
     tickets_processed: int
     tickets_updated: int
     synced_at: datetime
+
+
+class SyncJobResponse(BaseModel):
+    job_id: str
+    project_id: str
+    status: str
+    progress: int
+    message: str
+
+
+class SyncJobStatusResponse(BaseModel):
+    job_id: str
+    project_id: str
+    status: str
+    progress: int
+    message: str
+    tickets_processed: int = 0
+    tickets_updated: int = 0
+    total_tickets: int = 0
+    error: str | None = None
+    started_at: datetime | None = None
+    completed_at: datetime | None = None

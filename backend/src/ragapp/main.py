@@ -1,4 +1,4 @@
-from fastapi import FastAPI
+from fastapi import APIRouter, FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from ragapp.api.middleware.logging import RequestLoggingMiddleware
@@ -29,6 +29,20 @@ def create_app() -> FastAPI:
     )
     app.add_middleware(RequestLoggingMiddleware)
 
+    # Clean API router with /api prefix
+    api_router = APIRouter(prefix="/api")
+    api_router.include_router(health.router)
+    api_router.include_router(auth_router)
+    api_router.include_router(query_router)
+    api_router.include_router(conversations_router)
+    api_router.include_router(projects_router)
+    api_router.include_router(ingestion_router)
+    api_router.include_router(openproject_router)
+    api_router.include_router(feedback_router)
+    api_router.include_router(export_router)
+    app.include_router(api_router)
+
+    # Root routers for direct access & backward compatibility
     app.include_router(health.router)
     app.include_router(auth_router)
     app.include_router(query_router)
@@ -43,3 +57,4 @@ def create_app() -> FastAPI:
 
 
 app = create_app()
+
