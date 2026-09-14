@@ -7,12 +7,14 @@ import { useProjects } from "@/modules/projects/hooks/useProjects";
 import { getProjectStats, getGlobalStats } from "@/modules/projects/api/projectApi";
 import { useAppDispatch, useAppSelector } from "@/modules/shared/store/store";
 import { setCreateProjectModalOpen, setLanguage, toggleMobileSidebar } from "@/modules/shared/store/uiSlice";
+import { logout } from "@/modules/auth/store/authSlice";
 
 export function TopBar() {
   const { t, i18n } = useTranslation();
   const dispatch = useAppDispatch();
   const { projects, activeProjectId, activeProject, switchProject } = useProjects();
   const currentLang = useAppSelector((state) => state.ui.language);
+  const { user, isAuthenticated } = useAppSelector((state) => state.auth);
   const [chunkCount, setChunkCount] = useState<number | null>(null);
   const [mounted, setMounted] = useState(false);
 
@@ -175,15 +177,72 @@ export function TopBar() {
         </button>
 
         {/* User Profile */}
-        <div className="flex items-center gap-2 pl-1 border-l border-surface-container-high/60">
-          <div className="w-8 h-8 rounded-full bg-primary flex items-center justify-center text-on-primary font-bold text-xs shadow-xs">
-            AD
-          </div>
-          <div className="hidden sm:flex flex-col text-left">
-            <span className="font-label-sm text-xs font-semibold text-on-surface">Alex Dang</span>
-            <span className="font-code-sm text-[10px] text-on-surface-variant">{t("topbar.role_admin", "Admin")}</span>
-          </div>
-        </div>
+        {isAuthenticated && user ? (
+          <Dropdown
+            menu={{
+              items: [
+                {
+                  key: "user-info",
+                  label: (
+                    <div className="py-1 px-1 flex flex-col min-w-[160px]">
+                      <span className="font-semibold text-xs text-on-surface">{user.name}</span>
+                      <span className="font-code-sm text-[11px] text-on-surface-variant truncate">{user.email}</span>
+                      <span className="mt-1 inline-flex items-center gap-1 text-[10px] font-semibold text-primary">
+                        <span className="h-1.5 w-1.5 rounded-full bg-primary"></span>
+                        @{user.domain}
+                      </span>
+                    </div>
+                  ),
+                  disabled: true,
+                },
+                { type: "divider" },
+                {
+                  key: "logout",
+                  danger: true,
+                  icon: <span className="material-symbols-outlined text-[16px]">logout</span>,
+                  label: "Đăng xuất",
+                  onClick: () => {
+                    dispatch(logout());
+                    window.location.href = "/login";
+                  },
+                },
+              ],
+            }}
+            placement="bottomRight"
+          >
+            <button className="flex items-center gap-2 pl-1 border-l border-surface-container-high/60 cursor-pointer hover:opacity-85 transition-opacity">
+              {user.avatar ? (
+                <img
+                  src={user.avatar}
+                  alt={user.name}
+                  className="w-8 h-8 rounded-full object-cover border border-outline-variant/30 shadow-xs"
+                />
+              ) : (
+                <div className="w-8 h-8 rounded-full bg-primary flex items-center justify-center text-on-primary font-bold text-xs shadow-xs">
+                  {user.name
+                    ? user.name
+                        .split(" ")
+                        .slice(-2)
+                        .map((w) => w[0]?.toUpperCase())
+                        .join("")
+                    : "TG"}
+                </div>
+              )}
+              <div className="hidden sm:flex flex-col text-left max-w-[120px]">
+                <span className="font-label-sm text-xs font-semibold text-on-surface truncate">{user.name}</span>
+                <span className="font-code-sm text-[10px] text-on-surface-variant truncate">{user.role}</span>
+              </div>
+            </button>
+          </Dropdown>
+        ) : (
+          <a
+            href="/login"
+            className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-primary text-white text-xs font-semibold hover:bg-primary-container transition-colors shadow-xs"
+          >
+            <span className="material-symbols-outlined text-[16px]">login</span>
+            <span>Đăng nhập</span>
+          </a>
+        )}
       </div>
     </header>
   );
