@@ -242,13 +242,9 @@ export default function ChatPlaygroundPage() {
                 <h1 className="font-headline-lg text-lg sm:text-2xl text-on-surface font-bold tracking-tight">
                   {t("playground.title", "Trợ lý AI & Tra cứu Tri thức")}
                 </h1>
-                <div className="inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-1 rounded-full bg-primary/10 text-primary border border-primary/20 font-label-sm text-xs font-semibold shadow-xs">
-                  <span className="material-symbols-outlined text-[16px]">verified</span>
-                  <span>{activeProject ? `Dự án: ${activeProject.name}` : t("playground.scope_badge", { project: "Default" })}</span>
-                </div>
-                <div className="inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-1 rounded-full bg-primary/10 text-primary border border-primary/20 font-label-sm text-xs font-medium">
-                  <span className="h-2 w-2 rounded-full bg-primary animate-pulse"></span>
-                  <span>{t("playground.sync_badge", "Chỉ mục đồng bộ")}</span>
+                <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-primary/10 text-primary border border-primary/20 text-xs font-semibold shadow-xs">
+                  <span className="material-symbols-outlined text-[15px]">verified</span>
+                  <span>{activeProject ? activeProject.name : t("playground.scope_badge", { project: "Default" })}</span>
                 </div>
               </div>
             </div>
@@ -328,16 +324,13 @@ export default function ChatPlaygroundPage() {
                     <span className="material-symbols-outlined text-[18px]">smart_toy</span>
                   </div>
                   <div className="min-w-0">
-                    <div className="font-label-md text-xs font-bold text-on-surface flex items-center gap-2 truncate">
-                      <span className="truncate">{activeConv ? activeConv.title : t("playground.assistant_room")}</span>
-                      <span className="font-code-sm text-[10px] px-2 py-0.5 rounded-full bg-primary/10 text-primary border border-primary/20 font-medium shrink-0">
-                        {t("playground.isolated_mode")}
-                      </span>
+                    <div className="font-label-md text-xs font-bold text-on-surface truncate">
+                      {activeConv ? activeConv.title : t("playground.assistant_room", "Không gian Trợ lý Tri thức")}
                     </div>
                     <div className="font-body-sm text-[11px] text-on-surface-variant truncate">
                       {activeConv
-                        ? `Đang mở phiên chat #${activeConv.id.slice(0, 8)}`
-                        : t("playground.room_subtitle")}
+                        ? `Phiên #${activeConv.id.slice(0, 8)}`
+                        : "Hỗ trợ trả lời câu hỏi và đối soát tài liệu"}
                     </div>
                   </div>
                 </div>
@@ -492,21 +485,17 @@ export default function ChatPlaygroundPage() {
                   <div className="flex-1 overflow-y-auto p-space-md space-y-4 bg-surface">
                 {/* Welcome Screen if empty */}
                 {messages.length === 0 && !loading && (
-                  <div className="h-full flex flex-col items-center justify-center text-center p-6 space-y-4">
-                    <div className="w-16 h-16 rounded-2xl bg-primary/10 text-primary flex items-center justify-center shadow-xs">
+                  <div className="h-full flex flex-col items-center justify-center text-center p-6 space-y-3">
+                    <div className="w-14 h-14 rounded-2xl bg-primary/10 text-primary flex items-center justify-center shadow-xs">
                       <span className="material-symbols-outlined text-3xl">smart_toy</span>
                     </div>
-                    <div className="max-w-md space-y-2">
-                      <h3 className="font-headline-sm text-lg font-bold text-on-surface">
+                    <div className="max-w-md space-y-1">
+                      <h3 className="font-headline-sm text-base font-bold text-on-surface">
                         {t("playground.welcome_title", "Trợ lý Tri thức Doanh nghiệp")}
                       </h3>
                       <p className="font-body-sm text-xs text-on-surface-variant leading-relaxed">
-                        Đặt câu hỏi bất kỳ liên quan đến tài liệu, tickets hoặc quy trình trong dự án. Câu trả lời sẽ tự động truy xuất từ cơ sở tri thức và đính kèm nguồn trích dẫn đối chiếu.
+                        Đặt câu hỏi để tra cứu thông tin từ tài liệu dự án kèm nguồn trích dẫn đối chiếu.
                       </p>
-                    </div>
-                    <div className="px-4 py-2 rounded-lg bg-surface-container-low border border-outline-variant/30 text-xs text-on-surface-variant font-medium flex items-center gap-2">
-                      <span className="material-symbols-outlined text-primary text-[18px]">info</span>
-                      <span>Nhập câu hỏi vào ô bên dưới và nhấn Gửi hoặc phím Enter để bắt đầu.</span>
                     </div>
                   </div>
                 )}

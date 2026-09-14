@@ -477,9 +477,10 @@ export default function MembersPage() {
                       </span>
                       <span className="font-code-sm text-[11px] text-primary">Thẻ quyền hợp lệ</span>
                     </div>
-                    <p className="text-xs text-on-surface-variant leading-relaxed">
-                      Phân quyền truy cập các đoạn văn bản có Access Tag: <code>{tag}</code>.
-                    </p>
+                    <div className="flex items-center gap-1.5 text-xs text-on-surface-variant">
+                      <span className="material-symbols-outlined text-[15px] text-primary">verified_user</span>
+                      <span>Quyền truy xuất nội dung</span>
+                    </div>
                     <div className="pt-2 border-t border-surface-container-high text-[11px] text-on-surface font-medium flex justify-between">
                       <span>{t("members.tag_members_count", { count })}</span>
                       <span className="text-primary hover:underline cursor-pointer">{t("members.edit")}</span>
