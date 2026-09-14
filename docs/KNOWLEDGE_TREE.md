@@ -720,7 +720,6 @@ Auto-generated — do not edit by hand.
 │   ├── docker/
 │   │   ├── backend.Dockerfile
 │   │   ├── frontend.Dockerfile
-│   │   ├── minio.Dockerfile
 │   │   └── nginx.conf
 │   └── docker-compose.yml
 ├── scripts/
