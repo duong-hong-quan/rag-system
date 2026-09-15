@@ -139,16 +139,16 @@ export function OpenProjectSyncCard({ projectId }: OpenProjectSyncCardProps) {
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-2">
               <LockOutlined className="text-blue-600 text-sm" />
-              <span className="text-xs font-bold text-slate-800">Cấu hình WireGuard VPN (.conf)</span>
+              <span className="text-xs font-bold text-slate-800">{t("openproject.vpn_title")}</span>
             </div>
             {wireguardInfo?.has_config ? (
-              <Tag color="success" icon={<CheckCircleOutlined />}>VPN đã thiết lập</Tag>
+              <Tag color="success" icon={<CheckCircleOutlined />}>{t("openproject.vpn_status_configured")}</Tag>
             ) : (
-              <Tag color="default">Chưa có file .conf</Tag>
+              <Tag color="default">{t("openproject.vpn_status_missing")}</Tag>
             )}
           </div>
           <p className="text-[11px] text-slate-500">
-            Dành cho trường hợp OpenProject đặt trong mạng nội bộ công ty. Tải lên file cấu hình <code>.conf</code> của WireGuard để hệ thống binding và đồng bộ dữ liệu.
+            {t("openproject.vpn_desc")}
           </p>
           <div className="flex flex-wrap items-center gap-2 pt-1">
             <Upload
@@ -160,7 +160,7 @@ export function OpenProjectSyncCard({ projectId }: OpenProjectSyncCardProps) {
               }}
             >
               <Button size="small" icon={<UploadOutlined />} loading={uploadingVpn}>
-                {wireguardInfo?.has_config ? "Cập nhật file .conf khác" : "Tải lên file WireGuard (.conf)"}
+                {wireguardInfo?.has_config ? t("openproject.vpn_update_button") : t("openproject.vpn_upload_button")}
               </Button>
             </Upload>
             {wireguardInfo?.has_config && (
@@ -171,7 +171,7 @@ export function OpenProjectSyncCard({ projectId }: OpenProjectSyncCardProps) {
                 loading={uploadingVpn}
                 onClick={() => void deleteWireGuard()}
               >
-                Gỡ bỏ VPN
+                {t("openproject.vpn_remove_button")}
               </Button>
             )}
           </div>
@@ -187,7 +187,7 @@ export function OpenProjectSyncCard({ projectId }: OpenProjectSyncCardProps) {
                 </strong>
               </span>
             ) : (
-              <span className="text-xs text-gray-400">Chưa từng đồng bộ</span>
+              <span className="text-xs text-gray-400">{t("openproject.never_synced")}</span>
             )}
           </div>
 

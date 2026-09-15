@@ -82,13 +82,21 @@ class OpenProjectClient:
                     offset += 1
 
                 if not all_work_packages:
-                    return self._generate_mock_work_packages(project_identifier)
+                    if response.status_code == 404:
+                        raise ValueError(f"Không tìm thấy dự án OpenProject '{project_identifier}' (HTTP 404).")
+                    if response.status_code == 401 or response.status_code == 403:
+                        raise ValueError("Xác thực OpenProject API token thất bại (HTTP 401/403).")
+                    raise ValueError(f"Không lấy được Work Packages từ OpenProject (HTTP {response.status_code}).")
 
                 return all_work_packages
 
             except Exception as exc:
-                print(f"[OpenProjectClient] Connection error: {exc}. Falling back to mock data.")
-                return self._generate_mock_work_packages(project_identifier)
+                if isinstance(exc, ValueError):
+                    raise
+                raise ConnectionError(
+                    f"Không thể kết nối đến máy chủ OpenProject ({self.base_url}): {exc}. "
+                    f"Vui lòng kiểm tra WireGuard VPN hoặc kết nối mạng nội bộ."
+                ) from exc
 
     async def _fetch_work_package_activities(
         self, client: httpx.AsyncClient, wp_id: int | str
@@ -337,13 +345,10 @@ class OpenProjectClient:
                             "department": "Engineering",
                         })
 
-                if not members:
-                    return self._generate_mock_project_members(project_identifier)
-
                 return members
             except Exception as exc:
-                print(f"[OpenProjectClient] Error fetching project members: {exc}. Using defaults.")
-                return self._generate_mock_project_members(project_identifier)
+                print(f"[OpenProjectClient] Warning: Could not fetch project members from OpenProject: {exc}")
+                return []
 
     def _generate_mock_project_members(self, project_identifier: str) -> list[dict[str, Any]]:
         """Generates realistic mock project members with authentic roles and corporate ASCII emails."""

@@ -37,6 +37,15 @@ class DocumentRepository:
         return list(result.scalars().all())
 
 
+    async def delete(self, document_id: uuid.UUID) -> bool:
+        doc = await self.get(document_id)
+        if doc is None:
+            return False
+        await self._session.delete(doc)
+        await self._session.flush()
+        return True
+
+
 class DocumentVersionRepository:
     def __init__(self, session: AsyncSession) -> None:
         self._session = session
@@ -48,6 +57,14 @@ class DocumentVersionRepository:
 
     async def get(self, version_id: uuid.UUID) -> DocumentVersion | None:
         return await self._session.get(DocumentVersion, version_id)
+
+    async def delete(self, version_id: uuid.UUID) -> bool:
+        version = await self.get(version_id)
+        if version is None:
+            return False
+        await self._session.delete(version)
+        await self._session.flush()
+        return True
 
     async def get_by_document_and_hash(
         self, document_id: uuid.UUID, content_hash: str

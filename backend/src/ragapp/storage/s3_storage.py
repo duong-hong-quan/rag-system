@@ -53,6 +53,12 @@ class S3Storage:
     def upload(self, key: str, data: bytes, content_type: str) -> None:
         self._client.put_object(Bucket=self._bucket, Key=key, Body=data, ContentType=content_type)
 
+    def delete_object(self, key: str) -> None:
+        try:
+            self._client.delete_object(Bucket=self._bucket, Key=key)
+        except Exception:
+            pass
+
     def presigned_url(
         self,
         key: str,

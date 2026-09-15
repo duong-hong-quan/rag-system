@@ -157,7 +157,18 @@
     "uploading": "Đang xử lý vector...",
     "start_upload": "Bắt đầu nạp tài liệu",
     "upload_error": "Đã xảy ra lỗi khi nạp tài liệu. Vui lòng kiểm tra backend.",
-    "edit_permission_for": "Chỉnh sửa quyền cho: {{name}}"
+    "edit_permission_for": "Chỉnh sửa quyền cho: {{name}}",
+    "delete_document": "Xóa tài liệu",
+    "delete_version": "Xóa phiên bản",
+    "delete_document_confirm": "Bạn có chắc muốn xóa vĩnh viễn tài liệu này và toàn bộ các phiên bản/chunks liên quan?",
+    "delete_version_confirm": "Bạn có chắc muốn xóa phiên bản này?",
+    "delete_success": "Đã xóa tài liệu thành công!",
+    "delete_error": "Đã xảy ra lỗi khi xóa tài liệu.",
+    "upload_new_version": "+ Tải phiên bản mới",
+    "upload_version_title": "Tải lên phiên bản mới cho tài liệu",
+    "current_version_info": "Phiên bản hiện tại: v{{version}} (sẽ tăng lên v{{next}})",
+    "version_history_title": "Lịch sử các phiên bản tài liệu",
+    "version_tag": "Phiên bản v{{version}}"
   },
   "playground": {
     "breadcrumb_home": "Trang chủ",
@@ -362,6 +373,15 @@
     "sync_now": "Đồng bộ ngay",
     "last_synced": "Đồng bộ lần cuối:",
     "cron_active": "Cronjob 15 phút đang kích hoạt",
-    "security_notice": "Tất cả Work Packages đồng bộ sẽ gán nhãn bảo mật mặc định: internal"
+    "security_notice": "Tất cả Work Packages đồng bộ sẽ gán nhãn bảo mật mặc định: internal",
+    "vpn_title": "Cấu hình WireGuard VPN (.conf)",
+    "vpn_desc": "Dành cho trường hợp OpenProject đặt trong mạng nội bộ công ty. Tải lên file cấu hình .conf của WireGuard để hệ thống kết nối và đồng bộ dữ liệu.",
+    "vpn_status_configured": "Đã nạp file .conf",
+    "vpn_status_missing": "Chưa có file VPN",
+    "vpn_upload_button": "Tải lên file WireGuard (.conf)",
+    "vpn_update_button": "Đổi file .conf khác",
+    "vpn_remove_button": "Gỡ bỏ VPN",
+    "vpn_processing": "Đang xử lý...",
+    "never_synced": "Chưa từng đồng bộ"
   }
 }
