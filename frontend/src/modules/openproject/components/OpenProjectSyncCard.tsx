@@ -1,13 +1,15 @@
 "use client";
 
 import { useEffect } from "react";
-import { Alert, Badge, Button, Card, Form, Input, Progress, Space, Tag } from "antd";
+import { Alert, Badge, Button, Card, Form, Input, Progress, Space, Tag, Upload } from "antd";
 import {
   CloudSyncOutlined,
   CheckCircleOutlined,
+  DeleteOutlined,
   LockOutlined,
   SyncOutlined,
   SettingOutlined,
+  UploadOutlined,
 } from "@ant-design/icons";
 import { useTranslation } from "react-i18next";
 import { useOpenProjectSync } from "../hooks/useOpenProjectSync";
@@ -26,6 +28,10 @@ export function OpenProjectSyncCard({ projectId }: OpenProjectSyncCardProps) {
     progress,
     jobMessage,
     activeJob,
+    wireguardInfo,
+    uploadingVpn,
+    uploadWireGuard,
+    deleteWireGuard,
     saveConfig,
     triggerSync,
   } = useOpenProjectSync(projectId);
@@ -127,6 +133,49 @@ export function OpenProjectSyncCard({ projectId }: OpenProjectSyncCardProps) {
             />
           </div>
         )}
+
+        {/* WireGuard VPN Configuration Box */}
+        <div className="p-3.5 bg-slate-50 border border-slate-200 rounded-xl space-y-2 mb-4">
+          <div className="flex items-center justify-between">
+            <div className="flex items-center gap-2">
+              <LockOutlined className="text-blue-600 text-sm" />
+              <span className="text-xs font-bold text-slate-800">Cấu hình WireGuard VPN (.conf)</span>
+            </div>
+            {wireguardInfo?.has_config ? (
+              <Tag color="success" icon={<CheckCircleOutlined />}>VPN đã thiết lập</Tag>
+            ) : (
+              <Tag color="default">Chưa có file .conf</Tag>
+            )}
+          </div>
+          <p className="text-[11px] text-slate-500">
+            Dành cho trường hợp OpenProject đặt trong mạng nội bộ công ty. Tải lên file cấu hình <code>.conf</code> của WireGuard để hệ thống binding và đồng bộ dữ liệu.
+          </p>
+          <div className="flex flex-wrap items-center gap-2 pt-1">
+            <Upload
+              accept=".conf,.txt"
+              showUploadList={false}
+              beforeUpload={(file) => {
+                void uploadWireGuard(file);
+                return false;
+              }}
+            >
+              <Button size="small" icon={<UploadOutlined />} loading={uploadingVpn}>
+                {wireguardInfo?.has_config ? "Cập nhật file .conf khác" : "Tải lên file WireGuard (.conf)"}
+              </Button>
+            </Upload>
+            {wireguardInfo?.has_config && (
+              <Button
+                size="small"
+                danger
+                icon={<DeleteOutlined />}
+                loading={uploadingVpn}
+                onClick={() => void deleteWireGuard()}
+              >
+                Gỡ bỏ VPN
+              </Button>
+            )}
+          </div>
+        </div>
 
         <div className="flex flex-wrap items-center justify-between gap-4 pt-2 border-t border-gray-100">
           <div>

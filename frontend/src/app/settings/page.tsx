@@ -23,6 +23,10 @@ export default function SettingsPage() {
     progress: opProgress,
     jobMessage: opJobMessage,
     activeJob: opActiveJob,
+    wireguardInfo: opVpnInfo,
+    uploadingVpn: opUploadingVpn,
+    uploadWireGuard: opUploadWireGuard,
+    deleteWireGuard: opDeleteWireGuard,
     saveConfig,
     triggerSync,
   } = useOpenProjectSync(activeProjectId);
@@ -274,6 +278,69 @@ export default function SettingsPage() {
                   <span className="text-[11px] text-on-surface-variant mt-1 block">
                     Hệ thống kết nối bảo mật qua HTTP Basic Auth (apikey : token). Dữ liệu được gán Access Tag <code>internal</code>.
                   </span>
+                </div>
+
+                {/* WireGuard VPN Configuration Box */}
+                <div className="p-3.5 bg-surface-container-low border border-outline-variant/30 rounded-lg space-y-2">
+                  <div className="flex items-center justify-between">
+                    <div className="flex items-center gap-2">
+                      <span className="material-symbols-outlined text-primary text-[18px]">vpn_key</span>
+                      <span className="text-xs font-bold text-on-surface">Cấu hình WireGuard VPN (.conf)</span>
+                    </div>
+                    {opVpnInfo?.has_config ? (
+                      <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-primary/10 text-primary text-[11px] font-semibold border border-primary/20">
+                        <span className="material-symbols-outlined text-[12px]">check_circle</span>
+                        <span>Đã nạp file .conf</span>
+                      </span>
+                    ) : (
+                      <span className="inline-flex items-center px-2 py-0.5 rounded-full bg-surface-container-high text-on-surface-variant text-[11px]">
+                        Chưa có file VPN
+                      </span>
+                    )}
+                  </div>
+                  <p className="text-[11px] text-on-surface-variant leading-relaxed">
+                    Dành cho trường hợp OpenProject đặt trong mạng nội bộ công ty. Tải lên file cấu hình <code>.conf</code> của WireGuard để hệ thống kết nối và đồng bộ dữ liệu.
+                  </p>
+                  <div className="flex flex-wrap items-center gap-2 pt-1">
+                    <label className="cursor-pointer inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-surface-container-high hover:bg-surface-container-highest text-on-surface font-medium text-xs transition-colors">
+                      <span className="material-symbols-outlined text-[15px]">upload_file</span>
+                      <span>{opVpnInfo?.has_config ? "Đổi file .conf khác" : "Tải lên file WireGuard (.conf)"}</span>
+                      <input
+                        type="file"
+                        accept=".conf,.txt"
+                        className="hidden"
+                        onChange={(e) => {
+                          const file = e.target.files?.[0];
+                          if (file) {
+                            void opUploadWireGuard(file);
+                            e.target.value = "";
+                          }
+                        }}
+                      />
+                    </label>
+                    {opVpnInfo?.has_config && (
+                      <button
+                        type="button"
+                        onClick={() => void opDeleteWireGuard()}
+                        disabled={opUploadingVpn}
+                        className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg text-xs font-medium text-error hover:bg-error/10 transition-colors"
+                      >
+                        <span className="material-symbols-outlined text-[14px]">delete</span>
+                        <span>Gỡ bỏ VPN</span>
+                      </button>
+                    )}
+                    {opUploadingVpn && (
+                      <span className="text-xs text-primary flex items-center gap-1">
+                        <span className="material-symbols-outlined text-[14px] animate-spin">sync</span>
+                        <span>Đang xử lý...</span>
+                      </span>
+                    )}
+                  </div>
+                  {opVpnInfo?.preview && (
+                    <div className="mt-2 p-2 bg-surface-container-lowest rounded border border-outline-variant/20 font-mono text-[10px] text-on-surface-variant max-h-24 overflow-y-auto whitespace-pre">
+                      {opVpnInfo.preview}
+                    </div>
+                  )}
                 </div>
 
                 {(opSyncing || (opProgress > 0 && opProgress < 100)) && (

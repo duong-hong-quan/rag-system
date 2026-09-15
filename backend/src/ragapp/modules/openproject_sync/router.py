@@ -1,8 +1,10 @@
 import asyncio
+import os
+from pathlib import Path
 import uuid
 from datetime import datetime, timezone
 
-from fastapi import APIRouter, HTTPException, status
+from fastapi import APIRouter, File, Form, HTTPException, UploadFile, status
 from sqlalchemy import select
 
 from ragapp.api.deps import DbSession
@@ -23,6 +25,7 @@ from ragapp.modules.openproject_sync.schemas import (
     SyncJobResponse,
     SyncJobStatusResponse,
     SyncTriggerResponse,
+    WireGuardConfigResponse,
 )
 from ragapp.modules.openproject_sync.sync_service import OpenProjectSyncService
 
@@ -51,6 +54,7 @@ async def save_openproject_config(
             api_key=request.api_key.strip(),
             openproject_project_identifier=request.openproject_project_identifier.strip(),
             is_active=request.is_active,
+            wireguard_conf=request.wireguard_conf,
         )
         session.add(config)
     else:
@@ -59,9 +63,14 @@ async def save_openproject_config(
             config.api_key = request.api_key.strip()
         config.openproject_project_identifier = request.openproject_project_identifier.strip()
         config.is_active = request.is_active
+        if request.wireguard_conf is not None:
+            config.wireguard_conf = request.wireguard_conf
 
     await session.commit()
     await session.refresh(config)
+
+    if config.wireguard_conf:
+        _write_wg_conf_to_disk(config.wireguard_conf)
 
     return OpenProjectConfigOut(
         id=str(config.id),
@@ -70,6 +79,7 @@ async def save_openproject_config(
         api_key=config.api_key,
         openproject_project_identifier=config.openproject_project_identifier,
         is_active=config.is_active,
+        wireguard_conf=config.wireguard_conf,
         last_synced_at=config.last_synced_at,
         created_at=config.created_at,
     )
@@ -93,9 +103,160 @@ async def get_openproject_config(
         api_key=config.api_key,
         openproject_project_identifier=config.openproject_project_identifier,
         is_active=config.is_active,
+        wireguard_conf=config.wireguard_conf,
         last_synced_at=config.last_synced_at,
         created_at=config.created_at,
     )
+
+
+def _write_wg_conf_to_disk(conf_content: str) -> bool:
+    """Safely saves WireGuard configuration to disk for Docker or host WireGuard client."""
+    candidates = [
+        os.getenv("WIREGUARD_CONF_PATH"),
+        "/etc/wireguard/wg0.conf",
+        "/app/wireguard/wg0.conf",
+        "infra/docker/wireguard/wg0.conf",
+        "wireguard/wg0.conf",
+    ]
+    for path_str in candidates:
+        if not path_str:
+            continue
+        try:
+            target_path = Path(path_str)
+            target_path.parent.mkdir(parents=True, exist_ok=True)
+            target_path.write_text(conf_content, encoding="utf-8")
+            try:
+                os.chmod(target_path, 0o600)
+            except Exception:
+                pass
+            return True
+        except Exception:
+            continue
+    return False
+
+
+@router.post("/vpn-config", response_model=WireGuardConfigResponse)
+async def upload_wireguard_config(
+    project_id: uuid.UUID = Form(...),
+    file: UploadFile = File(...),
+    session: DbSession = None,  # type: ignore
+) -> WireGuardConfigResponse:
+    """Uploads a WireGuard configuration (.conf) file for OpenProject private VPN sync."""
+    content_bytes = await file.read()
+    try:
+        content_text = content_bytes.decode("utf-8")
+    except UnicodeDecodeError:
+        raise HTTPException(status_code=400, detail="File cấu hình WireGuard phải có định dạng văn bản UTF-8 (.conf)")
+
+    clean_content = content_text.strip()
+    if not clean_content:
+        raise HTTPException(status_code=400, detail="File cấu hình WireGuard rỗng")
+
+    # Find or create config for this project
+    stmt = select(OpenProjectConfig).where(OpenProjectConfig.project_id == project_id)
+    result = await session.execute(stmt)
+    config = result.scalar_one_or_none()
+
+    if config is None:
+        config = OpenProjectConfig(
+            id=uuid.uuid4(),
+            project_id=project_id,
+            base_url="https://openproject.internal",
+            api_key="",
+            openproject_project_identifier=str(project_id),
+            is_active=True,
+            wireguard_conf=clean_content,
+        )
+        session.add(config)
+    else:
+        config.wireguard_conf = clean_content
+
+    await session.commit()
+    await session.refresh(config)
+
+    _write_wg_conf_to_disk(clean_content)
+
+    # Filter preview lines (hide private keys for basic safety)
+    preview_lines = []
+    for line in clean_content.splitlines():
+        if line.strip().startswith("#"):
+            continue
+        if "PrivateKey" in line:
+            preview_lines.append("PrivateKey = ********** (hidden for security)")
+        else:
+            preview_lines.append(line)
+        if len(preview_lines) >= 8:
+            break
+    preview = "\n".join(preview_lines)
+
+    return WireGuardConfigResponse(
+        status="success",
+        message=f"Đã lưu thành công cấu hình WireGuard VPN từ file {file.filename}",
+        has_config=True,
+        preview=preview,
+        updated_at=datetime.now(timezone.utc),
+    )
+
+
+@router.get("/vpn-config/{project_id}", response_model=WireGuardConfigResponse)
+async def get_wireguard_config_status(
+    project_id: uuid.UUID, session: DbSession
+) -> WireGuardConfigResponse:
+    """Checks whether a WireGuard VPN configuration exists for this project."""
+    stmt = select(OpenProjectConfig).where(OpenProjectConfig.project_id == project_id)
+    result = await session.execute(stmt)
+    config = result.scalar_one_or_none()
+
+    if not config or not config.wireguard_conf:
+        return WireGuardConfigResponse(
+            status="not_found",
+            message="Chưa có file cấu hình WireGuard VPN nào được cài đặt.",
+            has_config=False,
+            preview=None,
+            updated_at=None,
+        )
+
+    preview_lines = []
+    for line in config.wireguard_conf.splitlines():
+        if line.strip().startswith("#"):
+            continue
+        if "PrivateKey" in line:
+            preview_lines.append("PrivateKey = ********** (hidden for security)")
+        else:
+            preview_lines.append(line)
+        if len(preview_lines) >= 8:
+            break
+
+    return WireGuardConfigResponse(
+        status="success",
+        message="Cấu hình WireGuard VPN đang hoạt động.",
+        has_config=True,
+        preview="\n".join(preview_lines),
+        updated_at=config.created_at,
+    )
+
+
+@router.delete("/vpn-config/{project_id}", response_model=WireGuardConfigResponse)
+async def delete_wireguard_config(
+    project_id: uuid.UUID, session: DbSession
+) -> WireGuardConfigResponse:
+    """Removes the WireGuard VPN configuration for this project."""
+    stmt = select(OpenProjectConfig).where(OpenProjectConfig.project_id == project_id)
+    result = await session.execute(stmt)
+    config = result.scalar_one_or_none()
+
+    if config and config.wireguard_conf:
+        config.wireguard_conf = None
+        await session.commit()
+
+    return WireGuardConfigResponse(
+        status="success",
+        message="Đã xóa cấu hình WireGuard VPN.",
+        has_config=False,
+        preview=None,
+        updated_at=None,
+    )
+
 
 
 async def _run_sync_task(job_id: str, project_id: uuid.UUID) -> None:

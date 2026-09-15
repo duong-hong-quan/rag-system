@@ -3,14 +3,18 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { App, notification as antdNotification } from "antd";
 import {
+  deleteWireGuardConfigFile,
   getLatestProjectSyncJob,
   getOpenProjectConfig,
   getOpenProjectJobStatus,
+  getWireGuardConfigStatus,
   saveOpenProjectConfig,
   triggerOpenProjectSyncJob,
+  uploadWireGuardConfigFile,
   type OpenProjectConfig,
   type OpenProjectConfigCreate,
   type SyncJobStatusResponse,
+  type WireGuardConfigResponse,
 } from "../api/openprojectApi";
 
 export function useOpenProjectSync(projectId: string | null) {
@@ -20,6 +24,8 @@ export function useOpenProjectSync(projectId: string | null) {
   const [progress, setProgress] = useState<number>(0);
   const [jobMessage, setJobMessage] = useState<string>("");
   const [activeJob, setActiveJob] = useState<SyncJobStatusResponse | null>(null);
+  const [wireguardInfo, setWireguardInfo] = useState<WireGuardConfigResponse | null>(null);
+  const [uploadingVpn, setUploadingVpn] = useState<boolean>(false);
 
   const pollTimerRef = useRef<NodeJS.Timeout | null>(null);
 
@@ -108,13 +114,15 @@ export function useOpenProjectSync(projectId: string | null) {
       }
       setLoading(true);
       try {
-        const [configData, latestJob] = await Promise.all([
+        const [configData, latestJob, vpnStatus] = await Promise.all([
           getOpenProjectConfig(projectId),
           getLatestProjectSyncJob(projectId).catch(() => null),
+          getWireGuardConfigStatus(projectId).catch(() => null),
         ]);
 
         if (mounted) {
           setConfig(configData);
+          if (vpnStatus) setWireguardInfo(vpnStatus);
           if (latestJob && (latestJob.status === "running" || latestJob.status === "pending")) {
             setActiveJob(latestJob);
             setSyncing(true);
@@ -199,6 +207,56 @@ export function useOpenProjectSync(projectId: string | null) {
     }
   };
 
+  const handleUploadWireGuard = async (file: File) => {
+    if (!projectId) return false;
+    setUploadingVpn(true);
+    try {
+      const resp = await uploadWireGuardConfigFile(projectId, file);
+      setWireguardInfo(resp);
+      await fetchConfig();
+      notify.success({
+        message: "Cấu hình WireGuard VPN",
+        description: resp.message,
+        placement: "topRight",
+      });
+      return true;
+    } catch (err: any) {
+      notify.error({
+        message: "Tải lên WireGuard thất bại",
+        description: err.message || "Không thể nạp file cấu hình VPN",
+        placement: "topRight",
+      });
+      return false;
+    } finally {
+      setUploadingVpn(false);
+    }
+  };
+
+  const handleDeleteWireGuard = async () => {
+    if (!projectId) return false;
+    setUploadingVpn(true);
+    try {
+      const resp = await deleteWireGuardConfigFile(projectId);
+      setWireguardInfo(resp);
+      await fetchConfig();
+      notify.success({
+        message: "WireGuard VPN",
+        description: "Đã gỡ cấu hình WireGuard VPN thành công.",
+        placement: "topRight",
+      });
+      return true;
+    } catch (err: any) {
+      notify.error({
+        message: "Lỗi xóa cấu hình WireGuard",
+        description: err.message || "Không thể gỡ file cấu hình VPN",
+        placement: "topRight",
+      });
+      return false;
+    } finally {
+      setUploadingVpn(false);
+    }
+  };
+
   return {
     config,
     loading,
@@ -206,6 +264,10 @@ export function useOpenProjectSync(projectId: string | null) {
     progress,
     jobMessage,
     activeJob,
+    wireguardInfo,
+    uploadingVpn,
+    uploadWireGuard: handleUploadWireGuard,
+    deleteWireGuard: handleDeleteWireGuard,
     saveConfig: handleSaveConfig,
     triggerSync: handleTriggerSync,
     refreshConfig: fetchConfig,
