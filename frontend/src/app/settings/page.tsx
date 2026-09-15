@@ -285,26 +285,26 @@ export default function SettingsPage() {
                   <div className="flex items-center justify-between">
                     <div className="flex items-center gap-2">
                       <span className="material-symbols-outlined text-primary text-[18px]">vpn_key</span>
-                      <span className="text-xs font-bold text-on-surface">Cấu hình WireGuard VPN (.conf)</span>
+                      <span className="text-xs font-bold text-on-surface">{t("openproject.vpn_title")}</span>
                     </div>
                     {opVpnInfo?.has_config ? (
                       <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-primary/10 text-primary text-[11px] font-semibold border border-primary/20">
                         <span className="material-symbols-outlined text-[12px]">check_circle</span>
-                        <span>Đã nạp file .conf</span>
+                        <span>{t("openproject.vpn_status_configured")}</span>
                       </span>
                     ) : (
                       <span className="inline-flex items-center px-2 py-0.5 rounded-full bg-surface-container-high text-on-surface-variant text-[11px]">
-                        Chưa có file VPN
+                        {t("openproject.vpn_status_missing")}
                       </span>
                     )}
                   </div>
                   <p className="text-[11px] text-on-surface-variant leading-relaxed">
-                    Dành cho trường hợp OpenProject đặt trong mạng nội bộ công ty. Tải lên file cấu hình <code>.conf</code> của WireGuard để hệ thống kết nối và đồng bộ dữ liệu.
+                    {t("openproject.vpn_desc")}
                   </p>
                   <div className="flex flex-wrap items-center gap-2 pt-1">
                     <label className="cursor-pointer inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-surface-container-high hover:bg-surface-container-highest text-on-surface font-medium text-xs transition-colors">
                       <span className="material-symbols-outlined text-[15px]">upload_file</span>
-                      <span>{opVpnInfo?.has_config ? "Đổi file .conf khác" : "Tải lên file WireGuard (.conf)"}</span>
+                      <span>{opVpnInfo?.has_config ? t("openproject.vpn_update_button") : t("openproject.vpn_upload_button")}</span>
                       <input
                         type="file"
                         accept=".conf,.txt"
@@ -326,13 +326,13 @@ export default function SettingsPage() {
                         className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg text-xs font-medium text-error hover:bg-error/10 transition-colors"
                       >
                         <span className="material-symbols-outlined text-[14px]">delete</span>
-                        <span>Gỡ bỏ VPN</span>
+                        <span>{t("openproject.vpn_remove_button")}</span>
                       </button>
                     )}
                     {opUploadingVpn && (
                       <span className="text-xs text-primary flex items-center gap-1">
                         <span className="material-symbols-outlined text-[14px] animate-spin">sync</span>
-                        <span>Đang xử lý...</span>
+                        <span>{t("openproject.vpn_processing")}</span>
                       </span>
                     )}
                   </div>

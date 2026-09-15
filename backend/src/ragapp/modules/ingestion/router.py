@@ -76,6 +76,58 @@ async def get_version_file_url(
     return FileUrlOut(url=url, expires_in_seconds=settings.s3_presigned_url_expires_seconds)
 
 
+@documents_router.delete("/{document_id}")
+async def delete_document(
+    document_id: uuid.UUID,
+    session: DbSession,
+) -> dict[str, str]:
+    """Permanently deletes a document, all its versions, chunks, and S3 files."""
+    doc_repo = DocumentRepository(session)
+    doc = await doc_repo.get_with_versions(document_id)
+    if doc is None:
+        raise HTTPException(status_code=404, detail="Document not found")
+
+    storage = get_storage()
+    # Delete all physical files from S3
+    for v in doc.versions:
+        if v.storage_key:
+            storage.delete_object(v.storage_key)
+
+    await doc_repo.delete(document_id)
+    await session.commit()
+    return {"status": "success", "message": f"Document {document_id} deleted successfully"}
+
+
+@documents_router.delete("/{document_id}/versions/{version_id}")
+async def delete_document_version(
+    document_id: uuid.UUID,
+    version_id: uuid.UUID,
+    session: DbSession,
+) -> dict[str, str]:
+    """Deletes a specific version of a document. If it was the only version, deletes document."""
+    version_repo = DocumentVersionRepository(session)
+    version = await version_repo.get(version_id)
+    if version is None or version.document_id != document_id:
+        raise HTTPException(status_code=404, detail="Document version not found")
+
+    storage = get_storage()
+    if version.storage_key:
+        storage.delete_object(version.storage_key)
+
+    # Check remaining versions
+    all_versions = await version_repo.list_by_document(document_id)
+    if len(all_versions) <= 1:
+        # Delete entire document
+        doc_repo = DocumentRepository(session)
+        await doc_repo.delete(document_id)
+    else:
+        await version_repo.delete(version_id)
+
+    await session.commit()
+    return {"status": "success", "message": f"Version {version_id} deleted successfully"}
+
+
+
 # --- Ingest Endpoints ---
 ingest_router = APIRouter(prefix="/ingest", tags=["ingest"])
 

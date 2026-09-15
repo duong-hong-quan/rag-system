@@ -7,7 +7,7 @@ import { AppShell } from "@/modules/shared/components/AppShell";
 import { useProjects } from "@/modules/projects/hooks/useProjects";
 import { listProjectDocuments } from "@/modules/projects/api/projectApi";
 import { uploadDocument, getIngestStatus } from "@/modules/ingest/api/ingestApi";
-import { listVersions, getVersionUrl } from "@/modules/projects/api/documentApi";
+import { listVersions, getVersionUrl, deleteDocument, deleteDocumentVersion } from "@/modules/projects/api/documentApi";
 import { useOpenProjectSync } from "@/modules/openproject/hooks/useOpenProjectSync";
 import type { DocumentSummary, DocumentVersion, AccessTag } from "@/modules/shared/types/api";
 
@@ -169,15 +169,47 @@ export default function DocumentsPage() {
     });
   }, [docs, searchQuery, filterTag, filterStatus, filterFormat]);
 
+  const [targetDocForVersion, setTargetDocForVersion] = useState<DocItem | null>(null);
+
+  const handleDeleteDocument = async (docId: string, docName: string) => {
+    if (!confirm(t("documents.delete_document_confirm", `Bạn có chắc muốn xóa vĩnh viễn tài liệu "${docName}" và toàn bộ phiên bản?`))) {
+      return;
+    }
+    try {
+      await deleteDocument(docId);
+      await loadRealDocuments();
+    } catch (err: any) {
+      alert(t("documents.delete_error", `Lỗi khi xóa tài liệu: ${err.message}`));
+    }
+  };
+
+  const handleDeleteVersion = async (docId: string, versionId: string, verNum: number) => {
+    if (!confirm(t("documents.delete_version_confirm", `Bạn có chắc muốn xóa phiên bản v${verNum}?`))) {
+      return;
+    }
+    try {
+      await deleteDocumentVersion(docId, versionId);
+      await loadRealDocuments();
+      if (selectedDoc) {
+        const updated = await listVersions(docId);
+        setDocVersions(updated);
+      }
+    } catch (err: any) {
+      alert(t("documents.delete_error", `Lỗi khi xóa phiên bản: ${err.message}`));
+    }
+  };
+
   const handleUploadSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!uploadFile || !activeProjectId) return;
 
     setUploading(true);
     try {
-      const ingestRes = await uploadDocument(uploadFile, activeProjectId, uploadTag, null);
+      const parentDocId = targetDocForVersion ? targetDocForVersion.id : null;
+      const ingestRes = await uploadDocument(uploadFile, activeProjectId, uploadTag, parentDocId);
       setIsUploadModalOpen(false);
       setUploadFile(null);
+      setTargetDocForVersion(null);
 
       // Poll ingestion job until finished
       if (ingestRes?.job_id) {
@@ -490,20 +522,43 @@ export default function DocumentsPage() {
                               </span>
                             </td>
 
-                            <td className="py-3 px-3 text-right">
-                              <div className="inline-flex items-center gap-1">
-                                <button
-                                  onClick={(e) => {
-                                    e.stopPropagation();
-                                    setSelectedDoc(item);
-                                  }}
-                                  className="p-1.5 rounded hover:bg-surface-container-highest text-primary"
-                                  title="Xem nhanh"
-                                >
-                                  <span className="material-symbols-outlined text-[18px]">visibility</span>
-                                </button>
-                              </div>
-                            </td>
+                              <td className="py-3 px-3 text-right">
+                                <div className="inline-flex items-center gap-1">
+                                  <button
+                                    onClick={(e) => {
+                                      e.stopPropagation();
+                                      setSelectedDoc(item);
+                                    }}
+                                    className="p-1.5 rounded hover:bg-surface-container-highest text-primary"
+                                    title="Xem chi tiết"
+                                  >
+                                    <span className="material-symbols-outlined text-[18px]">visibility</span>
+                                  </button>
+
+                                  <button
+                                    onClick={(e) => {
+                                      e.stopPropagation();
+                                      setTargetDocForVersion(item);
+                                      setIsUploadModalOpen(true);
+                                    }}
+                                    className="p-1.5 rounded hover:bg-surface-container-highest text-secondary"
+                                    title={t("documents.upload_new_version", "+ Tải phiên bản mới")}
+                                  >
+                                    <span className="material-symbols-outlined text-[18px]">upgrade</span>
+                                  </button>
+
+                                  <button
+                                    onClick={(e) => {
+                                      e.stopPropagation();
+                                      void handleDeleteDocument(item.id, item.name);
+                                    }}
+                                    className="p-1.5 rounded hover:bg-error/10 text-error"
+                                    title={t("documents.delete_document", "Xóa tài liệu")}
+                                  >
+                                    <span className="material-symbols-outlined text-[18px]">delete</span>
+                                  </button>
+                                </div>
+                              </td>
                           </tr>
                         );
                       })}
@@ -650,30 +705,54 @@ export default function DocumentsPage() {
                     </div>
 
                     {/* Version History */}
-                    {docVersions.length > 0 && (
-                      <div className="flex flex-col gap-1.5">
+                    <div className="flex flex-col gap-1.5">
+                      <div className="flex items-center justify-between">
                         <span className="font-label-md text-xs font-semibold text-on-surface flex items-center gap-1">
                           <span className="material-symbols-outlined text-primary text-[16px]">history</span>
-                          Lịch sử phiên bản:
+                          {t("documents.version_history_title", "Lịch sử các phiên bản:")}
                         </span>
-                        <div className="flex flex-col gap-1 max-h-40 overflow-y-auto">
+                        <button
+                          onClick={() => {
+                            setTargetDocForVersion(selectedDoc);
+                            setIsUploadModalOpen(true);
+                          }}
+                          className="text-[11px] font-semibold text-primary hover:underline flex items-center gap-0.5"
+                        >
+                          <span className="material-symbols-outlined text-[13px]">add</span>
+                          {t("documents.upload_new_version", "+ Tải bản mới")}
+                        </button>
+                      </div>
+
+                      {docVersions.length > 0 && (
+                        <div className="flex flex-col gap-1 max-h-44 overflow-y-auto">
                           {docVersions.map((v) => (
                             <div
                               key={v.id}
-                              className="p-2 rounded bg-surface-container-low text-xs text-on-surface flex items-center justify-between"
+                              className="p-2 rounded bg-surface-container-low text-xs text-on-surface flex items-center justify-between group"
                             >
-                              <span className="font-code-sm font-semibold">v{v.version_number}</span>
-                              <span className="text-[11px] text-on-surface-variant">
-                                {v.size_bytes ? `${(v.size_bytes / 1024).toFixed(1)} KB` : "N/A"}
-                              </span>
-                              <span className="text-[10px] px-2 py-0.5 rounded bg-primary/10 text-primary font-medium">
-                                {v.access_tag}
-                              </span>
+                              <div className="flex items-center gap-2">
+                                <span className="font-code-sm font-semibold">v{v.version_number}</span>
+                                <span className="text-[11px] text-on-surface-variant">
+                                  {v.size_bytes ? `${(v.size_bytes / 1024).toFixed(1)} KB` : "N/A"}
+                                </span>
+                              </div>
+                              <div className="flex items-center gap-1.5">
+                                <span className="text-[10px] px-2 py-0.5 rounded bg-primary/10 text-primary font-medium">
+                                  {v.access_tag}
+                                </span>
+                                <button
+                                  onClick={() => void handleDeleteVersion(selectedDoc.id, v.id, v.version_number)}
+                                  className="opacity-0 group-hover:opacity-100 p-1 rounded hover:bg-error/10 text-error transition-opacity"
+                                  title={t("documents.delete_version", "Xóa phiên bản")}
+                                >
+                                  <span className="material-symbols-outlined text-[14px]">delete</span>
+                                </button>
+                              </div>
                             </div>
                           ))}
                         </div>
-                      </div>
-                    )}
+                      )}
+                    </div>
 
                     <div className="flex items-center gap-2 pt-2 border-t border-surface-container-high">
                       <button
@@ -798,11 +877,16 @@ export default function DocumentsPage() {
                   <span className="material-symbols-outlined text-[18px]">cloud_upload</span>
                 </div>
                 <h3 className="font-headline-sm text-base font-bold text-on-surface">
-                  {t("documents.upload_modal_title", "Tải lên tài liệu mới")}
+                  {targetDocForVersion
+                    ? `${t("documents.upload_version_title", "Tải lên phiên bản mới")} (v${targetDocForVersion.latestVersionNumber + 1})`
+                    : t("documents.upload_modal_title", "Tải lên tài liệu mới")}
                 </h3>
               </div>
               <button
-                onClick={() => setIsUploadModalOpen(false)}
+                onClick={() => {
+                  setIsUploadModalOpen(false);
+                  setTargetDocForVersion(null);
+                }}
                 className="p-1 rounded text-on-surface-variant hover:bg-surface-container-high"
               >
                 <span className="material-symbols-outlined text-[18px]">close</span>

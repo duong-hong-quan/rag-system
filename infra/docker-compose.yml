@@ -48,6 +48,8 @@ services:
       start_period: 5s
     volumes:
       - ../backend:/app
+      - ./docker/wireguard:/app/infra/docker/wireguard
+      - ./docker/wireguard:/etc/wireguard
 
   frontend:
     build:
