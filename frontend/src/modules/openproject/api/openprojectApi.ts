@@ -7,6 +7,7 @@ export interface OpenProjectConfig {
   api_key: string;
   openproject_project_identifier: string;
   is_active: boolean;
+  wireguard_conf?: string | null;
   last_synced_at?: string | null;
   created_at?: string;
 }
@@ -16,6 +17,15 @@ export interface OpenProjectConfigCreate {
   api_key: string;
   openproject_project_identifier: string;
   is_active?: boolean;
+  wireguard_conf?: string | null;
+}
+
+export interface WireGuardConfigResponse {
+  status: string;
+  message: string;
+  has_config: boolean;
+  preview?: string | null;
+  updated_at?: string | null;
 }
 
 export interface SyncTriggerResponse {
@@ -145,4 +155,58 @@ export async function triggerOpenProjectSync(projectId: string): Promise<SyncTri
     message: job.message,
   };
 }
+
+/**
+ * Upload a WireGuard .conf file for private network OpenProject synchronization.
+ */
+export async function uploadWireGuardConfigFile(
+  projectId: string,
+  file: File
+): Promise<WireGuardConfigResponse> {
+  if (!projectId) {
+    throw new Error("Mã dự án (project_id) không được để trống");
+  }
+
+  const formData = new FormData();
+  formData.append("project_id", projectId);
+  formData.append("file", file);
+
+  const response = await fetch(`${API_BASE_URL}/openproject/vpn-config`, {
+    method: "POST",
+    body: formData,
+  });
+
+  if (!response.ok) {
+    const errJson = await response.json().catch(() => null);
+    const detail = errJson?.detail || (await response.text().catch(() => ""));
+    throw new Error(`Tải lên file WireGuard thất bại (${response.status}): ${detail || response.statusText}`);
+  }
+
+  return response.json();
+}
+
+/**
+ * Check whether WireGuard VPN configuration exists for a project.
+ */
+export async function getWireGuardConfigStatus(projectId: string): Promise<WireGuardConfigResponse> {
+  const response = await fetch(`${API_BASE_URL}/openproject/vpn-config/${encodeURIComponent(projectId)}`);
+  if (!response.ok) {
+    throw new Error(`Lỗi kiểm tra cấu hình WireGuard (${response.status})`);
+  }
+  return response.json();
+}
+
+/**
+ * Remove WireGuard VPN configuration for a project.
+ */
+export async function deleteWireGuardConfigFile(projectId: string): Promise<WireGuardConfigResponse> {
+  const response = await fetch(`${API_BASE_URL}/openproject/vpn-config/${encodeURIComponent(projectId)}`, {
+    method: "DELETE",
+  });
+  if (!response.ok) {
+    throw new Error(`Xóa cấu hình WireGuard thất bại (${response.status})`);
+  }
+  return response.json();
+}
+
 

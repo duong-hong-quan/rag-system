@@ -25,6 +25,7 @@ class OpenProjectConfig(Base):
     api_key: Mapped[str] = mapped_column(String(255), nullable=False)
     openproject_project_identifier: Mapped[str] = mapped_column(String(128), nullable=False)
     is_active: Mapped[bool] = mapped_column(Boolean, default=True)
+    wireguard_conf: Mapped[str | None] = mapped_column(Text, nullable=True)
     last_synced_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 

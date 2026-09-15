@@ -9,6 +9,7 @@ class OpenProjectConfigCreate(BaseModel):
     api_key: str = Field(default="", max_length=255)
     openproject_project_identifier: str = Field(min_length=1, max_length=128)
     is_active: bool = True
+    wireguard_conf: str | None = None
 
 
 class OpenProjectConfigOut(BaseModel):
@@ -18,8 +19,18 @@ class OpenProjectConfigOut(BaseModel):
     api_key: str = ""
     openproject_project_identifier: str
     is_active: bool
+    wireguard_conf: str | None = None
     last_synced_at: datetime | None = None
     created_at: datetime
+
+
+class WireGuardConfigResponse(BaseModel):
+    status: str
+    message: str
+    has_config: bool
+    preview: str | None = None
+    updated_at: datetime | None = None
+
 
 
 class SyncTriggerResponse(BaseModel):

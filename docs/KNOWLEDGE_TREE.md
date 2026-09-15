@@ -263,7 +263,8 @@ Auto-generated — do not edit by hand.
 │   │   │   ├── 0003_conversations_and_chat_messages.py
 │   │   │   ├── 0004_add_project_id_to_conversations.py
 │   │   │   ├── 0005_openproject_tables.py
-│   │   │   └── 0006_project_members.py
+│   │   │   ├── 0006_project_members.py
+│   │   │   └── 0007_openproject_wireguard_conf.py
 │   │   ├── env.py
 │   │   └── script.py.mako
 │   ├── src/
@@ -739,6 +740,8 @@ Auto-generated — do not edit by hand.
 │   │   ├── backend.Dockerfile
 │   │   ├── frontend.Dockerfile
 │   │   └── nginx.conf
+│   ├── scripts/
+│   │   └── setup-wireguard.sh
 │   └── docker-compose.yml
 ├── scripts/
 │   └── gen_knowledge_tree.py
