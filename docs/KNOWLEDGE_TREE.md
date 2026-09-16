@@ -264,7 +264,8 @@ Auto-generated — do not edit by hand.
 │   │   │   ├── 0004_add_project_id_to_conversations.py
 │   │   │   ├── 0005_openproject_tables.py
 │   │   │   ├── 0006_project_members.py
-│   │   │   └── 0007_openproject_wireguard_conf.py
+│   │   │   ├── 0007_openproject_wireguard_conf.py
+│   │   │   └── 0008_op_sync_cascade.py
 │   │   ├── env.py
 │   │   └── script.py.mako
 │   ├── src/
