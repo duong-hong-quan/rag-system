@@ -44,8 +44,9 @@ class OpenProjectClient:
         all_work_packages: list[dict[str, Any]] = []
         page_size = 100
         offset = 1
+        last_response: httpx.Response | None = None
 
-        async with httpx.AsyncClient(timeout=30.0) as client:
+        async with httpx.AsyncClient(timeout=30.0, verify=False, follow_redirects=True) as client:
             try:
                 while True:
                     url = (
@@ -53,6 +54,7 @@ class OpenProjectClient:
                         f"?offset={offset}&pageSize={page_size}"
                     )
                     response = await client.get(url, auth=self.auth, headers=self.headers)
+                    last_response = response
                     if response.status_code != 200:
                         break
 
@@ -82,19 +84,23 @@ class OpenProjectClient:
                     offset += 1
 
                 if not all_work_packages:
-                    if response.status_code == 404:
-                        raise ValueError(f"Không tìm thấy dự án OpenProject '{project_identifier}' (HTTP 404).")
-                    if response.status_code == 401 or response.status_code == 403:
-                        raise ValueError("Xác thực OpenProject API token thất bại (HTTP 401/403).")
-                    raise ValueError(f"Không lấy được Work Packages từ OpenProject (HTTP {response.status_code}).")
+                    if last_response is not None:
+                        if last_response.status_code == 404:
+                            raise ValueError(f"Không tìm thấy dự án OpenProject '{project_identifier}' (HTTP 404).")
+                        if last_response.status_code in (401, 403):
+                            raise ValueError(f"Xác thực OpenProject API token thất bại (HTTP {last_response.status_code}).")
+                        if last_response.status_code != 200:
+                            raise ValueError(f"OpenProject trả về lỗi HTTP {last_response.status_code}: {last_response.text[:200]}")
+                    return []
 
                 return all_work_packages
 
             except Exception as exc:
                 if isinstance(exc, ValueError):
                     raise
+                err_str = str(exc).strip() or exc.__class__.__name__
                 raise ConnectionError(
-                    f"Không thể kết nối đến máy chủ OpenProject ({self.base_url}): {exc}. "
+                    f"Không thể kết nối đến máy chủ OpenProject ({self.base_url}): {err_str}. "
                     f"Vui lòng kiểm tra WireGuard VPN hoặc kết nối mạng nội bộ."
                 ) from exc
 
@@ -234,7 +240,7 @@ class OpenProjectClient:
                 "5": "Developer",
             }
         roles_map: dict[str, str] = {}
-        async with httpx.AsyncClient(timeout=15.0) as client:
+        async with httpx.AsyncClient(timeout=15.0, verify=False, follow_redirects=True) as client:
             try:
                 url = f"{self.base_url}/api/v3/roles"
                 response = await client.get(url, auth=self.auth, headers=self.headers)
@@ -261,7 +267,7 @@ class OpenProjectClient:
         system_roles = await self.fetch_system_roles()
         members: list[dict[str, Any]] = []
 
-        async with httpx.AsyncClient(timeout=25.0) as client:
+        async with httpx.AsyncClient(timeout=25.0, verify=False, follow_redirects=True) as client:
             try:
                 url = f"{self.base_url}/api/v3/projects/{project_identifier}/memberships"
                 response = await client.get(url, auth=self.auth, headers=self.headers)

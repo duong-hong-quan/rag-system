@@ -58,7 +58,7 @@ def upgrade() -> None:
         sa.Column(
             "latest_version_id",
             postgresql.UUID(as_uuid=True),
-            sa.ForeignKey("document_versions.id"),
+            sa.ForeignKey("document_versions.id", ondelete="CASCADE"),
             nullable=False,
         ),
         sa.Column("content_hash", sa.String(length=64), nullable=False),

@@ -1,6 +1,6 @@
 import uuid
 
-from sqlalchemy import func, select
+from sqlalchemy import func, select, text
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
@@ -41,6 +41,11 @@ class DocumentRepository:
         doc = await self.get(document_id)
         if doc is None:
             return False
+        # Clean up any OpenProject sync records referencing this document
+        await self._session.execute(
+            text("DELETE FROM openproject_sync_records WHERE document_id = :doc_id"),
+            {"doc_id": document_id},
+        )
         await self._session.delete(doc)
         await self._session.flush()
         return True
@@ -62,6 +67,11 @@ class DocumentVersionRepository:
         version = await self.get(version_id)
         if version is None:
             return False
+        # Clean up any OpenProject sync records referencing this specific version
+        await self._session.execute(
+            text("DELETE FROM openproject_sync_records WHERE latest_version_id = :version_id"),
+            {"version_id": version_id},
+        )
         await self._session.delete(version)
         await self._session.flush()
         return True

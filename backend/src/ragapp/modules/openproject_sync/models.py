@@ -44,6 +44,6 @@ class OpenProjectSyncRecord(Base):
     )
     work_package_id: Mapped[int] = mapped_column(Integer, index=True)
     document_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("documents.id", ondelete="CASCADE"))
-    latest_version_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("document_versions.id"))
+    latest_version_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("document_versions.id", ondelete="CASCADE"))
     content_hash: Mapped[str] = mapped_column(String(64))
     synced_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
