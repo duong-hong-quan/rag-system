@@ -15,6 +15,19 @@ _ABSTENTION_MESSAGE = (
     "confidently, so I'm abstaining rather than guessing."
 )
 
+_ABSTENTION_MESSAGE_VI = (
+    "Hệ thống không tìm thấy tài liệu nội bộ có độ trùng khớp đủ tin cậy để trả lời câu hỏi này. "
+    "Vui lòng kiểm tra lại mốc thời gian (ngày/tháng) hoặc từ khóa tra cứu."
+)
+
+
+def _get_abstention_message(query: str) -> str:
+    vn_markers = ["ngày", "tháng", "năm", "tổng hợp", "công việc", "trạng thái", "tài liệu", "dự án", "bao nhiêu", "ai", "là gì", "thế nào", "ở đâu"]
+    q_lower = query.lower()
+    if any(m in q_lower for m in vn_markers) or any(ord(c) > 127 for c in query):
+        return _ABSTENTION_MESSAGE_VI
+    return _ABSTENTION_MESSAGE
+
 
 @dataclass(frozen=True)
 class GenerationResult:
@@ -35,8 +48,9 @@ class GroundedGenerationService:
     async def generate(self, query: str, passages: list[ScoredPassage]) -> GenerationResult:
         decision = evaluate_guardrail(passages, self._tau)
         if decision.should_abstain:
+            msg = _get_abstention_message(query)
             return GenerationResult(
-                answer=_ABSTENTION_MESSAGE,
+                answer=msg,
                 citations=[],
                 abstained=True,
                 confidence=decision.confidence,
@@ -55,13 +69,14 @@ class GroundedGenerationService:
         """Streams response tokens and yields (token, None) then (None, final_result)."""
         decision = evaluate_guardrail(passages, self._tau)
         if decision.should_abstain:
+            msg = _get_abstention_message(query)
             result = GenerationResult(
-                answer=_ABSTENTION_MESSAGE,
+                answer=msg,
                 citations=[],
                 abstained=True,
                 confidence=decision.confidence,
             )
-            yield (_ABSTENTION_MESSAGE, result)
+            yield (msg, result)
             return
 
         prompt = build_prompt(query, passages)

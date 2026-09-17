@@ -7,8 +7,47 @@ terminology" is a stretch beyond this normalization baseline)."""
 import re
 
 
+def expand_query_dates(query: str) -> str:
+    """Expands date representations in user queries into both ISO (YYYY-MM-DD)
+
+    and Vietnamese/localized formats (DD/MM/YYYY) so that BM25 and vector retrieval
+    can match document timestamps accurately regardless of the phrasing.
+    """
+    expanded_parts = [query]
+
+    # Match DD/MM/YYYY, DD-MM-YYYY, or DD.MM.YYYY
+    dmy_matches = re.findall(r"\b(\d{1,2})[/\-\.](\d{1,2})[/\-\.](\d{4})\b", query)
+    for d, m, y in dmy_matches:
+        iso_date = f"{y}-{int(m):02d}-{int(d):02d}"
+        dmy_slash = f"{int(d):02d}/{int(m):02d}/{y}"
+        if iso_date not in query:
+            expanded_parts.append(iso_date)
+        if dmy_slash not in query:
+            expanded_parts.append(dmy_slash)
+
+    # Match YYYY-MM-DD or YYYY/MM/DD
+    ymd_matches = re.findall(r"\b(\d{4})[/\-\.](\d{1,2})[/\-\.](\d{1,2})\b", query)
+    for y, m, d in ymd_matches:
+        iso_date = f"{y}-{int(m):02d}-{int(d):02d}"
+        dmy_slash = f"{int(d):02d}/{int(m):02d}/{y}"
+        if iso_date not in query:
+            expanded_parts.append(iso_date)
+        if dmy_slash not in query:
+            expanded_parts.append(dmy_slash)
+
+    # Match MM/YYYY e.g. tháng 09/2026 or 9/2026
+    my_matches = re.findall(r"(?:tháng\s+)?\b(\d{1,2})[/\-](\d{4})\b", query, flags=re.IGNORECASE)
+    for m, y in my_matches:
+        ym = f"{y}-{int(m):02d}"
+        if ym not in query:
+            expanded_parts.append(ym)
+
+    return " ".join(dict.fromkeys(expanded_parts))
+
+
 class PromptRewriter:
     async def rewrite(self, query: str, history: list[dict] | None = None) -> str:
         normalized = re.sub(r"\s+", " ", query).strip()
-        return normalized
+        return expand_query_dates(normalized)
+
 
