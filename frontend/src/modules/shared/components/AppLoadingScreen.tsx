@@ -2,9 +2,10 @@
 
 import { useEffect, useState, useCallback, useRef } from "react";
 import { useRouter, usePathname } from "next/navigation";
-import { useAppDispatch, useAppSelector } from "@/modules/shared/store/store";
+import { useTranslation } from "react-i18next";
+import { useAppDispatch } from "@/modules/shared/store/store";
 import { initializeAuth } from "@/modules/auth/store/authSlice";
-import { setProjects, setProjectLoading, setProjectError } from "@/modules/projects/store/projectSlice";
+import { setProjects, setProjectLoading } from "@/modules/projects/store/projectSlice";
 import { setAppReady } from "@/modules/shared/store/uiSlice";
 import { listProjects } from "@/modules/projects/api/projectApi";
 import { API_BASE_URL } from "@/modules/shared/api/config";
@@ -13,37 +14,23 @@ type StepStatus = "pending" | "running" | "done" | "error";
 
 interface StepItem {
   id: "health" | "auth" | "projects";
-  title: string;
-  description: string;
   status: StepStatus;
+  detailKey?: string;
+  detailParams?: Record<string, any>;
+  customDetail?: string;
   error?: string;
 }
 
 export function AppLoadingScreen() {
+  const { t } = useTranslation();
   const router = useRouter();
   const pathname = usePathname();
   const dispatch = useAppDispatch();
-  const auth = useAppSelector((state) => state.auth);
 
   const [steps, setSteps] = useState<StepItem[]>([
-    {
-      id: "health",
-      title: "Kết nối hệ thống AI Core & Dữ liệu",
-      description: "Đang kiểm tra tình trạng dịch vụ Backend và Database...",
-      status: "running",
-    },
-    {
-      id: "auth",
-      title: "Xác thực phiên làm việc & Phân quyền",
-      description: "Chờ kiểm tra kết nối hệ thống...",
-      status: "pending",
-    },
-    {
-      id: "projects",
-      title: "Không gian làm việc & Dự án tri thức",
-      description: "Chờ xác thực tài khoản...",
-      status: "pending",
-    },
+    { id: "health", status: "running" },
+    { id: "auth", status: "pending" },
+    { id: "projects", status: "pending" },
   ]);
 
   const [progress, setProgress] = useState<number>(15);
@@ -54,7 +41,9 @@ export function AppLoadingScreen() {
   const updateStep = (
     id: "health" | "auth" | "projects",
     status: StepStatus,
-    description?: string,
+    detailKey?: string,
+    detailParams?: Record<string, any>,
+    customDetail?: string,
     error?: string
   ) => {
     setSteps((prev) =>
@@ -63,12 +52,28 @@ export function AppLoadingScreen() {
           ? {
               ...step,
               status,
-              ...(description ? { description } : {}),
+              ...(detailKey ? { detailKey } : {}),
+              ...(detailParams ? { detailParams } : {}),
+              ...(customDetail !== undefined ? { customDetail } : {}),
               ...(error !== undefined ? { error } : {}),
             }
           : step
       )
     );
+  };
+
+  const getStepTitle = (id: "health" | "auth" | "projects") => {
+    return t(`loading.step_${id}_title`);
+  };
+
+  const getStepDescription = (step: StepItem) => {
+    if (step.customDetail) return step.customDetail;
+    if (step.detailKey) return t(step.detailKey, step.detailParams);
+    if (step.status === "pending") return t(`loading.step_${step.id}_desc_init`);
+    if (step.status === "running") return t(`loading.step_${step.id}_desc_running`);
+    if (step.status === "done") return t(`loading.step_${step.id}_desc_done`);
+    if (step.status === "error") return t(`loading.step_${step.id}_desc_error`);
+    return "";
   };
 
   const runStartupSequence = useCallback(async () => {
@@ -80,12 +85,12 @@ export function AppLoadingScreen() {
     // =========================================================================
     // Bước 1: Kiểm tra kết nối Backend & Health Endpoint
     // =========================================================================
-    updateStep("health", "running", "Đang gửi yêu cầu kiểm tra tới máy chủ Backend...");
+    updateStep("health", "running", "loading.step_health_desc_running");
     let healthPassed = false;
     try {
       const controller = new AbortController();
       const timeoutId = setTimeout(() => controller.abort(), 7000);
-      
+
       const healthUrl = `${API_BASE_URL}/health`;
       const res = await fetch(healthUrl, {
         signal: controller.signal,
@@ -94,18 +99,25 @@ export function AppLoadingScreen() {
       clearTimeout(timeoutId);
 
       if (!res.ok) {
-        throw new Error(`Máy chủ phản hồi mã lỗi HTTP ${res.status}`);
+        throw new Error(t("loading.step_health_http_error", { status: res.status }));
       }
       healthPassed = true;
-      updateStep("health", "done", "Kết nối máy chủ Backend & Cơ sở dữ liệu sẵn sàng.");
+      updateStep("health", "done", "loading.step_health_desc_done");
       setProgress(40);
     } catch (err: any) {
       const errDetail =
         err.name === "AbortError"
-          ? "Hết thời gian chờ kết nối (Timeout 7s)."
-          : err.message || "Không thể kết nối tới máy chủ.";
-      updateStep("health", "error", "Không thể kết nối đến máy chủ Backend.", errDetail);
-      setFatalError(`Lỗi kết nối Backend: ${errDetail}. Vui lòng kiểm tra Docker hoặc mạng.`);
+          ? t("loading.step_health_timeout")
+          : err.message || t("loading.step_health_failed");
+      updateStep(
+        "health",
+        "error",
+        "loading.step_health_desc_error",
+        undefined,
+        undefined,
+        errDetail
+      );
+      setFatalError(t("loading.step_health_fatal", { detail: errDetail }));
       runningRef.current = false;
       return;
     }
@@ -118,7 +130,7 @@ export function AppLoadingScreen() {
     // =========================================================================
     // Bước 2: Khởi tạo Auth & Kiểm tra phiên đăng nhập
     // =========================================================================
-    updateStep("auth", "running", "Đang kiểm tra token xác thực và quyền truy cập...");
+    updateStep("auth", "running", "loading.step_auth_desc_running");
     dispatch(initializeAuth());
 
     // Đợi 1 nhịp ngắn để state hoặc storage đồng bộ
@@ -128,21 +140,21 @@ export function AppLoadingScreen() {
       typeof window !== "undefined" ? localStorage.getItem("tgl_rag_token") : null;
 
     if (!token) {
-      updateStep("auth", "running", "Chưa đăng nhập. Đang chuyển hướng đến cổng xác thực Google...");
+      updateStep("auth", "running", "loading.step_auth_redirecting");
       setProgress(75);
-      await new Promise((r) => setTimeout(r, 400));
+      await new Promise((r) => setTimeout(r, 350));
       router.replace(`/login?redirect=${encodeURIComponent(pathname)}`);
       runningRef.current = false;
       return;
     }
 
-    updateStep("auth", "done", "Xác thực phiên làm việc thành công.");
+    updateStep("auth", "done", "loading.step_auth_desc_done");
     setProgress(70);
 
     // =========================================================================
     // Bước 3: Nạp danh mục dự án & không gian làm việc
     // =========================================================================
-    updateStep("projects", "running", "Đang nạp danh sách dự án tri thức...");
+    updateStep("projects", "running", "loading.step_projects_desc_running");
     dispatch(setProjectLoading(true));
     try {
       const projectList = await listProjects();
@@ -150,33 +162,43 @@ export function AppLoadingScreen() {
       dispatch(setProjectLoading(false));
 
       const count = projectList.length;
-      updateStep(
-        "projects",
-        "done",
-        count > 0
-          ? `Đã tải ${count} dự án. Không gian làm việc sẵn sàng.`
-          : "Chưa có dự án nào. Sẵn sàng tạo không gian làm việc mới."
-      );
-      setProgress(100);
+      if (count > 0) {
+        updateStep("projects", "done", "loading.step_projects_desc_loaded", { count });
+      } else {
+        updateStep("projects", "done", "loading.step_projects_desc_empty");
+      }
+      setProgress(95);
     } catch (pErr: any) {
       console.warn("Could not preload projects during startup:", pErr);
-      // Không chặn đứng hoàn toàn nếu chỉ là lỗi nạp dự án, cho phép vào app để retry
-      updateStep(
-        "projects",
-        "done",
-        "Không thể tải trước danh mục dự án (sẽ tự động tải lại trong giao diện)."
-      );
-      setProgress(100);
+      updateStep("projects", "done", "loading.step_projects_desc_warning");
+      setProgress(95);
     }
 
     // =========================================================================
-    // Bước 4: Hoàn tất & Mở giao diện ứng dụng
+    // Bước 4: Đảm bảo Web Fonts (Material Symbols) đã sẵn sàng trước khi hiển thị
+    // Ngăn triệt để lỗi flash text ligature (expand_more, dashboard, etc.)
+    // =========================================================================
+    if (typeof document !== "undefined" && document.fonts) {
+      try {
+        await Promise.race([
+          document.fonts.ready,
+          new Promise((resolve) => setTimeout(resolve, 1500)),
+        ]);
+      } catch {
+        // Fallback gracefully if font ready check fails
+      }
+    }
+
+    setProgress(100);
+
+    // =========================================================================
+    // Bước 5: Hoàn tất & Mở giao diện ứng dụng mượt mà
     // =========================================================================
     setIsFinishing(true);
-    await new Promise((r) => setTimeout(r, 350));
+    await new Promise((r) => setTimeout(r, 300));
     dispatch(setAppReady(true));
     runningRef.current = false;
-  }, [dispatch, pathname, router]);
+  }, [dispatch, pathname, router, t]);
 
   useEffect(() => {
     runStartupSequence();
@@ -184,67 +206,76 @@ export function AppLoadingScreen() {
 
   return (
     <div
-      className={`fixed inset-0 z-[9999] flex flex-col items-center justify-center bg-slate-950 text-slate-100 transition-opacity duration-500 font-sans ${
+      className={`fixed inset-0 z-[9999] flex flex-col items-center justify-center bg-surface-container text-on-surface transition-opacity duration-300 font-sans overflow-hidden ${
         isFinishing ? "opacity-0 pointer-events-none" : "opacity-100"
       }`}
+      style={{
+        backgroundImage: "radial-gradient(#CBD5E1 1.2px, transparent 1.2px)",
+        backgroundSize: "24px 24px",
+      }}
     >
-      {/* Dynamic Background Glowing Mesh */}
-      <div className="absolute inset-0 overflow-hidden pointer-events-none">
-        <div className="absolute -top-32 -left-32 w-96 h-96 bg-blue-600/20 rounded-full blur-[120px]" />
-        <div className="absolute top-1/2 -right-32 w-96 h-96 bg-indigo-600/15 rounded-full blur-[140px]" />
-        <div className="absolute -bottom-32 left-1/3 w-96 h-96 bg-emerald-600/15 rounded-full blur-[120px]" />
-        <div className="absolute inset-0 bg-[linear-gradient(to_right,#1e293b15_1px,transparent_1px),linear-gradient(to_bottom,#1e293b15_1px,transparent_1px)] bg-[size:40px_40px] opacity-40" />
-      </div>
+      {/* Subtle soft ambient light glow behind card */}
+      <div
+        className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[600px] h-[600px] rounded-full pointer-events-none"
+        style={{
+          background:
+            "radial-gradient(circle, rgba(219, 234, 254, 0.45) 0%, rgba(248, 250, 252, 0) 70%)",
+        }}
+      />
 
-      {/* Main Glass Card */}
-      <div className="relative z-10 w-full max-w-md mx-4 p-8 rounded-2xl bg-slate-900/80 backdrop-blur-xl border border-slate-800 shadow-2xl shadow-blue-950/40 flex flex-col items-center text-center">
-        {/* Animated Brand Logo Icon */}
-        <div className="relative mb-6">
-          <div className="absolute -inset-2 bg-gradient-to-r from-blue-600 to-indigo-500 rounded-2xl blur-lg opacity-60 animate-pulse" />
-          <div className="relative w-16 h-16 rounded-2xl bg-slate-900 border border-slate-700/80 flex items-center justify-center p-3 shadow-inner">
-            <img src="/logo-icon.svg" alt="TGL Solutions" className="w-full h-full object-contain" />
+      {/* Main Centered Theme Card */}
+      <div className="relative z-10 w-full max-w-[460px] mx-4 p-8 sm:p-9 rounded-[24px] bg-surface-container-lowest border border-outline-variant/60 shadow-[0_20px_50px_-12px_rgba(0,0,0,0.06),0_1px_3px_rgba(0,0,0,0.02)] flex flex-col items-center text-center">
+        {/* Animated Brand Logo Icon matching login & app style */}
+        <div className="relative mb-5">
+          <div className="w-14 h-14 rounded-2xl bg-white border border-slate-200/90 shadow-2xs flex items-center justify-center p-2.5">
+            <img
+              src="/logo-icon.svg"
+              alt="TGL Solutions"
+              className="w-full h-full object-contain"
+            />
           </div>
         </div>
 
         {/* Brand Titles */}
         <div className="flex items-center gap-2 mb-1">
-          <h1 className="text-xl font-bold tracking-tight text-white">
-            TGL SOLUTIONS <span className="text-blue-400">RAG PRO</span>
+          <h1 className="text-xl font-bold tracking-tight text-on-surface">
+            {t("loading.title_prefix")}{" "}
+            <span className="text-primary">{t("loading.title_suffix")}</span>
           </h1>
-          <span className="px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wider bg-blue-500/10 text-blue-400 border border-blue-500/30 rounded-full">
-            Enterprise
+          <span className="px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wider bg-primary/10 text-primary border border-primary/20 rounded-full">
+            {t("loading.badge")}
           </span>
         </div>
-        <p className="text-xs text-slate-400 mb-6">
-          Đang chuẩn bị không gian làm việc & kiểm tra hạ tầng bảo mật...
+        <p className="text-xs text-on-surface-variant mb-6 max-w-xs leading-relaxed">
+          {t("loading.subtitle")}
         </p>
 
         {/* Progress Bar Container */}
         <div className="w-full mb-6">
-          <div className="flex items-center justify-between text-xs font-medium text-slate-400 mb-2">
-            <span>Tiến trình khởi tạo</span>
-            <span className="text-blue-400 font-semibold">{progress}%</span>
+          <div className="flex items-center justify-between text-xs font-medium text-on-surface-variant mb-2">
+            <span>{t("loading.progress_label")}</span>
+            <span className="text-primary font-bold font-mono">{progress}%</span>
           </div>
-          <div className="w-full h-2 rounded-full bg-slate-800 overflow-hidden border border-slate-700/50">
+          <div className="w-full h-2 rounded-full bg-surface-container-high overflow-hidden border border-outline-variant/30">
             <div
-              className="h-full bg-gradient-to-r from-blue-600 via-indigo-500 to-emerald-400 transition-all duration-500 ease-out rounded-full shadow-sm"
+              className="h-full bg-gradient-to-r from-primary via-primary-container to-emerald-500 transition-all duration-500 ease-out rounded-full shadow-2xs"
               style={{ width: `${progress}%` }}
             />
           </div>
         </div>
 
         {/* Step Checklist */}
-        <div className="w-full space-y-3 text-left mb-6">
+        <div className="w-full space-y-2.5 text-left mb-6">
           {steps.map((step) => {
             return (
               <div
                 key={step.id}
-                className="flex items-start gap-3 p-2.5 rounded-lg bg-slate-950/50 border border-slate-800/80 transition-all duration-300"
+                className="flex items-start gap-3 p-3 rounded-xl bg-surface-container-low border border-outline-variant/40 transition-all duration-200"
               >
                 {/* Status Indicator Icon */}
-                <div className="mt-0.5 flex-shrink-0">
+                <div className="mt-0.5 shrink-0">
                   {step.status === "done" && (
-                    <div className="w-5 h-5 rounded-full bg-emerald-500/20 text-emerald-400 border border-emerald-500/40 flex items-center justify-center">
+                    <div className="w-5 h-5 rounded-full bg-emerald-100 text-emerald-600 border border-emerald-300 flex items-center justify-center shadow-2xs">
                       <svg className="w-3.5 h-3.5" viewBox="0 0 20 20" fill="currentColor">
                         <path
                           fillRule="evenodd"
@@ -255,7 +286,7 @@ export function AppLoadingScreen() {
                     </div>
                   )}
                   {step.status === "running" && (
-                    <div className="w-5 h-5 rounded-full bg-blue-500/20 text-blue-400 border border-blue-500/40 flex items-center justify-center">
+                    <div className="w-5 h-5 rounded-full bg-primary/10 text-primary border border-primary/30 flex items-center justify-center shadow-2xs">
                       <svg className="w-3.5 h-3.5 animate-spin" viewBox="0 0 24 24" fill="none">
                         <circle
                           className="opacity-25"
@@ -274,7 +305,7 @@ export function AppLoadingScreen() {
                     </div>
                   )}
                   {step.status === "error" && (
-                    <div className="w-5 h-5 rounded-full bg-rose-500/20 text-rose-400 border border-rose-500/40 flex items-center justify-center">
+                    <div className="w-5 h-5 rounded-full bg-rose-100 text-rose-600 border border-rose-300 flex items-center justify-center shadow-2xs">
                       <svg className="w-3.5 h-3.5" viewBox="0 0 20 20" fill="currentColor">
                         <path
                           fillRule="evenodd"
@@ -285,22 +316,22 @@ export function AppLoadingScreen() {
                     </div>
                   )}
                   {step.status === "pending" && (
-                    <div className="w-5 h-5 rounded-full bg-slate-800 border border-slate-700 flex items-center justify-center text-slate-500">
-                      <div className="w-1.5 h-1.5 rounded-full bg-slate-600" />
+                    <div className="w-5 h-5 rounded-full bg-surface-container-high border border-outline-variant/60 flex items-center justify-center">
+                      <div className="w-1.5 h-1.5 rounded-full bg-outline-variant" />
                     </div>
                   )}
                 </div>
 
                 {/* Text Content */}
                 <div className="flex-1 min-w-0">
-                  <div className="text-xs font-semibold text-slate-200 truncate">
-                    {step.title}
+                  <div className="text-xs font-semibold text-on-surface truncate">
+                    {getStepTitle(step.id)}
                   </div>
-                  <div className="text-[11px] text-slate-400 leading-tight truncate">
-                    {step.description}
+                  <div className="text-[11px] text-on-surface-variant leading-tight truncate mt-0.5">
+                    {getStepDescription(step)}
                   </div>
                   {step.error && (
-                    <div className="mt-1 text-[10px] text-rose-400 bg-rose-950/40 p-1.5 rounded border border-rose-800/40">
+                    <div className="mt-1.5 text-[10.5px] text-rose-700 bg-rose-50 p-2 rounded-lg border border-rose-200 leading-normal">
                       {step.error}
                     </div>
                   )}
@@ -318,7 +349,7 @@ export function AppLoadingScreen() {
                 runningRef.current = false;
                 runStartupSequence();
               }}
-              className="w-full py-2.5 px-4 rounded-xl bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-500 hover:to-indigo-500 text-white font-medium text-xs shadow-lg shadow-blue-600/30 transition-all flex items-center justify-center gap-2"
+              className="w-full py-2.5 px-4 rounded-xl bg-primary hover:bg-primary/90 text-white font-medium text-xs shadow-md shadow-primary/20 transition-all flex items-center justify-center gap-2 cursor-pointer active:scale-[0.99]"
             >
               <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                 <path
@@ -328,15 +359,15 @@ export function AppLoadingScreen() {
                   d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"
                 />
               </svg>
-              <span>Thử kết nối lại hệ thống</span>
+              <span>{t("loading.retry_btn")}</span>
             </button>
           </div>
         )}
 
         {/* Footer Subtext */}
-        <div className="mt-4 text-[10px] text-slate-500 flex items-center justify-center gap-1.5">
+        <div className="mt-5 text-[11px] text-on-surface-variant flex items-center justify-center gap-2">
           <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-ping" />
-          <span>Hạ tầng bảo mật TGL Solutions • Phiên bản 2026</span>
+          <span>{t("loading.footer_note")}</span>
         </div>
       </div>
     </div>

@@ -23,6 +23,19 @@ class Citation:
     score: float | None = None
 
 
+MAX_RRF_SCORE = 2.0 / 61.0
+
+
+def _normalize_score(score: float | None) -> float | None:
+    if score is None:
+        return None
+    # If the score is an unnormalized RRF fusion score (typically <= 0.05 with k=60),
+    # normalize against max possible 2-retriever RRF score (2.0 / 61.0).
+    if 0.0 < score <= 0.05:
+        return round(min(1.0, score / MAX_RRF_SCORE), 4)
+    return round(min(1.0, max(0.0, score)), 4)
+
+
 def map_citations(answer_text: str, passages: list[ScoredPassage]) -> list[Citation]:
     """Returns one Citation per unique marker actually referenced in the answer
     text, ordered ascending by marker index (matching the numbered [n] labels
@@ -43,7 +56,7 @@ def map_citations(answer_text: str, passages: list[ScoredPassage]) -> list[Citat
             document_title=passage.metadata.get("document_title"),
             file_name=passage.metadata.get("file_name"),
             page_number=passage.metadata.get("page_number"),
-            score=passage.score,
+            score=_normalize_score(passage.score),
         )
     return [seen[i] for i in sorted(seen)]
 
