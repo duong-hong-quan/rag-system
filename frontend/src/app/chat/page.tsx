@@ -141,6 +141,20 @@ function formatSnippetMarkdown(raw: string): string {
   return text.trim();
 }
 
+function formatCitationScore(score?: number | null): number {
+  if (score == null) return 95;
+  // If score is a raw RRF fusion score (typically <= 0.05 when k=60), normalize against max possible 2 / 61
+  if (score > 0 && score <= 0.05) {
+    const maxRrf = 2.0 / 61.0;
+    return Math.min(100, Math.max(1, Math.round((score / maxRrf) * 100)));
+  }
+  // If score is 0.0 - 1.0 (normalized cosine or normalized RRF)
+  if (score <= 1.0) {
+    return Math.min(100, Math.max(1, Math.round(score * 100)));
+  }
+  return Math.min(100, Math.max(1, Math.round(score)));
+}
+
 export default function ChatPlaygroundPage() {
   const { t } = useTranslation();
   const { activeProject, activeProjectId } = useProjects();
@@ -896,7 +910,7 @@ export default function ChatPlaygroundPage() {
                         <div className="flex items-center justify-between pt-1 font-body-sm text-xs text-on-surface-variant">
                           <div className="flex items-center gap-1 text-primary font-medium text-xs">
                             <span className="material-symbols-outlined text-[15px]">verified</span>
-                            <span>{t("playground.match_score", { score: c.score ? Math.round(c.score * 100) : 95 })}</span>
+                            <span>{t("playground.match_score", { score: formatCitationScore(c.score) })}</span>
                           </div>
                           <button
                             type="button"
@@ -945,7 +959,13 @@ export default function ChatPlaygroundPage() {
                     </h3>
                   </div>
                   <p className="font-body-sm text-xs text-on-surface-variant mt-0.5">
-                    Trang {modalCitation.page_number ?? 1} · Đoạn trích #{modalCitation.marker_index} · Phù hợp: {modalCitation.score ? Math.round(modalCitation.score * 100) : 95}%
+                    {t("playground.chunk_page_info", {
+                      page: modalCitation.page_number ?? 1,
+                      marker: modalCitation.marker_index,
+                      id: modalCitation.passage_id,
+                      defaultValue: `Trang ${modalCitation.page_number ?? 1} · Đoạn #${modalCitation.marker_index}`,
+                    })}{" "}
+                    · {t("playground.match_score", { score: formatCitationScore(modalCitation.score) })}
                   </p>
                 </div>
               </div>

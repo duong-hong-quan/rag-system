@@ -49,3 +49,19 @@ def test_extracts_rich_metadata_and_score():
     assert citations[0].page_number == 3
     assert citations[0].score == 0.92
 
+
+def test_normalizes_rrf_scores():
+    # An exact match at rank 1 across 2 retrievers gives 2 / 61 ≈ 0.0327869
+    raw_rrf_score = 2.0 / 61.0
+    passage = ScoredPassage(
+        passage_id="p1",
+        document_id="doc1",
+        text="Ticket #31845 resolution",
+        score=raw_rrf_score,
+        access_tag="internal",
+    )
+    citations = map_citations("Found ticket [1].", [passage])
+    assert len(citations) == 1
+    # Normalized score should be 1.0 (100%), not 0.0328 (3%)
+    assert citations[0].score == 1.0
+

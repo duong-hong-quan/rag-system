@@ -2,6 +2,7 @@
 
 import { useEffect, useState, Suspense, useRef } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
+import { useTranslation } from "react-i18next";
 import { useAppDispatch, useAppSelector } from "@/modules/shared/store/store";
 import { setCredentials } from "@/modules/auth/store/authSlice";
 import { getAuthConfig, loginWithGoogle } from "@/modules/auth/api/authApi";
@@ -14,6 +15,7 @@ declare global {
 }
 
 function LoginContent() {
+  const { t, i18n } = useTranslation();
   const router = useRouter();
   const searchParams = useSearchParams();
   const dispatch = useAppDispatch();
@@ -50,7 +52,10 @@ function LoginContent() {
     } catch (err: any) {
       setErrorMsg(
         err.message ||
-          "Xác thực Google thất bại. Vui lòng đăng nhập bằng tài khoản @tgl-sol.com hoặc @tgl-sol.net."
+          t(
+            "auth.default_error",
+            "Xác thực Google thất bại. Vui lòng đăng nhập bằng tài khoản @tgl-sol.com hoặc @tgl-sol.net."
+          )
       );
     } finally {
       setLoading(false);
@@ -81,7 +86,7 @@ function LoginContent() {
                 shape: "rectangular",
                 width: 380,
                 text: "signin_with",
-                locale: "vi",
+                locale: i18n.language || "vi",
               }
             );
           }
@@ -162,10 +167,10 @@ function LoginContent() {
 
         {/* Brand Title and Subtitle */}
         <h1 className="text-2xl sm:text-[26px] font-bold text-[#0F172A] tracking-tight">
-          TGL Solutions RAG Pro
+          {t("app.title", "TGL Solutions RAG Pro")}
         </h1>
         <p className="text-xs sm:text-sm text-[#64748B] mt-2 max-w-sm mx-auto leading-relaxed">
-          Cổng Xác thực Google Workspace Doanh nghiệp &amp; Kho Tri thức Bảo mật
+          {t("auth.portal_subtitle", "Cổng Xác thực Google Workspace Doanh nghiệp & Kho Tri thức Bảo mật")}
         </p>
 
         {/* Organizational Domain Restriction Info Box */}
@@ -176,17 +181,19 @@ function LoginContent() {
                 verified_user
               </span>
               <span className="font-semibold text-xs sm:text-sm text-[#1E3A8A]">
-                Chỉ chấp nhận tài khoản tổ chức
+                {t("auth.org_only_title", "Chỉ chấp nhận tài khoản tổ chức")}
               </span>
             </div>
             <span className="px-2 py-0.5 rounded-full text-[10.5px] font-medium bg-[#DBEAFE] text-[#1D4ED8]">
-              Bảo mật cao
+              {t("auth.security_high", "Bảo mật cao")}
             </span>
           </div>
 
           <p className="text-xs text-[#475569] mt-2.5 leading-relaxed">
-            Hệ thống chỉ cấp quyền truy cập cho nhân sự đăng nhập bằng tài khoản
-            Google Workspace thuộc 2 tên miền xác thực:
+            {t(
+              "auth.org_desc",
+              "Hệ thống chỉ cấp quyền truy cập cho nhân sự đăng nhập bằng tài khoản Google Workspace thuộc 2 tên miền xác thực:"
+            )}
           </p>
 
           <div className="flex flex-wrap items-center gap-2 mt-3.5">
@@ -212,7 +219,7 @@ function LoginContent() {
               error
             </span>
             <div className="space-y-0.5">
-              <p className="font-semibold text-[#991B1B]">Từ chối truy cập</p>
+              <p className="font-semibold text-[#991B1B]">{t("auth.access_denied", "Từ chối truy cập")}</p>
               <p className="text-[#B91C1C] leading-relaxed">{errorMsg}</p>
             </div>
           </div>
@@ -255,8 +262,8 @@ function LoginContent() {
               </svg>
               <span>
                 {loading
-                  ? "Đang xác thực..."
-                  : "Đăng nhập với Google Workspace"}
+                  ? t("auth.authenticating", "Đang xác thực...")
+                  : t("auth.signin_google", "Đăng nhập với Google Workspace")}
               </span>
             </button>
           )}
@@ -268,20 +275,20 @@ function LoginContent() {
             lock
           </span>
           <span className="font-medium text-[#2563EB]">
-            Bảo mật dữ liệu nội bộ TGL Solutions
+            {t("auth.internal_security", "Bảo mật dữ liệu nội bộ TGL Solutions")}
           </span>
           <span className="text-[#94A3B8]">•</span>
-          <span className="text-[#94A3B8]">Zero Cross-Project Leakage</span>
+          <span className="text-[#94A3B8]">{t("auth.zero_cross_leak", "Zero Cross-Project Leakage")}</span>
         </div>
       </div>
 
       {/* Page Bottom Footer matching screenshot */}
       <footer className="w-full max-w-4xl mx-auto py-4 px-4 flex flex-wrap items-center justify-center gap-x-5 gap-y-2 text-xs text-[#64748B] relative z-10">
-        <span>© 2026 TGL Solutions. Enterprise Knowledge Platform.</span>
+        <span>{t("auth.footer_copy", "© 2026 TGL Solutions. Enterprise Knowledge Platform.")}</span>
         <span className="hidden sm:inline text-slate-300">|</span>
-        <span>Tiêu chuẩn ISO/IEC 27001</span>
+        <span>{t("auth.footer_iso", "Tiêu chuẩn ISO/IEC 27001")}</span>
         <span className="text-slate-400">•</span>
-        <span>Chính sách AI &amp; RAG</span>
+        <span>{t("auth.footer_policy", "Chính sách AI & RAG")}</span>
       </footer>
     </div>
   );
@@ -292,7 +299,7 @@ export default function LoginPage() {
     <Suspense
       fallback={
         <div className="min-h-screen flex items-center justify-center text-xs text-slate-500">
-          Đang tải...
+          Loading...
         </div>
       }
     >
