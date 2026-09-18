@@ -10,9 +10,45 @@ import uuid
 import httpx
 
 
+KNOWN_DEPT_PATTERNS = [
+    r"Cloud\s+Solutions\s+Department",
+    r"Quality\s+Management\s+Department",
+    r"Software\s+Development\s+Department",
+    r"(?:TNF|BA|QC|QA|HR|IT|DevOps|Frontend|Backend|Mobile)\s+Unit",
+    r"(?:Delivery|R&D|Software)\s+Center",
+    r"(?:[A-Za-z0-9&/–-]+\s+)?Department",
+    r"(?:[A-Za-z0-9&/–-]+\s+)?Unit",
+    r"(?:[A-Za-z0-9&/–-]+\s+)?Center",
+    r"(?:[A-Za-z0-9&/–-]+\s+)?Division",
+    r"(?:[A-Za-z0-9&/–-]+\s+)?Team",
+    r"(?:[A-Za-z0-9&/–-]+\s+)?Group",
+]
+_COMBINED_DEPT_REGEX = "|".join(f"(?:{p})" for p in KNOWN_DEPT_PATTERNS)
+DEPT_REGEX = re.compile(rf"^(.*?)\s+({_COMBINED_DEPT_REGEX})\s*$", re.IGNORECASE)
+
+
+def parse_member_name_and_department(
+    raw_name: str, default_dept: str = "Engineering"
+) -> tuple[str, str]:
+    """Separates user personal name from corporate department/unit suffixes commonly appended in OpenProject
+
+    (e.g. 'Đặng Cloud Solutions Department' -> ('Đặng', 'Cloud Solutions Department')).
+    """
+    raw_name = raw_name.strip()
+    match = DEPT_REGEX.match(raw_name)
+    if match and match.group(1).strip():
+        clean_name = match.group(1).strip()
+        department = match.group(2).strip()
+        return clean_name, department
+    return raw_name, default_dept
+
+
 def sanitize_to_ascii_email(name: str, domain: str = "tgl-sol.com") -> str:
-    """Converts a user full name (including Vietnamese diacritics) into a clean, standard ASCII corporate email."""
-    normalized = unicodedata.normalize("NFD", name)
+    """Converts a user full name (including Vietnamese diacritics and stripping any department/unit suffixes)
+    into a clean, standard ASCII corporate email.
+    """
+    clean_name, _ = parse_member_name_and_department(name)
+    normalized = unicodedata.normalize("NFD", clean_name)
     ascii_name = "".join(c for c in normalized if unicodedata.category(c) != "Mn")
     ascii_name = ascii_name.replace("đ", "d").replace("Đ", "D")
     cleaned = re.sub(r"[^a-zA-Z0-9\s\.]", "", ascii_name).strip().lower()
@@ -22,7 +58,15 @@ def sanitize_to_ascii_email(name: str, domain: str = "tgl-sol.com") -> str:
     if len(parts) == 1:
         slug = parts[0]
     else:
-        slug = f"{parts[-1]}.{parts[0]}"
+        vn_family_names = {
+            "nguyen", "tran", "le", "pham", "hoang", "huynh", "phan", "vu", "vo",
+            "dang", "bui", "do", "ho", "ngo", "duong", "ly"
+        }
+        # If parts[-1] is a common Vietnamese family name (e.g. Western order "Hữu Đăng Nguyễn")
+        if parts[-1] in vn_family_names and parts[0] not in vn_family_names:
+            slug = f"{parts[-2] if len(parts) > 2 else parts[0]}.{parts[-1]}"
+        else:
+            slug = f"{parts[-1]}.{parts[0]}"
     return f"{slug}@{domain}"
 
 
@@ -416,6 +460,8 @@ class OpenProjectClient:
                             sorted_roles = sorted(set(extracted_roles), key=role_rank)
                             role = sorted_roles[0]
 
+                        clean_name, dept = parse_member_name_and_department(user_name)
+
                         # Fetch real corporate email from user profile
                         email = None
                         user_href = principal.get("href")
@@ -426,6 +472,18 @@ class OpenProjectClient:
                                 )
                                 if user_resp.status_code == 200:
                                     u_data = user_resp.json()
+                                    first_name = (u_data.get("firstName") or "").strip()
+                                    last_name = (u_data.get("lastName") or "").strip()
+                                    if first_name and last_name:
+                                        _, d_ln = parse_member_name_and_department(last_name)
+                                        _, d_fn = parse_member_name_and_department(first_name)
+                                        if d_ln != "Engineering":
+                                            clean_name = first_name
+                                            dept = d_ln
+                                        elif d_fn != "Engineering":
+                                            clean_name = last_name
+                                            dept = d_fn
+
                                     email = u_data.get("email") or u_data.get("mail")
                                     # If email is hidden in profile, check if login username is an email or corporate handle
                                     if not email:
@@ -437,14 +495,19 @@ class OpenProjectClient:
                             except Exception:
                                 pass
 
-                        if not email or any(ord(c) > 127 for c in email):
-                            email = sanitize_to_ascii_email(user_name, domain="tgl-sol.com")
+                        if (
+                            not email
+                            or any(ord(c) > 127 for c in email)
+                            or email.startswith(("department.", "unit.", "center.", "dept."))
+                            or email.endswith("@openproject.internal")
+                        ):
+                            email = sanitize_to_ascii_email(clean_name, domain="tgl-sol.com")
 
                         members.append({
-                            "name": user_name,
+                            "name": clean_name,
                             "email": email,
                             "role": role,
-                            "department": "Engineering",
+                            "department": dept,
                         })
 
                     # Check next page link for memberships
