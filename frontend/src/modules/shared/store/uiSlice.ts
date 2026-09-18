@@ -5,6 +5,7 @@ interface UiState {
   createProjectModalOpen: boolean;
   sourcesDrawerOpen: boolean;
   mobileSidebarOpen: boolean;
+  isAppReady: boolean;
 }
 
 const initialState: UiState = {
@@ -12,6 +13,7 @@ const initialState: UiState = {
   createProjectModalOpen: false,
   sourcesDrawerOpen: false,
   mobileSidebarOpen: false,
+  isAppReady: false,
 };
 
 export const uiSlice = createSlice({
@@ -33,6 +35,9 @@ export const uiSlice = createSlice({
     toggleMobileSidebar: (state) => {
       state.mobileSidebarOpen = !state.mobileSidebarOpen;
     },
+    setAppReady: (state, action: PayloadAction<boolean>) => {
+      state.isAppReady = action.payload;
+    },
   },
 });
 
@@ -42,6 +47,7 @@ export const {
   setSourcesDrawerOpen,
   setMobileSidebarOpen,
   toggleMobileSidebar,
+  setAppReady,
 } = uiSlice.actions;
 
 export default uiSlice.reducer;
