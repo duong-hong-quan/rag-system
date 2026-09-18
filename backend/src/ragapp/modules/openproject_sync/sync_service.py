@@ -20,6 +20,7 @@ from ragapp.modules.identity_project.repository import ProjectMemberRepository
 from ragapp.modules.openproject_sync.models import OpenProjectConfig, OpenProjectSyncRecord
 from ragapp.modules.openproject_sync.openproject_client import (
     OpenProjectClient,
+    parse_member_name_and_department,
     sanitize_to_ascii_email,
 )
 
@@ -201,11 +202,20 @@ class OpenProjectSyncService:
             existing_by_name = {m.name.strip().lower(): m for m in existing_members}
             existing_by_email = {m.email.strip().lower(): m for m in existing_members}
 
-            # 1. Clean up any existing corrupted rows in the database (e.g. role in Bug/Task or non-ASCII emails or openproject.internal domain)
+            # 1. Clean up any existing corrupted rows in the database (e.g. role in Bug/Task, department attached to name, or malformed/non-ASCII emails)
             for m in existing_members:
                 if m.role in ("Bug", "Task", "Feature"):
                     m.role = "Developer"
-                if any(ord(c) > 127 for c in m.email) or m.email.endswith("@openproject.internal"):
+                clean_name, extracted_dept = parse_member_name_and_department(m.name)
+                if clean_name != m.name:
+                    m.name = clean_name
+                    if m.department in ("Engineering", "", None):
+                        m.department = extracted_dept
+                if (
+                    any(ord(c) > 127 for c in m.email)
+                    or m.email.endswith("@openproject.internal")
+                    or m.email.startswith(("department.", "unit.", "center.", "dept."))
+                ):
                     m.email = sanitize_to_ascii_email(m.name, domain="tgl-sol.com")
 
             # 2. Fetch authentic project members directly from OpenProject API
@@ -218,8 +228,15 @@ class OpenProjectSyncService:
 
                 matched_member = existing_by_name.get(name.lower()) or existing_by_email.get(email)
                 if matched_member:
+                    matched_member.name = name
                     matched_member.role = role
-                    if any(ord(c) > 127 for c in matched_member.email) or matched_member.email.endswith("@openproject.internal"):
+                    if matched_member.department in ("Engineering", "", None) and department != "Engineering":
+                        matched_member.department = department
+                    if (
+                        any(ord(c) > 127 for c in matched_member.email)
+                        or matched_member.email.endswith("@openproject.internal")
+                        or matched_member.email.startswith(("department.", "unit.", "center.", "dept."))
+                    ):
                         matched_member.email = email
                     continue
 
@@ -251,16 +268,21 @@ class OpenProjectSyncService:
                     if c_author and c_author.lower() not in ("unassigned", "anonymous", "system", "n/a", "none", "unknown"):
                         candidates.append((c_author, "Member"))
 
-                for cand_name, default_role in candidates:
+                for cand_raw_name, default_role in candidates:
+                    cand_name, cand_dept = parse_member_name_and_department(cand_raw_name)
                     cand_email = sanitize_to_ascii_email(cand_name, domain="tgl-sol.com")
-                    matched = existing_by_name.get(cand_name.lower()) or existing_by_email.get(cand_email)
+                    matched = (
+                        existing_by_name.get(cand_name.lower())
+                        or existing_by_name.get(cand_raw_name.lower())
+                        or existing_by_email.get(cand_email)
+                    )
                     if not matched:
                         new_m = ProjectMember(
                             project_id=project_id,
                             name=cand_name,
                             email=cand_email,
                             role=default_role,
-                            department="Engineering",
+                            department=cand_dept,
                             tags=["internal", "openproject"],
                             status="active",
                         )

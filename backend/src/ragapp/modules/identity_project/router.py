@@ -13,8 +13,10 @@ from ragapp.modules.identity_project.schemas import (
     ProjectOut,
     ProjectStatsOut,
 )
-from ragapp.modules.ingestion.repository import DocumentRepository
-from ragapp.modules.openproject_sync.openproject_client import sanitize_to_ascii_email
+from ragapp.modules.openproject_sync.openproject_client import (
+    parse_member_name_and_department,
+    sanitize_to_ascii_email,
+)
 
 router = APIRouter(prefix="/projects", tags=["projects"])
 
@@ -174,13 +176,23 @@ async def list_project_members(
     repo = ProjectMemberRepository(session)
     members = await repo.list_by_project(project_id)
 
-    # Clean up and normalize any legacy rows with invalid task types as roles or non-ASCII emails
+    # Clean up and normalize any legacy rows with invalid task types as roles, department in names, or malformed emails
     dirty = False
     for m in members:
         if m.role in ("Bug", "Task", "Feature"):
             m.role = "Developer"
             dirty = True
-        if any(ord(c) > 127 for c in m.email):
+        clean_name, extracted_dept = parse_member_name_and_department(m.name)
+        if clean_name != m.name:
+            m.name = clean_name
+            if m.department in ("Engineering", "", None):
+                m.department = extracted_dept
+            dirty = True
+        if (
+            any(ord(c) > 127 for c in m.email)
+            or m.email.endswith("@openproject.internal")
+            or m.email.startswith(("department.", "unit.", "center.", "dept."))
+        ):
             m.email = sanitize_to_ascii_email(m.name)
             dirty = True
     if dirty:

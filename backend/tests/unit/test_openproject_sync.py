@@ -240,8 +240,37 @@ def test_openproject_config_schemas():
 
 
 def test_sanitize_to_ascii_email():
-    from ragapp.modules.openproject_sync.openproject_client import sanitize_to_ascii_email
+    from ragapp.modules.openproject_sync.openproject_client import (
+        parse_member_name_and_department,
+        sanitize_to_ascii_email,
+    )
 
+    # Department stripping and clean name separation
+    clean, dept = parse_member_name_and_department("Đặng Cloud Solutions Department")
+    assert clean == "Đặng"
+    assert dept == "Cloud Solutions Department"
+
+    clean_tam, dept_tam = parse_member_name_and_department("Thị Mỹ Tâm Quality Management Department")
+    assert clean_tam == "Thị Mỹ Tâm"
+    assert dept_tam == "Quality Management Department"
+
+    clean_long, dept_long = parse_member_name_and_department("Long Hải TNF Unit")
+    assert clean_long == "Long Hải"
+    assert dept_long == "TNF Unit"
+
+    clean_duy, dept_duy = parse_member_name_and_department("Duy Anh BA Unit")
+    assert clean_duy == "Duy Anh"
+    assert dept_duy == "BA Unit"
+
+    # Corporate email generation without department prefix
+    assert sanitize_to_ascii_email("Đặng Cloud Solutions Department") == "dang@tgl-sol.com"
+    assert sanitize_to_ascii_email("Thị Mỹ Tâm Quality Management Department") == "tam.thi@tgl-sol.com"
+    assert sanitize_to_ascii_email("Long Hải TNF Unit") == "hai.long@tgl-sol.com"
+    assert sanitize_to_ascii_email("Duy Anh BA Unit") == "anh.duy@tgl-sol.com"
+    assert sanitize_to_ascii_email("Quang Thiện BA Unit") == "thien.quang@tgl-sol.com"
+    assert sanitize_to_ascii_email("Nhật Hào Cloud Solutions Department") == "hao.nhat@tgl-sol.com"
+
+    # Standard names
     assert sanitize_to_ascii_email("Dương Hồng Quân") == "quan.duong@tgl-sol.com"
     assert sanitize_to_ascii_email("Nguyễn Văn A") == "a.nguyen@tgl-sol.com"
     assert sanitize_to_ascii_email("Alice Smith", domain="custom.com") == "smith.alice@custom.com"
