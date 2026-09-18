@@ -1,8 +1,11 @@
 """OpenProject REST API v3 async client with full pagination and activities parser."""
 
+import asyncio
+import json
 import re
 from typing import Any
 import unicodedata
+import urllib.parse
 import uuid
 import httpx
 
@@ -45,15 +48,15 @@ class OpenProjectClient:
         page_size = 100
         offset = 1
         last_response: httpx.Response | None = None
+        current_url: str | None = (
+            f"{self.base_url}/api/v3/projects/{project_identifier}/work_packages"
+            f"?offset={offset}&pageSize={page_size}"
+        )
 
         async with httpx.AsyncClient(timeout=30.0, verify=False, follow_redirects=True) as client:
             try:
-                while True:
-                    url = (
-                        f"{self.base_url}/api/v3/projects/{project_identifier}/work_packages"
-                        f"?offset={offset}&pageSize={page_size}"
-                    )
-                    response = await client.get(url, auth=self.auth, headers=self.headers)
+                while current_url:
+                    response = await client.get(current_url, auth=self.auth, headers=self.headers)
                     last_response = response
                     if response.status_code != 200:
                         break
@@ -63,25 +66,57 @@ class OpenProjectClient:
                     if not elements:
                         break
 
-                    for elem in elements:
+                    # Concurrently fetch activities for work packages on this page with semaphore
+                    # to keep pagination fast while preventing rate-limiting
+                    semaphore = asyncio.Semaphore(10)
+
+                    async def _enrich_wp(elem: dict[str, Any]) -> dict[str, Any]:
                         parsed = self._parse_work_package_hal(elem)
-                        # Fetch activities/comments for each work package
                         wp_id = parsed.get("id")
                         if wp_id:
-                            comments = await self._fetch_work_package_activities(client, wp_id)
-                            parsed["comments"] = comments
-                        all_work_packages.append(parsed)
+                            parsed["comments"] = await self._fetch_work_package_activities(
+                                client, wp_id, semaphore=semaphore
+                            )
+                        else:
+                            parsed["comments"] = []
+                        return parsed
+
+                    enriched_wps = await asyncio.gather(*[_enrich_wp(elem) for elem in elements])
+                    all_work_packages.extend(enriched_wps)
 
                     total = data.get("total", 0)
-                    if len(all_work_packages) >= total:
+                    if total and len(all_work_packages) >= total:
                         break
 
-                    # Check if HAL next link exists
-                    next_link = data.get("_links", {}).get("next")
-                    if not next_link:
-                        break
+                    # OpenProject API v3 uses 'nextByOffset' or 'nextByCursor' in _links for pagination
+                    links = data.get("_links", {})
+                    next_link = (
+                        links.get("nextByOffset")
+                        or links.get("nextByCursor")
+                        or links.get("next")
+                    )
 
-                    offset += 1
+                    next_href = next_link.get("href") if isinstance(next_link, dict) else None
+                    if next_href:
+                        if next_href.startswith("http://") or next_href.startswith("https://"):
+                            current_url = next_href
+                        else:
+                            current_url = f"{self.base_url}{next_href}"
+                        offset += 1
+                    elif total and len(all_work_packages) < total:
+                        offset += 1
+                        current_url = (
+                            f"{self.base_url}/api/v3/projects/{project_identifier}/work_packages"
+                            f"?offset={offset}&pageSize={page_size}"
+                        )
+                    elif len(elements) == page_size:
+                        offset += 1
+                        current_url = (
+                            f"{self.base_url}/api/v3/projects/{project_identifier}/work_packages"
+                            f"?offset={offset}&pageSize={page_size}"
+                        )
+                    else:
+                        break
 
                 if not all_work_packages:
                     if last_response is not None:
@@ -105,12 +140,19 @@ class OpenProjectClient:
                 ) from exc
 
     async def _fetch_work_package_activities(
-        self, client: httpx.AsyncClient, wp_id: int | str
+        self,
+        client: httpx.AsyncClient,
+        wp_id: int | str,
+        semaphore: asyncio.Semaphore | None = None,
     ) -> list[dict[str, Any]]:
         """Fetches comments and activities for a specific work package."""
         url = f"{self.base_url}/api/v3/work_packages/{wp_id}/activities"
         try:
-            response = await client.get(url, auth=self.auth, headers=self.headers)
+            if semaphore:
+                async with semaphore:
+                    response = await client.get(url, auth=self.auth, headers=self.headers)
+            else:
+                response = await client.get(url, auth=self.auth, headers=self.headers)
             if response.status_code != 200:
                 return []
 
@@ -269,39 +311,93 @@ class OpenProjectClient:
 
         async with httpx.AsyncClient(timeout=25.0, verify=False, follow_redirects=True) as client:
             try:
-                url = f"{self.base_url}/api/v3/projects/{project_identifier}/memberships"
-                response = await client.get(url, auth=self.auth, headers=self.headers)
-                if response.status_code == 200:
+                page_size = 100
+
+                # 1. Resolve project numeric ID and memberships link from OpenProject
+                proj_url = f"{self.base_url}/api/v3/projects/{project_identifier}"
+                proj_resp = await client.get(proj_url, auth=self.auth, headers=self.headers)
+
+                memberships_href: str | None = None
+                numeric_proj_id: Any | None = None
+                if proj_resp.status_code == 200:
+                    proj_data = proj_resp.json()
+                    numeric_proj_id = proj_data.get("id")
+                    memberships_link = proj_data.get("_links", {}).get("memberships", {})
+                    if isinstance(memberships_link, dict):
+                        memberships_href = memberships_link.get("href")
+
+                # 2. Determine initial memberships endpoint URL
+                if memberships_href:
+                    if memberships_href.startswith("http://") or memberships_href.startswith("https://"):
+                        current_url: str | None = memberships_href
+                    else:
+                        current_url = f"{self.base_url}{memberships_href}"
+                    sep = "&" if "?" in current_url else "?"
+                    if "pageSize=" not in current_url:
+                        current_url = f"{current_url}{sep}pageSize={page_size}"
+                else:
+                    # Fallback to direct /api/v3/memberships with project filter
+                    filter_val = str(numeric_proj_id or project_identifier)
+                    filter_json = json.dumps([{"project": {"operator": "=", "values": [filter_val]}}])
+                    encoded_filter = urllib.parse.quote(filter_json)
+                    current_url = (
+                        f"{self.base_url}/api/v3/memberships?filters={encoded_filter}&pageSize={page_size}"
+                    )
+
+                while current_url:
+                    response = await client.get(current_url, auth=self.auth, headers=self.headers)
+                    if response.status_code != 200:
+                        print(f"[OpenProjectClient] Warning: memberships request failed with HTTP {response.status_code}")
+                        break
                     data = response.json()
                     elements = data.get("_embedded", {}).get("elements", [])
+                    if not elements:
+                        break
                     for elem in elements:
                         links = elem.get("_links", {})
                         embedded = elem.get("_embedded", {})
                         principal = links.get("principal", {})
                         user_name = principal.get("title", "").strip()
+                        if not user_name:
+                            user_name = embedded.get("principal", {}).get("name", "").strip()
                         if not user_name or user_name.lower() in ("system", "anonymous"):
                             continue
 
                         # Extract authentic roles from _embedded and _links
                         extracted_roles: list[str] = []
-                        # 1) Check embedded roles
-                        for r in embedded.get("roles", []):
-                            name = r.get("name") or r.get("title")
-                            if name:
-                                extracted_roles.append(name)
 
-                        # 2) Check linked roles
-                        for r in links.get("roles", []):
-                            title = r.get("title")
-                            href = r.get("href", "")
-                            if title:
-                                extracted_roles.append(title)
-                            elif href and href in system_roles:
-                                extracted_roles.append(system_roles[href])
-                            elif href:
-                                r_id = href.split("/")[-1]
-                                if r_id in system_roles:
-                                    extracted_roles.append(system_roles[r_id])
+                        # 1) Check embedded roles (safely handle list or single dict)
+                        raw_emb_roles = embedded.get("roles", [])
+                        if isinstance(raw_emb_roles, dict):
+                            raw_emb_roles = [raw_emb_roles]
+                        elif not isinstance(raw_emb_roles, list):
+                            raw_emb_roles = []
+
+                        for r in raw_emb_roles:
+                            if isinstance(r, dict):
+                                name = r.get("name") or r.get("title")
+                                if name:
+                                    extracted_roles.append(name)
+
+                        # 2) Check linked roles (safely handle list or single dict)
+                        raw_link_roles = links.get("roles", []) or links.get("role", [])
+                        if isinstance(raw_link_roles, dict):
+                            raw_link_roles = [raw_link_roles]
+                        elif not isinstance(raw_link_roles, list):
+                            raw_link_roles = []
+
+                        for r in raw_link_roles:
+                            if isinstance(r, dict):
+                                title = r.get("title")
+                                href = r.get("href", "")
+                                if title:
+                                    extracted_roles.append(title)
+                                elif href and href in system_roles:
+                                    extracted_roles.append(system_roles[href])
+                                elif href:
+                                    r_id = href.split("/")[-1]
+                                    if r_id in system_roles:
+                                        extracted_roles.append(system_roles[r_id])
 
                         # Pick the most prioritized role if multiple exist
                         role = "Member"
@@ -350,6 +446,22 @@ class OpenProjectClient:
                             "role": role,
                             "department": "Engineering",
                         })
+
+                    # Check next page link for memberships
+                    links = data.get("_links", {})
+                    next_link = (
+                        links.get("nextByOffset")
+                        or links.get("nextByCursor")
+                        or links.get("next")
+                    )
+                    next_href = next_link.get("href") if isinstance(next_link, dict) else None
+                    if next_href:
+                        if next_href.startswith("http://") or next_href.startswith("https://"):
+                            current_url = next_href
+                        else:
+                            current_url = f"{self.base_url}{next_href}"
+                    else:
+                        break
 
                 return members
             except Exception as exc:

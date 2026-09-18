@@ -48,9 +48,8 @@ def test_format_project_summary_to_markdown():
     assert "# Project Master Summary: Báo Cáo Tổng Hợp" in summary_md
     assert "(test-proj)" in summary_md
     assert "**Total Work Packages / Tổng số Công việc & Tickets**: 2" in summary_md
-    assert "| #101 | Task | In Progress | High | Alice | Refactor auth |" in summary_md
-
-    assert "| #102 | Bug | Tested | Normal | Bob | UI setting bug |" in summary_md
+    assert "| #101 | Task | In Progress | High | Alice | N/A | Refactor auth |" in summary_md
+    assert "| #102 | Bug | Tested | Normal | Bob | N/A | UI setting bug |" in summary_md
 
 
 @pytest.mark.asyncio
@@ -64,6 +63,136 @@ async def test_openproject_mock_fetch_work_packages():
     assert len(work_packages) >= 2
     assert work_packages[0]["id"] == 101
     assert "subject" in work_packages[0]
+
+
+@pytest.mark.asyncio
+async def test_openproject_fetch_work_packages_multi_page_pagination(monkeypatch):
+    """Verify client follows OpenProject nextByOffset HAL links beyond the 100-ticket first page."""
+    import httpx
+
+    def make_wp(wp_id: int):
+        return {
+            "id": wp_id,
+            "subject": f"Ticket {wp_id}",
+            "description": {"raw": f"Description for ticket {wp_id}"},
+            "createdAt": "2026-09-01T00:00:00Z",
+            "updatedAt": "2026-09-02T00:00:00Z",
+            "_links": {
+                "type": {"title": "Task"},
+                "status": {"title": "Open"},
+                "priority": {"title": "Normal"},
+                "assignee": {"title": "Developer"},
+                "author": {"title": "Lead"},
+            },
+        }
+
+    page1_elements = [make_wp(i) for i in range(1, 101)]  # 100 tickets
+    page2_elements = [make_wp(i) for i in range(101, 151)]  # 50 tickets
+
+    async def mock_get(self, url, **kwargs):
+        url_str = str(url)
+        if "activities" in url_str:
+            return httpx.Response(200, json={"_embedded": {"elements": []}})
+        if "offset=1" in url_str or ("offset" not in url_str and "memberships" not in url_str):
+            return httpx.Response(
+                200,
+                json={
+                    "total": 150,
+                    "count": 100,
+                    "pageSize": 100,
+                    "offset": 1,
+                    "_links": {
+                        "nextByOffset": {
+                            "href": "/api/v3/projects/my-proj/work_packages?offset=2&pageSize=100"
+                        }
+                    },
+                    "_embedded": {"elements": page1_elements},
+                },
+            )
+        elif "offset=2" in url_str:
+            return httpx.Response(
+                200,
+                json={
+                    "total": 150,
+                    "count": 50,
+                    "pageSize": 100,
+                    "offset": 2,
+                    "_links": {},
+                    "_embedded": {"elements": page2_elements},
+                },
+            )
+        return httpx.Response(404)
+
+    monkeypatch.setattr(httpx.AsyncClient, "get", mock_get)
+
+    client = OpenProjectClient(
+        base_url="https://live-openproject.example.com",
+        api_key="valid-api-key",
+    )
+    work_packages = await client.fetch_work_packages("my-proj")
+
+    assert len(work_packages) == 150
+    assert work_packages[0]["id"] == 1
+    assert work_packages[99]["id"] == 100
+    assert work_packages[100]["id"] == 101
+    assert work_packages[149]["id"] == 150
+
+
+@pytest.mark.asyncio
+async def test_openproject_fetch_work_packages_fallback_pagination(monkeypatch):
+    """Verify client handles pagination when next link is missing but total indicates more items."""
+    import httpx
+
+    def make_wp(wp_id: int):
+        return {
+            "id": wp_id,
+            "subject": f"Ticket {wp_id}",
+            "description": {"raw": "Desc"},
+            "_links": {},
+        }
+
+    page1_elements = [make_wp(i) for i in range(1, 101)]
+    page2_elements = [make_wp(i) for i in range(101, 125)]
+
+    async def mock_get(self, url, **kwargs):
+        url_str = str(url)
+        if "activities" in url_str:
+            return httpx.Response(200, json={"_embedded": {"elements": []}})
+        if "offset=1" in url_str:
+            return httpx.Response(
+                200,
+                json={
+                    "total": 124,
+                    "count": 100,
+                    "pageSize": 100,
+                    "offset": 1,
+                    "_links": {},  # Server omitted nextByOffset
+                    "_embedded": {"elements": page1_elements},
+                },
+            )
+        elif "offset=2" in url_str:
+            return httpx.Response(
+                200,
+                json={
+                    "total": 124,
+                    "count": 24,
+                    "pageSize": 100,
+                    "offset": 2,
+                    "_links": {},
+                    "_embedded": {"elements": page2_elements},
+                },
+            )
+        return httpx.Response(404)
+
+    monkeypatch.setattr(httpx.AsyncClient, "get", mock_get)
+
+    client = OpenProjectClient(
+        base_url="https://live-openproject.example.com",
+        api_key="valid-api-key",
+    )
+    work_packages = await client.fetch_work_packages("my-proj")
+
+    assert len(work_packages) == 124
 
 
 def test_openproject_config_schemas():
@@ -128,6 +257,60 @@ async def test_fetch_project_members_mock():
     for m in members:
         assert m["email"].endswith("@tgl-sol.com")
         assert m["role"] in ("Project Admin", "Developer", "Project Lead", "Reader", "Member", "QA Engineer")
+
+
+@pytest.mark.asyncio
+async def test_fetch_project_members_live_api(monkeypatch):
+    """Verify fetch_project_members correctly queries OpenProject projects and memberships endpoint."""
+    import httpx
+
+    async def mock_get(self, url, **kwargs):
+        url_str = str(url)
+        if "/api/v3/roles" in url_str:
+            return httpx.Response(200, json={"_embedded": {"elements": [{"id": 1, "name": "Project Lead"}]}})
+        if "/api/v3/projects/live-proj" in url_str:
+            return httpx.Response(
+                200,
+                json={
+                    "id": 42,
+                    "identifier": "live-proj",
+                    "_links": {
+                        "memberships": {
+                            "href": "/api/v3/memberships?filters=%5B%7B%22project%22%3A%7B%22operator%22%3A%22%3D%22%2C%22values%22%3A%5B%2242%22%5D%7D%7D%5D"
+                        }
+                    },
+                },
+            )
+        if "/api/v3/memberships" in url_str:
+            return httpx.Response(
+                200,
+                json={
+                    "_embedded": {
+                        "elements": [
+                            {
+                                "_links": {
+                                    "principal": {"href": "/api/v3/users/10", "title": "Tran Van D"},
+                                    "roles": {"href": "/api/v3/roles/1", "title": "Project Lead"},
+                                }
+                            }
+                        ]
+                    },
+                    "_links": {},
+                },
+            )
+        if "/api/v3/users/10" in url_str:
+            return httpx.Response(200, json={"email": "d.tran@tgl-sol.com"})
+        return httpx.Response(404)
+
+    monkeypatch.setattr(httpx.AsyncClient, "get", mock_get)
+
+    client = OpenProjectClient(base_url="https://live-openproject.example.com", api_key="secret")
+    members = await client.fetch_project_members("live-proj")
+
+    assert len(members) == 1
+    assert members[0]["name"] == "Tran Van D"
+    assert members[0]["email"] == "d.tran@tgl-sol.com"
+    assert members[0]["role"] == "Project Lead"
 
 
 
