@@ -379,4 +379,142 @@ def test_sync_jobs_tracker():
     assert job.completed_at is not None
 
 
+@pytest.mark.asyncio
+async def test_fetch_project_members_absolute_url_and_login_handle(monkeypatch):
+    """Verify that absolute URL user_href is correctly fetched without double base_url,
+    and login username is used as authentic email fallback."""
+    import httpx
+
+    requested_urls = []
+
+    async def mock_get(self, url, **kwargs):
+        url_str = str(url)
+        requested_urls.append(url_str)
+        if "/api/v3/roles" in url_str:
+            return httpx.Response(200, json={"_embedded": {"elements": [{"id": 1, "name": "Developer"}]}})
+        if "/api/v3/users?pageSize=500" in url_str:
+            return httpx.Response(200, json={"_embedded": {"elements": []}})
+        if "/api/v3/projects/my-proj" in url_str:
+            return httpx.Response(
+                200,
+                json={
+                    "id": 99,
+                    "identifier": "my-proj",
+                    "_links": {"memberships": {"href": "https://op.corp.com/api/v3/memberships?pageSize=100"}},
+                },
+            )
+        if "/api/v3/memberships" in url_str:
+            return httpx.Response(
+                200,
+                json={
+                    "_embedded": {
+                        "elements": [
+                            {
+                                "_links": {
+                                    # Absolute URL returned by OpenProject HAL
+                                    "principal": {
+                                        "href": "https://op.corp.com/api/v3/users/55",
+                                        "title": "Dang Cloud Solutions Department",
+                                    },
+                                    "roles": {"href": "/api/v3/roles/1", "title": "Developer"},
+                                }
+                            }
+                        ]
+                    },
+                    "_links": {},
+                },
+            )
+        if "https://op.corp.com/api/v3/users/55" in url_str:
+            return httpx.Response(
+                200,
+                json={
+                    "id": 55,
+                    "name": "Dang Cloud Solutions Department",
+                    "firstName": "Đặng",
+                    "lastName": "Cloud Solutions Department",
+                    "login": "dangth",
+                    "email": "dang.tran@tgl-sol.com",
+                },
+            )
+        return httpx.Response(404)
+
+    monkeypatch.setattr(httpx.AsyncClient, "get", mock_get)
+
+    client = OpenProjectClient(base_url="https://op.corp.com", api_key="secret")
+    members = await client.fetch_project_members("my-proj")
+
+    assert len(members) == 1
+    # Check that double base_url was NOT requested
+    for u in requested_urls:
+        assert "https://op.corp.comhttps://" not in u
+    assert members[0]["name"] == "Đặng"
+    assert members[0]["department"] == "Cloud Solutions Department"
+    assert members[0]["email"] == "dang.tran@tgl-sol.com"
+    assert members[0]["is_authentic_email"] is True
+
+
+@pytest.mark.asyncio
+async def test_sync_project_members_overwrites_synthetic_email(monkeypatch):
+    """Verify that sync_project_members updates existing member's synthetic email
+    (e.g. dang@tgl-sol.com) with the authentic email fetched from OpenProject."""
+    import uuid
+    from unittest.mock import AsyncMock, MagicMock
+    from ragapp.modules.identity_project.models import ProjectMember
+    from ragapp.modules.openproject_sync.models import OpenProjectConfig
+    from ragapp.modules.openproject_sync.sync_service import OpenProjectSyncService
+
+    proj_id = uuid.uuid4()
+    config = OpenProjectConfig(
+        id=uuid.uuid4(),
+        project_id=proj_id,
+        base_url="https://op.corp.com",
+        api_key="secret",
+        openproject_project_identifier="my-proj",
+        is_active=True,
+    )
+
+    # Existing member has synthetic email
+    existing = ProjectMember(
+        id=uuid.uuid4(),
+        project_id=proj_id,
+        name="Đặng",
+        email="dang@tgl-sol.com",  # synthetic
+        role="Developer",
+        department="Cloud Solutions Department",
+    )
+
+    # Mock OpenProjectClient.fetch_project_members to return authentic email
+    async def mock_fetch(self, proj_ident):
+        return [
+            {
+                "name": "Đặng",
+                "email": "dang.tran@tgl-sol.com",  # authentic email
+                "role": "Project Lead",
+                "department": "Cloud Solutions Department",
+                "is_authentic_email": True,
+            }
+        ]
+
+    monkeypatch.setattr(OpenProjectClient, "fetch_project_members", mock_fetch)
+
+    # Mock DB Session & Repository
+    mock_session = AsyncMock()
+    mock_repo = MagicMock()
+    mock_repo.list_by_project = AsyncMock(return_value=[existing])
+    mock_repo.add = AsyncMock()
+
+    monkeypatch.setattr(
+        "ragapp.modules.openproject_sync.sync_service.ProjectMemberRepository",
+        lambda sess: mock_repo,
+    )
+
+    service = OpenProjectSyncService(mock_session)
+    result = await service.sync_project_members(proj_id, config)
+
+    assert existing.email == "dang.tran@tgl-sol.com"
+    assert existing.role == "Project Lead"
+
+
+
+
 
