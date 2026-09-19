@@ -224,6 +224,58 @@ async def create_project_member(
     return _to_member_out(member)
 
 
+@router.put("/{project_id}/members/{member_id}", response_model=ProjectMemberOut)
+async def update_project_member(
+    project_id: uuid.UUID,
+    member_id: uuid.UUID,
+    request: ProjectMemberCreate,
+    session: DbSession,
+) -> ProjectMemberOut:
+    if await ProjectRepository(session).get(project_id) is None:
+        raise HTTPException(status_code=404, detail="Unknown project_id")
+
+    repo = ProjectMemberRepository(session)
+    member = await repo.get(member_id)
+    if member is None or member.project_id != project_id:
+        raise HTTPException(status_code=404, detail="Unknown member_id")
+
+    clean_name, dept = parse_member_name_and_department(request.name, default_dept=request.department)
+    member.name = clean_name
+    member.email = request.email.strip().lower()
+    member.role = request.role
+    member.department = dept
+    if request.tags is not None:
+        member.tags = request.tags
+    await session.commit()
+    return _to_member_out(member)
+
+
+@router.post("/{project_id}/members/sync", response_model=list[ProjectMemberOut])
+async def sync_project_members_from_openproject(
+    project_id: uuid.UUID, session: DbSession
+) -> list[ProjectMemberOut]:
+    """Manually triggers authentic member synchronization directly from OpenProject for the project."""
+    from sqlalchemy import select
+    from ragapp.modules.openproject_sync.models import OpenProjectConfig
+    from ragapp.modules.openproject_sync.sync_service import OpenProjectSyncService
+
+    if await ProjectRepository(session).get(project_id) is None:
+        raise HTTPException(status_code=404, detail="Unknown project_id")
+
+    stmt = select(OpenProjectConfig).where(OpenProjectConfig.project_id == project_id)
+    config = (await session.execute(stmt)).scalar_one_or_none()
+    if config is None or not config.is_active:
+        raise HTTPException(
+            status_code=400,
+            detail="Dự án chưa được cấu hình tích hợp OpenProject hoặc cấu hình chưa kích hoạt.",
+        )
+
+    sync_service = OpenProjectSyncService(session)
+    updated_members = await sync_service.sync_project_members(project_id, config)
+    await session.commit()
+    return [_to_member_out(m) for m in updated_members]
+
+
 @router.delete("/{project_id}/members/{member_id}", status_code=204)
 async def delete_project_member(
     project_id: uuid.UUID, member_id: uuid.UUID, session: DbSession
@@ -236,4 +288,5 @@ async def delete_project_member(
     if not deleted:
         raise HTTPException(status_code=404, detail="Unknown member_id")
     await session.commit()
+
 

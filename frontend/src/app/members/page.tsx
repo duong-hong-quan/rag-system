@@ -6,6 +6,8 @@ import { useProjects } from "@/modules/projects/hooks/useProjects";
 import {
   listProjectMembers,
   createProjectMember,
+  updateProjectMember,
+  syncProjectMembers,
   deleteProjectMember,
   type ProjectMember,
 } from "@/modules/members/api/membersApi";
@@ -21,16 +23,25 @@ export default function MembersPage() {
   const [filterTag, setFilterTag] = useState("all");
   const [isAddMemberModalOpen, setIsAddMemberModalOpen] = useState(false);
   const [isCreateTagModalOpen, setIsCreateTagModalOpen] = useState(false);
+  const [isSyncing, setIsSyncing] = useState(false);
 
   // Form states for adding a member
   const [newMemberName, setNewMemberName] = useState("");
   const [newMemberEmail, setNewMemberEmail] = useState("");
-  const [newMemberRole, setNewMemberRole] = useState("CS Frontline");
-  const [newMemberDept, setNewMemberDept] = useState("Customer Support (CS)");
+  const [newMemberRole, setNewMemberRole] = useState("Developer");
+  const [newMemberDept, setNewMemberDept] = useState("Cloud Solutions Department");
   const [selectedTagsForNewMember, setSelectedTagsForNewMember] = useState<string[]>([
     "Public-General",
     "CS-Frontline",
   ]);
+
+  // Form states for editing a member
+  const [editingMember, setEditingMember] = useState<ProjectMember | null>(null);
+  const [editName, setEditName] = useState("");
+  const [editEmail, setEditEmail] = useState("");
+  const [editRole, setEditRole] = useState("");
+  const [editDept, setEditDept] = useState("");
+  const [editTags, setEditTags] = useState<string[]>([]);
 
   const loadMembers = useCallback(async () => {
     if (!activeProjectId) return;
@@ -96,6 +107,47 @@ export default function MembersPage() {
     }
   };
 
+  const handleOpenEdit = (member: ProjectMember) => {
+    setEditingMember(member);
+    setEditName(member.name);
+    setEditEmail(member.email);
+    setEditRole(member.role);
+    setEditDept(member.department || "");
+    setEditTags(member.tags || []);
+  };
+
+  const handleEditMemberSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!editingMember || !activeProjectId) return;
+    try {
+      const updated = await updateProjectMember(activeProjectId, editingMember.id, {
+        name: editName,
+        email: editEmail,
+        role: editRole,
+        department: editDept,
+        tags: editTags,
+      });
+      setMembers((prev) => prev.map((m) => (m.id === updated.id ? updated : m)));
+      setEditingMember(null);
+    } catch (err: any) {
+      alert(`Không thể cập nhật thành viên: ${err.message}`);
+    }
+  };
+
+  const handleSyncFromOpenProject = async () => {
+    if (!activeProjectId) return;
+    setIsSyncing(true);
+    try {
+      const updatedMembers = await syncProjectMembers(activeProjectId);
+      setMembers(updatedMembers || []);
+      alert(t("members.sync_success"));
+    } catch (err: any) {
+      alert(t("members.sync_error", { error: err.message }));
+    } finally {
+      setIsSyncing(false);
+    }
+  };
+
   const uniqueTags = useMemo(() => {
     const set = new Set<string>();
     members.forEach((m) => {
@@ -144,6 +196,17 @@ export default function MembersPage() {
               </div>
 
               <div className="flex items-center gap-2 self-start lg:self-center shrink-0 flex-wrap">
+                <button
+                  onClick={handleSyncFromOpenProject}
+                  disabled={isSyncing}
+                  className="h-9 px-3.5 rounded-lg bg-surface-container-high hover:bg-surface-variant text-on-surface font-label-md text-xs font-medium transition-colors flex items-center gap-1.5 shadow-xs border border-outline-variant/30 disabled:opacity-60"
+                  title={t("members.btn_sync_openproject")}
+                >
+                  <span className={`material-symbols-outlined text-[16px] ${isSyncing ? "animate-spin text-primary" : "text-primary"}`}>
+                    {isSyncing ? "sync" : "cloud_sync"}
+                  </span>
+                  <span>{isSyncing ? t("members.syncing") : t("members.btn_sync_openproject")}</span>
+                </button>
                 <button
                   onClick={() => setIsCreateTagModalOpen(true)}
                   className="h-9 px-3.5 rounded-lg bg-surface-container-high hover:bg-surface-variant text-on-surface font-label-md text-xs font-medium transition-colors flex items-center gap-1.5 shadow-xs border border-outline-variant/30"
@@ -378,6 +441,13 @@ export default function MembersPage() {
                           <td className="py-3 px-4 text-right">
                             <div className="inline-flex items-center gap-1">
                               <button
+                                onClick={() => handleOpenEdit(m)}
+                                className="p-1.5 rounded hover:bg-surface-container-high text-primary"
+                                title={t("members.action_edit")}
+                              >
+                                <span className="material-symbols-outlined text-[18px]">edit</span>
+                              </button>
+                              <button
                                 onClick={() => handleRevokeMember(m.id, m.name)}
                                 className="p-1.5 rounded hover:bg-surface-container-high text-error"
                                 title={t("members.action_revoke")}
@@ -419,13 +489,22 @@ export default function MembersPage() {
                               <div className="text-[11px] text-on-surface-variant font-code-sm truncate">{m.email}</div>
                             </div>
                           </div>
-                          <button
-                            onClick={() => handleRevokeMember(m.id, m.name)}
-                            className="p-1.5 rounded-lg hover:bg-surface-container-high text-error shrink-0"
-                            title={t("members.action_revoke")}
-                          >
-                            <span className="material-symbols-outlined text-[18px]">person_remove</span>
-                          </button>
+                          <div className="flex items-center gap-1 shrink-0">
+                            <button
+                              onClick={() => handleOpenEdit(m)}
+                              className="p-1.5 rounded-lg hover:bg-surface-container-high text-primary shrink-0"
+                              title={t("members.action_edit")}
+                            >
+                              <span className="material-symbols-outlined text-[18px]">edit</span>
+                            </button>
+                            <button
+                              onClick={() => handleRevokeMember(m.id, m.name)}
+                              className="p-1.5 rounded-lg hover:bg-surface-container-high text-error shrink-0"
+                              title={t("members.action_revoke")}
+                            >
+                              <span className="material-symbols-outlined text-[18px]">person_remove</span>
+                            </button>
+                          </div>
                         </div>
 
                         <div className="grid grid-cols-2 gap-2 text-[11px] bg-surface-container-low/60 p-2 rounded-lg">
@@ -615,6 +694,119 @@ export default function MembersPage() {
                   className="px-4 py-2 rounded-lg text-xs font-semibold bg-primary text-on-primary hover:bg-primary-container"
                 >
                   {t("members.modal_btn_add")}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* Edit Member Modal */}
+      {editingMember && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 backdrop-blur-xs p-4">
+          <div className="bg-surface-container-lowest rounded-2xl p-6 shadow-xl border border-outline-variant/30 w-full max-w-md space-y-4">
+            <div className="flex items-center justify-between border-b border-surface-container-high pb-3">
+              <div className="flex items-center gap-2">
+                <div className="w-8 h-8 rounded-lg bg-primary text-on-primary flex items-center justify-center">
+                  <span className="material-symbols-outlined text-[18px]">edit</span>
+                </div>
+                <h3 className="font-headline-sm text-sm font-bold text-on-surface">{t("members.modal_edit_title")}</h3>
+              </div>
+              <button
+                onClick={() => setEditingMember(null)}
+                className="p-1 rounded text-on-surface-variant hover:bg-surface-container-high"
+              >
+                <span className="material-symbols-outlined text-[18px]">close</span>
+              </button>
+            </div>
+
+            <form onSubmit={handleEditMemberSubmit} className="space-y-3">
+              <div>
+                <label className="text-xs font-semibold text-on-surface block mb-1">{t("members.modal_fullname")}</label>
+                <input
+                  required
+                  value={editName}
+                  onChange={(e) => setEditName(e.target.value)}
+                  placeholder={t("members.modal_fullname_placeholder")}
+                  className="w-full px-3 py-1.5 rounded-lg bg-surface-container-low border border-outline-variant/30 text-xs focus:ring-1 focus:ring-primary focus:outline-none"
+                />
+              </div>
+
+              <div>
+                <label className="text-xs font-semibold text-on-surface block mb-1">{t("members.modal_email")}</label>
+                <input
+                  required
+                  type="email"
+                  value={editEmail}
+                  onChange={(e) => setEditEmail(e.target.value)}
+                  placeholder="name@tgl-sol.com"
+                  className="w-full px-3 py-1.5 rounded-lg bg-surface-container-low border border-outline-variant/30 text-xs focus:ring-1 focus:ring-primary focus:outline-none"
+                />
+              </div>
+
+              <div>
+                <label className="text-xs font-semibold text-on-surface block mb-1">{t("members.modal_department")}</label>
+                <input
+                  value={editDept}
+                  onChange={(e) => setEditDept(e.target.value)}
+                  placeholder="Cloud Solutions Department"
+                  className="w-full px-3 py-1.5 rounded-lg bg-surface-container-low border border-outline-variant/30 text-xs focus:ring-1 focus:ring-primary focus:outline-none"
+                />
+              </div>
+
+              <div>
+                <label className="text-xs font-semibold text-on-surface block mb-1">{t("members.modal_role")}</label>
+                <input
+                  value={editRole}
+                  onChange={(e) => setEditRole(e.target.value)}
+                  placeholder="Developer, Project Lead..."
+                  className="w-full px-3 py-1.5 rounded-lg bg-surface-container-low border border-outline-variant/30 text-xs focus:ring-1 focus:ring-primary focus:outline-none"
+                />
+              </div>
+
+              <div>
+                <label className="text-xs font-semibold text-on-surface block mb-1">{t("members.modal_grant_tags")}</label>
+                <div className="flex flex-wrap gap-2 pt-1">
+                  {["Public-General", "CS-Frontline", "Billing-Tier2", "Tech-Support", "Confidential-Legal"].map((tItem) => {
+                    const selected = editTags.includes(tItem);
+                    return (
+                      <button
+                        type="button"
+                        key={tItem}
+                        onClick={() => {
+                          if (selected) {
+                            setEditTags(editTags.filter((x) => x !== tItem));
+                          } else {
+                            setEditTags([...editTags, tItem]);
+                          }
+                        }}
+                        className={`px-2.5 py-1 rounded-full text-xs font-semibold transition-all ${
+                          selected
+                            ? "bg-primary text-on-primary shadow-xs"
+                            : "bg-surface-container-low text-on-surface-variant hover:bg-surface-container-high"
+                        }`}
+                      >
+                        {selected && "✓ "}
+                        {tItem}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              <div className="flex items-center justify-end gap-2 pt-3 border-t border-surface-container-high">
+                <button
+                  type="button"
+                  onClick={() => setEditingMember(null)}
+                  className="px-4 py-2 rounded-lg text-xs font-semibold text-on-surface-variant hover:bg-surface-container-high"
+                >
+                  {t("members.modal_btn_cancel")}
+                </button>
+                <button
+                  type="submit"
+                  className="px-4 py-2 rounded-lg text-xs font-semibold bg-primary text-on-primary hover:bg-primary-container"
+                >
+                  {t("members.modal_btn_save")}
                 </button>
               </div>
             </form>

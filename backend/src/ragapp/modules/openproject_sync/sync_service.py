@@ -197,64 +197,89 @@ class OpenProjectSyncService:
                 total_wp,
             )
         try:
-            member_repo = ProjectMemberRepository(self._session)
-            existing_members = await member_repo.list_by_project(project_id)
-            existing_by_name = {m.name.strip().lower(): m for m in existing_members}
-            existing_by_email = {m.email.strip().lower(): m for m in existing_members}
+            await self.sync_project_members(project_id, config, work_packages=work_packages)
+        except Exception as member_sync_err:
+            print(f"[OpenProjectSyncService] Error mapping members: {member_sync_err}")
 
-            # 1. Clean up any existing corrupted rows in the database (e.g. role in Bug/Task, department attached to name, or malformed/non-ASCII emails)
-            for m in existing_members:
-                if m.role in ("Bug", "Task", "Feature"):
-                    m.role = "Developer"
-                clean_name, extracted_dept = parse_member_name_and_department(m.name)
-                if clean_name != m.name:
-                    m.name = clean_name
-                    if m.department in ("Engineering", "", None):
-                        m.department = extracted_dept
-                if (
-                    any(ord(c) > 127 for c in m.email)
-                    or m.email.endswith("@openproject.internal")
-                    or m.email.startswith(("department.", "unit.", "center.", "dept."))
+        config.last_synced_at = datetime.now(timezone.utc)
+        await self._session.commit()
+
+        return tickets_processed, tickets_updated
+
+    async def sync_project_members(
+        self,
+        project_id: uuid.UUID,
+        config: OpenProjectConfig,
+        work_packages: list[dict[str, Any]] | None = None,
+    ) -> list[ProjectMember]:
+        """Synchronizes authentic users, roles, departments, and real corporate emails from OpenProject."""
+        client = OpenProjectClient(base_url=config.base_url, api_key=config.api_key)
+        member_repo = ProjectMemberRepository(self._session)
+        existing_members = await member_repo.list_by_project(project_id)
+        existing_by_name = {m.name.strip().lower(): m for m in existing_members}
+        existing_by_email = {m.email.strip().lower(): m for m in existing_members}
+
+        # 1. Clean up any existing corrupted rows in the database
+        for m in existing_members:
+            if m.role in ("Bug", "Task", "Feature"):
+                m.role = "Developer"
+            clean_name, extracted_dept = parse_member_name_and_department(m.name)
+            if clean_name != m.name:
+                m.name = clean_name
+                if m.department in ("Engineering", "", None):
+                    m.department = extracted_dept
+            if (
+                any(ord(c) > 127 for c in m.email)
+                or m.email.endswith("@openproject.internal")
+                or m.email.startswith(("department.", "unit.", "center.", "dept."))
+            ):
+                m.email = sanitize_to_ascii_email(m.name, domain="tgl-sol.com")
+            existing_by_name[m.name.strip().lower()] = m
+            existing_by_email[m.email.strip().lower()] = m
+
+        # 2. Fetch authentic project members directly from OpenProject API
+        op_members = await client.fetch_project_members(config.openproject_project_identifier)
+        for mem_info in op_members:
+            name = mem_info["name"].strip()
+            email = mem_info["email"].strip().lower()
+            role = mem_info.get("role", "Member")
+            department = mem_info.get("department", "Engineering")
+            is_authentic = mem_info.get("is_authentic_email", False)
+
+            matched_member = existing_by_name.get(name.lower()) or existing_by_email.get(email)
+            if matched_member:
+                matched_member.name = name
+                matched_member.role = role
+                if matched_member.department in ("Engineering", "", None) and department != "Engineering":
+                    matched_member.department = department
+
+                # If this member has an authentic corporate email from OpenProject, always update it
+                if is_authentic:
+                    matched_member.email = email
+                elif (
+                    any(ord(c) > 127 for c in matched_member.email)
+                    or matched_member.email.endswith("@openproject.internal")
+                    or matched_member.email.startswith(("department.", "unit.", "center.", "dept."))
                 ):
-                    m.email = sanitize_to_ascii_email(m.name, domain="tgl-sol.com")
+                    matched_member.email = email
+                existing_by_email[matched_member.email.strip().lower()] = matched_member
+                continue
 
-            # 2. Fetch authentic project members directly from OpenProject API
-            op_members = await client.fetch_project_members(config.openproject_project_identifier)
-            for mem_info in op_members:
-                name = mem_info["name"].strip()
-                email = mem_info["email"].strip().lower()
-                role = mem_info.get("role", "Member")
-                department = mem_info.get("department", "Engineering")
+            new_member = ProjectMember(
+                project_id=project_id,
+                name=name,
+                email=email,
+                role=role,
+                department=department,
+                tags=["internal", "openproject"],
+                status="active",
+            )
+            await member_repo.add(new_member)
+            existing_by_name[name.lower()] = new_member
+            existing_by_email[email] = new_member
 
-                matched_member = existing_by_name.get(name.lower()) or existing_by_email.get(email)
-                if matched_member:
-                    matched_member.name = name
-                    matched_member.role = role
-                    if matched_member.department in ("Engineering", "", None) and department != "Engineering":
-                        matched_member.department = department
-                    if (
-                        any(ord(c) > 127 for c in matched_member.email)
-                        or matched_member.email.endswith("@openproject.internal")
-                        or matched_member.email.startswith(("department.", "unit.", "center.", "dept."))
-                    ):
-                        matched_member.email = email
-                    continue
-
-                new_member = ProjectMember(
-                    project_id=project_id,
-                    name=name,
-                    email=email,
-                    role=role,
-                    department=department,
-                    tags=["internal", "openproject"],
-                    status="active",
-                )
-                await member_repo.add(new_member)
-                existing_by_name[name.lower()] = new_member
-                existing_by_email[email] = new_member
-
-            # 3. Always also discover and sync contributors from work packages (assignees, authors, commenters)
-            # This ensures members are populated even if the API token lacks global membership permissions
+        # 3. Always also discover and sync contributors from work packages (assignees, authors, commenters)
+        if work_packages:
             for wp in work_packages:
                 candidates: list[tuple[str, str]] = []
                 assignee = str(wp.get("assignee") or "").strip()
@@ -290,11 +315,6 @@ class OpenProjectSyncService:
                         existing_by_name[cand_name.lower()] = new_m
                         existing_by_email[cand_email] = new_m
 
-        except Exception as member_sync_err:
-            print(f"[OpenProjectSyncService] Error mapping members: {member_sync_err}")
-
-        config.last_synced_at = datetime.now(timezone.utc)
-        await self._session.commit()
-
-        return tickets_processed, tickets_updated
+        await self._session.flush()
+        return await member_repo.list_by_project(project_id)
 

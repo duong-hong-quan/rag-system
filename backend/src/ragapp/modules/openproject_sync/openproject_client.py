@@ -24,6 +24,7 @@ KNOWN_DEPT_PATTERNS = [
     r"(?:[A-Za-z0-9&/–-]+\s+)?Group",
 ]
 _COMBINED_DEPT_REGEX = "|".join(f"(?:{p})" for p in KNOWN_DEPT_PATTERNS)
+EXACT_DEPT_REGEX = re.compile(rf"^({_COMBINED_DEPT_REGEX})\s*$", re.IGNORECASE)
 DEPT_REGEX = re.compile(rf"^(.*?)\s+({_COMBINED_DEPT_REGEX})\s*$", re.IGNORECASE)
 
 
@@ -35,6 +36,10 @@ def parse_member_name_and_department(
     (e.g. 'Đặng Cloud Solutions Department' -> ('Đặng', 'Cloud Solutions Department')).
     """
     raw_name = raw_name.strip()
+    exact_match = EXACT_DEPT_REGEX.match(raw_name)
+    if exact_match:
+        return "", exact_match.group(1).strip()
+
     match = DEPT_REGEX.match(raw_name)
     if match and match.group(1).strip():
         clean_name = match.group(1).strip()
@@ -388,6 +393,32 @@ class OpenProjectClient:
                         f"{self.base_url}/api/v3/memberships?filters={encoded_filter}&pageSize={page_size}"
                     )
 
+                # Pre-fetch global users catalog if available to batch-lookup emails and logins
+                users_catalog: dict[str, dict[str, Any]] = {}
+                try:
+                    users_url = f"{self.base_url}/api/v3/users?pageSize=500"
+                    u_resp = await client.get(users_url, auth=self.auth, headers=self.headers)
+                    if u_resp.status_code == 200:
+                        u_elements = u_resp.json().get("_embedded", {}).get("elements", [])
+                        for u in u_elements:
+                            u_id = str(u.get("id") or "")
+                            u_login = (u.get("login") or "").strip()
+                            u_name = (u.get("name") or "").strip()
+                            u_self = u.get("_links", {}).get("self", {}).get("href", "")
+                            if u_id:
+                                users_catalog[u_id] = u
+                            if u_self:
+                                users_catalog[u_self] = u
+                                users_catalog[u_self.split("/")[-1]] = u
+                            if u_login:
+                                users_catalog[u_login.lower()] = u
+                            if u_name:
+                                users_catalog[u_name.lower()] = u
+                                c_n, _ = parse_member_name_and_department(u_name)
+                                users_catalog[c_n.lower()] = u
+                except Exception as e:
+                    print(f"[OpenProjectClient] Global users catalog notice: {e}")
+
                 while current_url:
                     response = await client.get(current_url, auth=self.auth, headers=self.headers)
                     if response.status_code != 200:
@@ -462,39 +493,85 @@ class OpenProjectClient:
 
                         clean_name, dept = parse_member_name_and_department(user_name)
 
-                        # Fetch real corporate email from user profile
-                        email = None
-                        user_href = principal.get("href")
-                        if user_href:
+                        # Locate user data from embedded principal, users_catalog, or API lookup
+                        u_data: dict[str, Any] = {}
+                        if isinstance(embedded.get("principal"), dict):
+                            u_data = embedded.get("principal", {})
+
+                        user_href = principal.get("href") or ""
+                        u_id = user_href.split("/")[-1] if user_href else ""
+
+                        if not u_data:
+                            if user_href and user_href in users_catalog:
+                                u_data = users_catalog[user_href]
+                            elif u_id and u_id in users_catalog:
+                                u_data = users_catalog[u_id]
+                            elif user_name.lower() in users_catalog:
+                                u_data = users_catalog[user_name.lower()]
+                            elif clean_name.lower() in users_catalog:
+                                u_data = users_catalog[clean_name.lower()]
+
+                        if not u_data and user_href:
                             try:
+                                if user_href.startswith("http://") or user_href.startswith("https://"):
+                                    user_url = user_href
+                                else:
+                                    user_url = f"{self.base_url}{user_href}"
                                 user_resp = await client.get(
-                                    f"{self.base_url}{user_href}", auth=self.auth, headers=self.headers
+                                    user_url, auth=self.auth, headers=self.headers
                                 )
                                 if user_resp.status_code == 200:
                                     u_data = user_resp.json()
-                                    first_name = (u_data.get("firstName") or "").strip()
-                                    last_name = (u_data.get("lastName") or "").strip()
-                                    if first_name and last_name:
-                                        _, d_ln = parse_member_name_and_department(last_name)
-                                        _, d_fn = parse_member_name_and_department(first_name)
-                                        if d_ln != "Engineering":
-                                            clean_name = first_name
-                                            dept = d_ln
-                                        elif d_fn != "Engineering":
-                                            clean_name = last_name
-                                            dept = d_fn
+                            except Exception as user_fetch_err:
+                                print(f"[OpenProjectClient] Could not fetch user {user_href}: {user_fetch_err}")
 
-                                    email = u_data.get("email") or u_data.get("mail")
-                                    # If email is hidden in profile, check if login username is an email or corporate handle
-                                    if not email:
-                                        login = u_data.get("login", "")
-                                        if "@" in login:
-                                            email = login
-                                        elif login and len(login) > 2:
-                                            email = f"{login.lower()}@tgl-sol.com"
-                            except Exception:
-                                pass
+                        # Extract name and department refinements from u_data if available
+                        first_name = (u_data.get("firstName") or "").strip()
+                        last_name = (u_data.get("lastName") or "").strip()
+                        if first_name and last_name:
+                            c_ln, d_ln = parse_member_name_and_department(last_name)
+                            c_fn, d_fn = parse_member_name_and_department(first_name)
+                            if d_ln != "Engineering":
+                                clean_name = f"{first_name} {c_ln}".strip() if c_ln else first_name
+                                dept = d_ln
+                            elif d_fn != "Engineering":
+                                clean_name = f"{c_fn} {last_name}".strip() if c_fn else last_name
+                                dept = d_fn
 
+                        # Extract authentic email from OpenProject user data
+                        email: str | None = None
+                        is_authentic = False
+
+                        # 1. Direct email or mail field
+                        raw_email = (u_data.get("email") or u_data.get("mail") or "").strip()
+                        if raw_email and "@" in raw_email and not any(ord(c) > 127 for c in raw_email):
+                            email = raw_email.lower()
+                            is_authentic = True
+
+                        # 2. _links.email or _links.mailto
+                        if not email:
+                            u_links = u_data.get("_links", {})
+                            email_link = u_links.get("email", {}) or u_links.get("mailto", {})
+                            if isinstance(email_link, dict):
+                                e_href = email_link.get("href", "")
+                                if e_href.startswith("mailto:"):
+                                    e_href = e_href[7:]
+                                if e_href and "@" in e_href and not any(ord(c) > 127 for c in e_href):
+                                    email = e_href.strip().lower()
+                                    is_authentic = True
+
+                        # 3. Check login username handle
+                        if not email:
+                            login = (u_data.get("login") or "").strip()
+                            if login and login.lower() not in ("system", "anonymous", "admin"):
+                                if "@" in login and not any(ord(c) > 127 for c in login):
+                                    email = login.lower()
+                                    is_authentic = True
+                                elif len(login) >= 2 and not any(ord(c) > 127 for c in login):
+                                    email = f"{login.lower()}@tgl-sol.com"
+                                    is_authentic = True
+
+                        # 4. Fallback to ASCII sanitize if real email was not provided by OpenProject
                         if (
                             not email
                             or any(ord(c) > 127 for c in email)
@@ -502,12 +579,14 @@ class OpenProjectClient:
                             or email.endswith("@openproject.internal")
                         ):
                             email = sanitize_to_ascii_email(clean_name, domain="tgl-sol.com")
+                            is_authentic = False
 
                         members.append({
                             "name": clean_name,
                             "email": email,
                             "role": role,
                             "department": dept,
+                            "is_authentic_email": is_authentic,
                         })
 
                     # Check next page link for memberships
@@ -539,24 +618,28 @@ class OpenProjectClient:
                 "email": "quan.duong@tgl-sol.com",
                 "role": "Project Lead",
                 "department": "Engineering",
+                "is_authentic_email": True,
             },
             {
                 "name": "Nguyễn Văn A",
                 "email": "a.nguyen@tgl-sol.com",
                 "role": "Project Admin",
                 "department": "DevOps & Cloud",
+                "is_authentic_email": True,
             },
             {
                 "name": "Trần Thị B",
                 "email": "b.tran@tgl-sol.com",
                 "role": "Developer",
                 "department": "Backend Core",
+                "is_authentic_email": True,
             },
             {
                 "name": "Lê Văn C",
                 "email": "c.le@tgl-sol.com",
                 "role": "QA Engineer",
                 "department": "Quality Assurance",
+                "is_authentic_email": True,
             },
         ]
 
