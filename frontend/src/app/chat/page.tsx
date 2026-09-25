@@ -163,15 +163,14 @@ export default function ChatPlaygroundPage() {
   const [feedbackSent, setFeedbackSent] = useState<Record<string, "helpful" | "unhelpful">>({});
   const [modalCitation, setModalCitation] = useState<Citation | null>(null);
   const [modalViewMode, setModalViewMode] = useState<"markdown" | "raw">("markdown");
-  const [showHistory, setShowHistory] = useState(true);
+  const [showHistory, setShowHistory] = useState(() => {
+    if (typeof window !== "undefined") {
+      return window.innerWidth >= 1024;
+    }
+    return true;
+  });
   const [historySearch, setHistorySearch] = useState("");
   const [mobileActiveTab, setMobileActiveTab] = useState<"chat" | "inspector">("chat");
-
-  useEffect(() => {
-    if (typeof window !== "undefined" && window.innerWidth < 1024) {
-      setShowHistory(false);
-    }
-  }, []);
 
   const {
     conversations,

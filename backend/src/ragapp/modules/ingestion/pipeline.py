@@ -55,8 +55,11 @@ class IngestionPipeline:
             version_number = 1
 
         source_format = detect_format(filename)
-        parsed = get_parser(source_format).parse(file_bytes)
+        parser = get_parser(source_format)
+        parsed = await asyncio.to_thread(parser.parse, file_bytes)
         metadata = extract_metadata(parsed, fallback_title=filename)
+        if metadata.title and metadata.title != filename and document.title == filename:
+            document.title = metadata.title
 
         storage_key = f"{project_id}/{document.id}/v{version_number}-{filename}"
         await asyncio.to_thread(
@@ -79,7 +82,9 @@ class IngestionPipeline:
 
         text_chunks = self._chunker.chunk(parsed.text)
         if text_chunks:
-            embeddings = self._embedder.embed_documents([c.text for c in text_chunks])
+            embeddings = await asyncio.to_thread(
+                self._embedder.embed_documents, [c.text for c in text_chunks]
+            )
             await self._chunks.add_many(
                 [
                     Chunk(

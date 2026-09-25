@@ -65,3 +65,12 @@ def test_normalizes_rrf_scores():
     # Normalized score should be 1.0 (100%), not 0.0328 (3%)
     assert citations[0].score == 1.0
 
+
+def test_maps_grouped_and_prefixed_markers():
+    passages = [_passage("a", "text A"), _passage("b", "text B"), _passage("c", "text C")]
+    citations = map_citations("Claims combined [1, 2] and prefixed [#3].", passages)
+    assert [c.marker_index for c in citations] == [1, 2, 3]
+    assert citations[0].passage_id == "a"
+    assert citations[1].passage_id == "b"
+    assert citations[2].passage_id == "c"
+

@@ -2,6 +2,7 @@
 precision (proposal §components). Framed as a precision-enhancement stage,
 not a guarantee that stronger retrieval alone fixes downstream reasoning."""
 
+import asyncio
 from functools import lru_cache
 
 from sentence_transformers import CrossEncoder
@@ -26,9 +27,7 @@ class CrossEncoderReranker:
         if not candidates:
             return []
         pairs = [(query, c.text) for c in candidates]
-        # sentence-transformers' predict() stub models a broader multimodal
-        # input union than the plain (str, str) pairs this call always sends.
-        scores = self._model.predict(pairs)  # type: ignore[arg-type]
+        scores = await asyncio.to_thread(self._model.predict, pairs)  # type: ignore[arg-type]
         ranked = sorted(zip(candidates, scores, strict=True), key=lambda cs: cs[1], reverse=True)
         return [
             ScoredPassage(

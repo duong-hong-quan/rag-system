@@ -46,8 +46,8 @@ class BM25Retriever:
                 for rank, (chunk, score, doc_title, file_name) in enumerate(db_rows, start=1)
             ]
 
-        # 2. Secondary fallback: in-memory BM25Okapi (for dialects without FTS or edge cases)
-        candidates_with_meta = await self._chunks.fetch_allowed(access_filter)
+        # 2. Secondary fallback: in-memory BM25Okapi (safe candidate pool of max 500 chunks)
+        candidates_with_meta = await self._chunks.fetch_allowed(access_filter, limit=500)
         if not candidates_with_meta:
             return []
 

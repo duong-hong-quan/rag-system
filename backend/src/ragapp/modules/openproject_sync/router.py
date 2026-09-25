@@ -1,14 +1,23 @@
 import asyncio
 import os
-from pathlib import Path
 import uuid
 from datetime import datetime, timezone
+from pathlib import Path
+from typing import Annotated
 
 from fastapi import APIRouter, File, Form, HTTPException, UploadFile, status
 from sqlalchemy import select
 
 from ragapp.api.deps import DbSession
 from ragapp.core.db import session_scope
+
+
+def _mask_api_key(key: str | None) -> str:
+    if not key:
+        return ""
+    if len(key) <= 8:
+        return "********"
+    return f"{key[:4]}****{key[-4:]}"
 from ragapp.modules.identity_project.repository import ProjectRepository
 from ragapp.modules.openproject_sync.jobs import (
     create_sync_job,
@@ -76,7 +85,7 @@ async def save_openproject_config(
         id=str(config.id),
         project_id=str(config.project_id),
         base_url=config.base_url,
-        api_key=config.api_key,
+        api_key=_mask_api_key(config.api_key),
         openproject_project_identifier=config.openproject_project_identifier,
         is_active=config.is_active,
         wireguard_conf=config.wireguard_conf,
@@ -100,7 +109,7 @@ async def get_openproject_config(
         id=str(config.id),
         project_id=str(config.project_id),
         base_url=config.base_url,
-        api_key=config.api_key,
+        api_key=_mask_api_key(config.api_key),
         openproject_project_identifier=config.openproject_project_identifier,
         is_active=config.is_active,
         wireguard_conf=config.wireguard_conf,
@@ -137,9 +146,9 @@ def _write_wg_conf_to_disk(conf_content: str) -> bool:
 
 @router.post("/vpn-config", response_model=WireGuardConfigResponse)
 async def upload_wireguard_config(
-    project_id: uuid.UUID = Form(...),
+    session: DbSession,
+    project_id: Annotated[uuid.UUID, Form()],
     file: UploadFile = File(...),
-    session: DbSession = None,  # type: ignore
 ) -> WireGuardConfigResponse:
     """Uploads a WireGuard configuration (.conf) file for OpenProject private VPN sync."""
     content_bytes = await file.read()

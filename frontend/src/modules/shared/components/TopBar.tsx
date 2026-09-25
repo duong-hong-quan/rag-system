@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, useSyncExternalStore } from "react";
 import { Dropdown, type MenuProps } from "antd";
 import { useTranslation } from "react-i18next";
 import { useProjects } from "@/modules/projects/hooks/useProjects";
@@ -9,6 +9,8 @@ import { useAppDispatch, useAppSelector } from "@/modules/shared/store/store";
 import { setCreateProjectModalOpen, setLanguage, toggleMobileSidebar } from "@/modules/shared/store/uiSlice";
 import { logout } from "@/modules/auth/store/authSlice";
 
+const emptySubscribe = () => () => {};
+
 export function TopBar() {
   const { t, i18n } = useTranslation();
   const dispatch = useAppDispatch();
@@ -16,11 +18,7 @@ export function TopBar() {
   const currentLang = useAppSelector((state) => state.ui.language);
   const { user, isAuthenticated } = useAppSelector((state) => state.auth);
   const [chunkCount, setChunkCount] = useState<number | null>(null);
-  const [mounted, setMounted] = useState(false);
-
-  useEffect(() => {
-    setMounted(true);
-  }, []);
+  const mounted = useSyncExternalStore(emptySubscribe, () => true, () => false);
 
   useEffect(() => {
     let isMounted = true;

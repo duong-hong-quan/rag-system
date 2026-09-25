@@ -48,6 +48,25 @@ def expand_query_dates(query: str) -> str:
 class PromptRewriter:
     async def rewrite(self, query: str, history: list[dict] | None = None) -> str:
         normalized = re.sub(r"\s+", " ", query).strip()
-        return expand_query_dates(normalized)
+        expanded = expand_query_dates(normalized)
+
+        # Contextual resolution for follow-up queries if history is present
+        if history:
+            pronouns = {"nó", "đó", "này", "kìa", "anh ấy", "cô ấy", "họ", "it", "he", "she", "they", "this", "that", "these", "those"}
+            query_words = set(query.lower().split())
+            needs_context = bool(query_words & pronouns) or len(query.split()) <= 4
+            if needs_context:
+                for prev in reversed(history):
+                    if prev.get("role") == "user" and prev.get("content"):
+                        prev_content = prev["content"].strip()
+                        # Extract ticket IDs e.g. #1234 or WP 567 from previous user message
+                        ticket_matches = re.findall(r"(?:#\d+|ticket\s*\d+|wp\s*\d+)", prev_content, re.IGNORECASE)
+                        if ticket_matches:
+                            new_tickets = [t for t in ticket_matches if t.lower() not in query.lower()]
+                            if new_tickets:
+                                expanded = f"{expanded} {' '.join(new_tickets)}"
+                        break
+
+        return expanded
 
 

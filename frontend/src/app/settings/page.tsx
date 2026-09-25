@@ -36,14 +36,17 @@ export default function SettingsPage() {
   const [opIsActive, setOpIsActive] = useState(true);
 
   useEffect(() => {
-    if (config) {
-      setOpBaseUrl(config.base_url || "https://community.openproject.org");
-      setOpIdentifier(config.openproject_project_identifier || "");
-      setOpApiKey(config.api_key || "");
-      setOpIsActive(config.is_active ?? true);
-    } else if (activeProjectId) {
-      setOpIdentifier(activeProjectId);
-    }
+    const timer = setTimeout(() => {
+      if (config) {
+        setOpBaseUrl(config.base_url || "https://community.openproject.org");
+        setOpIdentifier(config.openproject_project_identifier || "");
+        setOpApiKey(config.api_key || "");
+        setOpIsActive(config.is_active ?? true);
+      } else if (activeProjectId) {
+        setOpIdentifier(activeProjectId);
+      }
+    }, 0);
+    return () => clearTimeout(timer);
   }, [config, activeProjectId]);
 
   const checkHealthAndStats = useCallback(async () => {
@@ -75,7 +78,10 @@ export default function SettingsPage() {
   }, [activeProjectId]);
 
   useEffect(() => {
-    checkHealthAndStats();
+    const timer = setTimeout(() => {
+      checkHealthAndStats();
+    }, 0);
+    return () => clearTimeout(timer);
   }, [checkHealthAndStats]);
 
   const handleSaveOpenProject = async (e: React.FormEvent) => {
