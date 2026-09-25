@@ -2,6 +2,7 @@
 
 import { useState, useMemo, useEffect, useCallback } from "react";
 import Link from "next/link";
+import { Modal, message } from "antd";
 import { useTranslation } from "react-i18next";
 import { AppShell } from "@/modules/shared/components/AppShell";
 import { useProjects } from "@/modules/projects/hooks/useProjects";
@@ -146,7 +147,7 @@ export default function DocumentsPage() {
     try {
       const latestVersion = docVersions[0];
       if (!latestVersion) {
-        alert("Chưa có phiên bản khả dụng để tải xuống.");
+        message.warning(t("documents.no_version_available", "Chưa có phiên bản khả dụng để tải xuống."));
         return;
       }
       const urlInfo = await getVersionUrl(selectedDoc.id, latestVersion.id, disposition);
@@ -154,7 +155,7 @@ export default function DocumentsPage() {
         window.open(urlInfo.url, "_blank");
       }
     } catch (err: any) {
-      alert(`Không thể lấy đường dẫn tệp từ kho lưu trữ: ${err.message}`);
+      message.error(t("documents.storage_fetch_error", `Không thể lấy đường dẫn tệp: ${err.message}`));
     }
   };
 
@@ -180,45 +181,69 @@ export default function DocumentsPage() {
 
   const [targetDocForVersion, setTargetDocForVersion] = useState<DocItem | null>(null);
 
-  const handleDeleteDocument = async (docId: string, docName: string) => {
-    if (!confirm(t("documents.delete_document_confirm", `Bạn có chắc muốn xóa vĩnh viễn tài liệu "${docName}" và toàn bộ phiên bản?`))) {
-      return;
-    }
-    try {
-      await deleteDocument(docId);
-      await loadRealDocuments();
-    } catch (err: any) {
-      alert(t("documents.delete_error", `Lỗi khi xóa tài liệu: ${err.message}`));
-    }
+  const handleDeleteDocument = (docId: string, docName: string) => {
+    Modal.confirm({
+      title: t("documents.delete_document_title", "Xóa tài liệu?"),
+      content: t("documents.delete_document_confirm", `Bạn có chắc muốn xóa vĩnh viễn tài liệu "${docName}" và toàn bộ phiên bản?`),
+      okText: t("common.delete", "Xóa"),
+      okType: "danger",
+      cancelText: t("common.cancel", "Hủy"),
+      async onOk() {
+        try {
+          await deleteDocument(docId);
+          message.success(t("documents.delete_success", `Đã xóa tài liệu "${docName}"`));
+          await loadRealDocuments();
+        } catch (err: any) {
+          message.error(t("documents.delete_error", `Lỗi khi xóa tài liệu: ${err.message}`));
+        }
+      },
+    });
   };
 
-  const handleDeleteVersion = async (docId: string, versionId: string, verNum: number) => {
-    if (!confirm(t("documents.delete_version_confirm", `Bạn có chắc muốn xóa phiên bản v${verNum}?`))) {
-      return;
-    }
-    try {
-      await deleteDocumentVersion(docId, versionId);
-      await loadRealDocuments();
-      if (selectedDoc) {
-        const updated = await listVersions(docId);
-        setDocVersions(updated);
-      }
-    } catch (err: any) {
-      alert(t("documents.delete_error", `Lỗi khi xóa phiên bản: ${err.message}`));
-    }
+  const handleDeleteVersion = (docId: string, versionId: string, verNum: number) => {
+    Modal.confirm({
+      title: t("documents.delete_version_title", "Xóa phiên bản?"),
+      content: t("documents.delete_version_confirm", `Bạn có chắc muốn xóa phiên bản v${verNum}?`),
+      okText: t("common.delete", "Xóa"),
+      okType: "danger",
+      cancelText: t("common.cancel", "Hủy"),
+      async onOk() {
+        try {
+          await deleteDocumentVersion(docId, versionId);
+          message.success(t("documents.delete_version_success", `Đã xóa phiên bản v${verNum}`));
+          await loadRealDocuments();
+          if (selectedDoc) {
+            const updated = await listVersions(docId);
+            setDocVersions(updated);
+          }
+        } catch (err: any) {
+          message.error(t("documents.delete_error", `Lỗi khi xóa phiên bản: ${err.message}`));
+        }
+      },
+    });
   };
 
   const handleUploadSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!uploadFile || !activeProjectId) return;
 
+    const currentFile = uploadFile;
+    const fileName = currentFile.name;
+    const toastKey = `upload-${Date.now()}`;
+
     setUploading(true);
     try {
       const parentDocId = targetDocForVersion ? targetDocForVersion.id : null;
-      const ingestRes = await uploadDocument(uploadFile, activeProjectId, uploadTag, parentDocId);
+      const ingestRes = await uploadDocument(currentFile, activeProjectId, uploadTag, parentDocId);
       setIsUploadModalOpen(false);
       setUploadFile(null);
       setTargetDocForVersion(null);
+
+      message.loading({
+        content: t("documents.ingesting_start", `Đang phân tích & trích xuất vector cho "${fileName}"...`),
+        key: toastKey,
+        duration: 0,
+      });
 
       // Poll ingestion job until finished
       if (ingestRes?.job_id) {
@@ -226,20 +251,39 @@ export default function DocumentsPage() {
         const interval = setInterval(async () => {
           try {
             const status = await getIngestStatus(jobId);
-            if (status.status === "done" || status.status === "failed") {
+            if (status.status === "done") {
               clearInterval(interval);
+              message.success({
+                content: t("documents.ingest_done", `Tài liệu "${fileName}" đã được xử lý và lập chỉ mục thành công!`),
+                key: toastKey,
+                duration: 3,
+              });
+              await loadRealDocuments();
+            } else if (status.status === "failed") {
+              clearInterval(interval);
+              message.error({
+                content: t("documents.ingest_failed", `Xử lý tài liệu thất bại: ${status.error || "Lỗi không xác định"}`),
+                key: toastKey,
+                duration: 4,
+              });
               await loadRealDocuments();
             }
           } catch {
             clearInterval(interval);
+            message.destroy(toastKey);
             await loadRealDocuments();
           }
         }, 1500);
       } else {
+        message.success({
+          content: t("documents.ingest_done", `Tài liệu "${fileName}" đã được nạp thành công!`),
+          key: toastKey,
+          duration: 3,
+        });
         await loadRealDocuments();
       }
     } catch (err: any) {
-      alert(t("documents.upload_error", `Đã xảy ra lỗi khi nạp tài liệu: ${err.message}`));
+      message.error(t("documents.upload_error", `Đã xảy ra lỗi khi nạp tài liệu: ${err.message}`));
     } finally {
       setUploading(false);
     }

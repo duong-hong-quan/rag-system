@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useRef, useEffect, useMemo } from "react";
+import { Modal, message } from "antd";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 import { AppShell } from "@/modules/shared/components/AppShell";
@@ -183,12 +184,12 @@ export default function ChatPlaygroundPage() {
     deleteChatThread,
     selectCitation,
   } = useConversations();
-  const { loading, currentStage, sendQuery } = useChatQuery();
+  const { loading, currentStage, sendQuery, stopQuery } = useChatQuery();
 
   const chatBottomRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
-    chatBottomRef.current?.scrollIntoView({ behavior: "smooth" });
+    chatBottomRef.current?.scrollIntoView({ behavior: loading ? "auto" : "smooth" });
   }, [messages, loading]);
 
   const lastAssistantMsg = [...messages].reverse().find((m) => m.role === "assistant");
@@ -474,11 +475,19 @@ export default function ChatPlaygroundPage() {
                                 type="button"
                                 onClick={(e) => {
                                   e.stopPropagation();
-                                  if (confirm("Bạn có chắc muốn xóa phiên chat này?")) {
-                                    deleteChatThread(conv.id);
-                                  }
+                                  Modal.confirm({
+                                    title: t("chat.confirm_delete_title", "Xóa phiên hội thoại?"),
+                                    content: t("chat.confirm_delete_desc", "Hành động này sẽ xóa vĩnh viễn toàn bộ tin nhắn trong phiên chat này."),
+                                    okText: t("common.delete", "Xóa"),
+                                    okType: "danger",
+                                    cancelText: t("common.cancel", "Hủy"),
+                                    onOk() {
+                                      deleteChatThread(conv.id);
+                                      message.success(t("chat.delete_success", "Đã xóa phiên chat"));
+                                    },
+                                  });
                                 }}
-                                className="opacity-0 group-hover:opacity-100 p-1 rounded hover:bg-error/10 hover:text-error text-outline transition-opacity shrink-0"
+                                className="opacity-0 group-hover:opacity-100 p-1 rounded hover:bg-error/10 hover:text-error text-outline transition-opacity shrink-0 cursor-pointer"
                                 title="Xóa phiên chat"
                               >
                                 <span className="material-symbols-outlined text-[14px]">delete</span>
@@ -564,7 +573,41 @@ export default function ChatPlaygroundPage() {
                                       </div>
                                     ),
                                     th: ({ children }) => <th className="bg-surface-container-high px-2.5 py-1.5 text-left font-semibold border-b border-outline-variant/30 text-on-surface">{children}</th>,
-                                    td: ({ children }) => <td className="px-2.5 py-1.5 border-b border-outline-variant/20">{children}</td>,
+                                    pre: ({ children }) => <div className="my-2.5 overflow-hidden rounded-xl border border-outline-variant/30 shadow-xs bg-[#1E293B] text-slate-100">{children}</div>,
+                                    code: ({ className, children, ...props }: any) => {
+                                      const match = /language-(\w+)/.exec(className || "");
+                                      const isBlock = Boolean(match) || (typeof children === "string" && children.includes("\n"));
+                                      if (!isBlock) {
+                                        return (
+                                          <code className="px-1.5 py-0.5 rounded bg-surface-container-high text-primary font-mono text-[12px] font-semibold" {...props}>
+                                            {children}
+                                          </code>
+                                        );
+                                      }
+                                      const rawCode = String(children).replace(/\n$/, "");
+                                      return (
+                                        <div className="font-mono text-xs">
+                                          <div className="flex items-center justify-between px-3 py-1.5 bg-[#0F172A] border-b border-slate-700/60 text-slate-400 text-[11px] select-none">
+                                            <span className="font-semibold uppercase tracking-wider text-[10px]">{match ? match[1] : "code"}</span>
+                                            <button
+                                              type="button"
+                                              onClick={() => {
+                                                navigator.clipboard.writeText(rawCode);
+                                                message.success(t("common.copied_code", "Đã sao chép mã nguồn!"));
+                                              }}
+                                              className="flex items-center gap-1 hover:text-white transition-colors cursor-pointer text-slate-400 hover:bg-slate-800 px-1.5 py-0.5 rounded"
+                                              title="Sao chép mã"
+                                            >
+                                              <span className="material-symbols-outlined text-[13px]">content_copy</span>
+                                              <span>Copy</span>
+                                            </button>
+                                          </div>
+                                          <pre className="p-3 overflow-x-auto text-slate-100 leading-relaxed font-mono m-0 bg-transparent">
+                                            <code>{children}</code>
+                                          </pre>
+                                        </div>
+                                      );
+                                    },
                                     a: ({ href, children }) => {
                                       if (href?.startsWith("#citation-")) {
                                         const marker = parseInt(href.replace("#citation-", ""), 10);
@@ -711,8 +754,8 @@ export default function ChatPlaygroundPage() {
                     <div className="flex items-center gap-1.5 text-on-surface-variant">
                       <button
                         type="button"
-                        onClick={() => alert(t("playground.voice_support_alert", "Chức năng ghi âm giọng nói khả dụng trên trình duyệt hỗ trợ."))}
-                        className="p-1.5 rounded-lg hover:bg-surface-container-high hover:text-primary transition-colors"
+                        onClick={() => message.info(t("playground.voice_support_alert", "Chức năng ghi âm giọng nói khả dụng trên trình duyệt hỗ trợ."))}
+                        className="p-1.5 rounded-lg hover:bg-surface-container-high hover:text-primary transition-colors cursor-pointer"
                         title={t("playground.record_voice", "Ghi âm câu hỏi")}
                       >
                         <span className="material-symbols-outlined text-[18px]">mic</span>
@@ -720,7 +763,7 @@ export default function ChatPlaygroundPage() {
                       <button
                         type="button"
                         onClick={() => setInputQuery("")}
-                        className="p-1.5 rounded-lg hover:bg-surface-container-high hover:text-error transition-colors"
+                        className="p-1.5 rounded-lg hover:bg-surface-container-high hover:text-error transition-colors cursor-pointer"
                         title={t("playground.clear_input", "Xóa nội dung nhập")}
                       >
                         <span className="material-symbols-outlined text-[18px]">backspace</span>
@@ -729,14 +772,26 @@ export default function ChatPlaygroundPage() {
                         {t("playground.keyboard_hint", "Nhấn Enter để gửi, Shift+Enter để xuống dòng")}
                       </span>
                     </div>
-                    <button
-                      onClick={() => handleSend()}
-                      disabled={loading || !inputQuery.trim()}
-                      className="flex items-center gap-1.5 px-4 py-1.5 bg-primary text-on-primary rounded-lg font-label-md text-xs sm:text-sm hover:bg-primary-container disabled:opacity-50 transition-all shadow-xs font-semibold shrink-0"
-                    >
-                      <span>{loading ? t("playground.querying", "Đang tìm...") : t("playground.query_button", "Truy vấn")}</span>
-                      <span className="material-symbols-outlined text-[16px]">send</span>
-                    </button>
+                    {loading ? (
+                      <button
+                        type="button"
+                        onClick={stopQuery}
+                        className="flex items-center gap-1.5 px-3.5 py-1.5 bg-error text-white rounded-lg font-label-md text-xs sm:text-sm hover:bg-error/90 transition-all shadow-xs font-semibold shrink-0 cursor-pointer"
+                        title={t("playground.stop_button", "Dừng lại")}
+                      >
+                        <span className="material-symbols-outlined text-[16px]">stop_circle</span>
+                        <span>{t("playground.stop_button", "Dừng lại")}</span>
+                      </button>
+                    ) : (
+                      <button
+                        onClick={() => handleSend()}
+                        disabled={!inputQuery.trim()}
+                        className="flex items-center gap-1.5 px-4 py-1.5 bg-primary text-on-primary rounded-lg font-label-md text-xs sm:text-sm hover:bg-primary-container disabled:opacity-50 transition-all shadow-xs font-semibold shrink-0 cursor-pointer"
+                      >
+                        <span>{t("playground.query_button", "Truy vấn")}</span>
+                        <span className="material-symbols-outlined text-[16px]">send</span>
+                      </button>
+                    )}
                   </div>
                 </div>
               </div>
@@ -1087,7 +1142,7 @@ export default function ChatPlaygroundPage() {
               <button
                 onClick={() => {
                   navigator.clipboard.writeText(modalCitation.snippet);
-                  alert("Đã sao chép nội dung đoạn trích!");
+                  message.success(t("playground.copied_snippet", "Đã sao chép nội dung đoạn trích!"));
                 }}
                 className="px-3.5 py-1.5 rounded-lg bg-surface-container-highest hover:bg-surface-container-high text-on-surface font-label-md text-xs font-semibold transition-colors flex items-center gap-1.5"
               >

@@ -45,11 +45,11 @@ git pull origin main
 
 # 4. Build containers
 echo -e "\n${YELLOW}[2/5] Building Docker images...${NC}"
-docker compose -f infra/docker-compose.prod.yml build
+docker compose -f infra/docker-compose.yml build
 
 # 5. Start/Update services
 echo -e "\n${YELLOW}[3/5] Starting application services...${NC}"
-docker compose -f infra/docker-compose.prod.yml up -d --remove-orphans
+docker compose -f infra/docker-compose.yml up -d --remove-orphans
 
 # 6. Verify healthcheck
 echo -e "\n${YELLOW}[4/5] Waiting for services to initialize and verify health...${NC}"
@@ -57,9 +57,9 @@ MAX_RETRIES=20
 RETRY_COUNT=0
 HEALTHY=false
 
-# Read port from .env or default to 80
-APP_PORT=$(grep -E '^APP_PORT=' .env | cut -d '=' -f2 | tr -d ' "' || echo "80")
-if [ -z "$APP_PORT" ]; then APP_PORT="80"; fi
+# Read port from .env or default to 3000
+APP_PORT=$(grep -E '^APP_PORT=' .env | cut -d '=' -f2 | tr -d ' "' || echo "3000")
+if [ -z "$APP_PORT" ]; then APP_PORT="3000"; fi
 
 HEALTH_URL="http://127.0.0.1:${APP_PORT}/api/health"
 
@@ -79,7 +79,7 @@ done
 if [ "$HEALTHY" = false ]; then
     echo -e "${RED}[ERROR] Health check failed after ${MAX_RETRIES} attempts!${NC}"
     echo -e "${YELLOW}Backend container logs:${NC}"
-    docker compose -f infra/docker-compose.prod.yml logs backend --tail 50
+    docker compose -f infra/docker-compose.yml logs backend --tail 50
     exit 1
 fi
 

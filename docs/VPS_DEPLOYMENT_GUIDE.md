@@ -107,7 +107,7 @@ bash infra/scripts/deploy.sh
 Sau khi hoàn tất, kiểm tra tình trạng hoạt động:
 ```bash
 # Kiểm tra các container
-docker compose -f infra/docker-compose.prod.yml ps
+docker compose -f infra/docker-compose.yml ps
 
 # Kiểm tra healthcheck backend
 curl http://localhost/api/health
@@ -136,7 +136,7 @@ apt install -y certbot python3-certbot-nginx
 
 # Đổi APP_PORT trong /var/www/rag.mon-edu.uk/rag-system/.env thành 3000
 sed -i 's/APP_PORT=80/APP_PORT=3000/' /var/www/rag.mon-edu.uk/rag-system/.env
-cd /var/www/rag.mon-edu.uk/rag-system && docker compose -f infra/docker-compose.prod.yml up -d
+cd /var/www/rag.mon-edu.uk/rag-system && docker compose -f infra/docker-compose.yml up -d
 
 # Tạo cấu hình Nginx host trỏ về port 3000
 cat << 'CONF' > /etc/nginx/sites-available/ragapp
@@ -177,19 +177,19 @@ certbot --nginx -d rag.mon-edu.uk
 ```bash
 cd /var/www/rag.mon-edu.uk/rag-system
 # Xem log backend
-docker compose -f infra/docker-compose.prod.yml logs -f backend
+docker compose -f infra/docker-compose.yml logs -f backend
 
 # Xem log frontend
-docker compose -f infra/docker-compose.prod.yml logs -f frontend
+docker compose -f infra/docker-compose.yml logs -f frontend
 
 # Xem log tất cả các dịch vụ
-docker compose -f infra/docker-compose.prod.yml logs -f --tail 100
+docker compose -f infra/docker-compose.yml logs -f --tail 100
 ```
 
 ### 7.2. Khởi động lại dịch vụ
 ```bash
 cd /var/www/rag.mon-edu.uk/rag-system
-docker compose -f infra/docker-compose.prod.yml restart backend frontend
+docker compose -f infra/docker-compose.yml restart backend frontend
 ```
 
 ### 7.3. Rollback về phiên bản trước nếu gặp sự cố
@@ -201,5 +201,5 @@ git log --oneline -n 5
 
 # Trả về commit mong muốn (ví dụ abc1234)
 git checkout abc1234
-docker compose -f infra/docker-compose.prod.yml up -d --build
+docker compose -f infra/docker-compose.yml up -d --build
 ```

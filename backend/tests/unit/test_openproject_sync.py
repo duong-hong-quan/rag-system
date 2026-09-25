@@ -519,6 +519,15 @@ async def test_sync_project_members_overwrites_synthetic_email(monkeypatch):
     assert existing.role == "Project Lead"
 
 
+@pytest.mark.asyncio
+async def test_openproject_client_test_connection():
+    client_mock = OpenProjectClient("mock://openproject.internal", "mock")
+    success, msg, code = await client_mock.test_connection("test-project")
+    assert success is True
+    assert "Mock Mode" in msg
+    assert code == 200
+
+
 
 
 

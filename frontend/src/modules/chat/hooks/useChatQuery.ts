@@ -1,3 +1,5 @@
+import { useRef } from "react";
+import { useTranslation } from "react-i18next";
 import { useAppDispatch, useAppSelector } from "@/modules/shared/store/store";
 import {
   addMessage,
@@ -13,18 +15,30 @@ import type { ChatMessageItem } from "@/modules/shared/types/api";
 import { useConversations } from "@/modules/conversations/hooks/useConversations";
 
 export function useChatQuery() {
+  const { t } = useTranslation();
   const dispatch = useAppDispatch();
   const activeProjectId = useAppSelector((state) => state.project.activeProjectId);
   const activeId = useAppSelector((state) => state.conversation.activeId);
   const loading = useAppSelector((state) => state.conversation.loading);
   const currentStage = useAppSelector((state) => state.conversation.currentStage);
   const { fetchConversations } = useConversations();
+  const abortControllerRef = useRef<AbortController | null>(null);
+
+  const stopQuery = () => {
+    if (abortControllerRef.current) {
+      abortControllerRef.current.abort();
+      abortControllerRef.current = null;
+    }
+  };
 
   const sendQuery = async (queryText: string, userId?: string, accessTags?: string[]) => {
     if (!queryText.trim() || loading) return;
 
+    const controller = new AbortController();
+    abortControllerRef.current = controller;
+
     dispatch(setLoading(true));
-    dispatch(setCurrentStage("Starting query pipeline..."));
+    dispatch(setCurrentStage(t("playground.stage_starting", "Đang khởi tạo chu trình truy vấn...")));
     dispatch(setActiveCitation(null));
 
     // 1. Optimistically add user message
@@ -79,17 +93,30 @@ export function useChatQuery() {
         activeId || undefined,
         activeProjectId || undefined,
         userId,
-        accessTags
+        accessTags,
+        controller.signal
       );
-    } catch (err) {
-      console.error("Failed to run streaming RAG query:", err);
-      dispatch(
-        updateLastAssistantMessage({
-          content: "Sorry, an unexpected error occurred while processing your request. Please try again.",
-          abstained: true,
-        })
-      );
+    } catch (err: any) {
+      if (err.name === "AbortError") {
+        dispatch(
+          updateLastAssistantMessage({
+            abstained: false,
+          })
+        );
+      } else {
+        console.error("Failed to run streaming RAG query:", err);
+        dispatch(
+          updateLastAssistantMessage({
+            content: t(
+              "playground.query_failed",
+              "Rất tiếc, đã xảy ra lỗi trong quá trình xử lý câu hỏi. Vui lòng kiểm tra kết nối mạng và thử lại."
+            ),
+            abstained: true,
+          })
+        );
+      }
     } finally {
+      abortControllerRef.current = null;
       dispatch(setLoading(false));
       dispatch(setCurrentStage(null));
     }
@@ -99,6 +126,7 @@ export function useChatQuery() {
     loading,
     currentStage,
     sendQuery,
+    stopQuery,
   };
 }
 

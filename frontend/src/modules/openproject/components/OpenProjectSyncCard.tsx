@@ -10,6 +10,7 @@ import {
   SyncOutlined,
   SettingOutlined,
   UploadOutlined,
+  ApiOutlined,
 } from "@ant-design/icons";
 import { useTranslation } from "react-i18next";
 import { useOpenProjectSync } from "../hooks/useOpenProjectSync";
@@ -25,6 +26,7 @@ export function OpenProjectSyncCard({ projectId }: OpenProjectSyncCardProps) {
     config,
     loading,
     syncing,
+    testingConnection,
     progress,
     jobMessage,
     activeJob,
@@ -34,7 +36,18 @@ export function OpenProjectSyncCard({ projectId }: OpenProjectSyncCardProps) {
     deleteWireGuard,
     saveConfig,
     triggerSync,
+    testConnection,
   } = useOpenProjectSync(projectId);
+
+  const handleTestConnection = async () => {
+    const values = form.getFieldsValue();
+    if (!values.base_url) return;
+    await testConnection({
+      base_url: values.base_url,
+      openproject_project_identifier: values.openproject_project_identifier,
+      api_key: values.api_key || "",
+    });
+  };
 
   useEffect(() => {
     if (config) {
@@ -191,7 +204,16 @@ export function OpenProjectSyncCard({ projectId }: OpenProjectSyncCardProps) {
             )}
           </div>
 
-          <Space>
+          <Space wrap>
+            <Button
+              type="default"
+              icon={<ApiOutlined />}
+              loading={testingConnection}
+              onClick={handleTestConnection}
+            >
+              Kiểm tra kết nối
+            </Button>
+
             <Button
               type="default"
               htmlType="submit"

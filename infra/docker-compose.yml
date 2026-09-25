@@ -1,6 +1,7 @@
 services:
   postgres:
     image: pgvector/pgvector:pg16
+    restart: unless-stopped
     env_file: ../.env
     environment:
       POSTGRES_USER: ${POSTGRES_USER:-ragapp}
@@ -9,13 +10,21 @@ services:
     volumes:
       - pgdata:/var/lib/postgresql/data
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U ragapp"]
-      interval: 5s
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-ragapp}"]
+      interval: 10s
       timeout: 5s
-      retries: 10
+      retries: 5
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "20m"
+        max-file: "5"
+    networks:
+      - internal-net
 
   minio:
     image: cgr.dev/chainguard/minio:latest
+    restart: unless-stopped
     command: server /data --console-address ":9001"
     env_file: ../.env
     environment:
@@ -23,18 +32,28 @@ services:
       MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD:-ragapp-secret}
     volumes:
       - miniodata:/data
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "20m"
+        max-file: "5"
+    networks:
+      - internal-net
 
   backend:
     build:
       context: ..
       dockerfile: infra/docker/backend.Dockerfile
+    restart: unless-stopped
     env_file: ../.env
     environment:
-      RAGAPP_DATABASE_URL: ${RAGAPP_DOCKER_DATABASE_URL:-postgresql+asyncpg://ragapp:ragapp@postgres:5432/ragapp}
-      RAGAPP_RETRIEVAL_BACKEND: hybrid
+      RAGAPP_DATABASE_URL: ${RAGAPP_DOCKER_DATABASE_URL:-postgresql+asyncpg://${POSTGRES_USER:-ragapp}:${POSTGRES_PASSWORD:-ragapp}@postgres:5432/${POSTGRES_DB:-ragapp}}
+      RAGAPP_RETRIEVAL_BACKEND: ${RAGAPP_RETRIEVAL_BACKEND:-hybrid}
       RAGAPP_API_CORS_ORIGINS: ${RAGAPP_API_CORS_ORIGINS:-*}
       RAGAPP_S3_ENDPOINT_URL: ${RAGAPP_DOCKER_S3_ENDPOINT_URL:-http://minio:9000}
-      RAGAPP_S3_PUBLIC_ENDPOINT_URL: ${RAGAPP_S3_PUBLIC_ENDPOINT_URL:-http://localhost:3000}
+      RAGAPP_S3_PUBLIC_ENDPOINT_URL: ${RAGAPP_S3_PUBLIC_ENDPOINT_URL:-http://localhost:${APP_PORT:-3000}}
+      RAGAPP_S3_ACCESS_KEY_ID: ${MINIO_ROOT_USER:-ragapp}
+      RAGAPP_S3_SECRET_ACCESS_KEY: ${MINIO_ROOT_PASSWORD:-ragapp-secret}
     depends_on:
       postgres:
         condition: service_healthy
@@ -42,14 +61,20 @@ services:
         condition: service_started
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/health')"]
-      interval: 3s
-      timeout: 3s
-      retries: 15
-      start_period: 5s
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 20s
     volumes:
-      - ../backend:/app
       - ./docker/wireguard:/app/infra/docker/wireguard
       - ./docker/wireguard:/etc/wireguard
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "20m"
+        max-file: "5"
+    networks:
+      - internal-net
 
   frontend:
     build:
@@ -58,6 +83,7 @@ services:
       args:
         NEXT_PUBLIC_API_MODE: ${NEXT_PUBLIC_API_MODE:-live}
         NEXT_PUBLIC_API_BASE_URL: ${NEXT_PUBLIC_API_BASE_URL:-/api}
+    restart: unless-stopped
     env_file: ../.env
     environment:
       NEXT_PUBLIC_API_MODE: ${NEXT_PUBLIC_API_MODE:-live}
@@ -66,9 +92,17 @@ services:
     depends_on:
       backend:
         condition: service_healthy
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "20m"
+        max-file: "5"
+    networks:
+      - internal-net
 
   nginx:
     image: nginx:alpine
+    restart: unless-stopped
     ports:
       - "${APP_PORT:-3000}:3000"
     volumes:
@@ -78,7 +112,18 @@ services:
         condition: service_healthy
       frontend:
         condition: service_started
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "20m"
+        max-file: "5"
+    networks:
+      - internal-net
 
 volumes:
   pgdata:
   miniodata:
+
+networks:
+  internal-net:
+    driver: bridge

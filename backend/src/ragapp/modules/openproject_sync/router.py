@@ -20,9 +20,12 @@ from ragapp.modules.openproject_sync.jobs import (
     update_job_progress,
 )
 from ragapp.modules.openproject_sync.models import OpenProjectConfig
+from ragapp.modules.openproject_sync.openproject_client import OpenProjectClient
 from ragapp.modules.openproject_sync.schemas import (
     OpenProjectConfigCreate,
     OpenProjectConfigOut,
+    OpenProjectTestConnectionRequest,
+    OpenProjectTestConnectionResponse,
     SyncJobResponse,
     SyncJobStatusResponse,
     WireGuardConfigResponse,
@@ -39,6 +42,24 @@ def _mask_api_key(key: str | None) -> str:
 
 
 router = APIRouter(prefix="/openproject", tags=["openproject"])
+
+
+@router.post("/test-connection", response_model=OpenProjectTestConnectionResponse)
+async def test_openproject_connection(
+    request: OpenProjectTestConnectionRequest,
+) -> OpenProjectTestConnectionResponse:
+    """Verifies connection and credentials with the specified OpenProject instance."""
+    client = OpenProjectClient(base_url=request.base_url.strip(), api_key=request.api_key.strip())
+    success, msg, code = await client.test_connection(
+        project_identifier=request.openproject_project_identifier.strip()
+        if request.openproject_project_identifier
+        else None
+    )
+    return OpenProjectTestConnectionResponse(
+        success=success,
+        message=msg,
+        status_code=code,
+    )
 
 
 @router.post("/config", response_model=OpenProjectConfigOut, status_code=status.HTTP_201_CREATED)
