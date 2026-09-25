@@ -44,7 +44,7 @@ ssh root@<IP_VPS_CUA_BAN>
 Tải và chạy script chuẩn bị môi trường:
 ```bash
 # Tạo thư mục và tải script
-mkdir -p /opt/rag-system && cd /opt/rag-system
+mkdir -p /var/www/rag.mon-edu.uk/rag-system && cd /var/www/rag.mon-edu.uk/rag-system
 
 # Chạy script setup (tự động cài Docker, Swap RAM, tường lửa UFW, và sinh SSH deploy key)
 curl -fsSL https://raw.githubusercontent.com/<YOUR_GITHUB_USERNAME>/<YOUR_REPO_NAME>/main/infra/scripts/setup-vps.sh | bash
@@ -57,7 +57,7 @@ curl -fsSL https://raw.githubusercontent.com/<YOUR_GITHUB_USERNAME>/<YOUR_REPO_N
 
 ### 3.1. Clone Repository về VPS
 ```bash
-cd /opt/rag-system
+cd /var/www/rag.mon-edu.uk/rag-system
 git clone https://github.com/<YOUR_GITHUB_USERNAME>/<YOUR_REPO_NAME>.git .
 ```
 
@@ -101,7 +101,7 @@ Thêm 4 secrets sau:
 ### 5.1. Khởi chạy thử nghiệm lần đầu bằng tay trên VPS
 Để đảm bảo tất cả các container tải về và build thành công:
 ```bash
-cd /opt/rag-system
+cd /var/www/rag.mon-edu.uk/rag-system
 bash infra/scripts/deploy.sh
 ```
 Sau khi hoàn tất, kiểm tra tình trạng hoạt động:
@@ -134,14 +134,14 @@ Nếu bạn có tên miền riêng (ví dụ: `rag.yourdomain.com`), bạn có t
 # Cài đặt Nginx host và Certbot
 apt install -y certbot python3-certbot-nginx
 
-# Đổi APP_PORT trong /opt/rag-system/.env thành 3000
-sed -i 's/APP_PORT=80/APP_PORT=3000/' /opt/rag-system/.env
-cd /opt/rag-system && docker compose -f infra/docker-compose.prod.yml up -d
+# Đổi APP_PORT trong /var/www/rag.mon-edu.uk/rag-system/.env thành 3000
+sed -i 's/APP_PORT=80/APP_PORT=3000/' /var/www/rag.mon-edu.uk/rag-system/.env
+cd /var/www/rag.mon-edu.uk/rag-system && docker compose -f infra/docker-compose.prod.yml up -d
 
 # Tạo cấu hình Nginx host trỏ về port 3000
 cat << 'CONF' > /etc/nginx/sites-available/ragapp
 server {
-    server_name rag.yourdomain.com;
+    server_name rag.mon-edu.uk;
     location / {
         proxy_pass http://127.0.0.1:3000;
         proxy_http_version 1.1;
@@ -161,7 +161,7 @@ ln -s /etc/nginx/sites-available/ragapp /etc/nginx/sites-enabled/
 nginx -t && systemctl reload nginx
 
 # Cấp chứng chỉ SSL tự động
-certbot --nginx -d rag.yourdomain.com
+certbot --nginx -d rag.mon-edu.uk
 ```
 
 ### Cách 2: Sử dụng Cloudflare Proxy (Đơn giản nhất)
@@ -175,7 +175,7 @@ certbot --nginx -d rag.yourdomain.com
 
 ### 7.1. Xem log thời gian thực của ứng dụng
 ```bash
-cd /opt/rag-system
+cd /var/www/rag.mon-edu.uk/rag-system
 # Xem log backend
 docker compose -f infra/docker-compose.prod.yml logs -f backend
 
@@ -188,14 +188,14 @@ docker compose -f infra/docker-compose.prod.yml logs -f --tail 100
 
 ### 7.2. Khởi động lại dịch vụ
 ```bash
-cd /opt/rag-system
+cd /var/www/rag.mon-edu.uk/rag-system
 docker compose -f infra/docker-compose.prod.yml restart backend frontend
 ```
 
 ### 7.3. Rollback về phiên bản trước nếu gặp sự cố
 Nếu một bản cập nhật trên `main` gặp sự cố, bạn có thể rollback nhanh ngay trên VPS:
 ```bash
-cd /opt/rag-system
+cd /var/www/rag.mon-edu.uk/rag-system
 # Xem danh sách commit gần nhất
 git log --oneline -n 5
 

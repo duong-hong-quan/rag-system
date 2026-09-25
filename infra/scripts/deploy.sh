@@ -10,9 +10,14 @@ RED='\033[0;31m'
 GREEN='\033[0;32m'
 YELLOW='\033[1;33m'
 BLUE='\033[0;34m'
-NC='\033[0m'
-
-TARGET_DIR="${1:-/opt/rag-system}"
+if [ -n "${1:-}" ]; then
+    TARGET_DIR="$1"
+elif [ -d "/var/www/rag.mon-edu.uk/rag-system" ]; then
+    TARGET_DIR="/var/www/rag.mon-edu.uk/rag-system"
+else
+    SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+    TARGET_DIR="$(cd "$SCRIPT_DIR/../.." && pwd)"
+fi
 
 echo -e "${BLUE}======================================================${NC}"
 echo -e "${BLUE}          Deploying RAG System to VPS                 ${NC}"

@@ -31,10 +31,10 @@ jobs:
           script_stop: true
           script: |
             set -e
-            TARGET_DIR="/opt/rag-system"
+            TARGET_DIR="${{ secrets.VPS_TARGET_DIR || '/var/www/rag.mon-edu.uk/rag-system' }}"
             if [ ! -d "$TARGET_DIR" ]; then
               echo "Error: Directory $TARGET_DIR does not exist on VPS!"
-              echo "Please run infra/scripts/setup-vps.sh and clone the repo to $TARGET_DIR first."
+              echo "Please verify that the repository is cloned to $TARGET_DIR."
               exit 1
             fi
             cd "$TARGET_DIR"
