@@ -2,6 +2,7 @@
 the guardrail short-circuiting to an abstention response instead of calling
 the generator when confidence is too low (proposal §sequence)."""
 
+from collections.abc import AsyncIterator
 from dataclasses import dataclass
 
 from ragapp.generation.citation_mapper import Citation, map_citations
@@ -35,9 +36,6 @@ class GenerationResult:
     citations: list[Citation]
     abstained: bool
     confidence: float
-
-
-from collections.abc import AsyncIterator
 
 
 class GroundedGenerationService:

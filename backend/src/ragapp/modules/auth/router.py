@@ -59,7 +59,7 @@ async def login_with_google(request: GoogleAuthRequest) -> AuthResponse:
             raise HTTPException(
                 status_code=status.HTTP_502_BAD_GATEWAY,
                 detail="Không thể kết nối đến máy chủ xác thực Google",
-            )
+            ) from e
 
     if resp.status_code != 200:
         logger.warning("Google ID token verification failed: %s", resp.text)

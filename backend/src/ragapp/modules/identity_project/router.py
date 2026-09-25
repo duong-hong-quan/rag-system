@@ -13,6 +13,7 @@ from ragapp.modules.identity_project.schemas import (
     ProjectOut,
     ProjectStatsOut,
 )
+from ragapp.modules.ingestion.repository import DocumentRepository
 from ragapp.modules.openproject_sync.openproject_client import (
     parse_member_name_and_department,
     sanitize_to_ascii_email,
@@ -79,8 +80,9 @@ async def list_projects(session: DbSession) -> list[ProjectOut]:
 async def get_global_stats(session: DbSession) -> ProjectStatsOut:
     """Returns global totals across all projects for chunks, documents, and members."""
     from sqlalchemy import func, select
-    from ragapp.modules.retrieval.models import Chunk
+
     from ragapp.modules.ingestion.models import Document
+    from ragapp.modules.retrieval.models import Chunk
 
     chunk_stmt = select(func.count(Chunk.id))
     total_chunks = (await session.execute(chunk_stmt)).scalar_one() or 0
@@ -103,8 +105,9 @@ async def get_global_stats(session: DbSession) -> ProjectStatsOut:
 async def get_project_stats(project_id: uuid.UUID, session: DbSession) -> ProjectStatsOut:
     """Returns totals for a specific project: chunks, documents, and members."""
     from sqlalchemy import func, select
-    from ragapp.modules.retrieval.models import Chunk
+
     from ragapp.modules.ingestion.models import Document, DocumentVersion
+    from ragapp.modules.retrieval.models import Chunk
 
     if await ProjectRepository(session).get(project_id) is None:
         raise HTTPException(status_code=404, detail="Unknown project_id")
@@ -255,6 +258,7 @@ async def sync_project_members_from_openproject(
 ) -> list[ProjectMemberOut]:
     """Manually triggers authentic member synchronization directly from OpenProject for the project."""
     from sqlalchemy import select
+
     from ragapp.modules.openproject_sync.models import OpenProjectConfig
     from ragapp.modules.openproject_sync.sync_service import OpenProjectSyncService
 

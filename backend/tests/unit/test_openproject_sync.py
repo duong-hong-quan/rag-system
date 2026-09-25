@@ -1,6 +1,9 @@
 """Unit tests for OpenProject synchronization module."""
 
+from datetime import UTC
+
 import pytest
+
 from ragapp.modules.openproject_sync.formatter import (
     format_project_summary_to_markdown,
     format_work_package_to_markdown,
@@ -197,7 +200,8 @@ async def test_openproject_fetch_work_packages_fallback_pagination(monkeypatch):
 
 def test_openproject_config_schemas():
     """Verify schemas serialize and retain api_key and identifier."""
-    from datetime import datetime, timezone
+    from datetime import datetime
+
     from ragapp.modules.openproject_sync.schemas import (
         OpenProjectConfigCreate,
         OpenProjectConfigOut,
@@ -222,7 +226,7 @@ def test_openproject_config_schemas():
     assert update_data.api_key == ""
 
     # Test output schema includes api_key
-    now = datetime.now(timezone.utc)
+    now = datetime.now(UTC)
     out = OpenProjectConfigOut(
         id="cfg-1",
         project_id="proj-1",
@@ -345,13 +349,12 @@ async def test_fetch_project_members_live_api(monkeypatch):
 
 def test_sync_jobs_tracker():
     from ragapp.modules.openproject_sync.jobs import (
+        SyncJobStatus,
         create_sync_job,
         get_latest_project_job,
         get_sync_job,
         mark_job_done,
-        mark_job_failed,
         update_job_progress,
-        SyncJobStatus,
     )
 
     proj_id = "test-proj-123"
@@ -459,6 +462,7 @@ async def test_sync_project_members_overwrites_synthetic_email(monkeypatch):
     (e.g. dang@tgl-sol.com) with the authentic email fetched from OpenProject."""
     import uuid
     from unittest.mock import AsyncMock, MagicMock
+
     from ragapp.modules.identity_project.models import ProjectMember
     from ragapp.modules.openproject_sync.models import OpenProjectConfig
     from ragapp.modules.openproject_sync.sync_service import OpenProjectSyncService
@@ -509,7 +513,7 @@ async def test_sync_project_members_overwrites_synthetic_email(monkeypatch):
     )
 
     service = OpenProjectSyncService(mock_session)
-    result = await service.sync_project_members(proj_id, config)
+    await service.sync_project_members(proj_id, config)
 
     assert existing.email == "dang.tran@tgl-sol.com"
     assert existing.role == "Project Lead"

@@ -3,12 +3,12 @@
 import asyncio
 import json
 import re
-from typing import Any
 import unicodedata
 import urllib.parse
 import uuid
-import httpx
+from typing import Any
 
+import httpx
 
 KNOWN_DEPT_PATTERNS = [
     r"Cloud\s+Solutions\s+Department",
@@ -119,12 +119,12 @@ class OpenProjectClient:
                     # to keep pagination fast while preventing rate-limiting
                     semaphore = asyncio.Semaphore(10)
 
-                    async def _enrich_wp(elem: dict[str, Any]) -> dict[str, Any]:
+                    async def _enrich_wp(elem: dict[str, Any], sem: asyncio.Semaphore = semaphore) -> dict[str, Any]:
                         parsed = self._parse_work_package_hal(elem)
                         wp_id = parsed.get("id")
                         if wp_id:
                             parsed["comments"] = await self._fetch_work_package_activities(
-                                client, wp_id, semaphore=semaphore
+                                client, wp_id, semaphore=sem
                             )
                         else:
                             parsed["comments"] = []
@@ -378,7 +378,7 @@ class OpenProjectClient:
                 # 2. Determine initial memberships endpoint URL
                 if memberships_href:
                     if memberships_href.startswith("http://") or memberships_href.startswith("https://"):
-                        current_url: str | None = memberships_href
+                        current_url: str = memberships_href
                     else:
                         current_url = f"{self.base_url}{memberships_href}"
                     sep = "&" if "?" in current_url else "?"
@@ -481,12 +481,12 @@ class OpenProjectClient:
                                 "project admin", "admin", "project lead", "lead",
                                 "manager", "developer", "engineer", "qa", "member", "reader"
                             ]
-                            def role_rank(r_title: str) -> int:
+                            def role_rank(r_title: str, keywords: list[str] = priority_keywords) -> int:
                                 lower = r_title.lower()
-                                for idx, kw in enumerate(priority_keywords):
+                                for idx, kw in enumerate(keywords):
                                     if kw in lower:
                                         return idx
-                                return len(priority_keywords)
+                                return len(keywords)
 
                             sorted_roles = sorted(set(extracted_roles), key=role_rank)
                             role = sorted_roles[0]

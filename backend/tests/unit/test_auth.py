@@ -1,6 +1,5 @@
 """Unit tests for authentication, domain verification, and JWT session handling."""
 
-import pytest
 from fastapi.testclient import TestClient
 
 from ragapp.main import app

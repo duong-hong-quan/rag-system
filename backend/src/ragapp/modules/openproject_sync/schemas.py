@@ -1,6 +1,7 @@
 """Pydantic request and response schemas for OpenProject synchronization."""
 
 from datetime import datetime
+
 from pydantic import BaseModel, Field
 
 

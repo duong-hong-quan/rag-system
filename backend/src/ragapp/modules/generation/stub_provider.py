@@ -1,7 +1,7 @@
 """Deterministic, zero-cost provider for local dev / tests / offline fallback — no network call, no API key needed."""
 
-from collections.abc import AsyncIterator
 import re
+from collections.abc import AsyncIterator
 
 
 class StubLLMProvider:

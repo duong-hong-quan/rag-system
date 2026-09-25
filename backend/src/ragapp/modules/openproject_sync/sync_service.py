@@ -2,21 +2,21 @@
 
 import hashlib
 import uuid
-from datetime import datetime, timezone
-from typing import Any, Callable
+from datetime import UTC, datetime
+from typing import Any
 
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from ragapp.embedding.sbert_embedder import get_embedder
+from ragapp.modules.identity_project.models import ProjectMember
+from ragapp.modules.identity_project.repository import ProjectMemberRepository
 from ragapp.modules.ingestion.chunking.fixed_window import FixedWindowChunker
 from ragapp.modules.ingestion.pipeline import IngestionPipeline
 from ragapp.modules.openproject_sync.formatter import (
     format_project_summary_to_markdown,
     format_work_package_to_markdown,
 )
-from ragapp.modules.identity_project.models import ProjectMember
-from ragapp.modules.identity_project.repository import ProjectMemberRepository
 from ragapp.modules.openproject_sync.models import OpenProjectConfig, OpenProjectSyncRecord
 from ragapp.modules.openproject_sync.openproject_client import (
     OpenProjectClient,
@@ -104,7 +104,7 @@ class OpenProjectSyncService:
                 )
                 record.latest_version_id = version.id
                 record.content_hash = content_hash
-                record.synced_at = datetime.now(timezone.utc)
+                record.synced_at = datetime.now(UTC)
                 tickets_updated += 1
             else:
                 # New ticket -> create a new Document in the project
@@ -122,7 +122,7 @@ class OpenProjectSyncService:
                     document_id=version.document_id,
                     latest_version_id=version.id,
                     content_hash=content_hash,
-                    synced_at=datetime.now(timezone.utc),
+                    synced_at=datetime.now(UTC),
                 )
                 self._session.add(new_record)
                 tickets_updated += 1
@@ -167,7 +167,7 @@ class OpenProjectSyncService:
                     )
                     summary_record.latest_version_id = version.id
                     summary_record.content_hash = summary_hash
-                    summary_record.synced_at = datetime.now(timezone.utc)
+                    summary_record.synced_at = datetime.now(UTC)
             else:
                 version = await pipeline.ingest(
                     project_id=project_id,
@@ -183,7 +183,7 @@ class OpenProjectSyncService:
                     document_id=version.document_id,
                     latest_version_id=version.id,
                     content_hash=summary_hash,
-                    synced_at=datetime.now(timezone.utc),
+                    synced_at=datetime.now(UTC),
                 )
                 self._session.add(new_summary_record)
 
@@ -201,7 +201,7 @@ class OpenProjectSyncService:
         except Exception as member_sync_err:
             print(f"[OpenProjectSyncService] Error mapping members: {member_sync_err}")
 
-        config.last_synced_at = datetime.now(timezone.utc)
+        config.last_synced_at = datetime.now(UTC)
         await self._session.commit()
 
         return tickets_processed, tickets_updated

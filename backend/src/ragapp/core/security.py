@@ -59,7 +59,7 @@ async def resolve_caller_identity(
             except HTTPException:
                 raise
             except Exception as e:
-                raise HTTPException(status_code=401, detail=f"Invalid authentication token: {e}")
+                raise HTTPException(status_code=401, detail=f"Invalid authentication token: {e}") from e
 
     if x_access_tags:
         tags = [t.strip() for t in x_access_tags.split(",") if t.strip()]

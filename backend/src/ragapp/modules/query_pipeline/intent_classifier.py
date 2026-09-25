@@ -4,18 +4,17 @@ Distinguishes between POINT_LOOKUP (targeted fact retrieval) and
 AGGREGATE_LIST (comprehensive list & statistical summarization).
 """
 
-from enum import Enum
 import re
-from typing import Set
+from enum import StrEnum
 
 
-class QueryIntent(str, Enum):
+class QueryIntent(StrEnum):
     POINT_LOOKUP = "point_lookup"
     AGGREGATE_LIST = "aggregate_list"
 
 
 # Multilingual keyword dictionary for intent classification
-VIETNAMESE_AGGREGATE_KEYWORDS: Set[str] = {
+VIETNAMESE_AGGREGATE_KEYWORDS: set[str] = {
     "danh sách",
     "liệt kê",
     "tổng",
@@ -29,7 +28,7 @@ VIETNAMESE_AGGREGATE_KEYWORDS: Set[str] = {
     "tổng hợp",
 }
 
-ENGLISH_AGGREGATE_KEYWORDS: Set[str] = {
+ENGLISH_AGGREGATE_KEYWORDS: set[str] = {
     "list",
     "summary",
     "total",
@@ -44,7 +43,7 @@ ENGLISH_AGGREGATE_KEYWORDS: Set[str] = {
     "summarize",
 }
 
-DEFAULT_AGGREGATE_KEYWORDS: Set[str] = VIETNAMESE_AGGREGATE_KEYWORDS.union(
+DEFAULT_AGGREGATE_KEYWORDS: set[str] = VIETNAMESE_AGGREGATE_KEYWORDS.union(
     ENGLISH_AGGREGATE_KEYWORDS
 )
 
@@ -57,7 +56,7 @@ class IntentClassifier:
     Supports configurable keyword sets for multi-language compatibility.
     """
 
-    def __init__(self, aggregate_keywords: Set[str] | None = None):
+    def __init__(self, aggregate_keywords: set[str] | None = None):
         self._keywords = aggregate_keywords or DEFAULT_AGGREGATE_KEYWORDS
 
     def classify(self, query: str) -> QueryIntent:

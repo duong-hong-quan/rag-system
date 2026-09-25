@@ -1,7 +1,6 @@
 """Runs BM25 and dense retrieval concurrently, each independently access-filtered,
 then fuses with RRF (proposal eq. 1)."""
 
-import asyncio
 
 from ragapp.retrieval.access_filter import AccessFilter
 from ragapp.retrieval.base import Retriever, ScoredPassage

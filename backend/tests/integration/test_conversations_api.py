@@ -1,5 +1,5 @@
 import uuid
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from unittest.mock import AsyncMock, MagicMock
 
 import pytest
@@ -16,7 +16,7 @@ TEST_ID = uuid.UUID("8c07cfec-698c-4378-9259-bc7b5327df72")
 
 async def mock_get_session():
     mock_s = AsyncMock()
-    now = datetime.now(timezone.utc)
+    now = datetime.now(UTC)
     dummy_conv = Conversation(
         id=TEST_ID,
         title="Test Thread",
