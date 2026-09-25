@@ -209,4 +209,33 @@ export async function deleteWireGuardConfigFile(projectId: string): Promise<Wire
   return response.json();
 }
 
+export interface OpenProjectTestConnectionResponse {
+  success: boolean;
+  message: string;
+  status_code?: number | null;
+}
+
+/**
+ * Test connection and authentication to OpenProject.
+ */
+export async function testOpenProjectConnection(params: {
+  base_url: string;
+  api_key: string;
+  openproject_project_identifier?: string;
+}): Promise<OpenProjectTestConnectionResponse> {
+  const response = await fetch(`${API_BASE_URL}/openproject/test-connection`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(params),
+  });
+
+  if (!response.ok) {
+    const errJson = await response.json().catch(() => null);
+    const detail = errJson?.detail || (await response.text().catch(() => ""));
+    throw new Error(detail || `Lỗi kiểm tra kết nối (${response.status})`);
+  }
+
+  return response.json();
+}
+
 

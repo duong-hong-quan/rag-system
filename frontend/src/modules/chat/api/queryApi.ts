@@ -38,7 +38,8 @@ export async function runQueryStream(
   conversationId?: string,
   projectId?: string,
   userId?: string,
-  accessTags?: string[]
+  accessTags?: string[],
+  signal?: AbortSignal
 ): Promise<void> {
   const headers: Record<string, string> = {
     "Content-Type": "application/json",
@@ -51,6 +52,7 @@ export async function runQueryStream(
   const response = await fetch(`${API_BASE_URL}/query/stream`, {
     method: "POST",
     headers,
+    signal,
     body: JSON.stringify({ query, conversation_id: conversationId, project_id: projectId }),
   });
 

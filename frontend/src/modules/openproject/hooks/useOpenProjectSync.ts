@@ -9,6 +9,7 @@ import {
   getOpenProjectJobStatus,
   getWireGuardConfigStatus,
   saveOpenProjectConfig,
+  testOpenProjectConnection,
   triggerOpenProjectSyncJob,
   uploadWireGuardConfigFile,
   type OpenProjectConfig,
@@ -21,6 +22,7 @@ export function useOpenProjectSync(projectId: string | null) {
   const [config, setConfig] = useState<OpenProjectConfig | null>(null);
   const [loading, setLoading] = useState<boolean>(false);
   const [syncing, setSyncing] = useState<boolean>(false);
+  const [testingConnection, setTestingConnection] = useState<boolean>(false);
   const [progress, setProgress] = useState<number>(0);
   const [jobMessage, setJobMessage] = useState<string>("");
   const [activeJob, setActiveJob] = useState<SyncJobStatusResponse | null>(null);
@@ -257,10 +259,58 @@ export function useOpenProjectSync(projectId: string | null) {
     }
   };
 
+  const handleTestConnection = async (params: {
+    base_url: string;
+    api_key: string;
+    openproject_project_identifier?: string;
+  }) => {
+    setTestingConnection(true);
+    try {
+      const res = await testOpenProjectConnection(params);
+      if (res.success) {
+        if (appMessage?.success) {
+          appMessage.success(res.message);
+        } else {
+          notify.success({
+            message: "Kết nối thành công",
+            description: res.message,
+            placement: "topRight",
+          });
+        }
+      } else {
+        if (appMessage?.error) {
+          appMessage.error(res.message);
+        } else {
+          notify.error({
+            message: "Kết nối thất bại",
+            description: res.message,
+            placement: "topRight",
+          });
+        }
+      }
+      return res;
+    } catch (err: any) {
+      const errorMsg = err.message || "Không thể kiểm tra kết nối";
+      if (appMessage?.error) {
+        appMessage.error(errorMsg);
+      } else {
+        notify.error({
+          message: "Lỗi kết nối",
+          description: errorMsg,
+          placement: "topRight",
+        });
+      }
+      return { success: false, message: errorMsg };
+    } finally {
+      setTestingConnection(false);
+    }
+  };
+
   return {
     config,
     loading,
     syncing,
+    testingConnection,
     progress,
     jobMessage,
     activeJob,
@@ -270,6 +320,7 @@ export function useOpenProjectSync(projectId: string | null) {
     deleteWireGuard: handleDeleteWireGuard,
     saveConfig: handleSaveConfig,
     triggerSync: handleTriggerSync,
+    testConnection: handleTestConnection,
     refreshConfig: fetchConfig,
   };
 }

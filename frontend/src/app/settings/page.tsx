@@ -29,11 +29,22 @@ export default function SettingsPage() {
     deleteWireGuard: opDeleteWireGuard,
     saveConfig,
     triggerSync,
+    testConnection,
+    testingConnection: opTestingConnection,
   } = useOpenProjectSync(activeProjectId);
   const [opBaseUrl, setOpBaseUrl] = useState("https://community.openproject.org");
   const [opIdentifier, setOpIdentifier] = useState("");
   const [opApiKey, setOpApiKey] = useState("");
   const [opIsActive, setOpIsActive] = useState(true);
+
+  const handleTestOpenProject = async () => {
+    if (!opBaseUrl.trim()) return;
+    await testConnection({
+      base_url: opBaseUrl.trim(),
+      openproject_project_identifier: opIdentifier.trim() || undefined,
+      api_key: opApiKey.trim(),
+    });
+  };
 
   useEffect(() => {
     const timer = setTimeout(() => {
@@ -378,7 +389,18 @@ export default function SettingsPage() {
                     <span>Kích hoạt tự động quét đồng bộ</span>
                   </label>
 
-                  <div className="flex items-center gap-2 justify-end">
+                  <div className="flex flex-wrap items-center gap-2 justify-end">
+                    <button
+                      type="button"
+                      onClick={handleTestOpenProject}
+                      disabled={opTestingConnection || !opBaseUrl.trim()}
+                      className="flex items-center gap-1.5 px-3 py-2 rounded-lg bg-surface-container-high hover:bg-surface-container-highest text-on-surface font-label-md text-xs font-semibold transition-colors disabled:opacity-50"
+                    >
+                      <span className={`material-symbols-outlined text-[16px] ${opTestingConnection ? "animate-spin" : ""}`}>
+                        {opTestingConnection ? "sync" : "cable"}
+                      </span>
+                      <span>{opTestingConnection ? "Đang kiểm tra..." : "Kiểm tra kết nối"}</span>
+                    </button>
                     <button
                       type="submit"
                       disabled={opLoading}

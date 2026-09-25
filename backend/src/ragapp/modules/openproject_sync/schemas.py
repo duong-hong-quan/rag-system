@@ -61,3 +61,15 @@ class SyncJobStatusResponse(BaseModel):
     error: str | None = None
     started_at: datetime | None = None
     completed_at: datetime | None = None
+
+
+class OpenProjectTestConnectionRequest(BaseModel):
+    base_url: str = Field(min_length=1, max_length=512)
+    api_key: str = Field(default="", max_length=255)
+    openproject_project_identifier: str | None = Field(default=None, max_length=128)
+
+
+class OpenProjectTestConnectionResponse(BaseModel):
+    success: bool
+    message: str
+    status_code: int | None = None

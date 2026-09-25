@@ -757,6 +757,7 @@ Auto-generated — do not edit by hand.
 ├── .env.example
 ├── .env.production.example
 ├── .gitignore
-└── README.md
+├── README.md
+└── docker-compose.yml
 ```
 <!-- TREE:END -->

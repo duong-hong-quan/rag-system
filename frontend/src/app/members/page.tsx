@@ -12,6 +12,7 @@ import {
   type ProjectMember,
 } from "@/modules/members/api/membersApi";
 import { useTranslation } from "react-i18next";
+import { Modal, message } from "antd";
 
 export default function MembersPage() {
   const { t } = useTranslation();
@@ -93,21 +94,30 @@ export default function MembersPage() {
       setIsAddMemberModalOpen(false);
       setNewMemberName("");
       setNewMemberEmail("");
+      message.success(t("common.create_success", { defaultValue: "Đã thêm thành viên mới thành công" }));
     } catch (err: any) {
-      alert(`Không thể thêm thành viên: ${err.message}`);
+      message.error(`Không thể thêm thành viên: ${err.message}`);
     }
   };
 
-  const handleRevokeMember = async (memberId: string, memberName: string) => {
+  const handleRevokeMember = (memberId: string, memberName: string) => {
     if (!activeProjectId) return;
-    if (confirm(t("members.confirm_revoke", { name: memberName }))) {
-      try {
-        await deleteProjectMember(activeProjectId, memberId);
-        setMembers((prev) => prev.filter((x) => x.id !== memberId));
-      } catch (err: any) {
-        alert(`Không thể xóa thành viên: ${err.message}`);
-      }
-    }
+    Modal.confirm({
+      title: t("common.confirm", { defaultValue: "Xác nhận xóa" }),
+      content: t("members.confirm_revoke", { name: memberName }),
+      okText: t("common.delete", { defaultValue: "Xóa" }),
+      okType: "danger",
+      cancelText: t("common.cancel", { defaultValue: "Hủy" }),
+      onOk: async () => {
+        try {
+          await deleteProjectMember(activeProjectId, memberId);
+          setMembers((prev) => prev.filter((x) => x.id !== memberId));
+          message.success(t("common.delete_success", { defaultValue: "Đã xóa thành viên thành công" }));
+        } catch (err: any) {
+          message.error(`Không thể xóa thành viên: ${err.message}`);
+        }
+      },
+    });
   };
 
   const handleOpenEdit = (member: ProjectMember) => {
@@ -132,8 +142,9 @@ export default function MembersPage() {
       });
       setMembers((prev) => prev.map((m) => (m.id === updated.id ? updated : m)));
       setEditingMember(null);
+      message.success(t("common.update_success", { defaultValue: "Đã cập nhật thông tin thành viên" }));
     } catch (err: any) {
-      alert(`Không thể cập nhật thành viên: ${err.message}`);
+      message.error(`Không thể cập nhật thành viên: ${err.message}`);
     }
   };
 
@@ -143,9 +154,9 @@ export default function MembersPage() {
     try {
       const updatedMembers = await syncProjectMembers(activeProjectId);
       setMembers(updatedMembers || []);
-      alert(t("members.sync_success"));
+      message.success(t("members.sync_success"));
     } catch (err: any) {
-      alert(t("members.sync_error", { error: err.message }));
+      message.error(t("members.sync_error", { error: err.message }));
     } finally {
       setIsSyncing(false);
     }
@@ -865,7 +876,7 @@ export default function MembersPage() {
                 <button
                   type="button"
                   onClick={() => {
-                    alert(t("members.tag_created_success"));
+                    message.success(t("members.tag_created_success"));
                     setIsCreateTagModalOpen(false);
                   }}
                   className="px-4 py-2 rounded-lg text-xs font-semibold bg-primary text-on-primary hover:bg-primary-container"

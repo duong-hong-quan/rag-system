@@ -83,6 +83,44 @@ class OpenProjectClient:
         self.auth = ("apikey", api_key)
         self.headers = {"Accept": "application/hal+json"}
 
+    async def test_connection(
+        self, project_identifier: str | None = None
+    ) -> tuple[bool, str, int | None]:
+        """Tests connectivity and authentication with the OpenProject instance."""
+        if self.api_key == "mock" or self.base_url.startswith("mock"):
+            return True, "Kết nối mô phỏng thành công (Mock Mode)", 200
+
+        target_url = (
+            f"{self.base_url}/api/v3/projects/{project_identifier}"
+            if project_identifier
+            else f"{self.base_url}/api/v3"
+        )
+
+        try:
+            async with httpx.AsyncClient(timeout=10.0, verify=False, follow_redirects=True) as client:
+                resp = await client.get(target_url, auth=self.auth, headers=self.headers)
+                if resp.status_code == 200:
+                    data = resp.json()
+                    proj_name = data.get("name") if isinstance(data, dict) else None
+                    msg = (
+                        f"Kết nối OpenProject thành công! Dự án: {proj_name}"
+                        if proj_name
+                        else "Kết nối tới OpenProject API v3 thành công!"
+                    )
+                    return True, msg, 200
+                elif resp.status_code in (401, 403):
+                    return False, f"Xác thực thất bại (HTTP {resp.status_code}). Vui lòng kiểm tra lại API Key.", resp.status_code
+                elif resp.status_code == 404:
+                    return False, f"Không tìm thấy dự án '{project_identifier}' trên OpenProject (HTTP 404).", 404
+                else:
+                    return False, f"Máy chủ OpenProject phản hồi mã lỗi: {resp.status_code}", resp.status_code
+        except httpx.ConnectTimeout:
+            return False, "Hết thời gian chờ kết nối (Timeout). Vui lòng kiểm tra địa chỉ URL hoặc cấu hình WireGuard VPN.", None
+        except httpx.ConnectError as err:
+            return False, f"Không thể kết nối đến máy chủ OpenProject ({err}). Kiểm tra WireGuard VPN nếu là server nội bộ.", None
+        except Exception as exc:
+            return False, f"Lỗi kiểm tra kết nối: {str(exc)}", None
+
     async def fetch_work_packages(
         self, project_identifier: str
     ) -> list[dict[str, Any]]:
