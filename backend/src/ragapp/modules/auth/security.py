@@ -7,7 +7,7 @@ import json
 import time
 from typing import Any
 
-from fastapi import Depends, HTTPException, Security, status
+from fastapi import HTTPException, Security, status
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 
 from ragapp.core.config import get_settings
@@ -103,7 +103,7 @@ def verify_access_token(token: str) -> dict[str, Any]:
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Không thể giải mã nội dung token",
             headers={"WWW-Authenticate": "Bearer"},
-        )
+        ) from None
 
     # Verify expiration
     now = int(time.time())

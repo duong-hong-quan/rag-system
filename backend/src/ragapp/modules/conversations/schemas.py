@@ -1,4 +1,5 @@
 from datetime import datetime
+
 from pydantic import BaseModel
 
 from ragapp.modules.query_pipeline.schemas import CitationOut

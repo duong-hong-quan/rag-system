@@ -49,7 +49,7 @@ def test_query_returns_cited_answer():
 
 
 def test_query_rejects_unknown_user():
-    response = client.post(query_url := "/query", json={"query": "hi"}, headers={"x-user-id": "nobody"})
+    response = client.post("/query", json={"query": "hi"}, headers={"x-user-id": "nobody"})
     assert response.status_code == 401
 
 

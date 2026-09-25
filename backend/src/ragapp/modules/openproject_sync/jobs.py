@@ -2,7 +2,7 @@
 
 import uuid
 from dataclasses import dataclass
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from enum import StrEnum
 
 
@@ -34,7 +34,7 @@ _LATEST_PROJECT_JOBS: dict[str, str] = {}  # project_id -> job_id
 
 def create_sync_job(project_id: str) -> OpenProjectSyncJob:
     job_id = str(uuid.uuid4())
-    now = datetime.now(timezone.utc)
+    now = datetime.now(UTC)
     job = OpenProjectSyncJob(
         job_id=job_id,
         project_id=project_id,
@@ -94,7 +94,7 @@ def mark_job_done(
     job.progress = 100
     job.tickets_processed = tickets_processed
     job.tickets_updated = tickets_updated
-    job.completed_at = datetime.now(timezone.utc)
+    job.completed_at = datetime.now(UTC)
     if message:
         job.message = message
     else:
@@ -111,4 +111,4 @@ def mark_job_failed(job_id: str, error: str) -> None:
     job.status = SyncJobStatus.FAILED
     job.error = error
     job.message = f"Đồng bộ thất bại: {error}"
-    job.completed_at = datetime.now(timezone.utc)
+    job.completed_at = datetime.now(UTC)

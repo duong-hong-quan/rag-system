@@ -1,5 +1,5 @@
-from datetime import datetime, timezone
 import uuid
+from datetime import UTC, datetime
 from typing import Any
 
 from sqlalchemy import delete, select
@@ -20,7 +20,7 @@ class ConversationRepository:
         conversation_id: uuid.UUID | None = None,
         project_id: uuid.UUID | None = None,
     ) -> Conversation:
-        now = datetime.now(timezone.utc)
+        now = datetime.now(UTC)
         conversation = Conversation(
             id=conversation_id or uuid.uuid4(),
             title=title,
@@ -68,7 +68,7 @@ class ConversationRepository:
         confidence: float | None = None,
         stage_timings_ms: dict[str, float] | None = None,
     ) -> ChatMessage:
-        now = datetime.now(timezone.utc)
+        now = datetime.now(UTC)
         message = ChatMessage(
             id=uuid.uuid4(),
             conversation_id=conversation_id,

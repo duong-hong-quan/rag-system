@@ -2,6 +2,7 @@
 
 import asyncio
 import logging
+
 from sqlalchemy import select
 
 from ragapp.core.db import session_scope
@@ -17,7 +18,7 @@ async def sync_all_active_openproject_configs() -> None:
     """Queries all active OpenProject configurations and triggers ticket synchronization."""
     async with session_scope() as session:
         result = await session.execute(
-            select(OpenProjectConfig).where(OpenProjectConfig.is_active == True)
+            select(OpenProjectConfig).where(OpenProjectConfig.is_active.is_(True))
         )
         configs = list(result.scalars().all())
 

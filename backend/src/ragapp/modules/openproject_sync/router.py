@@ -1,7 +1,7 @@
 import asyncio
 import os
 import uuid
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import Annotated
 
@@ -10,14 +10,6 @@ from sqlalchemy import select
 
 from ragapp.api.deps import DbSession
 from ragapp.core.db import session_scope
-
-
-def _mask_api_key(key: str | None) -> str:
-    if not key:
-        return ""
-    if len(key) <= 8:
-        return "********"
-    return f"{key[:4]}****{key[-4:]}"
 from ragapp.modules.identity_project.repository import ProjectRepository
 from ragapp.modules.openproject_sync.jobs import (
     create_sync_job,
@@ -33,10 +25,18 @@ from ragapp.modules.openproject_sync.schemas import (
     OpenProjectConfigOut,
     SyncJobResponse,
     SyncJobStatusResponse,
-    SyncTriggerResponse,
     WireGuardConfigResponse,
 )
 from ragapp.modules.openproject_sync.sync_service import OpenProjectSyncService
+
+
+def _mask_api_key(key: str | None) -> str:
+    if not key:
+        return ""
+    if len(key) <= 8:
+        return "********"
+    return f"{key[:4]}****{key[-4:]}"
+
 
 router = APIRouter(prefix="/openproject", tags=["openproject"])
 
@@ -155,7 +155,7 @@ async def upload_wireguard_config(
     try:
         content_text = content_bytes.decode("utf-8")
     except UnicodeDecodeError:
-        raise HTTPException(status_code=400, detail="File cấu hình WireGuard phải có định dạng văn bản UTF-8 (.conf)")
+        raise HTTPException(status_code=400, detail="File cấu hình WireGuard phải có định dạng văn bản UTF-8 (.conf)") from None
 
     clean_content = content_text.strip()
     if not clean_content:
@@ -203,7 +203,7 @@ async def upload_wireguard_config(
         message=f"Đã lưu thành công cấu hình WireGuard VPN từ file {file.filename}",
         has_config=True,
         preview=preview,
-        updated_at=datetime.now(timezone.utc),
+        updated_at=datetime.now(UTC),
     )
 
 
@@ -305,7 +305,7 @@ async def _run_sync_task(job_id: str, project_id: uuid.UUID) -> None:
             )
 
             # Persist last_synced_at into the database
-            config.last_synced_at = datetime.now(timezone.utc)
+            config.last_synced_at = datetime.now(UTC)
             await session.commit()
 
             mark_job_done(job_id, processed, updated)

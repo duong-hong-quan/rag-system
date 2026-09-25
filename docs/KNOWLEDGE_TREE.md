@@ -254,7 +254,8 @@ Auto-generated — do not edit by hand.
 │   └── pre-commit
 ├── .github/
 │   └── workflows/
-│       └── ci.yml
+│       ├── ci.yml
+│       └── deploy.yml
 ├── backend/
 │   ├── alembic/
 │   │   ├── versions/
@@ -520,7 +521,8 @@ Auto-generated — do not edit by hand.
 │   ├── openapi/
 │   │   └── README.md
 │   ├── CODING_RULES.md
-│   └── KNOWLEDGE_TREE.md
+│   ├── KNOWLEDGE_TREE.md
+│   └── VPS_DEPLOYMENT_GUIDE.md
 ├── eval/
 │   ├── ci_mini_corpus/
 │   │   ├── README.md
@@ -744,12 +746,16 @@ Auto-generated — do not edit by hand.
 │   │   ├── frontend.Dockerfile
 │   │   └── nginx.conf
 │   ├── scripts/
+│   │   ├── deploy.sh
+│   │   ├── setup-vps.sh
 │   │   └── setup-wireguard.sh
+│   ├── docker-compose.prod.yml
 │   └── docker-compose.yml
 ├── scripts/
 │   └── gen_knowledge_tree.py
 ├── .dockerignore
 ├── .env.example
+├── .env.production.example
 ├── .gitignore
 └── README.md
 ```

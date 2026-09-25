@@ -1,8 +1,7 @@
-from unittest.mock import AsyncMock, patch
+from unittest.mock import patch
 
 import pytest
 
-from ragapp.core.config import Settings
 from ragapp.modules.generation.factory import get_llm_provider
 from ragapp.modules.generation.gemini_provider import GeminiProvider
 

@@ -1,5 +1,6 @@
 import asyncio
 import re
+
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from ragapp.embedding.base import EmbeddingModel
