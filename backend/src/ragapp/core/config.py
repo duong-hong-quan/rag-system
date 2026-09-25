@@ -105,6 +105,7 @@ class Settings(BaseSettings):
     auth_jwt_secret: str = "ragapp-tgl-solutions-secret-key-production"
     auth_jwt_expire_minutes: int = 10080  # 7 days
     auth_allowed_domains: list[str] = ["tgl-sol.com", "tgl-sol.net"]
+    auth_admin_emails: list[str] = ["admin@tgl-sol.com", "admin@tgl-sol.net"]
 
 
 

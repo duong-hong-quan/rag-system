@@ -15,7 +15,7 @@ class ChunkRepository:
         await self._session.flush()
 
     async def fetch_allowed(
-        self, access_filter: AccessFilter
+        self, access_filter: AccessFilter, limit: int = 500
     ) -> list[tuple[Chunk, str | None, str | None]]:
         """All chunks visible to the caller along with document title and original filename."""
         if not access_filter.allowed_tags:
@@ -32,6 +32,7 @@ class ChunkRepository:
         )
         if access_filter.project_id is not None:
             stmt = stmt.where(Document.project_id == access_filter.project_id)
+        stmt = stmt.limit(limit)
         result = await self._session.execute(stmt)
         return [(row[0], row[1], row[2]) for row in result.all()]
 

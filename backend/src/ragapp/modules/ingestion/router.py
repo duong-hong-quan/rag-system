@@ -5,6 +5,7 @@ from fastapi import APIRouter, BackgroundTasks, Form, HTTPException, Query, Uplo
 
 from ragapp.api.deps import DbSession
 from ragapp.core.config import get_settings
+from ragapp.core.db import session_scope
 from ragapp.embedding.sbert_embedder import get_embedder
 from ragapp.modules.ingestion.chunking.fixed_window import FixedWindowChunker
 from ragapp.modules.ingestion.jobs import (
@@ -134,7 +135,6 @@ ingest_router = APIRouter(prefix="/ingest", tags=["ingest"])
 
 async def _run_ingestion(
     job_id: str,
-    session,
     project_id: uuid.UUID,
     filename: str,
     file_bytes: bytes,
@@ -143,9 +143,10 @@ async def _run_ingestion(
 ) -> None:
     mark_running(job_id)
     try:
-        pipeline = IngestionPipeline(session, FixedWindowChunker(), get_embedder())
-        version = await pipeline.ingest(project_id, filename, file_bytes, access_tag, document_id)
-        mark_done(job_id, str(version.document_id), str(version.id))
+        async with session_scope() as session:
+            pipeline = IngestionPipeline(session, FixedWindowChunker(), get_embedder())
+            version = await pipeline.ingest(project_id, filename, file_bytes, access_tag, document_id)
+            mark_done(job_id, str(version.document_id), str(version.id))
     except Exception as exc:
         mark_failed(job_id, str(exc))
 
@@ -153,7 +154,6 @@ async def _run_ingestion(
 @ingest_router.post("", response_model=IngestAcceptedResponse, status_code=202)
 async def ingest_document(
     background_tasks: BackgroundTasks,
-    session: DbSession,
     file: UploadFile,
     project_id: Annotated[uuid.UUID, Form()],
     access_tag: Annotated[str, Form()],
@@ -167,7 +167,6 @@ async def ingest_document(
     background_tasks.add_task(
         _run_ingestion,
         job.job_id,
-        session,
         project_id,
         file.filename,
         file_bytes,

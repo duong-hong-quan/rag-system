@@ -79,8 +79,8 @@ async def list_projects(session: DbSession) -> list[ProjectOut]:
 async def get_global_stats(session: DbSession) -> ProjectStatsOut:
     """Returns global totals across all projects for chunks, documents, and members."""
     from sqlalchemy import func, select
-    from ragapp.persistence.models.chunk import Chunk
-    from ragapp.persistence.models.document import Document
+    from ragapp.modules.retrieval.models import Chunk
+    from ragapp.modules.ingestion.models import Document
 
     chunk_stmt = select(func.count(Chunk.id))
     total_chunks = (await session.execute(chunk_stmt)).scalar_one() or 0
@@ -103,9 +103,8 @@ async def get_global_stats(session: DbSession) -> ProjectStatsOut:
 async def get_project_stats(project_id: uuid.UUID, session: DbSession) -> ProjectStatsOut:
     """Returns totals for a specific project: chunks, documents, and members."""
     from sqlalchemy import func, select
-    from ragapp.persistence.models.chunk import Chunk
-    from ragapp.persistence.models.document_version import DocumentVersion
-    from ragapp.persistence.models.document import Document
+    from ragapp.modules.retrieval.models import Chunk
+    from ragapp.modules.ingestion.models import Document, DocumentVersion
 
     if await ProjectRepository(session).get(project_id) is None:
         raise HTTPException(status_code=404, detail="Unknown project_id")

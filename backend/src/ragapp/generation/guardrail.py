@@ -7,6 +7,7 @@ precision/recall without touching the generation service.
 its default as meaningful until the eval harness has swept it against the
 labelled set (plan §5)."""
 
+import math
 from dataclasses import dataclass
 
 from ragapp.retrieval.base import ScoredPassage
@@ -25,12 +26,23 @@ def evaluate_guardrail(passages: list[ScoredPassage], tau: float) -> GuardrailDe
     if not passages:
         return GuardrailDecision(should_abstain=True, confidence=0.0)
 
-    top_score = passages[0].score
-    # Normalize RRF scores (< 0.1 scale) to 0.0 - 1.0 confidence range for UI & eval
-    if top_score <= 0.1:
-        normalized_confidence = min(1.0, top_score / MAX_RRF_SCORE)
+    top = passages[0]
+    top_score = top.score
+
+    # Check if the score is from a Cross-Encoder (raw logits, can be negative or > 1.0)
+    if top.source_retriever == "cross_encoder" or top_score < 0.0:
+        clamped = max(-20.0, min(20.0, top_score))
+        sigmoid_score = 1.0 / (1.0 + math.exp(-clamped))
+        normalized_confidence = round(sigmoid_score, 4)
+        effective_tau = tau if tau >= 0.05 else 0.15
+        should_abstain = normalized_confidence < effective_tau
+        return GuardrailDecision(should_abstain=should_abstain, confidence=normalized_confidence)
+
+    # Standard RRF score normalization (< 0.05 scale)
+    if 0.0 <= top_score <= 0.05:
+        normalized_confidence = min(1.0, max(0.0, top_score / MAX_RRF_SCORE))
     else:
         normalized_confidence = min(1.0, max(0.0, top_score))
 
     should_abstain = top_score < tau
-    return GuardrailDecision(should_abstain=should_abstain, confidence=normalized_confidence)
+    return GuardrailDecision(should_abstain=should_abstain, confidence=round(normalized_confidence, 4))

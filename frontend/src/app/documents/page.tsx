@@ -112,23 +112,32 @@ export default function DocumentsPage() {
   }, [activeProjectId, t]);
 
   useEffect(() => {
-    loadRealDocuments();
+    const timer = setTimeout(() => {
+      loadRealDocuments();
+    }, 0);
+    return () => clearTimeout(timer);
   }, [loadRealDocuments]);
 
   // When selected doc changes, load its real versions
   useEffect(() => {
     if (!selectedDoc) {
-      setDocVersions([]);
-      return;
+      const timer = setTimeout(() => {
+        setDocVersions([]);
+      }, 0);
+      return () => clearTimeout(timer);
     }
+    let cancelled = false;
     listVersions(selectedDoc.id)
       .then((versions) => {
-        setDocVersions(versions);
+        if (!cancelled) setDocVersions(versions);
       })
       .catch((err) => {
         console.warn("Failed to load document versions:", err);
-        setDocVersions([]);
+        if (!cancelled) setDocVersions([]);
       });
+    return () => {
+      cancelled = true;
+    };
   }, [selectedDoc]);
 
   // Handle preview or download real file from MinIO

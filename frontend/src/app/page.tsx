@@ -47,7 +47,10 @@ export default function OverviewPage() {
   }, [activeProjectId]);
 
   useEffect(() => {
-    loadDashboardData();
+    const timer = setTimeout(() => {
+      loadDashboardData();
+    }, 0);
+    return () => clearTimeout(timer);
   }, [loadDashboardData]);
 
   const handleSync = async () => {

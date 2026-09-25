@@ -19,8 +19,23 @@ _SYSTEM_INSTRUCTIONS = (
 )
 
 
+def _format_source_header(passage: ScoredPassage) -> str:
+    meta = passage.metadata or {}
+    parts = []
+    if doc_title := meta.get("document_title"):
+        parts.append(f"Tài liệu: {doc_title}")
+    if file_name := meta.get("file_name"):
+        parts.append(f"File: {file_name}")
+    if page_number := meta.get("page_number"):
+        parts.append(f"Trang: {page_number}")
+    if parts:
+        return f"[{' | '.join(parts)}]\n"
+    return ""
+
+
 def build_prompt(query: str, passages: list[ScoredPassage]) -> str:
     sources_block = "\n\n".join(
-        f"[{i}] {passage.text}" for i, passage in enumerate(passages, start=1)
+        f"[{i}] {_format_source_header(passage)}{passage.text}"
+        for i, passage in enumerate(passages, start=1)
     )
     return f"{_SYSTEM_INSTRUCTIONS}\n\nSources:\n{sources_block}\n\nQuestion: {query}\n\nAnswer:"

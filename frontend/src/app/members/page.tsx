@@ -57,7 +57,10 @@ export default function MembersPage() {
   }, [activeProjectId]);
 
   useEffect(() => {
-    loadMembers();
+    const timer = setTimeout(() => {
+      loadMembers();
+    }, 0);
+    return () => clearTimeout(timer);
   }, [loadMembers]);
 
   // Filtered members list

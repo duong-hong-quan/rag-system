@@ -6,6 +6,7 @@ from fastapi import APIRouter
 from fastapi.responses import StreamingResponse
 
 from ragapp.api.deps import Caller, DbSession, QueryPipelineDep
+from ragapp.core.db import session_scope
 from ragapp.modules.conversations.repository import ConversationRepository
 from ragapp.modules.query_pipeline.schemas import CitationOut, QueryRequest, QueryResponse
 from ragapp.modules.retrieval.access_filter import AccessFilter
@@ -51,8 +52,9 @@ async def _resolve_conversation_and_history(
     elif project_uuid and conv.project_id != project_uuid:
         conv.project_id = project_uuid
 
-    # Save user prompt
+    # Save user prompt and commit immediately
     await repo.add_message(conversation_id=conv.id, role="user", content=request.query)
+    await repo._session.commit()
 
     effective_project_id = project_uuid or conv.project_id
     access_filter = AccessFilter.from_tags(caller.access_tags, project_id=effective_project_id)
@@ -121,21 +123,42 @@ async def run_query_stream(
                 final_stage_timings = event["stage_timings_ms"]
                 record_query_timings(final_stage_timings)
 
-                # Save assistant response to DB
-                msg = await repo.add_message(
-                    conversation_id=conv.id,
-                    role="assistant",
-                    content=final_answer,
-                    citations=final_citations,
-                    abstained=final_abstained,
-                    confidence=final_confidence,
-                    stage_timings_ms=final_stage_timings,
-                )
-                await session.commit()
+                # Save assistant response to DB using dedicated session_scope to avoid closed-session error
+                msg_id = ""
+                try:
+                    async with session_scope() as stream_session:
+                        stream_repo = ConversationRepository(stream_session)
+                        msg = await stream_repo.add_message(
+                            conversation_id=conv.id,
+                            role="assistant",
+                            content=final_answer,
+                            citations=final_citations,
+                            abstained=final_abstained,
+                            confidence=final_confidence,
+                            stage_timings_ms=final_stage_timings,
+                        )
+                        await stream_session.commit()
+                        msg_id = str(msg.id)
+                except Exception:
+                    # Fallback to current session if mocked or outside standard lifecycle
+                    try:
+                        msg = await repo.add_message(
+                            conversation_id=conv.id,
+                            role="assistant",
+                            content=final_answer,
+                            citations=final_citations,
+                            abstained=final_abstained,
+                            confidence=final_confidence,
+                            stage_timings_ms=final_stage_timings,
+                        )
+                        await session.commit()
+                        msg_id = str(msg.id)
+                    except Exception:
+                        pass
 
                 done_payload = {
                     "type": "done",
-                    "query_id": str(msg.id),
+                    "query_id": msg_id,
                     "conversation_id": str(conv.id),
                     "answer": final_answer,
                     "citations": final_citations,

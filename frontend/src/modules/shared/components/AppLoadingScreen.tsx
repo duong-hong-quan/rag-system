@@ -201,7 +201,10 @@ export function AppLoadingScreen() {
   }, [dispatch, pathname, router, t]);
 
   useEffect(() => {
-    runStartupSequence();
+    const timer = setTimeout(() => {
+      runStartupSequence();
+    }, 0);
+    return () => clearTimeout(timer);
   }, [runStartupSequence]);
 
   return (

@@ -1,3 +1,4 @@
+import asyncio
 import re
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -22,7 +23,7 @@ class DenseRetriever:
     async def search(
         self, query: str, access_filter: AccessFilter, top_k: int
     ) -> list[ScoredPassage]:
-        query_embedding = self._embedder.embed_query(query)
+        query_embedding = await asyncio.to_thread(self._embedder.embed_query, query)
         rows = await self._chunks.search_by_vector(query_embedding, access_filter, top_k)
         return [
             ScoredPassage(

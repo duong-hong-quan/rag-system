@@ -118,7 +118,7 @@ async def login_with_google(request: GoogleAuthRequest) -> AuthResponse:
     domain = email.split("@")[-1].lower()
 
     # Determine default role (admin for designated admin accounts, else Member)
-    role = "Admin" if "admin" in email else "Member"
+    role = "Admin" if (email in settings.auth_admin_emails or email.startswith("admin@")) else "Member"
 
     # 4. Create internal JWT session token
     user_payload = {

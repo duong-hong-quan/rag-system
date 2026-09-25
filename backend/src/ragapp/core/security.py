@@ -27,14 +27,40 @@ class CallerIdentity:
 
 
 async def resolve_caller_identity(
+    authorization: str | None = Header(default=None),
     x_user_id: str = Header(default="demo-user"),
     x_access_tags: str | None = Header(default=None),
 ) -> CallerIdentity:
     """FastAPI dependency: resolves the caller's allowed access tags.
 
-    Supports explicit `x-access-tags` header (comma-separated), known user directory,
-    or falls back to safe default tags (`public`, `internal`).
+    Supports JWT Bearer token via `Authorization` header, explicit `x-access-tags` header,
+    known user directory, or falls back to safe default tags (`public`, `internal`).
     """
+    if authorization and authorization.lower().startswith("bearer "):
+        token = authorization[7:].strip()
+        if token:
+            try:
+                from ragapp.modules.auth.security import verify_access_token
+
+                payload = verify_access_token(token)
+                user_id = payload.get("email") or payload.get("sub") or x_user_id
+                role = payload.get("role", "Member")
+                tags = payload.get("access_tags")
+                if not tags:
+                    if role == "Admin":
+                        tags = ["public", "internal", "confidential"]
+                    else:
+                        tags = ["public", "internal"]
+                if x_access_tags:
+                    override_tags = [t.strip() for t in x_access_tags.split(",") if t.strip()]
+                    if override_tags:
+                        tags = override_tags
+                return CallerIdentity(user_id=user_id, access_tags=tags)
+            except HTTPException:
+                raise
+            except Exception as e:
+                raise HTTPException(status_code=401, detail=f"Invalid authentication token: {e}")
+
     if x_access_tags:
         tags = [t.strip() for t in x_access_tags.split(",") if t.strip()]
         if tags:
