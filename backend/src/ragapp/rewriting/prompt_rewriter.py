@@ -5,6 +5,7 @@ rewriting ... bridge the mismatch between informal phrasing and corpus
 terminology" is a stretch beyond this normalization baseline)."""
 
 import re
+import unicodedata
 
 
 def expand_query_dates(query: str) -> str:
@@ -47,7 +48,9 @@ def expand_query_dates(query: str) -> str:
 
 class PromptRewriter:
     async def rewrite(self, query: str, history: list[dict] | None = None) -> str:
-        normalized = re.sub(r"\s+", " ", query).strip()
+        # Standardize Vietnamese decomposed unicode (NFD) to precomposed (NFC)
+        nfc_query = unicodedata.normalize("NFC", query)
+        normalized = re.sub(r"\s+", " ", nfc_query).strip()
         expanded = expand_query_dates(normalized)
 
         # Contextual resolution for follow-up queries if history is present

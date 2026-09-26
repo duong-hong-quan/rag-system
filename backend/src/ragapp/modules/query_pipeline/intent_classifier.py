@@ -58,12 +58,15 @@ class IntentClassifier:
 
     def __init__(self, aggregate_keywords: set[str] | None = None):
         self._keywords = aggregate_keywords or DEFAULT_AGGREGATE_KEYWORDS
+        escaped_kws = sorted([re.escape(kw) for kw in self._keywords], key=len, reverse=True)
+        pattern = r"(?<!\w)(" + "|".join(escaped_kws) + r")(?!\w)"
+        self._regex = re.compile(pattern, re.IGNORECASE)
 
     def classify(self, query: str) -> QueryIntent:
         text = query.lower().strip()
 
-        # Determine if query contains aggregate/list intent keywords
-        has_aggregate_kw = any(kw in text for kw in self._keywords)
+        # Determine if query contains aggregate/list intent keywords with boundary matching
+        has_aggregate_kw = bool(self._regex.search(text))
 
         # If user queries a specific ticket ID without explicit aggregate keywords -> POINT_LOOKUP
         if _TICKET_ID_REGEX.search(text) and not has_aggregate_kw:

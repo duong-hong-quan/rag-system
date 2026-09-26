@@ -22,3 +22,17 @@ def test_chunks_overlap_on_long_text():
 def test_empty_text_produces_no_chunks():
     chunker = FixedWindowChunker()
     assert chunker.chunk("") == []
+
+
+def test_oversized_single_line_is_broken_into_chunks():
+    # A single line with 50 words when chunk_size_tokens=10 should produce multiple chunks
+    words = [f"token{i}" for i in range(50)]
+    long_single_line = " ".join(words) + "\nshort second line"
+    chunker = FixedWindowChunker(chunk_size_tokens=10, overlap_ratio=0.2)
+    chunks = chunker.chunk(long_single_line)
+
+    assert len(chunks) >= 4
+    for c in chunks:
+        # Every chunk should respect the approximate chunk size
+        assert len(c.text.split()) <= 15
+

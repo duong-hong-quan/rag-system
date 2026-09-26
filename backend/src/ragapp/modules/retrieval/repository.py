@@ -44,7 +44,7 @@ class ChunkRepository:
             return []
         try:
             ts_vector = func.to_tsvector("simple", Chunk.text)
-            ts_query = func.plainto_tsquery("simple", query)
+            ts_query = func.websearch_to_tsquery("simple", query)
             rank = func.ts_rank_cd(ts_vector, ts_query)
 
             stmt = (

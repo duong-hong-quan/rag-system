@@ -17,11 +17,24 @@ class FixedWindowChunker:
             return []
 
         lines = clean_text.splitlines(keepends=True)
+        # Pre-split individual lines that exceed chunk_size
+        step = max(self._chunk_size - self._overlap, 1)
+        normalized_lines: list[str] = []
+        for line in lines:
+            words = line.split()
+            if len(words) > self._chunk_size:
+                for s in range(0, len(words), step):
+                    normalized_lines.append(" ".join(words[s : s + self._chunk_size]) + "\n")
+                    if s + self._chunk_size >= len(words):
+                        break
+            else:
+                normalized_lines.append(line)
+        lines = normalized_lines
+
         if len(lines) <= 1:
             words = clean_text.split()
             if not words:
                 return []
-            step = max(self._chunk_size - self._overlap, 1)
             chunks = []
             for index, start in enumerate(range(0, len(words), step)):
                 window = words[start : start + self._chunk_size]
@@ -49,7 +62,9 @@ class FixedWindowChunker:
                 overlap_words = 0
                 for prev_line in reversed(current_lines):
                     p_words = len(prev_line.split())
-                    if overlap_words + p_words <= self._overlap or not overlap_lines:
+                    if (overlap_words + p_words <= self._overlap) or (
+                        not overlap_lines and p_words < self._chunk_size
+                    ):
                         overlap_lines.insert(0, prev_line)
                         overlap_words += p_words
                     else:
