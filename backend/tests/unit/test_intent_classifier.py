@@ -27,3 +27,14 @@ def test_intent_classifier_custom_keywords():
     assert classifier.classify("Cho tôi danh_sach_custom dữ liệu") == QueryIntent.AGGREGATE_LIST
     assert classifier.classify("Tổng quan hệ thống") == QueryIntent.POINT_LOOKUP
 
+
+def test_intent_classifier_no_false_positive_substrings():
+    classifier = IntentClassifier()
+
+    # Words like install, allow, callback contain 'all', account contains 'count'
+    assert classifier.classify("How to install the backend environment?") == QueryIntent.POINT_LOOKUP
+    assert classifier.classify("Allow user to access project settings") == QueryIntent.POINT_LOOKUP
+    assert classifier.classify("Where is the user account page?") == QueryIntent.POINT_LOOKUP
+    assert classifier.classify("Explain the callback mechanism in auth") == QueryIntent.POINT_LOOKUP
+
+

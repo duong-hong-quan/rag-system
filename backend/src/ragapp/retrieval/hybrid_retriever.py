@@ -1,6 +1,4 @@
-"""Runs BM25 and dense retrieval concurrently, each independently access-filtered,
-then fuses with RRF (proposal eq. 1)."""
-
+import asyncio
 
 from ragapp.retrieval.access_filter import AccessFilter
 from ragapp.retrieval.base import Retriever, ScoredPassage
@@ -16,7 +14,11 @@ class HybridRetriever:
     async def search(
         self, query: str, access_filter: AccessFilter, top_k: int
     ) -> list[ScoredPassage]:
-        bm25_results = await self._bm25.search(query, access_filter, top_k)
-        dense_results = await self._dense.search(query, access_filter, top_k)
+        candidate_k = max(top_k * 2, 50)
+        bm25_results, dense_results = await asyncio.gather(
+            self._bm25.search(query, access_filter, candidate_k),
+            self._dense.search(query, access_filter, candidate_k),
+        )
         fused = reciprocal_rank_fusion([bm25_results, dense_results], k=self._rrf_k)
         return fused[:top_k]
+

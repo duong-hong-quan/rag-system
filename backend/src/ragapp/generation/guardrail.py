@@ -44,5 +44,10 @@ def evaluate_guardrail(passages: list[ScoredPassage], tau: float) -> GuardrailDe
     else:
         normalized_confidence = min(1.0, max(0.0, top_score))
 
-    should_abstain = top_score < tau
+    # Determine abstention: if tau is on the normalized scale (>= 0.05), evaluate against
+    # normalized_confidence; if tau is on the raw RRF scale (< 0.05), evaluate against top_score.
+    if tau >= 0.05:
+        should_abstain = normalized_confidence < tau
+    else:
+        should_abstain = top_score < tau
     return GuardrailDecision(should_abstain=should_abstain, confidence=round(normalized_confidence, 4))

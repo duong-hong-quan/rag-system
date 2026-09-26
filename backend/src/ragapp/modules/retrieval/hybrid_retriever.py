@@ -14,9 +14,12 @@ class HybridRetriever:
     async def search(
         self, query: str, access_filter: AccessFilter, top_k: int
     ) -> list[ScoredPassage]:
+        # Oversample candidate pool before fusion to maximize mutual reciprocal agreement
+        candidate_k = max(top_k * 2, 50)
         bm25_results, dense_results = await asyncio.gather(
-            self._bm25.search(query, access_filter, top_k),
-            self._dense.search(query, access_filter, top_k),
+            self._bm25.search(query, access_filter, candidate_k),
+            self._dense.search(query, access_filter, candidate_k),
         )
         fused = reciprocal_rank_fusion([bm25_results, dense_results], k=self._rrf_k)
         return fused[:top_k]
+

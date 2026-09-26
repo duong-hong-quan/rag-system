@@ -1,6 +1,7 @@
 import asyncio
 import hashlib
 import mimetypes
+import unicodedata
 import uuid
 
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -80,7 +81,8 @@ class IngestionPipeline:
             )
         )
 
-        text_chunks = self._chunker.chunk(parsed.text)
+        normalized_text = unicodedata.normalize("NFC", parsed.text)
+        text_chunks = self._chunker.chunk(normalized_text)
         if text_chunks:
             embeddings = await asyncio.to_thread(
                 self._embedder.embed_documents, [c.text for c in text_chunks]
