@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import Image from "next/image";
 import { usePathname } from "next/navigation";
 import { useTranslation } from "react-i18next";
 
@@ -91,10 +92,13 @@ export function Sidebar() {
             className="flex items-center gap-2 min-w-0"
             title="TGL Solutions RAG Pro"
           >
-            <img
+            <Image
               src="/logo.svg"
               alt="TGL Solutions"
+              width={142}
+              height={28}
               className="h-7 w-auto max-w-[142px] shrink-0 object-contain"
+              priority
             />
             <span className="font-code-sm text-[9px] px-1.5 py-0.5 bg-primary text-white rounded font-bold uppercase tracking-wider shrink-0 shadow-2xs">
               RAG PRO

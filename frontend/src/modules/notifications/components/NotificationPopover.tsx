@@ -64,9 +64,14 @@ export function NotificationPopover() {
   }, []);
 
   useEffect(() => {
-    loadNotifications();
+    const timer = setTimeout(() => {
+      loadNotifications();
+    }, 0);
     const interval = setInterval(loadNotifications, 25000);
-    return () => clearInterval(interval);
+    return () => {
+      clearTimeout(timer);
+      clearInterval(interval);
+    };
   }, [loadNotifications]);
 
   const handleNotificationClick = async (notif: NotificationItem) => {

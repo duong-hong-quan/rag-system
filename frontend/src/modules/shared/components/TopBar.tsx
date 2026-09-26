@@ -1,7 +1,8 @@
 "use client";
 
 import { useState, useEffect, useSyncExternalStore } from "react";
-import { Dropdown, type MenuProps } from "antd";
+import { useRouter } from "next/navigation";
+import { Dropdown } from "antd";
 import { useTranslation } from "react-i18next";
 import { useProjects } from "@/modules/projects/hooks/useProjects";
 import { ProjectDropdown } from "@/modules/projects/components/ProjectDropdown";
@@ -15,8 +16,9 @@ const emptySubscribe = () => () => {};
 
 export function TopBar() {
   const { t, i18n } = useTranslation();
+  const router = useRouter();
   const dispatch = useAppDispatch();
-  const { projects, activeProjectId, activeProject, switchProject } = useProjects();
+  const { activeProjectId, activeProject } = useProjects();
   const currentLang = useAppSelector((state) => state.ui.language);
   const { user, isAuthenticated } = useAppSelector((state) => state.auth);
   const [chunkCount, setChunkCount] = useState<number | null>(null);
@@ -154,7 +156,7 @@ export function TopBar() {
                   label: "Đăng xuất",
                   onClick: () => {
                     dispatch(logout());
-                    window.location.href = "/login";
+                    router.push("/login");
                   },
                 },
               ],
@@ -163,6 +165,7 @@ export function TopBar() {
           >
             <button className="flex items-center gap-2 pl-1 border-l border-surface-container-high/60 cursor-pointer hover:opacity-85 transition-opacity">
               {user.avatar ? (
+                /* eslint-disable-next-line @next/next/no-img-element */
                 <img
                   src={user.avatar}
                   alt={user.name}
