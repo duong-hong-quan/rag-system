@@ -6,13 +6,14 @@ import {
   appendLastMessageToken,
   setActiveCitation,
   setActiveId,
+  setConversations,
   setCurrentStage,
   setLoading,
   updateLastAssistantMessage,
 } from "@/modules/conversations/store/conversationSlice";
+import { listConversations } from "@/modules/conversations/api/conversationApi";
 import { runQueryStream } from "@/modules/chat/api/queryApi";
 import type { ChatMessageItem } from "@/modules/shared/types/api";
-import { useConversations } from "@/modules/conversations/hooks/useConversations";
 
 export function useChatQuery() {
   const { t } = useTranslation();
@@ -21,7 +22,6 @@ export function useChatQuery() {
   const activeId = useAppSelector((state) => state.conversation.activeId);
   const loading = useAppSelector((state) => state.conversation.loading);
   const currentStage = useAppSelector((state) => state.conversation.currentStage);
-  const { fetchConversations } = useConversations();
   const abortControllerRef = useRef<AbortController | null>(null);
 
   const stopQuery = () => {
@@ -72,9 +72,16 @@ export function useChatQuery() {
             dispatch(appendLastMessageToken(token));
           },
           onDone: async (response) => {
-            if (response.conversation_id && response.conversation_id !== activeId) {
-              dispatch(setActiveId(response.conversation_id));
-              await fetchConversations(userId);
+            if (response.conversation_id) {
+              if (response.conversation_id !== activeId) {
+                dispatch(setActiveId(response.conversation_id));
+              }
+              try {
+                const list = await listConversations(activeProjectId || undefined, userId);
+                dispatch(setConversations(list));
+              } catch (e) {
+                console.warn("Failed to refresh conversations onDone:", e);
+              }
             }
 
             dispatch(

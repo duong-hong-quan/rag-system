@@ -21,6 +21,8 @@ export function useConversations() {
   const { conversations, activeId, messages, fetchingHistory, activeCitation } =
     useAppSelector((state) => state.conversation);
   const lastLoadedIdRef = useRef<string | null>(null);
+  const prevProjectIdRef = useRef<string | null>(null);
+  const isInitialMount = useRef(true);
 
   const fetchConversations = useCallback(
     async (userId?: string) => {
@@ -36,8 +38,15 @@ export function useConversations() {
 
   useEffect(() => {
     fetchConversations();
-    dispatch(resetChat());
-  }, [fetchConversations, dispatch]);
+    if (isInitialMount.current) {
+      isInitialMount.current = false;
+      prevProjectIdRef.current = activeProjectId;
+      dispatch(resetChat());
+    } else if (prevProjectIdRef.current !== activeProjectId) {
+      prevProjectIdRef.current = activeProjectId;
+      dispatch(resetChat());
+    }
+  }, [fetchConversations, activeProjectId, dispatch]);
 
   useEffect(() => {
     if (!activeId) {

@@ -27,7 +27,23 @@ async def list_conversations(
         except ValueError:
             p_uuid = None
 
-    conversations = await repo.list_by_user(caller.user_id, project_id=p_uuid)
+    allowed_ids: list[str] = []
+    if caller.email:
+        allowed_ids.append(caller.email)
+    if caller.user_id in SIMULATION_USERS:
+        allowed_ids.extend(list(SIMULATION_USERS))
+
+    is_admin = (
+        caller.role == "Admin"
+        or caller.user_id in ("admin", "demo-admin", "admin@tgl-sol.com", "admin@tgl-sol.net")
+    )
+
+    conversations = await repo.list_by_user(
+        caller.user_id,
+        project_id=p_uuid,
+        allowed_user_ids=allowed_ids,
+        is_admin=is_admin,
+    )
     return [
         ConversationOut(
             id=str(c.id),

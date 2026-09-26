@@ -43,9 +43,21 @@ class ConversationRepository:
         return result.scalar_one_or_none()
 
     async def list_by_user(
-        self, user_id: str, project_id: uuid.UUID | None = None
+        self,
+        user_id: str,
+        project_id: uuid.UUID | None = None,
+        allowed_user_ids: list[str] | None = None,
+        is_admin: bool = False,
     ) -> list[Conversation]:
-        stmt = select(Conversation).where(Conversation.user_id == user_id)
+        stmt = select(Conversation)
+        if not is_admin:
+            ids = set()
+            if user_id:
+                ids.add(user_id)
+            if allowed_user_ids:
+                ids.update(allowed_user_ids)
+            if ids:
+                stmt = stmt.where(Conversation.user_id.in_(list(ids)))
         if project_id is not None:
             stmt = stmt.where(Conversation.project_id == project_id)
         stmt = stmt.order_by(Conversation.updated_at.desc())
