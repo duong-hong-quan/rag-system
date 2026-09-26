@@ -4,6 +4,8 @@ import { useState, useEffect, useSyncExternalStore } from "react";
 import { Dropdown, type MenuProps } from "antd";
 import { useTranslation } from "react-i18next";
 import { useProjects } from "@/modules/projects/hooks/useProjects";
+import { ProjectDropdown } from "@/modules/projects/components/ProjectDropdown";
+import { NotificationPopover } from "@/modules/notifications/components/NotificationPopover";
 import { getProjectStats, getGlobalStats } from "@/modules/projects/api/projectApi";
 import { useAppDispatch, useAppSelector } from "@/modules/shared/store/store";
 import { setCreateProjectModalOpen, setLanguage, toggleMobileSidebar } from "@/modules/shared/store/uiSlice";
@@ -48,32 +50,6 @@ export function TopBar() {
     i18n.changeLanguage(lang);
   };
 
-  const projectMenuItems: MenuProps["items"] = [
-    ...projects.map((p) => ({
-      key: p.id,
-      label: (
-        <div className="flex flex-col py-1">
-          <span className="font-semibold text-sm text-on-surface">{p.name}</span>
-          <span className="text-[11px] font-code-sm text-on-surface-variant">{p.id}</span>
-        </div>
-      ),
-      onClick: () => switchProject(p.id),
-    })),
-    {
-      type: "divider",
-    },
-    {
-      key: "new-project",
-      label: (
-        <div className="flex items-center gap-1.5 text-primary font-medium py-1">
-          <span className="material-symbols-outlined text-[16px]">add_circle</span>
-          <span>{t("topbar.create_project", "+ Tạo dự án RAG mới")}</span>
-        </div>
-      ),
-      onClick: () => dispatch(setCreateProjectModalOpen(true)),
-    },
-  ];
-
   return (
     <header className="fixed top-0 left-0 lg:left-60 right-0 h-16 bg-surface-container-lowest z-40 px-3 sm:px-space-md lg:px-space-lg shadow-[0_1px_8px_rgba(0,0,0,0.04)] border-b border-outline-variant/30 flex items-center justify-between gap-2 sm:gap-space-md">
       {/* Left: Hamburger menu (mobile/tablet) & Project selector & breadcrumb */}
@@ -86,24 +62,7 @@ export function TopBar() {
           <span className="material-symbols-outlined text-[24px]">menu</span>
         </button>
 
-        <Dropdown menu={{ items: projectMenuItems }} trigger={["click"]}>
-          <div className="flex items-center gap-1.5 sm:gap-2 px-2.5 sm:px-3 py-1.5 rounded-lg bg-surface-container-low hover:bg-surface-container-high cursor-pointer transition-colors border border-outline-variant/30 max-w-[200px] sm:max-w-[280px] md:max-w-[360px]">
-            <span className="material-symbols-outlined text-primary text-[18px] shrink-0">source_environment</span>
-            <div className="flex flex-col text-left min-w-0">
-              <span className="font-label-sm text-xs sm:text-[13px] text-on-surface font-semibold truncate max-w-[120px] sm:max-w-[190px] md:max-w-[260px]" suppressHydrationWarning>
-                {activeProject
-                  ? `${t("topbar.project_prefix", "Dự án:")} ${activeProject.name}`
-                  : t("topbar.select_project", "Chọn dự án RAG")}
-              </span>
-              <span className="font-code-sm text-[10px] text-on-surface-variant font-medium truncate" suppressHydrationWarning>
-                {activeProject
-                  ? `ID: ${activeProjectId?.slice(0, 8)}`
-                  : (mounted ? t("topbar.ready", "Sẵn sàng") : "")}
-              </span>
-            </div>
-            <span className="material-symbols-outlined text-on-surface-variant text-[16px] shrink-0">expand_more</span>
-          </div>
-        </Dropdown>
+        <ProjectDropdown mounted={mounted} />
 
         <div className="hidden xl:flex items-center gap-1.5 font-body-sm text-xs text-on-surface-variant">
           <span className="hover:text-on-surface cursor-pointer">{t("topbar.kb_breadcrumb", "Knowledge Base")}</span>
@@ -158,13 +117,7 @@ export function TopBar() {
         </Dropdown>
 
         {/* Notifications */}
-        <button
-          className="relative p-1.5 rounded-lg text-on-surface-variant hover:bg-surface-container-high hover:text-on-surface transition-colors"
-          title={t("topbar.notifications_tooltip", "Thông báo hệ thống")}
-        >
-          <span className="material-symbols-outlined text-[20px]">notifications</span>
-          <span className="absolute top-1 right-1 h-2 w-2 rounded-full bg-error"></span>
-        </button>
+        <NotificationPopover />
 
         {/* Documentation link */}
         <button

@@ -1,3 +1,4 @@
+from ragapp.modules.notifications.models import Notification
 from ragapp.persistence.models.chunk import Chunk
 from ragapp.persistence.models.conversation import ChatMessage, Conversation
 from ragapp.persistence.models.document import Document
@@ -15,4 +16,6 @@ __all__ = [
     "EvalQueryPassage",
     "Conversation",
     "ChatMessage",
+    "Notification",
 ]
+

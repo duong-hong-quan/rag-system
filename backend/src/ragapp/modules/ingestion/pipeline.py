@@ -101,4 +101,20 @@ class IngestionPipeline:
             )
 
         await self._session.commit()
+
+        try:
+            from ragapp.modules.notifications.repository import send_notification
+
+            await send_notification(
+                session=self._session,
+                title="Đánh chỉ mục tài liệu thành công",
+                message=f"Tài liệu '{filename}' đã hoàn tất trích xuất và tạo {len(text_chunks)} đoạn vector.",
+                type="success",
+                project_id=project_id,
+                link="/ingest",
+            )
+            await self._session.commit()
+        except Exception:
+            pass
+
         return version

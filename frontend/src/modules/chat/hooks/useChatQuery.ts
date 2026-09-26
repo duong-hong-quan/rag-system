@@ -107,10 +107,12 @@ export function useChatQuery() {
         console.error("Failed to run streaming RAG query:", err);
         dispatch(
           updateLastAssistantMessage({
-            content: t(
-              "playground.query_failed",
-              "Rất tiếc, đã xảy ra lỗi trong quá trình xử lý câu hỏi. Vui lòng kiểm tra kết nối mạng và thử lại."
-            ),
+            content:
+              err.message ||
+              t(
+                "playground.query_failed",
+                "Rất tiếc, đã xảy ra lỗi trong quá trình xử lý câu hỏi. Vui lòng kiểm tra kết nối mạng và thử lại."
+              ),
             abstained: true,
           })
         );

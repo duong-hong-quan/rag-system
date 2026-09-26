@@ -267,7 +267,8 @@ Auto-generated — do not edit by hand.
 │   │   │   ├── 0006_project_members.py
 │   │   │   ├── 0007_openproject_wireguard_conf.py
 │   │   │   ├── 0008_op_sync_cascade.py
-│   │   │   └── 0009_chunks_fts_gin_index.py
+│   │   │   ├── 0009_chunks_fts_gin_index.py
+│   │   │   └── 0010_notifications.py
 │   │   ├── env.py
 │   │   └── script.py.mako
 │   ├── src/
@@ -415,6 +416,12 @@ Auto-generated — do not edit by hand.
 │   │       │   │   ├── repository.py
 │   │       │   │   ├── router.py
 │   │       │   │   └── schemas.py
+│   │       │   ├── notifications/
+│   │       │   │   ├── __init__.py
+│   │       │   │   ├── models.py
+│   │       │   │   ├── repository.py
+│   │       │   │   ├── router.py
+│   │       │   │   └── schemas.py
 │   │       │   ├── openproject_sync/
 │   │       │   │   ├── __init__.py
 │   │       │   │   ├── formatter.py
@@ -512,7 +519,9 @@ Auto-generated — do not edit by hand.
 │   │       ├── test_gemini_provider.py
 │   │       ├── test_guardrail.py
 │   │       ├── test_intent_classifier.py
+│   │       ├── test_notifications.py
 │   │       ├── test_openproject_sync.py
+│   │       ├── test_project_permissions.py
 │   │       └── test_xlsx_parser.py
 │   ├── .env.example
 │   ├── alembic.ini
@@ -662,6 +671,11 @@ Auto-generated — do not edit by hand.
 │   │   │   ├── members/
 │   │   │   │   └── api/
 │   │   │   │       └── membersApi.ts
+│   │   │   ├── notifications/
+│   │   │   │   ├── api/
+│   │   │   │   │   └── notificationsApi.ts
+│   │   │   │   └── components/
+│   │   │   │       └── NotificationPopover.tsx
 │   │   │   ├── openproject/
 │   │   │   │   ├── api/
 │   │   │   │   │   └── openprojectApi.ts
@@ -676,6 +690,7 @@ Auto-generated — do not edit by hand.
 │   │   │   │   ├── components/
 │   │   │   │   │   ├── DocumentHistoryList.tsx
 │   │   │   │   │   ├── DocumentVersionList.tsx
+│   │   │   │   │   ├── ProjectDropdown.tsx
 │   │   │   │   │   ├── ProjectModal.tsx
 │   │   │   │   │   └── ProjectSelector.tsx
 │   │   │   │   ├── hooks/

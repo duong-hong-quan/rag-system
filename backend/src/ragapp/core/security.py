@@ -5,9 +5,11 @@ user->tags table stands in for enterprise SSO/IAM, which is out of scope. Every
 retriever and the ingestion metadata extractor must agree on this tag vocabulary.
 """
 
+import uuid
 from dataclasses import dataclass
 
 from fastapi import Header, HTTPException
+from sqlalchemy.ext.asyncio import AsyncSession
 
 # Identity->access-tag directory for default users and simulation personas.
 _USER_ACCESS_TAGS: dict[str, list[str]] = {
@@ -24,6 +26,8 @@ _USER_ACCESS_TAGS: dict[str, list[str]] = {
 class CallerIdentity:
     user_id: str
     access_tags: list[str]
+    email: str | None = None
+    role: str = "Member"
 
 
 async def resolve_caller_identity(
@@ -43,7 +47,8 @@ async def resolve_caller_identity(
                 from ragapp.modules.auth.security import verify_access_token
 
                 payload = verify_access_token(token)
-                user_id = payload.get("email") or payload.get("sub") or x_user_id
+                email = payload.get("email")
+                user_id = email or payload.get("sub") or x_user_id
                 role = payload.get("role", "Member")
                 tags = payload.get("access_tags")
                 if not tags:
@@ -55,7 +60,7 @@ async def resolve_caller_identity(
                     override_tags = [t.strip() for t in x_access_tags.split(",") if t.strip()]
                     if override_tags:
                         tags = override_tags
-                return CallerIdentity(user_id=user_id, access_tags=tags)
+                return CallerIdentity(user_id=user_id, access_tags=tags, email=email, role=role)
             except HTTPException:
                 raise
             except Exception as e:
@@ -64,11 +69,74 @@ async def resolve_caller_identity(
     if x_access_tags:
         tags = [t.strip() for t in x_access_tags.split(",") if t.strip()]
         if tags:
-            return CallerIdentity(user_id=x_user_id, access_tags=tags)
+            return CallerIdentity(
+                user_id=x_user_id,
+                access_tags=tags,
+                email=x_user_id if "@" in x_user_id else None,
+                role="Admin" if x_user_id == "demo-admin" else "Member",
+            )
 
     tags = _USER_ACCESS_TAGS.get(x_user_id)
     if tags is None:
         raise HTTPException(status_code=401, detail=f"Unknown user_id: {x_user_id}")
-    return CallerIdentity(user_id=x_user_id, access_tags=tags)
+    return CallerIdentity(
+        user_id=x_user_id,
+        access_tags=tags,
+        email=x_user_id if "@" in x_user_id else None,
+        role="Admin" if x_user_id == "demo-admin" else "Member",
+    )
+
+
+async def verify_project_access(
+    project_id: uuid.UUID,
+    caller: CallerIdentity,
+    session: AsyncSession,
+) -> list[str]:
+    """Verifies that the caller has authorization to access and query the specified project.
+
+    - Global Admins (role == "Admin" or admin email) have access across all projects.
+    - Demo users ('demo-user', 'demo-admin') maintain backward-compatibility access for simulation.
+    - Logged-in corporate users MUST be registered as an active ProjectMember in the project.
+      Returns the effective access tags (merging caller tags with any project-assigned tags).
+    - Raises HTTPException 403 Forbidden if the user is unauthorized.
+    """
+    # 1. Global Admin bypass
+    if caller.role == "Admin" or caller.user_id in ("demo-admin", "admin@tgl-sol.com", "admin@tgl-sol.net"):
+        return caller.access_tags
+
+    # 2. Check project existence
+    from ragapp.modules.identity_project.repository import (
+        ProjectMemberRepository,
+        ProjectRepository,
+    )
+
+    project = await ProjectRepository(session).get(project_id)
+    if not project:
+        raise HTTPException(status_code=404, detail="Dự án không tồn tại")
+
+    # 3. For demo-user simulation / unauthenticated requests in demo mode
+    if caller.user_id == "demo-user":
+        return caller.access_tags
+
+    # 4. Check active membership in the project
+    user_email = caller.email or caller.user_id
+    member_repo = ProjectMemberRepository(session)
+    member = await member_repo.get_by_project_and_email(project_id, user_email)
+
+    if not member or member.status != "active":
+        raise HTTPException(
+            status_code=403,
+            detail=(
+                f"Tài khoản '{user_email}' chưa được cấp quyền truy cập vào dự án '{project.name}'. "
+                f"Vui lòng liên hệ Quản trị viên (Admin) của dự án để được cấp quyền."
+            ),
+        )
+
+    # 5. Merge member-specific access tags if configured
+    effective_tags = set(caller.access_tags)
+    if member.tags:
+        effective_tags.update(member.tags)
+    return list(effective_tags)
+
 
 

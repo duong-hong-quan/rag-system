@@ -48,7 +48,17 @@ export function useProjects() {
   };
 
   const switchProject = (projectId: string) => {
+    const target = projects.find((p) => p.id === projectId);
     dispatch(setActiveProjectId(projectId));
+    if (target && typeof window !== "undefined") {
+      import("antd").then(({ message }) => {
+        message.info({
+          content: `Đã chuyển sang dự án: ${target.name}`,
+          key: "project-switch-toast",
+          duration: 2,
+        });
+      });
+    }
   };
 
   const activeProject = projects.find((p) => p.id === activeProjectId) || null;
