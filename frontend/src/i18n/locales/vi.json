@@ -7,7 +7,7 @@
     "dashboard": "Tổng quan dự án",
     "documents": "Kho tài liệu & Files",
     "members": "Thành viên & Quyền Tag",
-    "playground": "Thử nghiệm RAG Playground",
+    "playground": "RAG",
     "settings": "Cài đặt Index & Vector DB",
     "tenant": "TGL Solutions RAG",
     "data_isolation": "TGL SOLUTIONS CORE",
@@ -93,7 +93,7 @@
     "status_safe": "Đang hoạt động",
     "recent_docs_title": "Tài liệu nạp gần đây",
     "view_all": "Xem tất cả",
-    "try_playground_cta": "Thử nghiệm ngay trong RAG Playground"
+    "try_playground_cta": "Truy cập RAG"
   },
   "documents": {
     "breadcrumb_home": "Trang chủ",
