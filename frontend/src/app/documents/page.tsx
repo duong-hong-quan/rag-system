@@ -54,8 +54,9 @@ interface DocumentsPageProps {
 }
 
 export default function DocumentsPage({ defaultTab = "repository" }: DocumentsPageProps) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const { activeProjectId, activeProject } = useProjects();
+  const currentLocale = i18n.language === "vi" ? "vi-VN" : "en-US";
 
   // Active view tab: "repository" (Kho tài liệu), "upload" (Nạp & Pipeline), "openproject" (Đồng bộ)
   const [activeTab, setActiveTab] = useState<"repository" | "upload" | "openproject">(defaultTab);
@@ -146,20 +147,20 @@ export default function DocumentsPage({ defaultTab = "repository" }: DocumentsPa
             category: `v${d.latest_version_number || 1}`,
             tag:
               tagType === "confidential"
-                ? "Bảo mật (Tier-2)"
+                ? t("documents.access_confidential")
                 : tagType === "internal"
-                ? "Nội bộ (Internal)"
-                : "Công khai (Public)",
+                ? t("documents.access_internal")
+                : t("documents.access_public"),
             tagType,
-            size: "Đã index vector",
-            author: "Hệ thống RAG",
+            size: t("documents.status_indexed"),
+            author: "RAG System",
             date: d.latest_uploaded_at
-              ? new Date(d.latest_uploaded_at).toLocaleDateString("vi-VN")
-              : "Hôm nay",
+              ? new Date(d.latest_uploaded_at).toLocaleDateString(currentLocale)
+              : t("documents.status_ready"),
             rawDate: d.latest_uploaded_at,
             status: "ready",
             format,
-            summary: `Tài liệu tri thức dự án với ${d.version_count} phiên bản được phân quyền nghiêm ngặt.`,
+            summary: `Project document with ${d.version_count} versions under RBAC policy.`,
             versionCount: d.version_count,
             latestVersionNumber: d.latest_version_number || 1,
           };
@@ -183,7 +184,7 @@ export default function DocumentsPage({ defaultTab = "repository" }: DocumentsPa
     } finally {
       setLoading(false);
     }
-  }, [activeProjectId]);
+  }, [activeProjectId, t, currentLocale]);
 
   useEffect(() => {
     const timer = setTimeout(() => {
@@ -228,9 +229,9 @@ export default function DocumentsPage({ defaultTab = "repository" }: DocumentsPa
             const statusRes = await getIngestStatus(job.jobId);
             if (statusRes.status === "done") {
               hasCompleted = true;
-              message.success(`Tài liệu "${job.filename}" đã được lập chỉ mục vector thành công!`);
+              message.success(t("documents.toast_job_completed", { name: job.filename }));
             } else if (statusRes.status === "failed") {
-              message.error(`Xử lý "${job.filename}" thất bại: ${statusRes.error || "Lỗi không xác định"}`);
+              message.error(t("documents.toast_job_failed", { name: job.filename, error: statusRes.error || "Unknown error" }));
             }
             return {
               ...job,
@@ -251,7 +252,7 @@ export default function DocumentsPage({ defaultTab = "repository" }: DocumentsPa
     }, 1500);
 
     return () => clearInterval(interval);
-  }, [jobs, loadRealDocuments]);
+  }, [jobs, loadRealDocuments, t]);
 
   // Open file in browser or download
   const handleOpenFile = async (disposition: "inline" | "attachment") => {
@@ -259,7 +260,7 @@ export default function DocumentsPage({ defaultTab = "repository" }: DocumentsPa
     try {
       const latestVersion = docVersions[0];
       if (!latestVersion) {
-        message.warning("Chưa có phiên bản khả dụng để xem/tải.");
+        message.warning(t("documents.toast_no_version"));
         return;
       }
       const urlInfo = await getVersionUrl(selectedDoc.id, latestVersion.id, disposition);
@@ -267,7 +268,7 @@ export default function DocumentsPage({ defaultTab = "repository" }: DocumentsPa
         window.open(urlInfo.url, "_blank");
       }
     } catch (err: any) {
-      message.error(`Không thể lấy đường dẫn tệp: ${err.message}`);
+      message.error(`${err.message}`);
     }
   };
 
@@ -280,25 +281,25 @@ export default function DocumentsPage({ defaultTab = "repository" }: DocumentsPa
         window.open(urlInfo.url, "_blank");
       }
     } catch (err: any) {
-      message.error(`Không thể lấy tệp phiên bản: ${err.message}`);
+      message.error(`${err.message}`);
     }
   };
 
   // Delete entire document
   const handleDeleteDocument = (docId: string, docName: string) => {
     Modal.confirm({
-      title: "Xóa tài liệu vĩnh viễn?",
-      content: `Bạn có chắc muốn xóa tài liệu "${docName}" và toàn bộ các phiên bản, phân đoạn vector liên quan?`,
-      okText: "Xác nhận xóa",
+      title: t("documents.confirm_delete_doc_title"),
+      content: t("documents.confirm_delete_doc_content", { name: docName }),
+      okText: t("documents.confirm_delete_doc_ok"),
       okType: "danger",
-      cancelText: "Hủy",
+      cancelText: t("documents.modal_btn_cancel"),
       async onOk() {
         try {
           await deleteDocument(docId);
-          message.success(`Đã xóa tài liệu "${docName}" thành công.`);
+          message.success(t("documents.toast_delete_doc_success", { name: docName }));
           await loadRealDocuments();
         } catch (err: any) {
-          message.error(`Lỗi khi xóa tài liệu: ${err.message}`);
+          message.error(`${err.message}`);
         }
       },
     });
@@ -307,22 +308,22 @@ export default function DocumentsPage({ defaultTab = "repository" }: DocumentsPa
   // Delete specific version
   const handleDeleteVersion = (docId: string, versionId: string, verNum: number) => {
     Modal.confirm({
-      title: "Xóa phiên bản?",
-      content: `Bạn có chắc muốn xóa phiên bản v${verNum} này không?`,
-      okText: "Xóa",
+      title: t("documents.confirm_delete_ver_title"),
+      content: t("documents.confirm_delete_ver_content", { version: verNum }),
+      okText: t("documents.confirm_delete_ver_ok"),
       okType: "danger",
-      cancelText: "Hủy",
+      cancelText: t("documents.modal_btn_cancel"),
       async onOk() {
         try {
           await deleteDocumentVersion(docId, versionId);
-          message.success(`Đã xóa phiên bản v${verNum}.`);
+          message.success(t("documents.toast_delete_ver_success", { version: verNum }));
           await loadRealDocuments();
           if (selectedDoc) {
             const updated = await listVersions(docId);
             setDocVersions(updated);
           }
         } catch (err: any) {
-          message.error(`Lỗi khi xóa phiên bản: ${err.message}`);
+          message.error(`${err.message}`);
         }
       },
     });
@@ -365,11 +366,11 @@ export default function DocumentsPage({ defaultTab = "repository" }: DocumentsPa
   // Batch upload execution in Ingest Studio
   const handleStartBatchUpload = async () => {
     if (!activeProjectId) {
-      message.warning("Vui lòng chọn dự án trước khi nạp tài liệu.");
+      message.warning(t("documents.toast_no_project"));
       return;
     }
     if (stagedFiles.length === 0) {
-      message.warning("Vui lòng chọn ít nhất một tệp để nạp.");
+      message.warning(t("documents.toast_no_file"));
       return;
     }
 
@@ -385,15 +386,15 @@ export default function DocumentsPage({ defaultTab = "repository" }: DocumentsPa
               jobId: res.job_id,
               filename: file.name,
               status: "pending",
-              startedAt: new Date().toLocaleTimeString("vi-VN"),
+              startedAt: new Date().toLocaleTimeString(currentLocale),
             },
             ...prev,
           ]);
         } catch (err: any) {
-          message.error(`Lỗi nạp tệp "${file.name}": ${err.message}`);
+          message.error(`"${file.name}": ${err.message}`);
         }
       }
-      message.success(`Đã đưa ${stagedFiles.length} tệp vào hàng đợi phân tích & lập chỉ mục RAG!`);
+      message.success(t("documents.toast_batch_queued", { count: stagedFiles.length }));
       setStagedFiles([]);
     } finally {
       setIsUploadingBatch(false);
@@ -420,16 +421,15 @@ export default function DocumentsPage({ defaultTab = "repository" }: DocumentsPa
           jobId: res.job_id,
           filename: fileName,
           status: "pending",
-          startedAt: new Date().toLocaleTimeString("vi-VN"),
+          startedAt: new Date().toLocaleTimeString(currentLocale),
         },
         ...prev,
       ]);
 
-      message.success(`Đã nạp file "${fileName}". Hệ thống đang xử lý trong nền!`);
-      // Automatically switch to upload tab so user can see live progress
+      message.success(t("documents.toast_modal_queued", { name: fileName }));
       setActiveTab("upload");
     } catch (err: any) {
-      message.error(`Lỗi nạp tài liệu: ${err.message}`);
+      message.error(`${err.message}`);
     } finally {
       setModalUploading(false);
     }
@@ -460,78 +460,81 @@ export default function DocumentsPage({ defaultTab = "repository" }: DocumentsPa
   const getFileBadgeIcon = (format: DocItem["format"]) => {
     switch (format) {
       case "pdf":
-        return { icon: "picture_as_pdf", bg: "bg-rose-50 text-rose-600 border-rose-200" };
+        return {
+          icon: "picture_as_pdf",
+          bg: "bg-rose-50 dark:bg-rose-950/40 text-rose-600 dark:text-rose-400 border-rose-200/80 dark:border-rose-900/60",
+        };
       case "docx":
-        return { icon: "article", bg: "bg-blue-50 text-blue-600 border-blue-200" };
+        return {
+          icon: "article",
+          bg: "bg-blue-50 dark:bg-blue-950/40 text-blue-600 dark:text-blue-400 border-blue-200/80 dark:border-blue-900/60",
+        };
       case "xlsx":
-        return { icon: "table_chart", bg: "bg-emerald-50 text-emerald-600 border-emerald-200" };
+        return {
+          icon: "table_chart",
+          bg: "bg-emerald-50 dark:bg-emerald-950/40 text-emerald-600 dark:text-emerald-400 border-emerald-200/80 dark:border-emerald-900/60",
+        };
       case "md":
-        return { icon: "description", bg: "bg-purple-50 text-purple-600 border-purple-200" };
+        return {
+          icon: "description",
+          bg: "bg-purple-50 dark:bg-purple-950/40 text-purple-600 dark:text-purple-400 border-purple-200/80 dark:border-purple-900/60",
+        };
       case "txt":
-        return { icon: "text_snippet", bg: "bg-slate-50 text-slate-600 border-slate-200" };
+        return {
+          icon: "text_snippet",
+          bg: "bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700",
+        };
       default:
-        return { icon: "draft", bg: "bg-amber-50 text-amber-600 border-amber-200" };
+        return {
+          icon: "draft",
+          bg: "bg-amber-50 dark:bg-amber-950/40 text-amber-600 dark:text-amber-400 border-amber-200/80 dark:border-amber-900/60",
+        };
     }
   };
 
   return (
     <AppShell>
-      <div className="w-full p-3 sm:p-5 lg:p-7 space-y-6 max-w-7xl mx-auto">
+      <div className="w-full p-4 sm:p-6 lg:p-8 space-y-6 max-w-7xl mx-auto">
         {/* Top Header & Dynamic Breadcrumb */}
-        <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 pb-2 border-b border-outline-variant/30">
-          <div className="space-y-1">
-            <div className="flex items-center gap-1.5 text-xs text-on-surface-variant font-medium">
+        <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 pb-4 border-b border-slate-200/80 dark:border-slate-800">
+          <div className="space-y-1.5">
+            <div className="flex items-center gap-1.5 text-xs text-slate-500 dark:text-slate-400 font-medium">
               <span className="hover:text-primary transition-colors cursor-pointer">
-                {t("documents.breadcrumb_home", "Trang chủ")}
+                {t("documents.breadcrumb_home")}
               </span>
               <span>/</span>
               <span className="hover:text-primary transition-colors cursor-pointer">
-                {activeProject?.name || activeProjectId || "Dự án"}
+                {activeProject?.name || activeProjectId || t("documents.breadcrumb_project")}
               </span>
               <span>/</span>
               <span className="text-primary font-semibold">
-                Quản lý & Nạp tri thức (Ingest)
+                {t("documents.breadcrumb_ingest")}
               </span>
             </div>
-            <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-on-surface flex items-center gap-2.5">
-              <span>Cơ sở Tri thức & Nạp Dữ liệu</span>
+            <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-slate-900 dark:text-slate-100 flex items-center gap-2.5">
+              <span>{t("documents.page_title")}</span>
               {activeProject && (
                 <span className="text-xs px-2.5 py-0.5 rounded-full bg-primary/10 text-primary border border-primary/20 font-semibold">
                   {activeProject.name}
                 </span>
               )}
             </h1>
-            <p className="text-xs sm:text-sm text-on-surface-variant">
-              Tải lên tài liệu nghiệp vụ, phân tách chunks thông minh và lập chỉ mục Vector HNSW phục vụ Trợ lý AI.
+            <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400">
+              {t("documents.page_subtitle")}
             </p>
           </div>
 
-          {/* Quick Action Buttons */}
+          {/* Header Action Buttons */}
           <div className="flex items-center flex-wrap gap-2.5">
             <button
-              onClick={() => setActiveTab("openproject")}
-              className={`flex items-center gap-1.5 px-3 py-2 rounded-xl border text-xs sm:text-sm font-semibold transition-all shadow-xs ${
-                activeTab === "openproject"
-                  ? "bg-primary text-white border-primary"
-                  : "bg-surface-container-lowest text-on-surface border-outline-variant/40 hover:bg-surface-container-low"
-              }`}
-            >
-              <span className="material-symbols-outlined text-[18px]">sync_alt</span>
-              <span>Đồng bộ OpenProject</span>
-              {opConfig?.is_active && (
-                <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
-              )}
-            </button>
-
-            <button
               onClick={() => loadRealDocuments()}
-              className="flex items-center gap-1.5 px-3 py-2 rounded-xl bg-surface-container-lowest text-on-surface border border-outline-variant/40 hover:bg-surface-container-low text-xs sm:text-sm font-semibold shadow-xs transition-all"
-              title="Làm mới toàn bộ danh sách & chỉ mục"
+              className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 border border-slate-200/80 dark:border-slate-800 hover:bg-slate-50 dark:hover:bg-slate-800/80 text-xs sm:text-sm font-semibold shadow-xs transition-all"
+              title={t("documents.btn_refresh_tooltip")}
             >
-              <span className={`material-symbols-outlined text-[18px] ${loading ? "animate-spin text-primary" : ""}`}>
+              <span className={`material-symbols-outlined text-[18px] ${loading ? "animate-spin text-primary" : "text-slate-500 dark:text-slate-400"}`}>
                 sync
               </span>
-              <span className="hidden sm:inline">Làm mới</span>
+              <span className="hidden sm:inline">{t("documents.btn_refresh")}</span>
             </button>
 
             <button
@@ -540,84 +543,90 @@ export default function DocumentsPage({ defaultTab = "repository" }: DocumentsPa
                 setModalFile(null);
                 setIsUploadModalOpen(true);
               }}
-              className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-primary hover:opacity-90 text-white text-xs sm:text-sm font-semibold shadow-sm transition-all"
+              className="flex items-center gap-1.5 px-4 py-2 rounded-xl bg-primary hover:bg-primary/90 text-white text-xs sm:text-sm font-semibold shadow-sm transition-all"
             >
               <span className="material-symbols-outlined text-[18px]">cloud_upload</span>
-              <span>+ Nạp tài liệu nhanh</span>
+              <span>{t("documents.btn_quick_upload")}</span>
             </button>
           </div>
         </div>
 
-        {/* Dynamic Metrics Strip */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
-          <div className="bg-surface-container-lowest p-4 rounded-2xl shadow-xs border border-outline-variant/40 flex flex-col justify-between">
-            <div className="flex items-center justify-between text-on-surface-variant text-xs font-semibold">
-              <span>Tổng tài liệu</span>
+        {/* Dynamic Metrics Cards Strip */}
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+          {/* Card 1: Total Documents */}
+          <div className="bg-white dark:bg-slate-900 p-4 sm:p-5 rounded-2xl shadow-xs border border-slate-200/80 dark:border-slate-800 flex flex-col justify-between transition-all hover:border-primary/40">
+            <div className="flex items-center justify-between text-slate-500 dark:text-slate-400 text-xs font-semibold">
+              <span>{t("documents.stat_total_docs")}</span>
               <span className="material-symbols-outlined text-primary text-[20px]">folder_open</span>
             </div>
             <div className="mt-3 flex items-baseline justify-between">
-              <span className="text-2xl font-bold text-on-surface">{docs.length}</span>
-              <span className="text-emerald-600 font-code-sm text-xs font-semibold flex items-center gap-1 bg-emerald-50 px-2 py-0.5 rounded-full border border-emerald-200">
+              <span className="text-2xl font-bold text-slate-900 dark:text-slate-100">{docs.length}</span>
+              <span className="text-emerald-700 dark:text-emerald-400 font-mono text-[11px] font-semibold flex items-center gap-1 bg-emerald-50 dark:bg-emerald-950/40 px-2 py-0.5 rounded-full border border-emerald-200/80 dark:border-emerald-800">
                 <span className="material-symbols-outlined text-[13px]">verified</span>
-                Đã đồng bộ
+                {t("documents.stat_synced")}
               </span>
             </div>
           </div>
 
-          <div className="bg-surface-container-lowest p-4 rounded-2xl shadow-xs border border-outline-variant/40 flex flex-col justify-between">
-            <div className="flex items-center justify-between text-on-surface-variant text-xs font-semibold">
-              <span>Vector Chunks (HNSW)</span>
-              <span className="material-symbols-outlined text-blue-600 text-[20px]">hub</span>
+          {/* Card 2: Vector Chunks (HNSW) */}
+          <div className="bg-white dark:bg-slate-900 p-4 sm:p-5 rounded-2xl shadow-xs border border-slate-200/80 dark:border-slate-800 flex flex-col justify-between transition-all hover:border-primary/40">
+            <div className="flex items-center justify-between text-slate-500 dark:text-slate-400 text-xs font-semibold">
+              <span>{t("documents.stat_vector_chunks")}</span>
+              <span className="material-symbols-outlined text-blue-600 dark:text-blue-400 text-[20px]">hub</span>
             </div>
             <div className="mt-3 flex items-baseline justify-between">
-              <span className="text-2xl font-bold text-blue-600">
-                {totalChunks !== null ? totalChunks.toLocaleString("vi-VN") : "0"}
+              <span className="text-2xl font-bold text-blue-600 dark:text-blue-400">
+                {totalChunks !== null ? totalChunks.toLocaleString(currentLocale) : "0"}
               </span>
-              <span className="text-blue-700 bg-blue-50 px-2 py-0.5 rounded-full text-[11px] font-semibold border border-blue-200">
-                768-dim SBERT
-              </span>
-            </div>
-          </div>
-
-          <div className="bg-surface-container-lowest p-4 rounded-2xl shadow-xs border border-outline-variant/40 flex flex-col justify-between">
-            <div className="flex items-center justify-between text-on-surface-variant text-xs font-semibold">
-              <span>Phân quyền bảo mật</span>
-              <span className="material-symbols-outlined text-amber-600 text-[20px]">lock</span>
-            </div>
-            <div className="mt-3 flex items-baseline justify-between">
-              <span className="text-2xl font-bold text-on-surface">{uniqueAccessTags} Nhóm</span>
-              <span className="px-2 py-0.5 bg-amber-50 text-amber-700 border border-amber-200 rounded-full font-code-sm text-[11px] font-semibold">
-                RBAC Active
+              <span className="text-blue-700 dark:text-blue-300 bg-blue-50 dark:bg-blue-950/40 px-2 py-0.5 rounded-full text-[11px] font-semibold border border-blue-200/80 dark:border-blue-800">
+                {t("documents.stat_dim_sbert")}
               </span>
             </div>
           </div>
 
-          <div className="bg-surface-container-lowest p-4 rounded-2xl shadow-xs border border-outline-variant/40 flex flex-col justify-between">
-            <div className="flex items-center justify-between text-on-surface-variant text-xs font-semibold">
-              <span>Lưu trữ & Pipeline</span>
-              <span className="material-symbols-outlined text-purple-600 text-[20px]">cloud_done</span>
+          {/* Card 3: RBAC Security Permissions */}
+          <div className="bg-white dark:bg-slate-900 p-4 sm:p-5 rounded-2xl shadow-xs border border-slate-200/80 dark:border-slate-800 flex flex-col justify-between transition-all hover:border-primary/40">
+            <div className="flex items-center justify-between text-slate-500 dark:text-slate-400 text-xs font-semibold">
+              <span>{t("documents.stat_permission_groups")}</span>
+              <span className="material-symbols-outlined text-amber-600 dark:text-amber-400 text-[20px]">lock</span>
             </div>
             <div className="mt-3 flex items-baseline justify-between">
-              <span className="text-2xl font-bold text-purple-600">MinIO S3</span>
-              <span className="text-purple-700 bg-purple-50 px-2 py-0.5 rounded-full text-[11px] font-semibold border border-purple-200">
-                Auto Chunking
+              <span className="text-2xl font-bold text-slate-900 dark:text-slate-100">
+                {uniqueAccessTags} {t("documents.stat_groups_unit")}
+              </span>
+              <span className="px-2 py-0.5 bg-amber-50 dark:bg-amber-950/40 text-amber-700 dark:text-amber-400 border border-amber-200/80 dark:border-amber-800 rounded-full font-mono text-[11px] font-semibold">
+                {t("documents.stat_rbac_active")}
+              </span>
+            </div>
+          </div>
+
+          {/* Card 4: Storage & Pipeline */}
+          <div className="bg-white dark:bg-slate-900 p-4 sm:p-5 rounded-2xl shadow-xs border border-slate-200/80 dark:border-slate-800 flex flex-col justify-between transition-all hover:border-primary/40">
+            <div className="flex items-center justify-between text-slate-500 dark:text-slate-400 text-xs font-semibold">
+              <span>{t("documents.stat_storage_pipeline")}</span>
+              <span className="material-symbols-outlined text-purple-600 dark:text-purple-400 text-[20px]">cloud_done</span>
+            </div>
+            <div className="mt-3 flex items-baseline justify-between">
+              <span className="text-2xl font-bold text-purple-600 dark:text-purple-400">MinIO S3</span>
+              <span className="text-purple-700 dark:text-purple-300 bg-purple-50 dark:bg-purple-950/40 px-2 py-0.5 rounded-full text-[11px] font-semibold border border-purple-200/80 dark:border-purple-800">
+                {t("documents.stat_auto_chunking")}
               </span>
             </div>
           </div>
         </div>
 
-        {/* 3 Main Segmented Tabs */}
-        <div className="flex items-center p-1 bg-surface-container-low rounded-2xl border border-outline-variant/30 gap-1 w-full max-w-xl">
+        {/* 3 Main Segmented Enterprise Tabs */}
+        <div className="flex items-center p-1 bg-slate-100 dark:bg-slate-800/80 rounded-2xl border border-slate-200/80 dark:border-slate-700/80 gap-1 w-full max-w-xl">
           <button
             onClick={() => setActiveTab("repository")}
             className={`flex-1 py-2 px-3 rounded-xl text-xs sm:text-sm font-semibold flex items-center justify-center gap-2 transition-all ${
               activeTab === "repository"
-                ? "bg-surface-container-lowest text-primary shadow-xs border border-outline-variant/40"
-                : "text-on-surface-variant hover:text-on-surface"
+                ? "bg-white dark:bg-slate-900 text-primary shadow-xs border border-slate-200/80 dark:border-slate-700"
+                : "text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200"
             }`}
           >
             <span className="material-symbols-outlined text-[18px]">folder_data</span>
-            <span>Kho tài liệu</span>
+            <span>{t("documents.tab_repository")}</span>
             <span className="px-1.5 py-0.2 rounded-full text-[11px] font-bold bg-primary/10 text-primary">
               {docs.length}
             </span>
@@ -627,12 +636,12 @@ export default function DocumentsPage({ defaultTab = "repository" }: DocumentsPa
             onClick={() => setActiveTab("upload")}
             className={`flex-1 py-2 px-3 rounded-xl text-xs sm:text-sm font-semibold flex items-center justify-center gap-2 transition-all ${
               activeTab === "upload"
-                ? "bg-surface-container-lowest text-primary shadow-xs border border-outline-variant/40"
-                : "text-on-surface-variant hover:text-on-surface"
+                ? "bg-white dark:bg-slate-900 text-primary shadow-xs border border-slate-200/80 dark:border-slate-700"
+                : "text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200"
             }`}
           >
             <span className="material-symbols-outlined text-[18px]">rocket_launch</span>
-            <span>Nạp tài liệu & Pipeline</span>
+            <span>{t("documents.tab_upload_pipeline")}</span>
             {jobs.some((j) => j.status === "pending" || j.status === "running") && (
               <span className="w-2 h-2 rounded-full bg-blue-500 animate-ping"></span>
             )}
@@ -642,12 +651,15 @@ export default function DocumentsPage({ defaultTab = "repository" }: DocumentsPa
             onClick={() => setActiveTab("openproject")}
             className={`flex-1 py-2 px-3 rounded-xl text-xs sm:text-sm font-semibold flex items-center justify-center gap-2 transition-all ${
               activeTab === "openproject"
-                ? "bg-surface-container-lowest text-primary shadow-xs border border-outline-variant/40"
-                : "text-on-surface-variant hover:text-on-surface"
+                ? "bg-white dark:bg-slate-900 text-primary shadow-xs border border-slate-200/80 dark:border-slate-700"
+                : "text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200"
             }`}
           >
             <span className="material-symbols-outlined text-[18px]">sync_alt</span>
-            <span>OpenProject</span>
+            <span>{t("documents.tab_openproject")}</span>
+            {opConfig?.is_active && (
+              <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
+            )}
           </button>
         </div>
 
@@ -655,25 +667,25 @@ export default function DocumentsPage({ defaultTab = "repository" }: DocumentsPa
         {activeTab === "repository" && (
           <div className="space-y-4">
             {/* Filter & Search Bar */}
-            <div className="bg-surface-container-lowest p-3.5 sm:p-4 rounded-2xl shadow-xs border border-outline-variant/40">
+            <div className="bg-white dark:bg-slate-900 p-3.5 sm:p-4 rounded-2xl shadow-xs border border-slate-200/80 dark:border-slate-800">
               <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
                 <div className="flex flex-wrap items-center gap-2.5 flex-1">
                   {/* Search box */}
                   <div className="relative min-w-[240px] flex-1">
-                    <span className="material-symbols-outlined absolute left-3 top-1/2 -translate-y-1/2 text-on-surface-variant text-[18px]">
+                    <span className="material-symbols-outlined absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 text-[18px]">
                       search
                     </span>
                     <input
                       value={searchQuery}
                       onChange={(e) => setSearchQuery(e.target.value)}
-                      className="w-full pl-9 pr-8 py-2 rounded-xl bg-surface-container-low text-xs sm:text-sm text-on-surface placeholder:text-on-surface-variant/70 focus:outline-none focus:bg-surface-container-lowest focus:ring-1 focus:ring-primary border border-outline-variant/30"
-                      placeholder="Tìm kiếm theo tên tài liệu, phiên bản..."
+                      className="w-full pl-9 pr-8 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 text-xs sm:text-sm text-slate-900 dark:text-slate-100 placeholder:text-slate-400 focus:outline-none focus:bg-white dark:focus:bg-slate-900 focus:ring-1 focus:ring-primary border border-slate-200/80 dark:border-slate-700 transition-colors"
+                      placeholder={t("documents.search_placeholder")}
                       type="text"
                     />
                     {searchQuery && (
                       <button
                         onClick={() => setSearchQuery("")}
-                        className="absolute right-2.5 top-1/2 -translate-y-1/2 text-on-surface-variant hover:text-on-surface"
+                        className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200"
                       >
                         <span className="material-symbols-outlined text-[16px]">close</span>
                       </button>
@@ -681,53 +693,58 @@ export default function DocumentsPage({ defaultTab = "repository" }: DocumentsPa
                   </div>
 
                   {/* Filter Access Tag */}
-                  <div className="flex items-center gap-1.5 bg-surface-container-low px-3 py-2 rounded-xl border border-outline-variant/30 text-xs">
-                    <span className="text-on-surface-variant font-medium">Quyền xem:</span>
+                  <div className="flex items-center gap-1.5 bg-slate-50 dark:bg-slate-800 px-3 py-2 rounded-xl border border-slate-200/80 dark:border-slate-700 text-xs">
+                    <span className="text-slate-500 dark:text-slate-400 font-medium">
+                      {t("documents.filter_access")}
+                    </span>
                     <select
                       value={filterTag}
                       onChange={(e) => setFilterTag(e.target.value)}
-                      className="bg-transparent text-on-surface font-semibold focus:outline-none cursor-pointer"
+                      className="bg-transparent text-slate-900 dark:text-slate-100 font-semibold focus:outline-none cursor-pointer"
                     >
-                      <option value="all">Tất cả quyền</option>
-                      <option value="internal">Toàn bộ nhân viên (Internal)</option>
-                      <option value="confidential">Bảo mật (Confidential)</option>
-                      <option value="public">Công khai (Public)</option>
+                      <option value="all">{t("documents.all_access")}</option>
+                      <option value="internal">{t("documents.access_internal")}</option>
+                      <option value="confidential">{t("documents.access_confidential")}</option>
+                      <option value="public">{t("documents.access_public")}</option>
                     </select>
                   </div>
 
                   {/* Filter Format */}
-                  <div className="flex items-center gap-1.5 bg-surface-container-low px-3 py-2 rounded-xl border border-outline-variant/30 text-xs">
-                    <span className="text-on-surface-variant font-medium">Định dạng:</span>
+                  <div className="flex items-center gap-1.5 bg-slate-50 dark:bg-slate-800 px-3 py-2 rounded-xl border border-slate-200/80 dark:border-slate-700 text-xs">
+                    <span className="text-slate-500 dark:text-slate-400 font-medium">
+                      {t("documents.filter_format")}
+                    </span>
                     <select
                       value={filterFormat}
                       onChange={(e) => setFilterFormat(e.target.value)}
-                      className="bg-transparent text-on-surface font-semibold focus:outline-none cursor-pointer"
+                      className="bg-transparent text-slate-900 dark:text-slate-100 font-semibold focus:outline-none cursor-pointer"
                     >
-                      <option value="all">Tất cả định dạng</option>
-                      <option value="pdf">Tệp PDF (.pdf)</option>
-                      <option value="docx">Word (.docx)</option>
-                      <option value="xlsx">Excel (.xlsx, .xls)</option>
-                      <option value="md">Markdown (.md)</option>
-                      <option value="txt">Văn bản (.txt)</option>
+                      <option value="all">{t("documents.all_formats")}</option>
+                      <option value="pdf">{t("documents.format_pdf")}</option>
+                      <option value="docx">{t("documents.format_docx")}</option>
+                      <option value="xlsx">{t("documents.format_xlsx")}</option>
+                      <option value="md">{t("documents.format_md")}</option>
+                      <option value="txt">{t("documents.format_txt")}</option>
+                      <option value="json">{t("documents.format_json")}</option>
                     </select>
                   </div>
                 </div>
 
-                {/* View Mode Toggle (Table / Grid) & Count */}
-                <div className="flex items-center justify-between lg:justify-end gap-3 pt-2 lg:pt-0 border-t lg:border-t-0 border-outline-variant/20">
-                  <span className="text-xs text-on-surface-variant font-medium">
-                    {filteredDocs.length} / {docs.length} tài liệu
+                {/* View Mode Toggle & Count */}
+                <div className="flex items-center justify-between lg:justify-end gap-3 pt-2 lg:pt-0 border-t lg:border-t-0 border-slate-200/80 dark:border-slate-800">
+                  <span className="text-xs text-slate-500 dark:text-slate-400 font-medium">
+                    {t("documents.docs_count_ratio", { shown: filteredDocs.length, total: docs.length })}
                   </span>
 
-                  <div className="flex items-center p-0.5 bg-surface-container-low rounded-lg border border-outline-variant/30">
+                  <div className="flex items-center p-0.5 bg-slate-100 dark:bg-slate-800 rounded-lg border border-slate-200/80 dark:border-slate-700">
                     <button
                       onClick={() => setViewMode("table")}
                       className={`p-1.5 rounded-md transition-colors ${
                         viewMode === "table"
-                          ? "bg-surface-container-lowest text-primary shadow-xs"
-                          : "text-on-surface-variant hover:text-on-surface"
+                          ? "bg-white dark:bg-slate-900 text-primary shadow-xs"
+                          : "text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-100"
                       }`}
-                      title="Xem danh sách bảng"
+                      title={t("documents.view_table_title")}
                     >
                       <span className="material-symbols-outlined text-[18px]">table_rows</span>
                     </button>
@@ -735,10 +752,10 @@ export default function DocumentsPage({ defaultTab = "repository" }: DocumentsPa
                       onClick={() => setViewMode("grid")}
                       className={`p-1.5 rounded-md transition-colors ${
                         viewMode === "grid"
-                          ? "bg-surface-container-lowest text-primary shadow-xs"
-                          : "text-on-surface-variant hover:text-on-surface"
+                          ? "bg-white dark:bg-slate-900 text-primary shadow-xs"
+                          : "text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-100"
                       }`}
-                      title="Xem dạng lưới thẻ"
+                      title={t("documents.view_grid_title")}
                     >
                       <span className="material-symbols-outlined text-[18px]">grid_view</span>
                     </button>
@@ -749,43 +766,43 @@ export default function DocumentsPage({ defaultTab = "repository" }: DocumentsPa
 
             {/* Empty State */}
             {docs.length === 0 && !loading ? (
-              <div className="bg-surface-container-lowest rounded-2xl p-12 text-center border border-outline-variant/40 flex flex-col items-center justify-center gap-4">
+              <div className="bg-white dark:bg-slate-900 rounded-2xl p-12 text-center border border-slate-200/80 dark:border-slate-800 flex flex-col items-center justify-center gap-4">
                 <div className="w-16 h-16 rounded-2xl bg-primary/10 text-primary flex items-center justify-center">
                   <span className="material-symbols-outlined text-3xl">upload_file</span>
                 </div>
                 <div className="max-w-md">
-                  <h3 className="text-lg font-bold text-on-surface">Chưa có tài liệu nào trong dự án</h3>
-                  <p className="text-xs text-on-surface-variant mt-1.5 leading-relaxed">
-                    Nạp tệp tài liệu đầu tiên (PDF, DOCX, XLSX, Markdown) để hệ thống RAG tự động phân tích chunks, tạo embeddings và lập chỉ mục tìm kiếm thông minh.
+                  <h3 className="text-lg font-bold text-slate-900 dark:text-slate-100">{t("documents.empty_repo_title")}</h3>
+                  <p className="text-xs text-slate-500 dark:text-slate-400 mt-1.5 leading-relaxed">
+                    {t("documents.empty_repo_desc")}
                   </p>
                 </div>
                 <button
                   onClick={() => setActiveTab("upload")}
-                  className="px-5 py-2.5 rounded-xl bg-primary hover:opacity-90 text-white font-semibold text-xs flex items-center gap-2 shadow-xs transition-all"
+                  className="px-5 py-2.5 rounded-xl bg-primary hover:bg-primary/90 text-white font-semibold text-xs flex items-center gap-2 shadow-xs transition-all"
                 >
                   <span className="material-symbols-outlined text-[18px]">cloud_upload</span>
-                  <span>Chuyển sang Studio Nạp tài liệu</span>
+                  <span>{t("documents.empty_repo_cta")}</span>
                 </button>
               </div>
             ) : (
               <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
                 {/* Main Documents Content (Col 8) */}
-                <div className="lg:col-span-8 flex flex-col bg-surface-container-lowest rounded-2xl shadow-xs border border-outline-variant/40 overflow-hidden">
+                <div className="lg:col-span-8 flex flex-col bg-white dark:bg-slate-900 rounded-2xl shadow-xs border border-slate-200/80 dark:border-slate-800 overflow-hidden">
                   {/* Table View */}
                   {viewMode === "table" ? (
                     <div className="overflow-x-auto">
                       <table className="w-full text-left border-collapse">
                         <thead>
-                          <tr className="bg-surface-container-low text-xs text-on-surface border-b border-outline-variant/30">
-                            <th className="py-3 px-3.5 font-semibold">Tên tài liệu</th>
-                            <th className="py-3 px-3 font-semibold">Phân quyền</th>
-                            <th className="py-3 px-3 font-semibold">Phiên bản</th>
-                            <th className="py-3 px-3 font-semibold">Ngày nạp</th>
-                            <th className="py-3 px-3 font-semibold">Trạng thái AI</th>
-                            <th className="py-3 px-3.5 text-right font-semibold">Thao tác</th>
+                          <tr className="bg-slate-50 dark:bg-slate-800/60 text-xs text-slate-700 dark:text-slate-300 border-b border-slate-200/80 dark:border-slate-800">
+                            <th className="py-3 px-3.5 font-semibold">{t("documents.col_name")}</th>
+                            <th className="py-3 px-3 font-semibold">{t("documents.col_access")}</th>
+                            <th className="py-3 px-3 font-semibold">{t("documents.col_version")}</th>
+                            <th className="py-3 px-3 font-semibold">{t("documents.col_date")}</th>
+                            <th className="py-3 px-3 font-semibold">{t("documents.col_ai_status")}</th>
+                            <th className="py-3 px-3.5 text-right font-semibold">{t("documents.col_actions")}</th>
                           </tr>
                         </thead>
-                        <tbody className="text-xs divide-y divide-outline-variant/20 text-on-surface">
+                        <tbody className="text-xs divide-y divide-slate-100 dark:divide-slate-800 text-slate-900 dark:text-slate-100">
                           {filteredDocs.map((item) => {
                             const isSelected = selectedDoc?.id === item.id;
                             const badge = getFileBadgeIcon(item.format);
@@ -795,8 +812,8 @@ export default function DocumentsPage({ defaultTab = "repository" }: DocumentsPa
                                 onClick={() => setSelectedDoc(item)}
                                 className={`cursor-pointer transition-colors ${
                                   isSelected
-                                    ? "bg-primary/10 hover:bg-primary/15"
-                                    : "hover:bg-surface-container-low/70"
+                                    ? "bg-primary/5 dark:bg-primary/10 border-l-2 border-primary"
+                                    : "hover:bg-slate-50 dark:hover:bg-slate-800/40"
                                 }`}
                               >
                                 <td className="py-3.5 px-3.5">
@@ -811,12 +828,12 @@ export default function DocumentsPage({ defaultTab = "repository" }: DocumentsPa
                                     <div className="flex flex-col min-w-0 max-w-[220px]">
                                       <span
                                         className={`font-semibold truncate text-xs ${
-                                          isSelected ? "text-primary" : "text-on-surface"
+                                          isSelected ? "text-primary" : "text-slate-900 dark:text-slate-100"
                                         }`}
                                       >
                                         {item.name}
                                       </span>
-                                      <span className="text-[11px] text-on-surface-variant truncate">
+                                      <span className="text-[11px] text-slate-400 dark:text-slate-500 truncate">
                                         v{item.latestVersionNumber} · {item.size}
                                       </span>
                                     </div>
@@ -827,10 +844,10 @@ export default function DocumentsPage({ defaultTab = "repository" }: DocumentsPa
                                   <span
                                     className={`px-2.5 py-0.5 rounded-lg text-[11px] font-semibold inline-flex items-center gap-1 ${
                                       item.tagType === "confidential"
-                                        ? "bg-rose-50 text-rose-700 border border-rose-200"
+                                        ? "bg-rose-50 dark:bg-rose-950/40 text-rose-700 dark:text-rose-400 border border-rose-200/80 dark:border-rose-900/60"
                                         : item.tagType === "public"
-                                        ? "bg-emerald-50 text-emerald-700 border border-emerald-200"
-                                        : "bg-blue-50 text-blue-700 border border-blue-200"
+                                        ? "bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-400 border border-emerald-200/80 dark:border-emerald-900/60"
+                                        : "bg-blue-50 dark:bg-blue-950/40 text-blue-700 dark:text-blue-400 border border-blue-200/80 dark:border-blue-900/60"
                                     }`}
                                   >
                                     {item.tagType === "confidential" && (
@@ -840,40 +857,40 @@ export default function DocumentsPage({ defaultTab = "repository" }: DocumentsPa
                                   </span>
                                 </td>
 
-                                <td className="py-3.5 px-3 font-code-sm font-semibold">
+                                <td className="py-3.5 px-3 font-mono font-semibold">
                                   v{item.latestVersionNumber}{" "}
-                                  <span className="text-on-surface-variant font-normal font-sans">
-                                    ({item.versionCount} bản)
+                                  <span className="text-slate-500 dark:text-slate-400 font-normal font-sans">
+                                    ({t("documents.version_count_suffix", { count: item.versionCount })})
                                   </span>
                                 </td>
 
-                                <td className="py-3.5 px-3 text-on-surface-variant font-medium">
+                                <td className="py-3.5 px-3 text-slate-500 dark:text-slate-400 font-medium">
                                   {item.date}
                                 </td>
 
                                 <td className="py-3.5 px-3">
-                                  <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 text-[11px] font-semibold">
+                                  <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-400 border border-emerald-200/80 dark:border-emerald-800 text-[11px] font-semibold">
                                     <span className="material-symbols-outlined text-[13px]">check_circle</span>
-                                    Đã index
+                                    {t("documents.status_indexed")}
                                   </span>
                                 </td>
 
                                 <td className="py-3.5 px-3.5 text-right">
                                   <div className="inline-flex items-center gap-1">
-                                    <Tooltip title="Xem tệp gốc trong tab mới">
+                                    <Tooltip title={t("documents.tooltip_view_original")}>
                                       <button
                                         onClick={(e) => {
                                           e.stopPropagation();
                                           setSelectedDoc(item);
                                           handleOpenFile("inline");
                                         }}
-                                        className="p-1.5 rounded-lg hover:bg-surface-container-high text-primary transition-colors"
+                                        className="p-1.5 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 text-primary transition-colors"
                                       >
                                         <span className="material-symbols-outlined text-[18px]">visibility</span>
                                       </button>
                                     </Tooltip>
 
-                                    <Tooltip title="Tải phiên bản mới cho tệp này">
+                                    <Tooltip title={t("documents.tooltip_upload_version")}>
                                       <button
                                         onClick={(e) => {
                                           e.stopPropagation();
@@ -881,19 +898,19 @@ export default function DocumentsPage({ defaultTab = "repository" }: DocumentsPa
                                           setTargetDocId(item.id);
                                           setActiveTab("upload");
                                         }}
-                                        className="p-1.5 rounded-lg hover:bg-surface-container-high text-blue-600 transition-colors"
+                                        className="p-1.5 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 text-blue-600 dark:text-blue-400 transition-colors"
                                       >
                                         <span className="material-symbols-outlined text-[18px]">upgrade</span>
                                       </button>
                                     </Tooltip>
 
-                                    <Tooltip title="Xóa tài liệu">
+                                    <Tooltip title={t("documents.tooltip_delete_doc")}>
                                       <button
                                         onClick={(e) => {
                                           e.stopPropagation();
                                           handleDeleteDocument(item.id, item.name);
                                         }}
-                                        className="p-1.5 rounded-lg hover:bg-rose-50 text-rose-600 transition-colors"
+                                        className="p-1.5 rounded-lg hover:bg-rose-50 dark:hover:bg-rose-950/40 text-rose-600 dark:text-rose-400 transition-colors"
                                       >
                                         <span className="material-symbols-outlined text-[18px]">delete</span>
                                       </button>
@@ -918,8 +935,8 @@ export default function DocumentsPage({ defaultTab = "repository" }: DocumentsPa
                             onClick={() => setSelectedDoc(item)}
                             className={`p-4 rounded-2xl border transition-all cursor-pointer flex flex-col justify-between gap-3 ${
                               isSelected
-                                ? "bg-primary/5 border-primary/40 shadow-xs"
-                                : "bg-surface-container-lowest border-outline-variant/30 hover:border-primary/30 hover:bg-surface-container-low"
+                                ? "bg-primary/5 dark:bg-primary/10 border-primary/40 shadow-xs"
+                                : "bg-white dark:bg-slate-900 border-slate-200/80 dark:border-slate-800 hover:border-primary/40 hover:bg-slate-50 dark:hover:bg-slate-800/40"
                             }`}
                           >
                             <div className="flex items-start justify-between gap-2">
@@ -932,31 +949,31 @@ export default function DocumentsPage({ defaultTab = "repository" }: DocumentsPa
                                   </span>
                                 </div>
                                 <div className="min-w-0">
-                                  <h4 className="font-semibold text-xs text-on-surface truncate">
+                                  <h4 className="font-semibold text-xs text-slate-900 dark:text-slate-100 truncate">
                                     {item.name}
                                   </h4>
-                                  <p className="text-[11px] text-on-surface-variant">
-                                    v{item.latestVersionNumber} ({item.versionCount} bản) · {item.date}
+                                  <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                                    v{item.latestVersionNumber} ({t("documents.version_count_suffix", { count: item.versionCount })}) · {item.date}
                                   </p>
                                 </div>
                               </div>
                               <span
                                 className={`px-2 py-0.5 rounded-lg text-[10px] font-semibold shrink-0 ${
                                   item.tagType === "confidential"
-                                    ? "bg-rose-50 text-rose-700 border border-rose-200"
+                                    ? "bg-rose-50 dark:bg-rose-950/40 text-rose-700 dark:text-rose-400 border border-rose-200/80 dark:border-rose-900/60"
                                     : item.tagType === "public"
-                                    ? "bg-emerald-50 text-emerald-700 border border-emerald-200"
-                                    : "bg-blue-50 text-blue-700 border border-blue-200"
+                                    ? "bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-400 border border-emerald-200/80 dark:border-emerald-900/60"
+                                    : "bg-blue-50 dark:bg-blue-950/40 text-blue-700 dark:text-blue-400 border border-blue-200/80 dark:border-blue-900/60"
                                 }`}
                               >
                                 {item.tag}
                               </span>
                             </div>
 
-                            <div className="flex items-center justify-between pt-2 border-t border-outline-variant/20 text-xs">
-                              <span className="inline-flex items-center gap-1 text-emerald-600 font-semibold text-[11px]">
+                            <div className="flex items-center justify-between pt-2 border-t border-slate-100 dark:border-slate-800 text-xs">
+                              <span className="inline-flex items-center gap-1 text-emerald-600 dark:text-emerald-400 font-semibold text-[11px]">
                                 <span className="material-symbols-outlined text-[13px]">check_circle</span>
-                                Sẵn sàng
+                                {t("documents.status_ready")}
                               </span>
 
                               <div className="flex items-center gap-1">
@@ -966,8 +983,8 @@ export default function DocumentsPage({ defaultTab = "repository" }: DocumentsPa
                                     setSelectedDoc(item);
                                     handleOpenFile("inline");
                                   }}
-                                  className="p-1 text-on-surface-variant hover:text-primary"
-                                  title="Xem tệp gốc"
+                                  className="p-1 text-slate-400 hover:text-primary"
+                                  title={t("documents.tooltip_view_original")}
                                 >
                                   <span className="material-symbols-outlined text-[18px]">visibility</span>
                                 </button>
@@ -978,8 +995,8 @@ export default function DocumentsPage({ defaultTab = "repository" }: DocumentsPa
                                     setTargetDocId(item.id);
                                     setActiveTab("upload");
                                   }}
-                                  className="p-1 text-on-surface-variant hover:text-blue-600"
-                                  title="Nạp phiên bản mới"
+                                  className="p-1 text-slate-400 hover:text-blue-600 dark:hover:text-blue-400"
+                                  title={t("documents.tooltip_upload_version")}
                                 >
                                   <span className="material-symbols-outlined text-[18px]">upgrade</span>
                                 </button>
@@ -988,8 +1005,8 @@ export default function DocumentsPage({ defaultTab = "repository" }: DocumentsPa
                                     e.stopPropagation();
                                     handleDeleteDocument(item.id, item.name);
                                   }}
-                                  className="p-1 text-on-surface-variant hover:text-rose-600"
-                                  title="Xóa"
+                                  className="p-1 text-slate-400 hover:text-rose-600 dark:hover:text-rose-400"
+                                  title={t("documents.tooltip_delete_doc")}
                                 >
                                   <span className="material-symbols-outlined text-[18px]">delete</span>
                                 </button>
@@ -1002,35 +1019,35 @@ export default function DocumentsPage({ defaultTab = "repository" }: DocumentsPa
                   )}
 
                   {/* Table Footer */}
-                  <div className="p-3.5 bg-surface-container-low/50 flex items-center justify-between border-t border-outline-variant/30 text-xs text-on-surface-variant">
+                  <div className="p-3.5 bg-slate-50 dark:bg-slate-800/50 flex items-center justify-between border-t border-slate-200/80 dark:border-slate-800 text-xs text-slate-500 dark:text-slate-400">
                     <span>
-                      Đang hiển thị {filteredDocs.length} trong tổng số {docs.length} tài liệu của dự án
+                      {t("documents.table_footer_showing", { shown: filteredDocs.length, total: docs.length })}
                     </span>
-                    <span className="font-semibold text-primary">100% Vector Indexed</span>
+                    <span className="font-semibold text-primary">{t("documents.table_footer_status")}</span>
                   </div>
                 </div>
 
                 {/* Document Details & Version History Inspector (Col 4) */}
                 <div className="lg:col-span-4 flex flex-col gap-4">
                   {selectedDoc ? (
-                    <div className="bg-surface-container-lowest rounded-2xl shadow-xs border border-outline-variant/40 p-4 sm:p-5 flex flex-col gap-4">
+                    <div className="bg-white dark:bg-slate-900 rounded-2xl shadow-xs border border-slate-200/80 dark:border-slate-800 p-4 sm:p-5 flex flex-col gap-4">
                       {/* Title & Badge */}
-                      <div className="flex items-center justify-between pb-3 border-b border-outline-variant/30">
+                      <div className="flex items-center justify-between pb-3 border-b border-slate-200/80 dark:border-slate-800">
                         <div className="flex items-center gap-2">
                           <span className="material-symbols-outlined text-primary text-[20px]">
                             description
                           </span>
-                          <span className="text-sm font-bold text-on-surface">
-                            Chi tiết tài liệu
+                          <span className="text-sm font-bold text-slate-900 dark:text-slate-100">
+                            {t("documents.inspector_title")}
                           </span>
                         </div>
-                        <span className="text-[10px] px-2.5 py-0.5 rounded-full bg-emerald-50 text-emerald-700 font-semibold border border-emerald-200">
-                          HNSW Active
+                        <span className="text-[10px] px-2.5 py-0.5 rounded-full bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-400 font-semibold border border-emerald-200/80 dark:border-emerald-800">
+                          {t("documents.inspector_hnsw")}
                         </span>
                       </div>
 
                       {/* Header file info */}
-                      <div className="p-3 rounded-xl bg-surface-container-low flex items-center gap-3">
+                      <div className="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/60 flex items-center gap-3">
                         <div
                           className={`w-11 h-11 rounded-xl flex items-center justify-center shrink-0 border ${
                             getFileBadgeIcon(selectedDoc.format).bg
@@ -1041,29 +1058,29 @@ export default function DocumentsPage({ defaultTab = "repository" }: DocumentsPa
                           </span>
                         </div>
                         <div className="min-w-0">
-                          <h4 className="font-bold text-xs text-on-surface truncate">
+                          <h4 className="font-bold text-xs text-slate-900 dark:text-slate-100 truncate">
                             {selectedDoc.name}
                           </h4>
-                          <p className="text-[11px] text-on-surface-variant mt-0.5">
-                            Phiên bản mới nhất: v{selectedDoc.latestVersionNumber} · {selectedDoc.date}
+                          <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
+                            {t("documents.inspector_latest_ver", { version: selectedDoc.latestVersionNumber, date: selectedDoc.date })}
                           </p>
                         </div>
                       </div>
 
                       {/* Metadata Grid */}
                       <div className="grid grid-cols-2 gap-2 text-xs">
-                        <div className="p-2.5 rounded-xl bg-surface-container-low flex flex-col gap-0.5">
-                          <span className="text-[10px] uppercase font-semibold text-on-surface-variant">
-                            Quyền xem
+                        <div className="p-2.5 rounded-xl bg-slate-50 dark:bg-slate-800/60 flex flex-col gap-0.5">
+                          <span className="text-[10px] uppercase font-semibold text-slate-400 dark:text-slate-500">
+                            {t("documents.inspector_label_access")}
                           </span>
                           <span className="font-semibold text-primary truncate">{selectedDoc.tag}</span>
                         </div>
-                        <div className="p-2.5 rounded-xl bg-surface-container-low flex flex-col gap-0.5">
-                          <span className="text-[10px] uppercase font-semibold text-on-surface-variant">
-                            Tổng phiên bản
+                        <div className="p-2.5 rounded-xl bg-slate-50 dark:bg-slate-800/60 flex flex-col gap-0.5">
+                          <span className="text-[10px] uppercase font-semibold text-slate-400 dark:text-slate-500">
+                            {t("documents.inspector_label_versions")}
                           </span>
-                          <span className="font-semibold text-on-surface">
-                            {selectedDoc.versionCount} bản lưu vết
+                          <span className="font-semibold text-slate-900 dark:text-slate-100">
+                            {t("documents.inspector_versions_sub", { count: selectedDoc.versionCount })}
                           </span>
                         </div>
                       </div>
@@ -1072,28 +1089,28 @@ export default function DocumentsPage({ defaultTab = "repository" }: DocumentsPa
                       <div className="flex items-center gap-2">
                         <button
                           onClick={() => handleOpenFile("inline")}
-                          className="flex-1 flex items-center justify-center gap-1.5 py-2 px-3 rounded-xl bg-primary text-white text-xs font-semibold hover:opacity-90 transition-all shadow-xs"
+                          className="flex-1 flex items-center justify-center gap-1.5 py-2 px-3 rounded-xl bg-primary text-white text-xs font-semibold hover:bg-primary/90 transition-all shadow-xs"
                         >
                           <span className="material-symbols-outlined text-[16px]">visibility</span>
-                          <span>Xem tệp gốc</span>
+                          <span>{t("documents.inspector_btn_view_original")}</span>
                         </button>
                         <button
                           onClick={() => handleOpenFile("attachment")}
-                          className="flex-1 flex items-center justify-center gap-1.5 py-2 px-3 rounded-xl bg-surface-container-low hover:bg-surface-container-high text-on-surface text-xs font-semibold border border-outline-variant/30 transition-all"
+                          className="flex-1 flex items-center justify-center gap-1.5 py-2 px-3 rounded-xl bg-slate-50 dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700/80 text-slate-700 dark:text-slate-200 text-xs font-semibold border border-slate-200/80 dark:border-slate-700 transition-all"
                         >
                           <span className="material-symbols-outlined text-[16px]">download</span>
-                          <span>Tải về</span>
+                          <span>{t("documents.inspector_btn_download")}</span>
                         </button>
                       </div>
 
                       {/* Version History List */}
-                      <div className="space-y-2 pt-2 border-t border-outline-variant/30">
+                      <div className="space-y-2 pt-2 border-t border-slate-200/80 dark:border-slate-800">
                         <div className="flex items-center justify-between">
-                          <span className="text-xs font-bold text-on-surface flex items-center gap-1.5">
+                          <span className="text-xs font-bold text-slate-900 dark:text-slate-100 flex items-center gap-1.5">
                             <span className="material-symbols-outlined text-primary text-[16px]">
                               history
                             </span>
-                            Lịch sử các phiên bản:
+                            {t("documents.inspector_history_title")}
                           </span>
                           <button
                             onClick={() => {
@@ -1103,7 +1120,7 @@ export default function DocumentsPage({ defaultTab = "repository" }: DocumentsPa
                             className="text-[11px] font-semibold text-primary hover:underline flex items-center gap-0.5"
                           >
                             <span className="material-symbols-outlined text-[13px]">add</span>
-                            + Nạp bản mới
+                            {t("documents.inspector_btn_add_version")}
                           </button>
                         </div>
 
@@ -1112,72 +1129,75 @@ export default function DocumentsPage({ defaultTab = "repository" }: DocumentsPa
                             {docVersions.map((v) => (
                               <div
                                 key={v.id}
-                                className="p-2.5 rounded-xl bg-surface-container-low text-xs flex items-center justify-between group hover:bg-surface-container-high transition-colors"
+                                className="p-2.5 rounded-xl bg-slate-50 dark:bg-slate-800/60 text-xs flex items-center justify-between group hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
                               >
                                 <div className="flex flex-col min-w-0">
                                   <div className="flex items-center gap-2">
-                                    <span className="font-code-sm font-bold text-on-surface">
+                                    <span className="font-mono font-bold text-slate-900 dark:text-slate-100">
                                       v{v.version_number}
                                     </span>
                                     <span className="text-[10px] px-1.5 py-0.2 rounded bg-primary/10 text-primary font-medium">
                                       {v.access_tag}
                                     </span>
                                   </div>
-                                  <span className="text-[11px] text-on-surface-variant mt-0.5">
-                                    {formatBytes(v.size_bytes)} · {new Date(v.created_at).toLocaleDateString("vi-VN")}
+                                  <span className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
+                                    {formatBytes(v.size_bytes)} · {new Date(v.created_at).toLocaleDateString(currentLocale)}
                                   </span>
                                 </div>
 
                                 <div className="flex items-center gap-1">
-                                  <Tooltip title="Xem tệp phiên bản này">
+                                  <Tooltip title={t("documents.tooltip_view_version")}>
                                     <button
                                       onClick={() => handleOpenVersionFile(v.id, "inline")}
-                                      className="p-1 rounded text-on-surface-variant hover:text-primary"
+                                      className="p-1 rounded text-slate-400 hover:text-primary"
                                     >
                                       <span className="material-symbols-outlined text-[16px]">
                                         visibility
                                       </span>
                                     </button>
                                   </Tooltip>
-                                  <Tooltip title="Tải phiên bản này">
+                                  <Tooltip title={t("documents.tooltip_download_version")}>
                                     <button
                                       onClick={() => handleOpenVersionFile(v.id, "attachment")}
-                                      className="p-1 rounded text-on-surface-variant hover:text-primary"
+                                      className="p-1 rounded text-slate-400 hover:text-primary"
                                     >
                                       <span className="material-symbols-outlined text-[16px]">
                                         download
                                       </span>
                                     </button>
                                   </Tooltip>
-                                  <Tooltip title="Xóa phiên bản này">
-                                    <button
-                                      onClick={() =>
-                                        handleDeleteVersion(selectedDoc.id, v.id, v.version_number)
-                                      }
-                                      className="opacity-0 group-hover:opacity-100 p-1 rounded text-rose-500 hover:bg-rose-50 transition-all"
-                                    >
-                                      <span className="material-symbols-outlined text-[16px]">
-                                        delete
-                                      </span>
-                                    </button>
-                                  </Tooltip>
+                                  {docVersions.length > 1 && (
+                                    <Tooltip title={t("documents.tooltip_delete_version")}>
+                                      <button
+                                        onClick={() =>
+                                          handleDeleteVersion(selectedDoc.id, v.id, v.version_number)
+                                        }
+                                        className="p-1 rounded text-slate-400 hover:text-rose-600 dark:hover:text-rose-400"
+                                      >
+                                        <span className="material-symbols-outlined text-[16px]">
+                                          delete
+                                        </span>
+                                      </button>
+                                    </Tooltip>
+                                  )}
                                 </div>
                               </div>
                             ))}
                           </div>
                         ) : (
-                          <p className="text-xs text-on-surface-variant italic py-2">
-                            Đang tải lịch sử phiên bản...
-                          </p>
+                          <div className="p-4 text-center text-xs text-slate-400">
+                            {loading ? t("common.loading") : t("documents.inspector_versions_sub", { count: selectedDoc.versionCount })}
+                          </div>
                         )}
                       </div>
                     </div>
                   ) : (
-                    <div className="bg-surface-container-lowest rounded-2xl shadow-xs border border-outline-variant/40 p-8 text-center text-xs text-on-surface-variant">
-                      <span className="material-symbols-outlined text-3xl text-outline-variant mb-2">
-                        touch_app
+                    <div className="bg-white dark:bg-slate-900 rounded-2xl shadow-xs border border-slate-200/80 dark:border-slate-800 p-8 text-center text-xs text-slate-500 dark:text-slate-400 flex flex-col items-center gap-2">
+                      <span className="material-symbols-outlined text-3xl text-slate-300 dark:text-slate-600">
+                        find_in_page
                       </span>
-                      <p>Chọn một tài liệu trong danh sách để xem chi tiết phiên bản và tải xuống.</p>
+                      <h4 className="font-semibold text-slate-700 dark:text-slate-300">{t("documents.inspector_no_selection_title")}</h4>
+                      <p>{t("documents.inspector_no_selection_desc")}</p>
                     </div>
                   )}
                 </div>
@@ -1190,66 +1210,66 @@ export default function DocumentsPage({ defaultTab = "repository" }: DocumentsPa
         {activeTab === "upload" && (
           <div className="space-y-6">
             {/* Visual 4-Stage Ingestion Pipeline Stepper */}
-            <div className="bg-surface-container-lowest p-5 rounded-2xl shadow-xs border border-outline-variant/40">
-              <div className="flex items-center justify-between pb-3 border-b border-outline-variant/30 mb-4">
+            <div className="bg-white dark:bg-slate-900 p-5 rounded-2xl shadow-xs border border-slate-200/80 dark:border-slate-800">
+              <div className="flex items-center justify-between pb-3 border-b border-slate-200/80 dark:border-slate-800 mb-4">
                 <div className="flex items-center gap-2">
                   <span className="material-symbols-outlined text-primary text-[20px]">
                     account_tree
                   </span>
-                  <span className="text-sm font-bold text-on-surface">
-                    Quy trình Xử lý & Lập Chỉ mục RAG (Enterprise Pipeline)
+                  <span className="text-sm font-bold text-slate-900 dark:text-slate-100">
+                    {t("documents.pipeline_title")}
                   </span>
                 </div>
-                <span className="text-[11px] font-semibold text-emerald-600 bg-emerald-50 px-2.5 py-0.5 rounded-full border border-emerald-200">
-                  Pipeline Trực tuyến
+                <span className="text-[11px] font-semibold text-emerald-600 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-950/40 px-2.5 py-0.5 rounded-full border border-emerald-200/80 dark:border-emerald-800">
+                  {t("documents.pipeline_online_badge")}
                 </span>
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
-                <div className="p-3 rounded-xl bg-surface-container-low border border-outline-variant/20 flex items-start gap-3">
-                  <div className="w-8 h-8 rounded-lg bg-blue-100 text-blue-700 flex items-center justify-center font-bold text-xs shrink-0">
+                <div className="p-3.5 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200/60 dark:border-slate-700/60 flex items-start gap-3">
+                  <div className="w-8 h-8 rounded-lg bg-blue-100 dark:bg-blue-900/60 text-blue-700 dark:text-blue-300 flex items-center justify-center font-bold text-xs shrink-0">
                     1
                   </div>
                   <div>
-                    <h5 className="font-bold text-xs text-on-surface">Lưu trữ Đối tượng</h5>
-                    <p className="text-[11px] text-on-surface-variant mt-0.5">
-                      Tải lên MinIO S3 an toàn, tạo định danh và lưu vết phiên bản.
+                    <h5 className="font-bold text-xs text-slate-900 dark:text-slate-100">{t("documents.pipeline_step_1_title")}</h5>
+                    <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5 leading-relaxed">
+                      {t("documents.pipeline_step_1_desc")}
                     </p>
                   </div>
                 </div>
 
-                <div className="p-3 rounded-xl bg-surface-container-low border border-outline-variant/20 flex items-start gap-3">
-                  <div className="w-8 h-8 rounded-lg bg-purple-100 text-purple-700 flex items-center justify-center font-bold text-xs shrink-0">
+                <div className="p-3.5 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200/60 dark:border-slate-700/60 flex items-start gap-3">
+                  <div className="w-8 h-8 rounded-lg bg-purple-100 dark:bg-purple-900/60 text-purple-700 dark:text-purple-300 flex items-center justify-center font-bold text-xs shrink-0">
                     2
                   </div>
                   <div>
-                    <h5 className="font-bold text-xs text-on-surface">Trích xuất Văn bản</h5>
-                    <p className="text-[11px] text-on-surface-variant mt-0.5">
-                      Bóc tách text & tables từ PDF, DOCX, XLSX, TXT, Markdown.
+                    <h5 className="font-bold text-xs text-slate-900 dark:text-slate-100">{t("documents.pipeline_step_2_title")}</h5>
+                    <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5 leading-relaxed">
+                      {t("documents.pipeline_step_2_desc")}
                     </p>
                   </div>
                 </div>
 
-                <div className="p-3 rounded-xl bg-surface-container-low border border-outline-variant/20 flex items-start gap-3">
-                  <div className="w-8 h-8 rounded-lg bg-amber-100 text-amber-700 flex items-center justify-center font-bold text-xs shrink-0">
+                <div className="p-3.5 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200/60 dark:border-slate-700/60 flex items-start gap-3">
+                  <div className="w-8 h-8 rounded-lg bg-amber-100 dark:bg-amber-900/60 text-amber-700 dark:text-amber-300 flex items-center justify-center font-bold text-xs shrink-0">
                     3
                   </div>
                   <div>
-                    <h5 className="font-bold text-xs text-on-surface">Phân đoạn Chunking</h5>
-                    <p className="text-[11px] text-on-surface-variant mt-0.5">
-                      Cắt đoạn ngữ nghĩa 500 tokens với overlap 50 tokens bảo toàn ngữ cảnh.
+                    <h5 className="font-bold text-xs text-slate-900 dark:text-slate-100">{t("documents.pipeline_step_3_title")}</h5>
+                    <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5 leading-relaxed">
+                      {t("documents.pipeline_step_3_desc")}
                     </p>
                   </div>
                 </div>
 
-                <div className="p-3 rounded-xl bg-surface-container-low border border-outline-variant/20 flex items-start gap-3">
-                  <div className="w-8 h-8 rounded-lg bg-emerald-100 text-emerald-700 flex items-center justify-center font-bold text-xs shrink-0">
+                <div className="p-3.5 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200/60 dark:border-slate-700/60 flex items-start gap-3">
+                  <div className="w-8 h-8 rounded-lg bg-emerald-100 dark:bg-emerald-900/60 text-emerald-700 dark:text-emerald-300 flex items-center justify-center font-bold text-xs shrink-0">
                     4
                   </div>
                   <div>
-                    <h5 className="font-bold text-xs text-on-surface">Vector & HNSW Index</h5>
-                    <p className="text-[11px] text-on-surface-variant mt-0.5">
-                      Sinh embeddings 768 chiều & cập nhật chỉ mục pgvector, BM25.
+                    <h5 className="font-bold text-xs text-slate-900 dark:text-slate-100">{t("documents.pipeline_step_4_title")}</h5>
+                    <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5 leading-relaxed">
+                      {t("documents.pipeline_step_4_desc")}
                     </p>
                   </div>
                 </div>
@@ -1259,29 +1279,31 @@ export default function DocumentsPage({ defaultTab = "repository" }: DocumentsPa
             {/* Ingestion Studio: Upload Form + Staging Queue */}
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
               {/* Left Column: Dropzone & Settings (Col 7) */}
-              <div className="lg:col-span-7 space-y-4 bg-surface-container-lowest p-5 rounded-2xl shadow-xs border border-outline-variant/40">
-                <div className="flex items-center justify-between pb-2 border-b border-outline-variant/30">
-                  <h3 className="text-sm font-bold text-on-surface flex items-center gap-2">
+              <div className="lg:col-span-7 space-y-4 bg-white dark:bg-slate-900 p-5 rounded-2xl shadow-xs border border-slate-200/80 dark:border-slate-800">
+                <div className="flex items-center justify-between pb-2 border-b border-slate-200/80 dark:border-slate-800">
+                  <h3 className="text-sm font-bold text-slate-900 dark:text-slate-100 flex items-center gap-2">
                     <span className="material-symbols-outlined text-primary text-[20px]">
                       upload_file
                     </span>
-                    Tải lên tệp tài liệu mới
+                    {t("documents.studio_upload_title")}
                   </h3>
-                  <span className="text-xs text-on-surface-variant">Tối đa 50MB / tệp</span>
+                  <span className="text-xs text-slate-500 dark:text-slate-400">{t("documents.studio_size_limit")}</span>
                 </div>
 
                 {/* Target document selection (New vs Version upgrade) */}
                 <div className="space-y-1.5">
-                  <label className="text-xs font-bold text-on-surface">Mục tiêu nạp tài liệu:</label>
+                  <label className="text-xs font-bold text-slate-700 dark:text-slate-300">
+                    {t("documents.studio_target_label")}
+                  </label>
                   <select
                     value={targetDocId}
                     onChange={(e) => setTargetDocId(e.target.value)}
-                    className="w-full p-2.5 rounded-xl bg-surface-container-low border border-outline-variant/30 text-xs font-semibold text-on-surface focus:outline-none focus:ring-1 focus:ring-primary cursor-pointer"
+                    className="w-full p-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200/80 dark:border-slate-700 text-xs font-semibold text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-1 focus:ring-primary cursor-pointer"
                   >
-                    <option value="__new__">Tạo tài liệu mới (New Document)</option>
+                    <option value="__new__">{t("documents.studio_target_new")}</option>
                     {docs.map((doc) => (
                       <option key={doc.id} value={doc.id}>
-                        Nâng cấp phiên bản tiếp theo: &quot;{doc.name}&quot; (v{doc.latestVersionNumber + 1})
+                        {t("documents.studio_target_upgrade", { name: doc.name, next: doc.latestVersionNumber + 1 })}
                       </option>
                     ))}
                   </select>
@@ -1296,18 +1318,18 @@ export default function DocumentsPage({ defaultTab = "repository" }: DocumentsPa
                   className={`border-2 border-dashed rounded-2xl p-8 text-center cursor-pointer transition-all flex flex-col items-center justify-center gap-2.5 ${
                     dragActive
                       ? "border-primary bg-primary/5 scale-[0.99]"
-                      : "border-outline-variant/60 hover:border-primary bg-surface-container-low/50 hover:bg-surface-container-low"
+                      : "border-slate-300 dark:border-slate-700 hover:border-primary bg-slate-50/50 dark:bg-slate-800/40 hover:bg-slate-50 dark:hover:bg-slate-800/70"
                   }`}
                 >
                   <div className="w-14 h-14 rounded-2xl bg-primary/10 text-primary flex items-center justify-center shadow-2xs">
                     <span className="material-symbols-outlined text-3xl">cloud_upload</span>
                   </div>
                   <div>
-                    <p className="text-xs sm:text-sm font-bold text-on-surface">
-                      Kéo thả một hoặc nhiều tệp vào đây, hoặc nhấn để duyệt tệp
+                    <p className="text-xs sm:text-sm font-bold text-slate-900 dark:text-slate-100">
+                      {t("documents.dropzone_title")}
                     </p>
-                    <p className="text-[11px] text-on-surface-variant mt-1">
-                      Hỗ trợ: PDF (.pdf), Word (.docx), Excel (.xlsx, .xls), Markdown (.md), Text (.txt), JSON
+                    <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-1">
+                      {t("documents.dropzone_subtitle")}
                     </p>
                   </div>
                   <input
@@ -1322,8 +1344,8 @@ export default function DocumentsPage({ defaultTab = "repository" }: DocumentsPa
 
                 {/* Access Tag Cards Selection */}
                 <div className="space-y-2">
-                  <label className="text-xs font-bold text-on-surface">
-                    Phân quyền truy cập (Access Security Tag):
+                  <label className="text-xs font-bold text-slate-700 dark:text-slate-300">
+                    {t("documents.access_tag_label")}
                   </label>
                   <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
                     <button
@@ -1331,16 +1353,16 @@ export default function DocumentsPage({ defaultTab = "repository" }: DocumentsPa
                       onClick={() => setUploadTag("internal")}
                       className={`p-3 rounded-xl border text-left flex flex-col gap-1 transition-all ${
                         uploadTag === "internal"
-                          ? "bg-blue-50/70 border-blue-500 shadow-xs"
-                          : "bg-surface-container-low border-outline-variant/30 hover:border-outline-variant"
+                          ? "bg-blue-50/80 dark:bg-blue-950/40 border-blue-500 shadow-xs"
+                          : "bg-slate-50 dark:bg-slate-800/60 border-slate-200/80 dark:border-slate-700 hover:border-slate-300 dark:hover:border-slate-600"
                       }`}
                     >
-                      <div className="flex items-center gap-1.5 font-bold text-xs text-blue-700">
+                      <div className="flex items-center gap-1.5 font-bold text-xs text-blue-700 dark:text-blue-300">
                         <span className="material-symbols-outlined text-[16px]">apartment</span>
-                        <span>INTERNAL</span>
+                        <span>{t("documents.tag_internal_title")}</span>
                       </div>
-                      <p className="text-[11px] text-on-surface-variant">
-                        Toàn bộ nhân viên thuộc dự án có thể tra cứu.
+                      <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                        {t("documents.tag_internal_desc")}
                       </p>
                     </button>
 
@@ -1349,16 +1371,16 @@ export default function DocumentsPage({ defaultTab = "repository" }: DocumentsPa
                       onClick={() => setUploadTag("confidential")}
                       className={`p-3 rounded-xl border text-left flex flex-col gap-1 transition-all ${
                         uploadTag === "confidential"
-                          ? "bg-rose-50/70 border-rose-500 shadow-xs"
-                          : "bg-surface-container-low border-outline-variant/30 hover:border-outline-variant"
+                          ? "bg-rose-50/80 dark:bg-rose-950/40 border-rose-500 shadow-xs"
+                          : "bg-slate-50 dark:bg-slate-800/60 border-slate-200/80 dark:border-slate-700 hover:border-slate-300 dark:hover:border-slate-600"
                       }`}
                     >
-                      <div className="flex items-center gap-1.5 font-bold text-xs text-rose-700">
+                      <div className="flex items-center gap-1.5 font-bold text-xs text-rose-700 dark:text-rose-300">
                         <span className="material-symbols-outlined text-[16px]">lock</span>
-                        <span>CONFIDENTIAL</span>
+                        <span>{t("documents.tag_confidential_title")}</span>
                       </div>
-                      <p className="text-[11px] text-on-surface-variant">
-                        Bảo mật cao. Chỉ tài khoản có thẻ bảo mật mới xem được.
+                      <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                        {t("documents.tag_confidential_desc")}
                       </p>
                     </button>
 
@@ -1367,16 +1389,16 @@ export default function DocumentsPage({ defaultTab = "repository" }: DocumentsPa
                       onClick={() => setUploadTag("public")}
                       className={`p-3 rounded-xl border text-left flex flex-col gap-1 transition-all ${
                         uploadTag === "public"
-                          ? "bg-emerald-50/70 border-emerald-500 shadow-xs"
-                          : "bg-surface-container-low border-outline-variant/30 hover:border-outline-variant"
+                          ? "bg-emerald-50/80 dark:bg-emerald-950/40 border-emerald-500 shadow-xs"
+                          : "bg-slate-50 dark:bg-slate-800/60 border-slate-200/80 dark:border-slate-700 hover:border-slate-300 dark:hover:border-slate-600"
                       }`}
                     >
-                      <div className="flex items-center gap-1.5 font-bold text-xs text-emerald-700">
+                      <div className="flex items-center gap-1.5 font-bold text-xs text-emerald-700 dark:text-emerald-300">
                         <span className="material-symbols-outlined text-[16px]">public</span>
-                        <span>PUBLIC</span>
+                        <span>{t("documents.tag_public_title")}</span>
                       </div>
-                      <p className="text-[11px] text-on-surface-variant">
-                        Công khai cho toàn bộ khách hàng và đối tác.
+                      <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                        {t("documents.tag_public_desc")}
                       </p>
                     </button>
                   </div>
@@ -1384,16 +1406,16 @@ export default function DocumentsPage({ defaultTab = "repository" }: DocumentsPa
 
                 {/* Staged Files List */}
                 {stagedFiles.length > 0 && (
-                  <div className="space-y-2 pt-2 border-t border-outline-variant/30">
+                  <div className="space-y-2 pt-2 border-t border-slate-200/80 dark:border-slate-800">
                     <div className="flex items-center justify-between">
-                      <span className="text-xs font-bold text-on-surface">
-                        Danh sách tệp chờ nạp ({stagedFiles.length}):
+                      <span className="text-xs font-bold text-slate-900 dark:text-slate-100">
+                        {t("documents.staged_title", { count: stagedFiles.length })}
                       </span>
                       <button
                         onClick={() => setStagedFiles([])}
-                        className="text-[11px] text-rose-600 hover:underline"
+                        className="text-[11px] text-rose-600 dark:text-rose-400 hover:underline"
                       >
-                        Xóa tất cả
+                        {t("documents.clear_all_staged")}
                       </button>
                     </div>
 
@@ -1401,22 +1423,22 @@ export default function DocumentsPage({ defaultTab = "repository" }: DocumentsPa
                       {stagedFiles.map((file, idx) => (
                         <div
                           key={idx}
-                          className="p-2.5 rounded-xl bg-surface-container-low flex items-center justify-between text-xs"
+                          className="p-2.5 rounded-xl bg-slate-50 dark:bg-slate-800/60 flex items-center justify-between text-xs"
                         >
                           <div className="flex items-center gap-2.5 min-w-0">
                             <span className="material-symbols-outlined text-primary text-[18px]">
                               attachment
                             </span>
                             <div className="min-w-0">
-                              <p className="font-semibold text-on-surface truncate">{file.name}</p>
-                              <p className="text-[10px] text-on-surface-variant">
+                              <p className="font-semibold text-slate-900 dark:text-slate-100 truncate">{file.name}</p>
+                              <p className="text-[10px] text-slate-500 dark:text-slate-400">
                                 {formatBytes(file.size)}
                               </p>
                             </div>
                           </div>
                           <button
                             onClick={() => removeStagedFile(idx)}
-                            className="p-1 text-on-surface-variant hover:text-rose-600 rounded"
+                            className="p-1 text-slate-400 hover:text-rose-600 dark:hover:text-rose-400 rounded"
                           >
                             <span className="material-symbols-outlined text-[16px]">close</span>
                           </button>
@@ -1427,14 +1449,14 @@ export default function DocumentsPage({ defaultTab = "repository" }: DocumentsPa
                     <button
                       onClick={handleStartBatchUpload}
                       disabled={isUploadingBatch}
-                      className="w-full py-3 rounded-xl bg-primary hover:opacity-90 text-white font-bold text-xs sm:text-sm flex items-center justify-center gap-2 shadow-xs transition-all disabled:opacity-50"
+                      className="w-full py-3 rounded-xl bg-primary hover:bg-primary/90 text-white font-bold text-xs sm:text-sm flex items-center justify-center gap-2 shadow-xs transition-all disabled:opacity-50"
                     >
                       {isUploadingBatch ? (
                         <>
                           <span className="material-symbols-outlined text-[18px] animate-spin">
                             sync
                           </span>
-                          <span>Đang gửi tệp vào tiến trình RAG...</span>
+                          <span>{t("documents.btn_submitting_batch")}</span>
                         </>
                       ) : (
                         <>
@@ -1442,7 +1464,7 @@ export default function DocumentsPage({ defaultTab = "repository" }: DocumentsPa
                             rocket_launch
                           </span>
                           <span>
-                            Bắt đầu nạp {stagedFiles.length} tệp vào Pipeline RAG
+                            {t("documents.btn_start_ingest_batch", { count: stagedFiles.length })}
                           </span>
                         </>
                       )}
@@ -1452,34 +1474,34 @@ export default function DocumentsPage({ defaultTab = "repository" }: DocumentsPa
               </div>
 
               {/* Right Column: Live Ingestion Queue (Col 5) */}
-              <div className="lg:col-span-5 bg-surface-container-lowest p-5 rounded-2xl shadow-xs border border-outline-variant/40 space-y-4">
-                <div className="flex items-center justify-between pb-2 border-b border-outline-variant/30">
+              <div className="lg:col-span-5 bg-white dark:bg-slate-900 p-5 rounded-2xl shadow-xs border border-slate-200/80 dark:border-slate-800 space-y-4">
+                <div className="flex items-center justify-between pb-2 border-b border-slate-200/80 dark:border-slate-800">
                   <div className="flex items-center gap-2">
                     <span className="material-symbols-outlined text-primary text-[20px]">
                       format_list_bulleted
                     </span>
-                    <h3 className="text-sm font-bold text-on-surface">
-                      Tiến trình nạp (Ingestion Queue)
+                    <h3 className="text-sm font-bold text-slate-900 dark:text-slate-100">
+                      {t("documents.queue_title")}
                     </h3>
                   </div>
                   {jobs.length > 0 && (
                     <button
                       onClick={() => setJobs([])}
-                      className="text-[11px] text-on-surface-variant hover:underline"
+                      className="text-[11px] text-slate-500 dark:text-slate-400 hover:underline"
                     >
-                      Dọn dẹp
+                      {t("documents.queue_clear")}
                     </button>
                   )}
                 </div>
 
                 {jobs.length === 0 ? (
-                  <div className="p-8 text-center text-xs text-on-surface-variant flex flex-col items-center gap-2">
-                    <span className="material-symbols-outlined text-3xl text-outline-variant">
+                  <div className="p-8 text-center text-xs text-slate-500 dark:text-slate-400 flex flex-col items-center gap-2">
+                    <span className="material-symbols-outlined text-3xl text-slate-300 dark:text-slate-600">
                       hourglass_empty
                     </span>
-                    <p>Chưa có tiến trình nạp nào gần đây.</p>
-                    <p className="text-[11px] text-outline">
-                      Các tệp sau khi tải lên sẽ hiển thị tiến độ phân tích, chunking và embedding tại đây.
+                    <p className="font-semibold text-slate-700 dark:text-slate-300">{t("documents.queue_empty_title")}</p>
+                    <p className="text-[11px] text-slate-400 dark:text-slate-500">
+                      {t("documents.queue_empty_desc")}
                     </p>
                   </div>
                 ) : (
@@ -1487,30 +1509,30 @@ export default function DocumentsPage({ defaultTab = "repository" }: DocumentsPa
                     {jobs.map((job) => (
                       <div
                         key={job.jobId}
-                        className="p-3.5 rounded-xl border border-outline-variant/30 bg-surface-container-low flex flex-col gap-2"
+                        className="p-3.5 rounded-xl border border-slate-200/80 dark:border-slate-800 bg-slate-50 dark:bg-slate-800/60 flex flex-col gap-2"
                       >
                         <div className="flex items-start justify-between gap-2">
                           <div className="min-w-0">
-                            <h5 className="font-bold text-xs text-on-surface truncate">
+                            <h5 className="font-bold text-xs text-slate-900 dark:text-slate-100 truncate">
                               {job.filename}
                             </h5>
-                            <p className="text-[10px] text-on-surface-variant mt-0.5">
-                              Khởi tạo lúc: {job.startedAt}
+                            <p className="text-[10px] text-slate-500 dark:text-slate-400 mt-0.5">
+                              {t("documents.job_started_at", { time: job.startedAt })}
                             </p>
                           </div>
                           <JobStatusBadge status={job.status} />
                         </div>
 
                         {job.status === "failed" && job.error && (
-                          <div className="p-2 rounded bg-rose-50 border border-rose-200 text-rose-700 text-[11px]">
-                            Lỗi: {job.error}
+                          <div className="p-2 rounded bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-900/60 text-rose-700 dark:text-rose-400 text-[11px]">
+                            {t("documents.job_error_prefix", { error: job.error })}
                           </div>
                         )}
 
                         {job.status === "done" && (
-                          <div className="text-[11px] text-emerald-700 flex items-center gap-1 font-semibold">
+                          <div className="text-[11px] text-emerald-700 dark:text-emerald-400 flex items-center gap-1 font-semibold">
                             <span className="material-symbols-outlined text-[14px]">check_circle</span>
-                            Hoàn tất trích xuất chunks & embeddings
+                            {t("documents.job_done_desc")}
                           </div>
                         )}
                       </div>
@@ -1532,22 +1554,22 @@ export default function DocumentsPage({ defaultTab = "repository" }: DocumentsPa
 
       {/* Quick Upload Modal (Accessible from any tab via top right button) */}
       {isUploadModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-xs p-4">
-          <div className="bg-surface-container-lowest rounded-2xl p-6 shadow-2xl border border-outline-variant/40 w-full max-w-lg space-y-4">
-            <div className="flex items-center justify-between border-b border-outline-variant/30 pb-3">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-xs p-4">
+          <div className="bg-white dark:bg-slate-900 rounded-2xl p-6 shadow-2xl border border-slate-200/80 dark:border-slate-800 w-full max-w-lg space-y-4">
+            <div className="flex items-center justify-between border-b border-slate-200/80 dark:border-slate-800 pb-3">
               <div className="flex items-center gap-2">
                 <div className="w-8 h-8 rounded-xl bg-primary text-white flex items-center justify-center shadow-xs">
                   <span className="material-symbols-outlined text-[18px]">cloud_upload</span>
                 </div>
-                <h3 className="font-bold text-base text-on-surface">
+                <h3 className="font-bold text-base text-slate-900 dark:text-slate-100">
                   {modalTargetDoc
-                    ? `Nạp phiên bản mới cho "${modalTargetDoc.name}"`
-                    : "Nạp tài liệu mới vào cơ sở tri thức"}
+                    ? t("documents.modal_title_version", { name: modalTargetDoc.name })
+                    : t("documents.modal_title_new")}
                 </h3>
               </div>
               <button
                 onClick={() => setIsUploadModalOpen(false)}
-                className="p-1 rounded-lg text-on-surface-variant hover:bg-surface-container-high"
+                className="p-1 rounded-lg text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800"
               >
                 <span className="material-symbols-outlined text-[20px]">close</span>
               </button>
@@ -1556,13 +1578,13 @@ export default function DocumentsPage({ defaultTab = "repository" }: DocumentsPa
             <form onSubmit={handleModalUploadSubmit} className="space-y-4">
               <div
                 onClick={() => document.getElementById("fileInputModalPrompt")?.click()}
-                className="border-2 border-dashed border-outline-variant/60 hover:border-primary rounded-xl p-6 text-center cursor-pointer bg-surface-container-low transition-colors space-y-2"
+                className="border-2 border-dashed border-slate-300 dark:border-slate-700 hover:border-primary rounded-xl p-6 text-center cursor-pointer bg-slate-50 dark:bg-slate-800/60 transition-colors space-y-2"
               >
                 <span className="material-symbols-outlined text-primary text-4xl">upload_file</span>
-                <p className="text-xs font-bold text-on-surface">
-                  {modalFile ? modalFile.name : "Nhấp hoặc kéo thả tệp PDF, DOCX, XLSX, MD vào đây"}
+                <p className="text-xs font-bold text-slate-900 dark:text-slate-100">
+                  {modalFile ? modalFile.name : t("documents.modal_dropzone_prompt")}
                 </p>
-                <p className="text-[11px] text-on-surface-variant">Tối đa 50MB</p>
+                <p className="text-[11px] text-slate-500 dark:text-slate-400">{t("documents.modal_dropzone_limit")}</p>
                 <input
                   id="fileInputModalPrompt"
                   type="file"
@@ -1575,35 +1597,37 @@ export default function DocumentsPage({ defaultTab = "repository" }: DocumentsPa
               </div>
 
               <div className="space-y-1.5">
-                <label className="text-xs font-bold text-on-surface">Phân quyền truy cập:</label>
+                <label className="text-xs font-bold text-slate-700 dark:text-slate-300">
+                  {t("documents.access_tag_label")}
+                </label>
                 <select
                   value={modalTag}
                   onChange={(e) => setModalTag(e.target.value as AccessTag)}
-                  className="w-full p-2.5 rounded-xl bg-surface-container-low border border-outline-variant/30 text-xs font-semibold focus:ring-1 focus:ring-primary focus:outline-none cursor-pointer"
+                  className="w-full p-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200/80 dark:border-slate-700 text-xs font-semibold text-slate-900 dark:text-slate-100 focus:ring-1 focus:ring-primary focus:outline-none cursor-pointer"
                 >
-                  <option value="internal">Toàn bộ nhân viên nội bộ (Internal)</option>
-                  <option value="confidential">Tài liệu bảo mật (Confidential / Tier-2)</option>
-                  <option value="public">Công khai cho khách hàng (Public)</option>
+                  <option value="internal">{t("documents.access_internal")}</option>
+                  <option value="confidential">{t("documents.access_confidential")}</option>
+                  <option value="public">{t("documents.access_public")}</option>
                 </select>
               </div>
 
-              <div className="flex items-center justify-end gap-2.5 pt-2 border-t border-outline-variant/30">
+              <div className="flex items-center justify-end gap-2.5 pt-2 border-t border-slate-200/80 dark:border-slate-800">
                 <button
                   type="button"
                   onClick={() => setIsUploadModalOpen(false)}
-                  className="px-4 py-2 rounded-xl text-xs font-semibold text-on-surface-variant hover:bg-surface-container-high transition-colors"
+                  className="px-4 py-2 rounded-xl text-xs font-semibold text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
                 >
-                  Hủy
+                  {t("documents.modal_btn_cancel")}
                 </button>
                 <button
                   type="submit"
                   disabled={!modalFile || modalUploading}
-                  className="px-4 py-2 rounded-xl text-xs font-bold bg-primary text-white hover:opacity-90 disabled:opacity-50 flex items-center gap-1.5 shadow-xs transition-all"
+                  className="px-4 py-2 rounded-xl text-xs font-bold bg-primary text-white hover:bg-primary/90 disabled:opacity-50 flex items-center gap-1.5 shadow-xs transition-all"
                 >
                   {modalUploading && (
                     <span className="material-symbols-outlined text-[16px] animate-spin">sync</span>
                   )}
-                  <span>{modalUploading ? "Đang gửi tệp..." : "Bắt đầu nạp tài liệu"}</span>
+                  <span>{modalUploading ? t("documents.modal_btn_uploading") : t("documents.modal_btn_submit")}</span>
                 </button>
               </div>
             </form>
