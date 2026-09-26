@@ -1278,10 +1278,10 @@ export default function DocumentsPage({ defaultTab = "repository" }: DocumentsPa
                     onChange={(e) => setTargetDocId(e.target.value)}
                     className="w-full p-2.5 rounded-xl bg-surface-container-low border border-outline-variant/30 text-xs font-semibold text-on-surface focus:outline-none focus:ring-1 focus:ring-primary cursor-pointer"
                   >
-                    <option value="__new__">✨ Tạo tài liệu hoàn toàn mới (New Document)</option>
+                    <option value="__new__">Tạo tài liệu mới (New Document)</option>
                     {docs.map((doc) => (
                       <option key={doc.id} value={doc.id}>
-                        🔄 Tạo phiên bản tiếp theo cho: &quot;{doc.name}&quot; (v{doc.latestVersionNumber + 1})
+                        Nâng cấp phiên bản tiếp theo: &quot;{doc.name}&quot; (v{doc.latestVersionNumber + 1})
                       </option>
                     ))}
                   </select>

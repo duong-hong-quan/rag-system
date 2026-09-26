@@ -66,7 +66,10 @@ class OpenProjectSyncService:
 
             tickets_processed += 1
             comments = wp.get("comments")
-            markdown_content = format_work_package_to_markdown(wp, comments)
+            if wp.get("markdown_content"):
+                markdown_content = wp["markdown_content"]
+            else:
+                markdown_content = format_work_package_to_markdown(wp, comments)
             file_bytes = markdown_content.encode("utf-8")
             content_hash = hashlib.sha256(file_bytes).hexdigest()
 

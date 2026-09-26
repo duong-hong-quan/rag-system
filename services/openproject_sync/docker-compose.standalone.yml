@@ -1,0 +1,20 @@
+# Standalone Docker Compose for OpenProject Sync Worker
+# Run this directly on the machine / VM with the whitelisted / permitted IP address:
+# docker compose -f docker-compose.standalone.yml up -d
+
+services:
+  openproject-sync:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: openproject-sync-worker
+    restart: unless-stopped
+    ports:
+      - "${OPENPROJECT_SYNC_PORT:-8001}:8001"
+    environment:
+      PORT: 8001
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "20m"
+        max-file: "5"
