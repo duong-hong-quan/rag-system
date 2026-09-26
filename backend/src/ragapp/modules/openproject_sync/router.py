@@ -297,17 +297,12 @@ async def _run_sync_task(job_id: str, project_id: uuid.UUID) -> None:
             result = await session.execute(stmt)
             config = result.scalar_one_or_none()
 
-            if config is None:
-                config = OpenProjectConfig(
-                    id=uuid.uuid4(),
-                    project_id=project_id,
-                    base_url="mock://openproject.internal",
-                    api_key="mock",
-                    openproject_project_identifier=str(project_id),
-                    is_active=True,
+            if config is None or not config.base_url or not config.api_key:
+                mark_job_failed(
+                    job_id,
+                    "Chưa cấu hình thông tin kết nối OpenProject cho dự án này. Vui lòng cấu hình URL và API Key trong phần Cài đặt Đồng bộ.",
                 )
-                session.add(config)
-                await session.flush()
+                return
 
             def on_progress(pct: int, msg: str, processed: int, updated: int, total: int) -> None:
                 update_job_progress(

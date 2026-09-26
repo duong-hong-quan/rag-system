@@ -117,7 +117,7 @@ export function Sidebar() {
         <div className="px-space-md py-space-sm">
           <div className="flex items-center gap-1.5 px-space-sm py-1.5 rounded-lg bg-surface-container-low text-on-surface-variant font-code-sm text-xs border border-outline-variant/20">
             <span className="material-symbols-outlined text-primary text-[14px]">verified_user</span>
-            <span className="truncate font-medium">{t("nav.tenant", "Tenant: Org-Acme-RAG")}</span>
+            <span className="truncate font-medium">{t("nav.tenant", "TGL Solutions RAG")}</span>
           </div>
         </div>
 
