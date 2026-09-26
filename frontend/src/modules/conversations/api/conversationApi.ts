@@ -2,15 +2,22 @@ import type { ConversationDetail, ConversationItem } from "@/modules/shared/type
 import { API_BASE_URL } from "@/modules/shared/api/config";
 
 function getAuthHeaders(userId?: string): Record<string, string> {
+  const headers: Record<string, string> = {
+    "Content-Type": "application/json",
+  };
+  if (typeof window !== "undefined") {
+    const token = localStorage.getItem("tgl_rag_token");
+    if (token) {
+      headers["Authorization"] = `Bearer ${token}`;
+    }
+  }
   const activeUser =
     userId ||
     (typeof window !== "undefined"
       ? localStorage.getItem("rag_active_user_id") || "demo-user"
       : "demo-user");
-  return {
-    "Content-Type": "application/json",
-    "x-user-id": activeUser,
-  };
+  headers["x-user-id"] = activeUser;
+  return headers;
 }
 
 export async function listConversations(
