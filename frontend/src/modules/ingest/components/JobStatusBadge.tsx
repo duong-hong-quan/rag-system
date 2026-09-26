@@ -4,10 +4,29 @@ import {
   SyncOutlined,
   ClockCircleOutlined,
   CloseCircleOutlined,
+  StopOutlined,
 } from "@ant-design/icons";
-import type { IngestJobStatus } from "@/modules/shared/types/api";
+import type { IngestJobStage, IngestJobStatus } from "@/modules/shared/types/api";
 
-export function JobStatusBadge({ status }: { status: IngestJobStatus }) {
+const STAGE_LABELS: Record<IngestJobStage, { label: string; color: string }> = {
+  queued: { label: "Hàng đợi", color: "default" },
+  parsing: { label: "Trích xuất", color: "blue" },
+  storage: { label: "Lưu MinIO", color: "cyan" },
+  chunking: { label: "Cắt đoạn", color: "geekblue" },
+  embedding: { label: "Tạo Vector", color: "purple" },
+  indexing: { label: "Lập chỉ mục", color: "indigo" },
+  completed: { label: "Hoàn tất", color: "success" },
+  failed: { label: "Thất bại", color: "error" },
+  cancelled: { label: "Đã hủy", color: "default" },
+};
+
+export function JobStatusBadge({
+  status,
+  stage,
+}: {
+  status: IngestJobStatus;
+  stage?: IngestJobStage;
+}) {
   if (status === "done") {
     return (
       <Tag icon={<CheckCircleOutlined />} color="success" className="font-medium">
@@ -16,10 +35,19 @@ export function JobStatusBadge({ status }: { status: IngestJobStatus }) {
     );
   }
 
+  if (status === "cancelled") {
+    return (
+      <Tag icon={<StopOutlined />} color="default" className="font-medium">
+        ĐÃ HỦY
+      </Tag>
+    );
+  }
+
   if (status === "running") {
+    const stageInfo = stage ? STAGE_LABELS[stage] : null;
     return (
       <Tag icon={<SyncOutlined spin />} color="processing" className="font-medium">
-        ĐANG XỬ LÝ
+        {stageInfo ? stageInfo.label.toUpperCase() : "ĐANG XỬ LÝ"}
       </Tag>
     );
   }
@@ -38,3 +66,4 @@ export function JobStatusBadge({ status }: { status: IngestJobStatus }) {
     </Tag>
   );
 }
+

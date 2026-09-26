@@ -2,7 +2,7 @@ import asyncio
 import mimetypes
 import urllib.parse
 import uuid
-from typing import Annotated
+from typing import Annotated, Any
 
 from fastapi import APIRouter, BackgroundTasks, Form, HTTPException, Query, UploadFile
 from fastapi.responses import StreamingResponse
@@ -13,12 +13,15 @@ from ragapp.core.db import session_scope
 from ragapp.embedding.sbert_embedder import get_embedder
 from ragapp.modules.ingestion.chunking.fixed_window import FixedWindowChunker
 from ragapp.modules.ingestion.jobs import (
-    JobStatus,
+    JobStage,
+    cancel_job,
     create_job,
     get_job,
+    list_jobs,
     mark_done,
     mark_failed,
     mark_running,
+    update_job_progress,
 )
 from ragapp.modules.ingestion.pipeline import IngestionPipeline
 from ragapp.modules.ingestion.repository import DocumentRepository, DocumentVersionRepository
@@ -27,6 +30,7 @@ from ragapp.modules.ingestion.schemas import (
     FileDisposition,
     FileUrlOut,
     IngestAcceptedResponse,
+    IngestJobListResponse,
     IngestJobStatusResponse,
 )
 from ragapp.storage.s3_storage import get_storage
@@ -189,12 +193,44 @@ async def _run_ingestion(
     access_tag: str,
     document_id: uuid.UUID | None,
 ) -> None:
-    mark_running(job_id)
+    mark_running(job_id, f"Bắt đầu xử lý tài liệu '{filename}'...")
+
+    def on_progress(
+        pct: int,
+        stage: JobStage | str,
+        msg: str,
+        chunks_done: int = 0,
+        total_chunks: int = 0,
+    ) -> None:
+        update_job_progress(
+            job_id=job_id,
+            progress=pct,
+            stage=stage,
+            message=msg,
+            chunks_processed=chunks_done,
+            total_chunks=total_chunks,
+        )
+
     try:
         async with session_scope() as session:
             pipeline = IngestionPipeline(session, FixedWindowChunker(), get_embedder())
-            version = await pipeline.ingest(project_id, filename, file_bytes, access_tag, document_id)
-            mark_done(job_id, str(version.document_id), str(version.id))
+            version = await pipeline.ingest(
+                project_id=project_id,
+                filename=filename,
+                file_bytes=file_bytes,
+                access_tag=access_tag,
+                document_id=document_id,
+                progress_callback=on_progress,
+            )
+            current_job = get_job(job_id)
+            total_chunks = current_job.total_chunks if current_job else 0
+            mark_done(
+                job_id=job_id,
+                document_id=str(version.document_id),
+                version_id=str(version.id),
+                total_chunks=total_chunks,
+                message=f"Hoàn tất đánh chỉ mục '{filename}'!",
+            )
     except Exception as exc:
         mark_failed(job_id, str(exc))
 
@@ -211,7 +247,7 @@ async def ingest_document(
     if not file.filename:
         raise HTTPException(status_code=400, detail="Missing filename")
 
-    job = create_job()
+    job = create_job(project_id=str(project_id), filename=file.filename)
     background_tasks.add_task(
         _run_ingestion,
         job.job_id,
@@ -221,22 +257,88 @@ async def ingest_document(
         access_tag,
         document_id,
     )
-    return IngestAcceptedResponse(job_id=job.job_id, status=JobStatus.PENDING)
+    return IngestAcceptedResponse(
+        job_id=job.job_id,
+        status=job.status,
+        stage=job.stage,
+        progress=job.progress,
+        message=job.message,
+        filename=job.filename,
+        project_id=job.project_id,
+    )
 
 
-@ingest_router.get("/{job_id}", response_model=IngestJobStatusResponse)
-async def get_ingestion_status(job_id: str) -> IngestJobStatusResponse:
+@ingest_router.get("/jobs", response_model=IngestJobListResponse)
+async def list_ingestion_jobs(
+    project_id: Annotated[str | None, Query()] = None,
+    limit: Annotated[int, Query(ge=1, le=100)] = 50,
+) -> IngestJobListResponse:
+    jobs = list_jobs(project_id=project_id, limit=limit)
+    items = [
+        IngestJobStatusResponse(
+            job_id=j.job_id,
+            status=j.status,
+            stage=j.stage,
+            progress=j.progress,
+            message=j.message,
+            filename=j.filename,
+            project_id=j.project_id,
+            total_chunks=j.total_chunks,
+            chunks_processed=j.chunks_processed,
+            document_id=j.document_id,
+            version_id=j.version_id,
+            error=j.error,
+            created_at=j.created_at,
+            updated_at=j.updated_at,
+        )
+        for j in jobs
+    ]
+    return IngestJobListResponse(jobs=items, total=len(items))
+
+
+@ingest_router.get("/jobs/{job_id}", response_model=IngestJobStatusResponse)
+async def get_ingestion_job_status(job_id: str) -> IngestJobStatusResponse:
     job = get_job(job_id)
     if job is None:
         raise HTTPException(status_code=404, detail="Unknown job_id")
     return IngestJobStatusResponse(
         job_id=job.job_id,
         status=job.status,
+        stage=job.stage,
+        progress=job.progress,
+        message=job.message,
+        filename=job.filename,
+        project_id=job.project_id,
+        total_chunks=job.total_chunks,
+        chunks_processed=job.chunks_processed,
         document_id=job.document_id,
         version_id=job.version_id,
         error=job.error,
+        created_at=job.created_at,
+        updated_at=job.updated_at,
     )
+
+
+@ingest_router.post("/jobs/{job_id}/cancel")
+async def cancel_ingestion_job(job_id: str) -> dict[str, Any]:
+    job = get_job(job_id)
+    if job is None:
+        raise HTTPException(status_code=404, detail="Unknown job_id")
+    cancelled = cancel_job(job_id)
+    if not cancelled:
+        raise HTTPException(
+            status_code=400,
+            detail="Tác vụ đã hoàn tất hoặc thất bại, không thể hủy bỏ.",
+        )
+    return {"status": "cancelled", "job_id": job_id}
+
+
+@ingest_router.get("/{job_id}", response_model=IngestJobStatusResponse)
+async def get_ingestion_status(job_id: str) -> IngestJobStatusResponse:
+    """Backward compatibility endpoint for getting job status."""
+    return await get_ingestion_job_status(job_id)
 
 
 router.include_router(documents_router)
 router.include_router(ingest_router)
+
