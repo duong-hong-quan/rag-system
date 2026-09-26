@@ -23,9 +23,9 @@ def _build_chunk_text(lines: list[str], active_table_header: list[str] | None) -
                 col_names_line = h.strip()
                 break
 
-        has_col_names = bool(col_names_line and any(l.strip() == col_names_line for l in lines))
-        first_few = [l.strip() for l in lines if l.strip()][:3]
-        has_table_rows = any(l.startswith("|") for l in first_few)
+        has_col_names = bool(col_names_line and any(line.strip() == col_names_line for line in lines))
+        first_few = [line.strip() for line in lines if line.strip()][:3]
+        has_table_rows = any(line.startswith("|") for line in first_few)
 
         if has_table_rows and not has_col_names:
             clean_lines = list(lines)

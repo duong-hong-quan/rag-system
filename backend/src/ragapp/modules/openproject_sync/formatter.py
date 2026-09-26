@@ -1,4 +1,6 @@
+import html
 import re
+from html.parser import HTMLParser
 from typing import Any
 
 
@@ -14,14 +16,6 @@ def _format_date_variants(date_str: str) -> str:
         y, m, d = match.groups()
         return f"{date_str} (Ngày {d}/{m}/{y})"
     return str(date_str)
-
-
-class _SingleTableParser(re._parser.re.Match if False else object):  # type: ignore
-    pass
-
-
-from html.parser import HTMLParser
-import html
 
 
 class _HTMLTableParser(HTMLParser):
