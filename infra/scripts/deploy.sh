@@ -57,9 +57,9 @@ MAX_RETRIES=20
 RETRY_COUNT=0
 HEALTHY=false
 
-# Read port from .env or default to 3000
-APP_PORT=$(grep -E '^APP_PORT=' .env | cut -d '=' -f2 | tr -d ' "' || echo "3000")
-if [ -z "$APP_PORT" ]; then APP_PORT="3000"; fi
+# Read port from .env or default to 3002
+APP_PORT=$(grep -E '^APP_PORT=' .env | cut -d '=' -f2 | tr -d ' "' || echo "3002")
+if [ -z "$APP_PORT" ]; then APP_PORT="3002"; fi
 
 HEALTH_URL="http://127.0.0.1:${APP_PORT}/api/health"
 

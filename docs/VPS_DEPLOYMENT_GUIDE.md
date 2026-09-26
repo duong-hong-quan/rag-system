@@ -73,7 +73,7 @@ nano .env
 2. `POSTGRES_PASSWORD`: Mật khẩu cơ sở dữ liệu Postgres bảo mật.
 3. `MINIO_ROOT_PASSWORD`: Mật khẩu admin của MinIO S3.
 4. `RAGAPP_JWT_SECRET`: Chuỗi khóa ký JWT bí mật (tạo bằng lệnh `openssl rand -hex 32`).
-5. `APP_PORT`: Đặt là `80` (truy cập trực tiếp qua HTTP) hoặc `3000` (nếu đặt sau reverse proxy khác).
+5. `APP_PORT`: Mặc định là `3002` (kết nối qua host port 3002, tránh xung đột cổng 80 và tương thích với host reverse proxy Nginx).
 
 ---
 
@@ -134,16 +134,16 @@ Nếu bạn có tên miền riêng (ví dụ: `rag.yourdomain.com`), bạn có t
 # Cài đặt Nginx host và Certbot
 apt install -y certbot python3-certbot-nginx
 
-# Đổi APP_PORT trong /var/www/rag.mon-edu.uk/rag-system/.env thành 3000
-sed -i 's/APP_PORT=80/APP_PORT=3000/' /var/www/rag.mon-edu.uk/rag-system/.env
+# Cấu hình APP_PORT trong /var/www/rag.mon-edu.uk/rag-system/.env là 3002
+grep -q '^APP_PORT=' /var/www/rag.mon-edu.uk/rag-system/.env || echo 'APP_PORT=3002' >> /var/www/rag.mon-edu.uk/rag-system/.env
 cd /var/www/rag.mon-edu.uk/rag-system && docker compose -f infra/docker-compose.yml up -d
 
-# Tạo cấu hình Nginx host trỏ về port 3000
+# Tạo cấu hình Nginx host trỏ về port 3002
 cat << 'CONF' > /etc/nginx/sites-available/ragapp
 server {
     server_name rag.mon-edu.uk;
     location / {
-        proxy_pass http://127.0.0.1:3000;
+        proxy_pass http://127.0.0.1:3002;
         proxy_http_version 1.1;
         proxy_set_header Upgrade $http_upgrade;
         proxy_set_header Connection "upgrade";
