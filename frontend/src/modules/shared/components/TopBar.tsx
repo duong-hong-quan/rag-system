@@ -153,7 +153,7 @@ export function TopBar() {
                   key: "logout",
                   danger: true,
                   icon: <span className="material-symbols-outlined text-[16px]">logout</span>,
-                  label: "Đăng xuất",
+                  label: t("topbar.logout", "Đăng xuất"),
                   onClick: () => {
                     dispatch(logout());
                     router.push("/login");
@@ -194,7 +194,7 @@ export function TopBar() {
             className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-primary text-white text-xs font-semibold hover:bg-primary-container transition-colors shadow-xs"
           >
             <span className="material-symbols-outlined text-[16px]">login</span>
-            <span>Đăng nhập</span>
+            <span>{t("topbar.login", "Đăng nhập")}</span>
           </a>
         )}
       </div>

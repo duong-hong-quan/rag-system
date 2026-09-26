@@ -589,6 +589,20 @@ async def test_openproject_client_remote_sync_service(monkeypatch):
     assert members[0]["email"] == "alex.remote@tgl-sol.com"
 
 
+def test_clean_html_to_markdown_ckeditor_table():
+    from ragapp.modules.openproject_sync.formatter import clean_html_to_markdown
+
+    html_snippet = """<figure class="table op-uc-figure"><table class="op-uc-table"><thead class="op-uc-table--head"><tr class="op-uc-table--row"><th class="op-uc-table--cell"><p class="op-uc-p">Hành vi</p></th><th class="op-uc-table--cell"><p class="op-uc-p">Internal</p></th></tr></thead><tbody><tr class="op-uc-table--row"><td class="op-uc-table--cell"><p class="op-uc-p">Đọc / gửi</p></td><td class="op-uc-table--cell"><p class="op-uc-p">Có</p></td></tr></tbody></table></figure>"""
+    result = clean_html_to_markdown(html_snippet)
+    assert "| Hành vi | Internal |" in result
+    assert "| --- | --- |" in result
+    assert "| Đọc / gửi | Có |" in result
+    assert "<figure" not in result
+    assert "<table" not in result
+    assert "<p" not in result
+
+
+
 
 
 

@@ -32,7 +32,7 @@ export function ProjectModal() {
       message.success(t("project.success_create"));
       handleCancel();
     } catch (err: any) {
-      message.error(err.message || "Failed to create project");
+      message.error(err.message || t("project.create_failed", "Không thể tạo dự án"));
     }
   };
 
@@ -57,7 +57,7 @@ export function ProjectModal() {
         <Form.Item
           name="name"
           label={t("project.name_label")}
-          rules={[{ required: true, message: "Vui lòng nhập tên dự án" }]}
+          rules={[{ required: true, message: t("project.name_required", "Vui lòng nhập tên dự án") }]}
         >
           <Input placeholder={t("project.name_placeholder")} size="large" />
         </Form.Item>

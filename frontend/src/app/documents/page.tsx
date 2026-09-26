@@ -308,16 +308,16 @@ export default function DocumentsPage({ defaultTab = "repository" }: DocumentsPa
   const handleCancelJob = async (jobId: string, filename: string) => {
     try {
       await cancelIngestJob(jobId);
-      message.info(`Đã hủy tiến trình xử lý '${filename}'`);
+      message.info(t("documents.toast_job_cancelled", { name: filename }));
       setJobs((prev) =>
         prev.map((j) =>
           j.jobId === jobId
-            ? { ...j, status: "cancelled", stage: "cancelled", message: "Đã hủy bỏ bởi người dùng" }
+            ? { ...j, status: "cancelled", stage: "cancelled", message: t("documents.job_cancelled_by_user", "Đã hủy bỏ bởi người dùng") }
             : j
         )
       );
     } catch (err: any) {
-      message.error(err.message || "Không thể hủy tiến trình");
+      message.error(err.message || t("documents.toast_job_cancel_failed", "Không thể hủy tiến trình"));
     }
   };
 

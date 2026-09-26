@@ -10,6 +10,7 @@ import { useChatQuery } from "@/modules/chat/hooks/useChatQuery";
 import { submitFeedback } from "@/modules/chat/api/queryApi";
 import { useTranslation } from "react-i18next";
 import type { Citation, ConversationItem } from "@/modules/shared/types/api";
+import { TabularSnippetViewer, parseTabularData } from "@/modules/chat/components/TabularSnippetViewer";
 
 import { useProjects } from "@/modules/projects/hooks/useProjects";
 
@@ -25,7 +26,7 @@ function getFileIcon(fileName?: string | null): { icon: string; color: string } 
   const ext = fileName.split(".").pop()?.toLowerCase();
   if (ext === "pdf") return { icon: "picture_as_pdf", color: "text-error" };
   if (ext === "docx" || ext === "doc") return { icon: "article", color: "text-primary" };
-  if (ext === "xlsx" || ext === "csv") return { icon: "table_chart", color: "text-primary" };
+  if (ext === "xlsx" || ext === "xls" || ext === "csv") return { icon: "table_chart", color: "text-emerald-600 dark:text-emerald-400" };
   return { icon: "description", color: "text-primary" };
 }
 
@@ -84,6 +85,38 @@ function highlightSnippetTokens(node: React.ReactNode): React.ReactNode {
 function formatSnippetMarkdown(raw: string): string {
   if (!raw) return "";
   let text = raw;
+
+  // Clean and convert raw CKEditor HTML table tags (e.g. from OpenProject tickets)
+  if (text.includes("<table") || text.includes("<figure")) {
+    text = text.replace(/<figure[^>]*>/gi, "").replace(/<\/figure>/gi, "");
+    const tableMatch = text.match(/<table[\s\S]*?<\/table>/i);
+    if (tableMatch && typeof window !== "undefined") {
+      try {
+        const parser = new DOMParser();
+        const doc = parser.parseFromString(tableMatch[0], "text/html");
+        const rows = Array.from(doc.querySelectorAll("tr"))
+          .map((tr) =>
+            Array.from(tr.querySelectorAll("th, td")).map((c) => c.textContent?.trim() || "")
+          )
+          .filter((r) => r.some((c) => c.length > 0));
+        if (rows.length > 0) {
+          const maxCols = Math.max(...rows.map((r) => r.length));
+          const norm = rows.map((r) => [...r, ...Array(maxCols - r.length).fill("")]);
+          const mdLines = [
+            "| " + (norm[0] || []).join(" | ") + " |",
+            "| " + Array(maxCols).fill("---").join(" | ") + " |",
+            ...norm.slice(1).map((r) => "| " + r.join(" | ") + " |"),
+          ];
+          text = text.replace(tableMatch[0], "\n\n" + mdLines.join("\n") + "\n\n");
+        }
+      } catch {}
+    }
+    text = text
+      .replace(/<br\s*\/?>/gi, "\n")
+      .replace(/<\/p>/gi, "\n\n")
+      .replace(/<p[^>]*>/gi, "")
+      .replace(/<[^>]+>/g, " ");
+  }
 
   // Detect table fragments with pipes | and ticket identifiers #\d+
   if (text.includes("|") && /#\d+/.test(text)) {
@@ -319,10 +352,10 @@ export default function ChatPlaygroundPage() {
                         ? "bg-primary text-on-primary border-primary"
                         : "bg-surface-container-lowest text-on-surface hover:bg-surface-container-high border-outline-variant/30"
                     }`}
-                    title="Ẩn / Hiện lịch sử phiên chat"
+                    title={t("chat.toggle_history_tooltip", "Ẩn / Hiện lịch sử phiên chat")}
                   >
                     <span className="material-symbols-outlined text-[17px]">history</span>
-                    <span className="hidden sm:inline">Lịch sử</span>
+                    <span className="hidden sm:inline">{t("chat.history", "Lịch sử")}</span>
                     {conversations.length > 0 && (
                       <span
                         className={`px-1.5 py-0.2 rounded-full text-[10px] font-bold ${
@@ -383,15 +416,15 @@ export default function ChatPlaygroundPage() {
                                 if (typeof window !== "undefined" && window.innerWidth < 768) setShowHistory(false);
                               }}
                               className="text-primary hover:underline text-xs font-semibold flex items-center gap-0.5"
-                              title="Tạo phiên mới"
+                              title={t("chat.new_session_tooltip", "Tạo phiên mới")}
                             >
                               <span className="material-symbols-outlined text-[14px]">add</span>
-                              <span>Mới</span>
+                              <span>{t("chat.new", "Mới")}</span>
                             </button>
                             <button
                               onClick={() => setShowHistory(false)}
                               className="p-1 rounded text-on-surface-variant hover:bg-surface-container-high md:hidden"
-                              title="Đóng lịch sử"
+                              title={t("chat.close_history_tooltip", "Đóng lịch sử")}
                             >
                               <span className="material-symbols-outlined text-[16px]">close</span>
                             </button>
@@ -402,7 +435,7 @@ export default function ChatPlaygroundPage() {
                             type="text"
                             value={historySearch}
                             onChange={(e) => setHistorySearch(e.target.value)}
-                            placeholder="Tìm kiếm phiên chat..."
+                            placeholder={t("chat.search_placeholder", "Tìm kiếm phiên chat...")}
                             className="w-full pl-7 pr-7 py-1 text-xs rounded-lg bg-surface-container-low border border-outline-variant/30 text-on-surface placeholder:text-outline focus:outline-none focus:ring-1 focus:ring-primary"
                           />
                         <span className="material-symbols-outlined text-[14px] text-outline absolute left-2 top-1/2 -translate-y-1/2">
@@ -424,14 +457,14 @@ export default function ChatPlaygroundPage() {
                       {fetchingHistory && (
                         <div className="p-3 text-center text-xs text-primary flex items-center justify-center gap-1.5">
                           <span className="material-symbols-outlined text-[15px] animate-spin">sync</span>
-                          <span>Đang tải...</span>
+                          <span>{t("common.loading", "Đang tải...")}</span>
                         </div>
                       )}
                       {filteredConversations.length === 0 ? (
                         <div className="h-40 flex flex-col items-center justify-center text-center p-3 text-on-surface-variant">
                           <span className="material-symbols-outlined text-2xl text-outline mb-1">chat_bubble_outline</span>
-                          <p className="text-xs font-medium">Chưa có phiên chat</p>
-                          <p className="text-[10px] text-outline mt-0.5">Nhập câu hỏi để bắt đầu phiên mới</p>
+                          <p className="text-xs font-medium">{t("chat.no_session", "Chưa có phiên chat")}</p>
+                          <p className="text-[10px] text-outline mt-0.5">{t("chat.start_new_prompt", "Nhập câu hỏi để bắt đầu phiên mới")}</p>
                         </div>
                       ) : (
                         filteredConversations.map((conv: ConversationItem) => {
@@ -488,7 +521,7 @@ export default function ChatPlaygroundPage() {
                                   });
                                 }}
                                 className="opacity-0 group-hover:opacity-100 p-1 rounded hover:bg-error/10 hover:text-error text-outline transition-opacity shrink-0 cursor-pointer"
-                                title="Xóa phiên chat"
+                                title={t("chat.delete_session_tooltip", "Xóa phiên chat")}
                               >
                                 <span className="material-symbols-outlined text-[14px]">delete</span>
                               </button>
@@ -596,10 +629,10 @@ export default function ChatPlaygroundPage() {
                                                 message.success(t("common.copied_code", "Đã sao chép mã nguồn!"));
                                               }}
                                               className="flex items-center gap-1 hover:text-white transition-colors cursor-pointer text-slate-400 hover:bg-slate-800 px-1.5 py-0.5 rounded"
-                                              title="Sao chép mã"
+                                              title={t("common.copy_code_tooltip", "Sao chép mã")}
                                             >
                                               <span className="material-symbols-outlined text-[13px]">content_copy</span>
-                                              <span>Copy</span>
+                                              <span>{t("common.copy", "Sao chép")}</span>
                                             </button>
                                           </div>
                                           <pre className="p-3 overflow-x-auto text-slate-100 leading-relaxed font-mono m-0 bg-transparent">
@@ -835,9 +868,9 @@ export default function ChatPlaygroundPage() {
                 {citationsToShow.length === 0 ? (
                   <div className="h-full flex flex-col items-center justify-center text-center p-6 space-y-2 text-on-surface-variant">
                     <span className="material-symbols-outlined text-3xl text-outline">fact_check</span>
-                    <p className="text-xs font-semibold text-on-surface">Chưa có trích dẫn nào</p>
+                    <p className="text-xs font-semibold text-on-surface">{t("playground.citations_empty_title", "Chưa có trích dẫn nào")}</p>
                     <p className="text-[11px] leading-relaxed max-w-xs">
-                      Khi trợ lý AI đối soát các đoạn văn bản trong cơ sở tri thức để giải đáp câu hỏi, các đoạn trích nguồn sẽ tự động xuất hiện tại đây kèm điểm số phù hợp.
+                      {t("playground.citations_empty_desc", "Khi trợ lý AI đối soát các đoạn văn bản trong cơ sở tri thức để giải đáp câu hỏi, các đoạn trích nguồn sẽ tự động xuất hiện tại đây kèm điểm số phù hợp.")}
                     </p>
                   </div>
                 ) : (
@@ -894,7 +927,7 @@ export default function ChatPlaygroundPage() {
                           </span>
                         </div>
 
-                        {/* Formatted Snippet Quote with Markdown */}
+                        {/* Formatted Snippet Quote with Markdown / Tabular Viewer */}
                         <div
                           className={`p-3 rounded-lg border-l-4 text-xs leading-relaxed overflow-hidden transition-colors ${
                             isHighlighted
@@ -902,63 +935,71 @@ export default function ChatPlaygroundPage() {
                               : "border-amber-300/80 bg-surface-container-low"
                           }`}
                         >
-                          <div className="prose prose-xs max-w-none dark:prose-invert font-sans text-xs break-words max-h-56 overflow-y-auto pr-1">
-                            <ReactMarkdown
-                              remarkPlugins={[remarkGfm]}
-                              components={{
-                                h1: ({ children }) => (
-                                  <h1 className="text-xs font-bold text-primary mt-1 mb-1 border-b border-outline-variant/30 pb-0.5">
-                                    {children}
-                                  </h1>
-                                ),
-                                h2: ({ children }) => (
-                                  <h2 className="text-xs font-bold text-primary mt-1.5 mb-1 pb-0.5 border-b border-outline-variant/30">
-                                    {children}
-                                  </h2>
-                                ),
-                                h3: ({ children }) => (
-                                  <h3 className="text-[11px] font-semibold text-on-surface mt-1 mb-0.5">
-                                    {children}
-                                  </h3>
-                                ),
-                                p: ({ children }) => (
-                                  <p className="my-1 text-xs text-on-surface leading-relaxed">
-                                    {highlightSnippetTokens(children)}
-                                  </p>
-                                ),
-                                ul: ({ children }) => <ul className="list-disc pl-4 space-y-0.5 my-1 text-xs">{children}</ul>,
-                                ol: ({ children }) => <ol className="list-decimal pl-4 space-y-0.5 my-1 text-xs">{children}</ol>,
-                                li: ({ children }) => (
-                                  <li className="text-xs text-on-surface leading-normal">
-                                    {highlightSnippetTokens(children)}
-                                  </li>
-                                ),
-                                strong: ({ children }) => <strong className="font-semibold text-on-surface">{children}</strong>,
-                                table: ({ children }) => (
-                                  <div className="my-1.5 overflow-x-auto rounded border border-outline-variant/30 shadow-2xs bg-surface-container-lowest">
-                                    <table className="min-w-full text-[10px] border-collapse">{children}</table>
-                                  </div>
-                                ),
-                                tr: ({ children }) => (
-                                  <tr className="border-b border-outline-variant/20 hover:bg-amber-50/50 dark:hover:bg-amber-950/20 transition-colors">
-                                    {children}
-                                  </tr>
-                                ),
-                                th: ({ children }) => (
-                                  <th className="bg-surface-container-high px-2 py-1 text-left font-semibold border-b border-outline-variant/30 text-on-surface">
-                                    {children}
-                                  </th>
-                                ),
-                                td: ({ children }) => (
-                                  <td className="px-2 py-1 border-b border-outline-variant/20">
-                                    {highlightSnippetTokens(children)}
-                                  </td>
-                                ),
-                              }}
-                            >
-                              {formatSnippetMarkdown(c.snippet)}
-                            </ReactMarkdown>
-                          </div>
+                          {parseTabularData(c.snippet) ? (
+                            <TabularSnippetViewer
+                              snippet={c.snippet}
+                              fileName={c.file_name || c.document_title || undefined}
+                              compact={true}
+                            />
+                          ) : (
+                            <div className="prose prose-xs max-w-none dark:prose-invert font-sans text-xs break-words max-h-56 overflow-y-auto pr-1">
+                              <ReactMarkdown
+                                remarkPlugins={[remarkGfm]}
+                                components={{
+                                  h1: ({ children }) => (
+                                    <h1 className="text-xs font-bold text-primary mt-1 mb-1 border-b border-outline-variant/30 pb-0.5">
+                                      {children}
+                                    </h1>
+                                  ),
+                                  h2: ({ children }) => (
+                                    <h2 className="text-xs font-bold text-primary mt-1.5 mb-1 pb-0.5 border-b border-outline-variant/30">
+                                      {children}
+                                    </h2>
+                                  ),
+                                  h3: ({ children }) => (
+                                    <h3 className="text-[11px] font-semibold text-on-surface mt-1 mb-0.5">
+                                      {children}
+                                    </h3>
+                                  ),
+                                  p: ({ children }) => (
+                                    <p className="my-1 text-xs text-on-surface leading-relaxed">
+                                      {highlightSnippetTokens(children)}
+                                    </p>
+                                  ),
+                                  ul: ({ children }) => <ul className="list-disc pl-4 space-y-0.5 my-1 text-xs">{children}</ul>,
+                                  ol: ({ children }) => <ol className="list-decimal pl-4 space-y-0.5 my-1 text-xs">{children}</ol>,
+                                  li: ({ children }) => (
+                                    <li className="text-xs text-on-surface leading-normal">
+                                      {highlightSnippetTokens(children)}
+                                    </li>
+                                  ),
+                                  strong: ({ children }) => <strong className="font-semibold text-on-surface">{children}</strong>,
+                                  table: ({ children }) => (
+                                    <div className="my-1.5 overflow-x-auto rounded border border-outline-variant/30 shadow-2xs bg-surface-container-lowest">
+                                      <table className="min-w-full text-[10px] border-collapse">{children}</table>
+                                    </div>
+                                  ),
+                                  tr: ({ children }) => (
+                                    <tr className="border-b border-outline-variant/20 hover:bg-amber-50/50 dark:hover:bg-amber-950/20 transition-colors">
+                                      {children}
+                                    </tr>
+                                  ),
+                                  th: ({ children }) => (
+                                    <th className="bg-surface-container-high px-2 py-1 text-left font-semibold border-b border-outline-variant/30 text-on-surface">
+                                      {children}
+                                    </th>
+                                  ),
+                                  td: ({ children }) => (
+                                    <td className="px-2 py-1 border-b border-outline-variant/20">
+                                      {highlightSnippetTokens(children)}
+                                    </td>
+                                  ),
+                                }}
+                              >
+                                {formatSnippetMarkdown(c.snippet)}
+                              </ReactMarkdown>
+                            </div>
+                          )}
                         </div>
 
                         <div className="flex items-center justify-between pt-1 font-body-sm text-xs text-on-surface-variant">
@@ -998,7 +1039,7 @@ export default function ChatPlaygroundPage() {
       {/* Modal View Full Citation Excerpt */}
       {modalCitation && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-xs">
-          <div className="bg-surface-container-lowest rounded-2xl shadow-xl border border-outline-variant/40 w-full max-w-2xl max-h-[85vh] flex flex-col overflow-hidden animate-in fade-in duration-200">
+          <div className="bg-surface-container-lowest rounded-2xl shadow-xl border border-outline-variant/40 w-full max-w-4xl max-h-[90vh] flex flex-col overflow-hidden animate-in fade-in duration-200">
             {/* Modal Header */}
             <div className="p-4 bg-surface-container-low border-b border-surface-container-high flex items-center justify-between gap-3">
               <div className="flex items-center gap-2.5 min-w-0">
@@ -1059,7 +1100,7 @@ export default function ChatPlaygroundPage() {
                     }`}
                   >
                     <span className="material-symbols-outlined text-[15px]">preview</span>
-                    <span>Định dạng Markdown</span>
+                    <span>{t("playground.format_markdown", "Định dạng Markdown")}</span>
                   </button>
                   <button
                     type="button"
@@ -1071,90 +1112,123 @@ export default function ChatPlaygroundPage() {
                     }`}
                   >
                     <span className="material-symbols-outlined text-[15px]">code</span>
-                    <span>Văn bản thô (Raw)</span>
+                    <span>{t("playground.format_raw", "Văn bản thô (Raw)")}</span>
                   </button>
                 </div>
               </div>
 
               {modalViewMode === "markdown" ? (
-                <div className="p-4 rounded-xl bg-surface-container-lowest border-l-4 border-amber-400 border border-outline-variant/30 text-sm leading-relaxed text-on-surface font-sans prose prose-sm max-w-none dark:prose-invert overflow-x-auto">
-                  <ReactMarkdown
-                    remarkPlugins={[remarkGfm]}
-                    components={{
-                      h1: ({ children }) => (
-                        <h1 className="text-base font-bold text-primary mt-2 mb-2 pb-1 border-b border-outline-variant/30">
-                          {children}
-                        </h1>
-                      ),
-                      h2: ({ children }) => (
-                        <h2 className="text-sm font-bold text-primary mt-2 mb-1.5 pb-1 border-b border-outline-variant/30">
-                          {children}
-                        </h2>
-                      ),
-                      h3: ({ children }) => <h3 className="text-xs font-bold text-on-surface mt-1.5 mb-1">{children}</h3>,
-                      p: ({ children }) => (
-                        <p className="mb-2 text-sm leading-relaxed text-on-surface">
-                          {highlightSnippetTokens(children)}
-                        </p>
-                      ),
-                      ul: ({ children }) => <ul className="list-disc pl-5 space-y-1 mb-2 text-sm">{children}</ul>,
-                      ol: ({ children }) => <ol className="list-decimal pl-5 space-y-1 mb-2 text-sm">{children}</ol>,
-                      li: ({ children }) => (
-                        <li className="text-sm leading-relaxed text-on-surface">
-                          {highlightSnippetTokens(children)}
-                        </li>
-                      ),
-                      strong: ({ children }) => <strong className="font-semibold text-on-surface">{children}</strong>,
-                      table: ({ children }) => (
-                        <div className="my-3 overflow-x-auto rounded-lg border border-outline-variant/30 shadow-2xs bg-surface-container-lowest">
-                          <table className="min-w-full text-xs border-collapse">{children}</table>
-                        </div>
-                      ),
-                      tr: ({ children }) => (
-                        <tr className="border-b border-outline-variant/20 hover:bg-amber-50/50 dark:hover:bg-amber-950/20 transition-colors">
-                          {children}
-                        </tr>
-                      ),
-                      th: ({ children }) => (
-                        <th className="bg-surface-container-high px-3 py-2 text-left font-semibold border-b border-outline-variant/30 text-on-surface">
-                          {children}
-                        </th>
-                      ),
-                      td: ({ children }) => (
-                        <td className="px-3 py-2 border-b border-outline-variant/20 text-on-surface">
-                          {highlightSnippetTokens(children)}
-                        </td>
-                      ),
-                    }}
-                  >
-                    {formatSnippetMarkdown(modalCitation.snippet)}
-                  </ReactMarkdown>
-                </div>
+                parseTabularData(modalCitation.snippet) ? (
+                  <div className="rounded-xl border border-outline-variant/30 overflow-hidden bg-surface-container-lowest shadow-2xs">
+                    <TabularSnippetViewer
+                      snippet={modalCitation.snippet}
+                      fileName={modalCitation.file_name || modalCitation.document_title || undefined}
+                      compact={false}
+                    />
+                  </div>
+                ) : (
+                  <div className="p-4 rounded-xl bg-surface-container-lowest border-l-4 border-amber-400 border border-outline-variant/30 text-sm leading-relaxed text-on-surface font-sans prose prose-sm max-w-none dark:prose-invert overflow-x-auto">
+                    <ReactMarkdown
+                      remarkPlugins={[remarkGfm]}
+                      components={{
+                        h1: ({ children }) => (
+                          <h1 className="text-base font-bold text-primary mt-2 mb-2 pb-1 border-b border-outline-variant/30">
+                            {children}
+                          </h1>
+                        ),
+                        h2: ({ children }) => (
+                          <h2 className="text-sm font-bold text-primary mt-2 mb-1.5 pb-1 border-b border-outline-variant/30">
+                            {children}
+                          </h2>
+                        ),
+                        h3: ({ children }) => <h3 className="text-xs font-bold text-on-surface mt-1.5 mb-1">{children}</h3>,
+                        p: ({ children }) => (
+                          <p className="mb-2 text-sm leading-relaxed text-on-surface">
+                            {highlightSnippetTokens(children)}
+                          </p>
+                        ),
+                        ul: ({ children }) => <ul className="list-disc pl-5 space-y-1 mb-2 text-sm">{children}</ul>,
+                        ol: ({ children }) => <ol className="list-decimal pl-5 space-y-1 mb-2 text-sm">{children}</ol>,
+                        li: ({ children }) => (
+                          <li className="text-sm leading-relaxed text-on-surface">
+                            {highlightSnippetTokens(children)}
+                          </li>
+                        ),
+                        strong: ({ children }) => <strong className="font-semibold text-on-surface">{children}</strong>,
+                        table: ({ children }) => (
+                          <div className="my-3 overflow-x-auto rounded-lg border border-outline-variant/30 shadow-2xs bg-surface-container-lowest">
+                            <table className="min-w-full text-xs border-collapse">{children}</table>
+                          </div>
+                        ),
+                        tr: ({ children }) => (
+                          <tr className="border-b border-outline-variant/20 hover:bg-amber-50/50 dark:hover:bg-amber-950/20 transition-colors">
+                            {children}
+                          </tr>
+                        ),
+                        th: ({ children }) => (
+                          <th className="bg-surface-container-high px-3 py-2 text-left font-semibold border-b border-outline-variant/30 text-on-surface">
+                            {children}
+                          </th>
+                        ),
+                        td: ({ children }) => (
+                          <td className="px-3 py-2 border-b border-outline-variant/20 text-on-surface">
+                            {highlightSnippetTokens(children)}
+                          </td>
+                        ),
+                      }}
+                    >
+                      {formatSnippetMarkdown(modalCitation.snippet)}
+                    </ReactMarkdown>
+                  </div>
+                )
               ) : (
-                <div className="p-4 rounded-xl bg-surface-container-low border border-outline-variant/30 font-mono text-xs text-on-surface whitespace-pre-wrap leading-relaxed max-h-[55vh] overflow-y-auto">
+                <div className="p-4 rounded-xl bg-surface-container-low border border-outline-variant/30 font-mono text-xs text-on-surface whitespace-pre-wrap leading-relaxed max-h-[60vh] overflow-y-auto">
                   {modalCitation.snippet}
                 </div>
               )}
             </div>
 
             {/* Modal Footer */}
-            <div className="p-3 bg-surface-container-low border-t border-surface-container-high flex items-center justify-end gap-2">
-              <button
-                onClick={() => {
-                  navigator.clipboard.writeText(modalCitation.snippet);
-                  message.success(t("playground.copied_snippet", "Đã sao chép nội dung đoạn trích!"));
-                }}
-                className="px-3.5 py-1.5 rounded-lg bg-surface-container-highest hover:bg-surface-container-high text-on-surface font-label-md text-xs font-semibold transition-colors flex items-center gap-1.5"
-              >
-                <span className="material-symbols-outlined text-[16px]">content_copy</span>
-                <span>Sao chép đoạn trích</span>
-              </button>
-              <button
-                onClick={() => setModalCitation(null)}
-                className="px-4 py-1.5 rounded-lg bg-primary hover:bg-primary-container text-on-primary font-label-md text-xs font-semibold transition-colors"
-              >
-                Đóng
-              </button>
+            <div className="p-3 bg-surface-container-low border-t border-surface-container-high flex items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
+                {parseTabularData(modalCitation.snippet) && (
+                  <button
+                    onClick={() => {
+                      const table = parseTabularData(modalCitation.snippet);
+                      if (table) {
+                        const tsv = [
+                          table.headers.join("\t"),
+                          ...table.rows.map((r) => r.join("\t")),
+                        ].join("\n");
+                        navigator.clipboard.writeText(tsv);
+                        message.success(t("playground.copied_tsv", "Đã sao chép bảng dưới dạng TSV (dán được vào Excel)!"));
+                      }
+                    }}
+                    className="px-3.5 py-1.5 rounded-lg bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 border border-emerald-300/60 dark:border-emerald-800 hover:bg-emerald-100 dark:hover:bg-emerald-900/50 font-label-md text-xs font-semibold transition-colors flex items-center gap-1.5 shadow-2xs"
+                  >
+                    <span className="material-symbols-outlined text-[16px]">table_chart</span>
+                    <span>{t("playground.copy_tsv", "Sao chép dạng bảng (Excel)")}</span>
+                  </button>
+                )}
+              </div>
+              <div className="flex items-center gap-2">
+                <button
+                  onClick={() => {
+                    navigator.clipboard.writeText(modalCitation.snippet);
+                    message.success(t("playground.copied_snippet", "Đã sao chép nội dung đoạn trích!"));
+                  }}
+                  className="px-3.5 py-1.5 rounded-lg bg-surface-container-highest hover:bg-surface-container-high text-on-surface font-label-md text-xs font-semibold transition-colors flex items-center gap-1.5"
+                >
+                  <span className="material-symbols-outlined text-[16px]">content_copy</span>
+                  <span>{t("playground.copy_snippet", "Sao chép đoạn trích")}</span>
+                </button>
+                <button
+                  onClick={() => setModalCitation(null)}
+                  className="px-4 py-1.5 rounded-lg bg-primary hover:bg-primary-container text-on-primary font-label-md text-xs font-semibold transition-colors"
+                >
+                  {t("common.close", "Đóng")}
+                </button>
+              </div>
             </div>
           </div>
         </div>
