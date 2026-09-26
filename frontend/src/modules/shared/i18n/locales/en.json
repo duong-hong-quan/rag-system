@@ -7,7 +7,7 @@
     "dashboard": "Project Overview",
     "documents": "Document Repository & Files",
     "members": "Members & Access Tags",
-    "playground": "RAG Query Playground",
+    "playground": "RAG",
     "settings": "Index & Vector DB Settings",
     "tenant": "TGL Solutions RAG",
     "data_isolation": "TGL SOLUTIONS CORE",
@@ -93,7 +93,7 @@
     "status_safe": "Operational",
     "recent_docs_title": "Recently Indexed Documents",
     "view_all": "View all",
-    "try_playground_cta": "Test Now in RAG Playground"
+    "try_playground_cta": "Open RAG"
   },
   "documents": {
     "breadcrumb_home": "Home",

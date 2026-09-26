@@ -278,14 +278,14 @@ export default function OverviewPage() {
                     <div>
                       <p className="text-sm font-semibold text-on-surface">Chưa có phiên hỏi đáp nào</p>
                       <p className="text-xs text-on-surface-variant mt-0.5">
-                        Hãy đặt câu hỏi trong RAG Playground để trải nghiệm tìm kiếm câu trả lời có trích dẫn nguồn.
+                        Hãy đặt câu hỏi trong RAG để trải nghiệm tìm kiếm câu trả lời có trích dẫn nguồn.
                       </p>
                     </div>
                     <Link
                       href="/chat"
                       className="mt-1 px-4 py-2 rounded-lg bg-primary text-on-primary text-xs font-semibold hover:bg-primary-container transition-colors shadow-xs"
                     >
-                      Mở RAG Playground
+                      Mở RAG
                     </Link>
                   </div>
                 ) : (
@@ -449,7 +449,7 @@ export default function OverviewPage() {
                   className="w-full flex items-center justify-center gap-2 py-2.5 rounded-lg bg-primary hover:bg-primary-container text-on-primary font-label-md text-xs sm:text-sm font-semibold transition-all shadow-sm active:scale-[0.98]"
                 >
                   <span className="material-symbols-outlined text-[18px]">smart_toy</span>
-                  <span>{t("dashboard.try_playground_cta", "Thử nghiệm ngay trong RAG Playground")}</span>
+                  <span>{t("dashboard.try_playground_cta", "Truy cập RAG")}</span>
                   <span className="material-symbols-outlined text-[16px]">arrow_forward</span>
                 </Link>
               </div>
