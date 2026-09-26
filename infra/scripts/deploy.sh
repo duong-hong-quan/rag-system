@@ -6,11 +6,11 @@
 
 set -euo pipefail
 
-RED='\033[0;31m'
-GREEN='\033[0;32m'
-YELLOW='\033[1;33m'
-BLUE='\033[0;34m'
-NC='\033[0m' # No Color
+export RED="${RED:-\033[0;31m}"
+export GREEN="${GREEN:-\033[0;32m}"
+export YELLOW="${YELLOW:-\033[1;33m}"
+export BLUE="${BLUE:-\033[0;34m}"
+export NC="${NC:-\033[0m}" # No Color
 if [ -n "${1:-}" ]; then
     TARGET_DIR="$1"
 elif [ -d "/var/www/rag.mon-edu.uk/rag-system" ]; then
