@@ -9,7 +9,7 @@ boto3 is synchronous, so every call site awaits these methods via
 """
 
 from functools import lru_cache
-from typing import Literal
+from typing import Any, Literal
 
 import boto3
 from botocore.exceptions import ClientError
@@ -58,6 +58,11 @@ class S3Storage:
             self._client.delete_object(Bucket=self._bucket, Key=key)
         except Exception:
             pass
+
+    def get_object(self, key: str) -> tuple[Any, str | None]:
+        """Fetches object body stream and Content-Type directly from storage."""
+        resp = self._client.get_object(Bucket=self._bucket, Key=key)
+        return resp["Body"], resp.get("ContentType")
 
     def presigned_url(
         self,
