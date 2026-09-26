@@ -1,7 +1,8 @@
 "use client";
 
-import { useEffect, useState, Suspense, useRef } from "react";
+import { useEffect, useState, Suspense, useRef, useCallback } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
+import Image from "next/image";
 import { useTranslation } from "react-i18next";
 import { useAppDispatch, useAppSelector } from "@/modules/shared/store/store";
 import { setCredentials } from "@/modules/auth/store/authSlice";
@@ -36,31 +37,34 @@ function LoginContent() {
   }, [isAuthenticated, redirectUrl, router]);
 
   // Handle Google OAuth Credential Response
-  const handleCredentialResponse = async (response: any) => {
-    if (!response?.credential) return;
-    setLoading(true);
-    setErrorMsg(null);
-    try {
-      const res = await loginWithGoogle(response.credential);
-      dispatch(
-        setCredentials({
-          user: res.user,
-          token: res.access_token,
-        })
-      );
-      router.replace(redirectUrl);
-    } catch (err: any) {
-      setErrorMsg(
-        err.message ||
-          t(
-            "auth.default_error",
-            "Xác thực Google thất bại. Vui lòng đăng nhập bằng tài khoản @tgl-sol.com hoặc @tgl-sol.net."
-          )
-      );
-    } finally {
-      setLoading(false);
-    }
-  };
+  const handleCredentialResponse = useCallback(
+    async (response: any) => {
+      if (!response?.credential) return;
+      setLoading(true);
+      setErrorMsg(null);
+      try {
+        const res = await loginWithGoogle(response.credential);
+        dispatch(
+          setCredentials({
+            user: res.user,
+            token: res.access_token,
+          })
+        );
+        router.replace(redirectUrl);
+      } catch (err: any) {
+        setErrorMsg(
+          err.message ||
+            t(
+              "auth.default_error",
+              "Xác thực Google thất bại. Vui lòng đăng nhập bằng tài khoản @tgl-sol.com hoặc @tgl-sol.net."
+            )
+        );
+      } finally {
+        setLoading(false);
+      }
+    },
+    [dispatch, redirectUrl, router, t]
+  );
 
   // Fetch auth config and initialize Google Identity Services
   useEffect(() => {
@@ -126,7 +130,7 @@ function LoginContent() {
           initGoogleAuthWithId(fallbackClientId);
         }
       });
-  }, [redirectUrl, router]);
+  }, [handleCredentialResponse, i18n.language]);
 
   const handleManualLoginClick = () => {
     if (window.google?.accounts?.id) {
@@ -157,9 +161,11 @@ function LoginContent() {
         {/* Top Logo Container matching current codebase icon */}
         <div className="mx-auto flex flex-col items-center justify-center mb-5">
           <div className="w-14 h-14 rounded-2xl bg-white border border-slate-200/90 shadow-sm flex items-center justify-center p-2.5">
-            <img
+            <Image
               src="/logo-icon.svg"
               alt="TGL Solutions"
+              width={40}
+              height={40}
               className="w-full h-full object-contain"
             />
           </div>

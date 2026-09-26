@@ -46,7 +46,7 @@ export function IngestJobList({ jobs, onUpdate }: IngestJobListProps) {
     }, POLL_INTERVAL_MS);
 
     return () => clearInterval(timer);
-  }, [pendingIds]);
+  }, [pendingIds, onUpdate]);
 
   if (jobs.length === 0) {
     return <p className="text-sm text-gray-400 italic">Chưa có tiến trình upload nào.</p>;

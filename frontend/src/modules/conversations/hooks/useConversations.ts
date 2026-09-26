@@ -1,4 +1,4 @@
-import { useEffect } from "react";
+import { useEffect, useCallback, useRef } from "react";
 import { useAppDispatch, useAppSelector } from "@/modules/shared/store/store";
 import {
   removeConversation,
@@ -20,35 +20,36 @@ export function useConversations() {
   const activeProjectId = useAppSelector((state) => state.project.activeProjectId);
   const { conversations, activeId, messages, fetchingHistory, activeCitation } =
     useAppSelector((state) => state.conversation);
+  const lastLoadedIdRef = useRef<string | null>(null);
 
-  const fetchConversations = async (userId?: string) => {
-    try {
-      const list = await listConversations(activeProjectId || undefined, userId);
-      dispatch(setConversations(list));
-    } catch (err) {
-      console.error("Failed to load conversations:", err);
-    }
-  };
+  const fetchConversations = useCallback(
+    async (userId?: string) => {
+      try {
+        const list = await listConversations(activeProjectId || undefined, userId);
+        dispatch(setConversations(list));
+      } catch (err) {
+        console.error("Failed to load conversations:", err);
+      }
+    },
+    [activeProjectId, dispatch]
+  );
 
   useEffect(() => {
     fetchConversations();
     dispatch(resetChat());
-  }, [activeProjectId]);
+  }, [fetchConversations, dispatch]);
 
   useEffect(() => {
     if (!activeId) {
+      lastLoadedIdRef.current = null;
       return;
     }
 
-    // Check if the current messages in Redux already belong to this conversation
-    const hasCurrentMessages =
-      messages.length > 0 &&
-      messages.some((m) => m.conversation_id === activeId);
-
-    if (hasCurrentMessages) {
+    if (lastLoadedIdRef.current === activeId) {
       return;
     }
 
+    lastLoadedIdRef.current = activeId;
     dispatch(setFetchingHistory(true));
     getConversation(activeId)
       .then((detail) => {
@@ -62,7 +63,7 @@ export function useConversations() {
       .finally(() => {
         dispatch(setFetchingHistory(false));
       });
-  }, [activeId]);
+  }, [activeId, dispatch]);
 
   const selectConversation = (id: string | null) => {
     if (id === null) {

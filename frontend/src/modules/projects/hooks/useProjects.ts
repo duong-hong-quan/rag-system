@@ -1,4 +1,4 @@
-import { useEffect } from "react";
+import { useCallback, useEffect } from "react";
 import { useAppDispatch, useAppSelector } from "@/modules/shared/store/store";
 import {
   addProject,
@@ -16,7 +16,7 @@ export function useProjects() {
     (state) => state.project
   );
 
-  const fetchProjects = async () => {
+  const fetchProjects = useCallback(async () => {
     dispatch(setProjectLoading(true));
     dispatch(setProjectError(null));
     try {
@@ -27,11 +27,11 @@ export function useProjects() {
     } finally {
       dispatch(setProjectLoading(false));
     }
-  };
+  }, [dispatch]);
 
   useEffect(() => {
     fetchProjects();
-  }, []);
+  }, [fetchProjects]);
 
   const createNewProject = async (data: ProjectCreateRequest) => {
     dispatch(setProjectLoading(true));

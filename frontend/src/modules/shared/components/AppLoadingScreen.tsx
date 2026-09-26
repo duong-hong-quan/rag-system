@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState, useCallback, useRef } from "react";
+import Image from "next/image";
 import { useRouter, usePathname } from "next/navigation";
 import { useTranslation } from "react-i18next";
 import { useAppDispatch } from "@/modules/shared/store/store";
@@ -231,10 +232,13 @@ export function AppLoadingScreen() {
         {/* Animated Brand Logo Icon matching login & app style */}
         <div className="relative mb-5">
           <div className="w-14 h-14 rounded-2xl bg-white border border-slate-200/90 shadow-2xs flex items-center justify-center p-2.5">
-            <img
+            <Image
               src="/logo-icon.svg"
               alt="TGL Solutions"
+              width={40}
+              height={40}
               className="w-full h-full object-contain"
+              priority
             />
           </div>
         </div>

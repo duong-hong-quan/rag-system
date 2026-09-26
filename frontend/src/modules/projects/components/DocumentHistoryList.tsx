@@ -33,7 +33,7 @@ export function DocumentHistoryList({ projectId, refreshToken, onLoaded }: Docum
     return () => {
       cancelled = true;
     };
-  }, [projectId, refreshToken]);
+  }, [projectId, refreshToken, onLoaded]);
 
   const toggle = (documentId: string) => {
     setExpanded((prev) => {
