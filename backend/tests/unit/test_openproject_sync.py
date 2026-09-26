@@ -528,6 +528,68 @@ async def test_openproject_client_test_connection():
     assert code == 200
 
 
+@pytest.mark.asyncio
+async def test_openproject_client_remote_sync_service(monkeypatch):
+    """Verifies that OpenProjectClient delegates calls to the remote sync microservice when configured."""
+    import httpx
+
+    client = OpenProjectClient("https://openproject.example.com", "real-api-key", sync_service_url="http://remote-op-worker:8001")
+    assert client.sync_service_url == "http://remote-op-worker:8001"
+
+    async def mock_post(self, url, json=None, **kwargs):
+        if "test-connection" in url:
+            return httpx.Response(200, json={"success": True, "message": "Connected via remote worker", "status_code": 200})
+        elif "work-packages" in url:
+            return httpx.Response(200, json={
+                "success": True,
+                "total": 1,
+                "work_packages": [
+                    {
+                        "id": 999,
+                        "subject": "Remote Ticket",
+                        "markdown_content": "# Ticket #999: Remote Ticket",
+                        "content_hash": "hash999",
+                        "comments_count": 0,
+                    }
+                ]
+            })
+        elif "members" in url:
+            return httpx.Response(200, json={
+                "success": True,
+                "total": 1,
+                "members": [
+                    {
+                        "name": "Alex Remote",
+                        "email": "alex.remote@tgl-sol.com",
+                        "role": "Developer",
+                        "department": "Engineering",
+                        "access_tags": ["internal"],
+                    }
+                ]
+            })
+        return httpx.Response(404)
+
+    monkeypatch.setattr(httpx.AsyncClient, "post", mock_post)
+
+    # 1. Test remote connection test
+    success, msg, code = await client.test_connection("sample-proj")
+    assert success is True
+    assert "[Remote Worker]" in msg
+    assert code == 200
+
+    # 2. Test remote work packages fetch
+    wps = await client.fetch_work_packages("sample-proj")
+    assert len(wps) == 1
+    assert wps[0]["id"] == 999
+    assert wps[0]["markdown_content"] == "# Ticket #999: Remote Ticket"
+
+    # 3. Test remote members fetch
+    members = await client.fetch_project_members("sample-proj")
+    assert len(members) == 1
+    assert members[0]["email"] == "alex.remote@tgl-sol.com"
+
+
+
 
 
 

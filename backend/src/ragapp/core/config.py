@@ -107,6 +107,11 @@ class Settings(BaseSettings):
     auth_allowed_domains: list[str] = ["tgl-sol.com", "tgl-sol.net"]
     auth_admin_emails: list[str] = ["admin@tgl-sol.com", "admin@tgl-sol.net"]
 
+    # --- OpenProject Sync Remote Service ---
+    # When set to an HTTP URL (e.g. "http://openproject-sync:8001" or a remote machine with a whitelisted IP),
+    # the backend delegates OpenProject API calls to that service.
+    openproject_sync_service_url: str | None = None
+
 
 
 @lru_cache

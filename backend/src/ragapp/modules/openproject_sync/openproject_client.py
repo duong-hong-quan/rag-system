@@ -2,6 +2,7 @@
 
 import asyncio
 import json
+import logging
 import re
 import unicodedata
 import urllib.parse
@@ -9,6 +10,10 @@ import uuid
 from typing import Any
 
 import httpx
+
+from ragapp.core.config import get_settings
+
+logger = logging.getLogger(__name__)
 
 KNOWN_DEPT_PATTERNS = [
     r"Cloud\s+Solutions\s+Department",
@@ -76,12 +81,20 @@ def sanitize_to_ascii_email(name: str, domain: str = "tgl-sol.com") -> str:
 
 
 class OpenProjectClient:
-    def __init__(self, base_url: str, api_key: str) -> None:
+    def __init__(self, base_url: str, api_key: str, sync_service_url: str | None = None) -> None:
         self.base_url = base_url.rstrip("/")
         self.api_key = api_key
         # OpenProject API v3 uses Basic auth with username 'apikey' and the API token as password
         self.auth = ("apikey", api_key)
         self.headers = {"Accept": "application/hal+json"}
+        if sync_service_url is not None:
+            self.sync_service_url = sync_service_url.rstrip("/") if sync_service_url else None
+        else:
+            try:
+                s_url = get_settings().openproject_sync_service_url
+                self.sync_service_url = s_url.rstrip("/") if s_url else None
+            except Exception:
+                self.sync_service_url = None
 
     async def test_connection(
         self, project_identifier: str | None = None
@@ -89,6 +102,29 @@ class OpenProjectClient:
         """Tests connectivity and authentication with the OpenProject instance."""
         if self.api_key == "mock" or self.base_url.startswith("mock"):
             return True, "Kết nối mô phỏng thành công (Mock Mode)", 200
+
+        # If a dedicated remote sync worker service is configured on a permitted IP, delegate to it
+        if self.sync_service_url:
+            try:
+                async with httpx.AsyncClient(timeout=15.0) as client:
+                    resp = await client.post(
+                        f"{self.sync_service_url}/api/v1/test-connection",
+                        json={
+                            "base_url": self.base_url,
+                            "api_key": self.api_key,
+                            "openproject_project_identifier": project_identifier,
+                        },
+                    )
+                    if resp.status_code == 200:
+                        data = resp.json()
+                        return (
+                            data.get("success", False),
+                            f"[Remote Worker] {data.get('message', '')}",
+                            data.get("status_code", 200),
+                        )
+                    return False, f"Remote Sync Service HTTP {resp.status_code}: {resp.text}", resp.status_code
+            except Exception as exc:
+                logger.warning("Remote sync service connection test failed, fallback to direct: %s", exc)
 
         target_url = (
             f"{self.base_url}/api/v3/projects/{project_identifier}"
@@ -130,6 +166,46 @@ class OpenProjectClient:
         """
         if self.api_key == "mock" or self.base_url.startswith("mock"):
             return self._generate_mock_work_packages(project_identifier)
+
+        # If a dedicated remote sync worker service is configured on a permitted IP, delegate to it
+        if self.sync_service_url:
+            try:
+                async with httpx.AsyncClient(timeout=180.0) as client:
+                    resp = await client.post(
+                        f"{self.sync_service_url}/api/v1/work-packages",
+                        json={
+                            "base_url": self.base_url,
+                            "api_key": self.api_key,
+                            "openproject_project_identifier": project_identifier,
+                        },
+                    )
+                    if resp.status_code == 200:
+                        data = resp.json()
+                        wps = []
+                        for item in data.get("work_packages", []):
+                            if item.get("id") == 0:
+                                continue
+                            raw = item.get("raw") or {}
+                            wp_dict = {
+                                "id": item["id"],
+                                "subject": item.get("subject", raw.get("subject", f"Ticket #{item['id']}")),
+                                "type": raw.get("type", "Task"),
+                                "status": raw.get("status", "Open"),
+                                "priority": raw.get("priority", "Normal"),
+                                "assignee": raw.get("assignee", "Unassigned"),
+                                "author": raw.get("author", "OpenProject"),
+                                "created_at": raw.get("created_at", ""),
+                                "updated_at": item.get("updated_at") or raw.get("updated_at", ""),
+                                "description": raw.get("description", ""),
+                                "comments": raw.get("comments", []),
+                                "markdown_content": item.get("markdown_content"),
+                            }
+                            wps.append(wp_dict)
+                        logger.info("Successfully fetched %d work packages via remote sync service %s", len(wps), self.sync_service_url)
+                        return wps
+                    logger.warning("Remote sync service returned HTTP %d: %s, falling back to direct fetch", resp.status_code, resp.text)
+            except Exception as exc:
+                logger.warning("Failed to fetch work packages via remote sync service (%s): %s. Falling back to direct fetch.", self.sync_service_url, exc)
 
         all_work_packages: list[dict[str, Any]] = []
         page_size = 100
@@ -392,6 +468,35 @@ class OpenProjectClient:
         """Fetches authentic project memberships and users from OpenProject API v3."""
         if self.api_key == "mock" or self.base_url.startswith("mock"):
             return self._generate_mock_project_members(project_identifier)
+
+        # If a dedicated remote sync worker service is configured on a permitted IP, delegate to it
+        if self.sync_service_url:
+            try:
+                async with httpx.AsyncClient(timeout=60.0) as client:
+                    resp = await client.post(
+                        f"{self.sync_service_url}/api/v1/members",
+                        json={
+                            "base_url": self.base_url,
+                            "api_key": self.api_key,
+                            "openproject_project_identifier": project_identifier,
+                        },
+                    )
+                    if resp.status_code == 200:
+                        data = resp.json()
+                        members = []
+                        for m in data.get("members", []):
+                            members.append({
+                                "name": m["name"],
+                                "email": m["email"],
+                                "role": m.get("role", "Member"),
+                                "department": m.get("department", "Engineering"),
+                                "is_authentic_email": True,
+                            })
+                        logger.info("Successfully fetched %d members via remote sync service %s", len(members), self.sync_service_url)
+                        return members
+                    logger.warning("Remote sync service returned HTTP %d: %s, falling back to direct fetch", resp.status_code, resp.text)
+            except Exception as exc:
+                logger.warning("Failed to fetch members via remote sync service (%s): %s. Falling back to direct fetch.", self.sync_service_url, exc)
 
         system_roles = await self.fetch_system_roles()
         members: list[dict[str, Any]] = []

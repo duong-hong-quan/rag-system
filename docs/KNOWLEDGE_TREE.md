@@ -768,6 +768,17 @@ Auto-generated — do not edit by hand.
 │   └── docker-compose.yml
 ├── scripts/
 │   └── gen_knowledge_tree.py
+├── services/
+│   └── openproject_sync/
+│       ├── Dockerfile
+│       ├── README.md
+│       ├── docker-compose.standalone.yml
+│       ├── formatter.py
+│       ├── main.py
+│       ├── openproject_client.py
+│       ├── pyproject.toml
+│       ├── requirements.txt
+│       └── schemas.py
 ├── .dockerignore
 ├── .env.example
 ├── .env.production.example
