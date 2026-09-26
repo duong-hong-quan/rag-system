@@ -651,7 +651,7 @@ export default function MembersPage() {
                   type="email"
                   value={newMemberEmail}
                   onChange={(e) => setNewMemberEmail(e.target.value)}
-                  placeholder="a.nguyen@acme-corp.internal"
+                  placeholder="name@company.com"
                   className="w-full px-3 py-1.5 rounded-lg bg-surface-container-low border border-outline-variant/30 text-xs focus:ring-1 focus:ring-primary focus:outline-none"
                 />
               </div>

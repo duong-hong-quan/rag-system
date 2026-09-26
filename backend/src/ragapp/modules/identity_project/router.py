@@ -52,20 +52,6 @@ async def create_project(request: ProjectCreateRequest, session: DbSession) -> P
     if await repo.get_by_name(request.name) is not None:
         raise HTTPException(status_code=409, detail=f"Project '{request.name}' already exists")
     project = await repo.add(Project(name=request.name, description=request.description))
-
-    # Auto-seed initial project admin
-    member_repo = ProjectMemberRepository(session)
-    await member_repo.add(
-        ProjectMember(
-            project_id=project.id,
-            name="Alex Dang",
-            email="alex.dang@acme-corp.internal",
-            role="Project Admin",
-            department="Engineering / AI Platform",
-            tags=["Public-General", "CS-Frontline", "Billing-Tier2", "Tech-Support", "Confidential-Legal"],
-            status="active",
-        )
-    )
     await session.commit()
     return _to_project_out(project)
 
@@ -177,6 +163,16 @@ async def list_project_members(
 
     repo = ProjectMemberRepository(session)
     members = await repo.list_by_project(project_id)
+
+    # Automatically purge any legacy mock member data (e.g. alex.dang@acme-corp.internal)
+    mock_members = [
+        m for m in members if "acme-corp.internal" in m.email or m.name == "Alex Dang"
+    ]
+    if mock_members:
+        for m in mock_members:
+            await session.delete(m)
+        await session.commit()
+        members = [m for m in members if m not in mock_members]
 
     # Clean up and normalize any legacy rows with invalid task types as roles, department in names, or malformed emails
     dirty = False

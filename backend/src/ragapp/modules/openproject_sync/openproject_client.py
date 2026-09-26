@@ -483,17 +483,21 @@ class OpenProjectClient:
                     )
                     if resp.status_code == 200:
                         data = resp.json()
-                        members = []
+                        remote_members = []
                         for m in data.get("members", []):
-                            members.append({
+                            remote_members.append({
                                 "name": m["name"],
                                 "email": m["email"],
                                 "role": m.get("role", "Member"),
                                 "department": m.get("department", "Engineering"),
                                 "is_authentic_email": True,
                             })
-                        logger.info("Successfully fetched %d members via remote sync service %s", len(members), self.sync_service_url)
-                        return members
+                        logger.info(
+                            "Successfully fetched %d members via remote sync service %s",
+                            len(remote_members),
+                            self.sync_service_url,
+                        )
+                        return remote_members
                     logger.warning("Remote sync service returned HTTP %d: %s, falling back to direct fetch", resp.status_code, resp.text)
             except Exception as exc:
                 logger.warning("Failed to fetch members via remote sync service (%s): %s. Falling back to direct fetch.", self.sync_service_url, exc)
