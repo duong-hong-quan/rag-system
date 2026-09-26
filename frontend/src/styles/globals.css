@@ -30,3 +30,15 @@ body {
   font-feature-settings: 'liga';
   -webkit-font-smoothing: antialiased;
 }
+
+/* Prevent mobile browsers (especially iOS Safari) from zooming into inputs */
+@media screen and (max-width: 768px) {
+  input,
+  select,
+  textarea,
+  .ant-input,
+  .ant-select-selection-search-input {
+    font-size: 16px !important;
+  }
+}
+
