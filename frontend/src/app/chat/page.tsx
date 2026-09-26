@@ -10,7 +10,7 @@ import { useChatQuery } from "@/modules/chat/hooks/useChatQuery";
 import { submitFeedback } from "@/modules/chat/api/queryApi";
 import { useTranslation } from "react-i18next";
 import type { Citation, ConversationItem } from "@/modules/shared/types/api";
-import { TabularSnippetViewer, parseTabularData } from "@/modules/chat/components/TabularSnippetViewer";
+import { TabularSnippetViewer, parseTabularData, isTabularCitation } from "@/modules/chat/components/TabularSnippetViewer";
 
 import { useProjects } from "@/modules/projects/hooks/useProjects";
 
@@ -89,17 +89,17 @@ function formatSnippetMarkdown(raw: string): string {
   // Clean and convert raw CKEditor HTML table tags (e.g. from OpenProject tickets)
   if (text.includes("<table") || text.includes("<figure")) {
     text = text.replace(/<figure[^>]*>/gi, "").replace(/<\/figure>/gi, "");
-    const tableMatch = text.match(/<table[\s\S]*?<\/table>/i);
-    if (tableMatch && typeof window !== "undefined") {
+    if (typeof window !== "undefined") {
       try {
         const parser = new DOMParser();
-        const doc = parser.parseFromString(tableMatch[0], "text/html");
-        const rows = Array.from(doc.querySelectorAll("tr"))
-          .map((tr) =>
-            Array.from(tr.querySelectorAll("th, td")).map((c) => c.textContent?.trim() || "")
-          )
-          .filter((r) => r.some((c) => c.length > 0));
-        if (rows.length > 0) {
+        text = text.replace(/<table[\s\S]*?<\/table>/gi, (tableHtml) => {
+          const doc = parser.parseFromString(tableHtml, "text/html");
+          const rows = Array.from(doc.querySelectorAll("tr"))
+            .map((tr) =>
+              Array.from(tr.querySelectorAll("th, td")).map((c) => c.textContent?.trim() || "")
+            )
+            .filter((r) => r.some((c) => c.length > 0));
+          if (rows.length === 0) return "";
           const maxCols = Math.max(...rows.map((r) => r.length));
           const norm = rows.map((r) => [...r, ...Array(maxCols - r.length).fill("")]);
           const mdLines = [
@@ -107,8 +107,8 @@ function formatSnippetMarkdown(raw: string): string {
             "| " + Array(maxCols).fill("---").join(" | ") + " |",
             ...norm.slice(1).map((r) => "| " + r.join(" | ") + " |"),
           ];
-          text = text.replace(tableMatch[0], "\n\n" + mdLines.join("\n") + "\n\n");
-        }
+          return "\n\n" + mdLines.join("\n") + "\n\n";
+        });
       } catch {}
     }
     text = text
@@ -118,8 +118,9 @@ function formatSnippetMarkdown(raw: string): string {
       .replace(/<[^>]+>/g, " ");
   }
 
-  // Detect table fragments with pipes | and ticket identifiers #\d+
-  if (text.includes("|") && /#\d+/.test(text)) {
+  // Detect table fragments only for search listings containing MULTIPLE ticket rows (e.g. "#1234 | Task | ...")
+  const ticketRows = text.split("\n").filter((l) => /^\s*\|?\s*#\d+\s*\|/.test(l));
+  if (ticketRows.length >= 2) {
     // Clean up multiple adjacent pipes
     text = text.replace(/\|\s*\|\s*\|/g, " |\n| ");
     text = text.replace(/\|\s*\|\s*/g, " |\n| ");
@@ -164,7 +165,6 @@ function formatSnippetMarkdown(raw: string): string {
 
   // Restore table header rows and dividing lines
   text = text.replace(/([^\n])\s+(\|[-:|\s]+\|)/g, "$1\n$2");
-  text = text.replace(/\|\s+([#\d\w\s/–—.-]+)\s+\|\s+([#\d\w\s/–—.-]+)\s+\|/g, "|\n| $1 | $2 |");
 
   // Restore common metadata field breaks
   text = text.replace(
@@ -935,14 +935,14 @@ export default function ChatPlaygroundPage() {
                               : "border-amber-300/80 bg-surface-container-low"
                           }`}
                         >
-                          {parseTabularData(c.snippet) ? (
+                          {isTabularCitation(c.snippet, c.file_name || c.document_title) ? (
                             <TabularSnippetViewer
                               snippet={c.snippet}
                               fileName={c.file_name || c.document_title || undefined}
                               compact={true}
                             />
                           ) : (
-                            <div className="prose prose-xs max-w-none dark:prose-invert font-sans text-xs break-words max-h-56 overflow-y-auto pr-1">
+                            <div className="prose prose-xs max-w-none dark:prose-invert font-sans text-xs break-words [overflow-wrap:anywhere] max-h-56 overflow-y-auto pr-1">
                               <ReactMarkdown
                                 remarkPlugins={[remarkGfm]}
                                 components={{
@@ -1039,56 +1039,53 @@ export default function ChatPlaygroundPage() {
       {/* Modal View Full Citation Excerpt */}
       {modalCitation && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-xs">
-          <div className="bg-surface-container-lowest rounded-2xl shadow-xl border border-outline-variant/40 w-full max-w-4xl max-h-[90vh] flex flex-col overflow-hidden animate-in fade-in duration-200">
+          <div className="bg-surface-container-lowest rounded-2xl shadow-xl border border-outline-variant/40 w-[94vw] max-w-5xl xl:max-w-6xl max-h-[90vh] flex flex-col overflow-hidden animate-in fade-in duration-200">
             {/* Modal Header */}
-            <div className="p-4 bg-surface-container-low border-b border-surface-container-high flex items-center justify-between gap-3">
-              <div className="flex items-center gap-2.5 min-w-0">
-                <span className="material-symbols-outlined text-primary text-[22px]">menu_book</span>
+            <div className="p-4 bg-surface-container-low border-b border-surface-container-high flex items-center justify-between gap-4">
+              <div className="flex items-center gap-3 min-w-0">
+                <div className="w-10 h-10 rounded-xl bg-primary/10 flex items-center justify-center shrink-0">
+                  <span className={`material-symbols-outlined text-[22px] ${getFileIcon(modalCitation.file_name).color}`}>
+                    {getFileIcon(modalCitation.file_name).icon}
+                  </span>
+                </div>
                 <div className="min-w-0">
-                  <div className="flex items-center gap-2">
-                    <span className="px-2 py-0.2 rounded bg-amber-300 text-amber-950 border border-amber-400 font-mono text-xs font-bold shadow-2xs">
+                  <div className="flex items-center gap-2 flex-wrap">
+                    <span className="px-2 py-0.5 rounded bg-amber-300 text-amber-950 border border-amber-400 font-mono text-xs font-bold shadow-2xs">
                       #{modalCitation.marker_index}
                     </span>
-                    <h3 className="font-headline-sm text-sm font-bold text-on-surface truncate">
+                    <h3 className="font-headline-sm text-sm font-bold text-on-surface truncate max-w-md lg:max-w-xl">
                       {modalCitation.file_name || modalCitation.document_title || "Chi tiết đoạn trích dẫn"}
                     </h3>
+                    <span className="px-2 py-0.5 rounded-full bg-primary/10 text-primary border border-primary/20 text-[11px] font-semibold">
+                      {modalCitation.access_tag || "internal"}
+                    </span>
                   </div>
-                  <p className="font-body-sm text-xs text-on-surface-variant mt-0.5">
-                    {t("playground.chunk_page_info", {
-                      page: modalCitation.page_number ?? 1,
-                      marker: modalCitation.marker_index,
-                      id: modalCitation.passage_id,
-                      defaultValue: `Trang ${modalCitation.page_number ?? 1} · Đoạn #${modalCitation.marker_index}`,
-                    })}{" "}
-                    · {t("playground.match_score", { score: formatCitationScore(modalCitation.score) })}
+                  <p className="font-body-sm text-xs text-on-surface-variant mt-0.5 flex items-center gap-1.5 flex-wrap">
+                    <span>
+                      {t("playground.chunk_page_info", {
+                        page: modalCitation.page_number ?? 1,
+                        marker: modalCitation.marker_index,
+                        id: modalCitation.passage_id,
+                        defaultValue: `Trang ${modalCitation.page_number ?? 1} · Đoạn #${modalCitation.marker_index}`,
+                      })}
+                    </span>
+                    <span>·</span>
+                    <span className="text-primary font-medium">
+                      {t("playground.match_score", { score: formatCitationScore(modalCitation.score) })}
+                    </span>
+                    {modalCitation.passage_id && (
+                      <>
+                        <span>·</span>
+                        <span className="font-mono text-[11px] text-outline">
+                          ID: {modalCitation.passage_id.slice(0, 8)}...
+                        </span>
+                      </>
+                    )}
                   </p>
                 </div>
               </div>
-              <button
-                onClick={() => setModalCitation(null)}
-                className="p-1.5 rounded-lg hover:bg-surface-container-high text-on-surface-variant transition-colors"
-              >
-                <span className="material-symbols-outlined text-[20px]">close</span>
-              </button>
-            </div>
 
-            {/* Modal Content */}
-            <div className="p-5 overflow-y-auto flex-1 bg-surface space-y-4">
-              <div className="flex items-center justify-between gap-2 flex-wrap pb-1">
-                <div className="flex items-center gap-2 flex-wrap">
-                  <span className="px-2.5 py-0.5 rounded-full bg-amber-300 text-amber-950 border border-amber-400 font-mono text-xs font-bold shadow-2xs">
-                    Vị trí trích dẫn: #{modalCitation.marker_index}
-                  </span>
-                  <span className="px-2.5 py-0.5 rounded-full bg-primary/10 text-primary border border-primary/20 text-xs font-semibold">
-                    Access Tag: {modalCitation.access_tag || "internal"}
-                  </span>
-                  {modalCitation.passage_id && (
-                    <span className="px-2.5 py-0.5 rounded-full bg-surface-container-high text-on-surface-variant font-mono text-[11px]">
-                      ID: {modalCitation.passage_id}
-                    </span>
-                  )}
-                </div>
-
+              <div className="flex items-center gap-2 shrink-0">
                 <div className="inline-flex rounded-lg bg-surface-container-high p-0.5 text-xs font-medium border border-outline-variant/30">
                   <button
                     type="button"
@@ -1100,7 +1097,7 @@ export default function ChatPlaygroundPage() {
                     }`}
                   >
                     <span className="material-symbols-outlined text-[15px]">preview</span>
-                    <span>{t("playground.format_markdown", "Định dạng Markdown")}</span>
+                    <span className="hidden sm:inline">{t("playground.format_markdown", "Định dạng")}</span>
                   </button>
                   <button
                     type="button"
@@ -1112,13 +1109,23 @@ export default function ChatPlaygroundPage() {
                     }`}
                   >
                     <span className="material-symbols-outlined text-[15px]">code</span>
-                    <span>{t("playground.format_raw", "Văn bản thô (Raw)")}</span>
+                    <span className="hidden sm:inline">{t("playground.format_raw", "Thô (Raw)")}</span>
                   </button>
                 </div>
-              </div>
 
+                <button
+                  onClick={() => setModalCitation(null)}
+                  className="p-1.5 rounded-lg hover:bg-surface-container-high text-on-surface-variant transition-colors"
+                >
+                  <span className="material-symbols-outlined text-[20px]">close</span>
+                </button>
+              </div>
+            </div>
+
+            {/* Modal Content */}
+            <div className="p-5 overflow-y-auto flex-1 bg-surface space-y-4">
               {modalViewMode === "markdown" ? (
-                parseTabularData(modalCitation.snippet) ? (
+                isTabularCitation(modalCitation.snippet, modalCitation.file_name || modalCitation.document_title) ? (
                   <div className="rounded-xl border border-outline-variant/30 overflow-hidden bg-surface-container-lowest shadow-2xs">
                     <TabularSnippetViewer
                       snippet={modalCitation.snippet}
@@ -1127,7 +1134,7 @@ export default function ChatPlaygroundPage() {
                     />
                   </div>
                 ) : (
-                  <div className="p-4 rounded-xl bg-surface-container-lowest border-l-4 border-amber-400 border border-outline-variant/30 text-sm leading-relaxed text-on-surface font-sans prose prose-sm max-w-none dark:prose-invert overflow-x-auto">
+                  <div className="p-4 rounded-xl bg-surface-container-lowest border-l-4 border-amber-400 border border-outline-variant/30 text-sm leading-relaxed text-on-surface font-sans prose prose-sm max-w-none dark:prose-invert overflow-x-auto break-words [overflow-wrap:anywhere]">
                     <ReactMarkdown
                       remarkPlugins={[remarkGfm]}
                       components={{
@@ -1166,7 +1173,7 @@ export default function ChatPlaygroundPage() {
                           </tr>
                         ),
                         th: ({ children }) => (
-                          <th className="bg-surface-container-high px-3 py-2 text-left font-semibold border-b border-outline-variant/30 text-on-surface">
+                          <th className="bg-surface-container-high px-3 py-2 text-left font-semibold border-b border-outline-variant/30 text-on-surface whitespace-nowrap">
                             {children}
                           </th>
                         ),
@@ -1182,7 +1189,7 @@ export default function ChatPlaygroundPage() {
                   </div>
                 )
               ) : (
-                <div className="p-4 rounded-xl bg-surface-container-low border border-outline-variant/30 font-mono text-xs text-on-surface whitespace-pre-wrap leading-relaxed max-h-[60vh] overflow-y-auto">
+                <div className="p-4 rounded-xl bg-surface-container-low border border-outline-variant/30 font-mono text-xs text-on-surface whitespace-pre-wrap leading-relaxed max-h-[60vh] overflow-y-auto break-words [overflow-wrap:anywhere]">
                   {modalCitation.snippet}
                 </div>
               )}
@@ -1191,7 +1198,7 @@ export default function ChatPlaygroundPage() {
             {/* Modal Footer */}
             <div className="p-3 bg-surface-container-low border-t border-surface-container-high flex items-center justify-between gap-2">
               <div className="flex items-center gap-2">
-                {parseTabularData(modalCitation.snippet) && (
+                {isTabularCitation(modalCitation.snippet, modalCitation.file_name || modalCitation.document_title) && (
                   <button
                     onClick={() => {
                       const table = parseTabularData(modalCitation.snippet);
