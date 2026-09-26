@@ -96,7 +96,7 @@ export default function MembersPage() {
       setNewMemberEmail("");
       message.success(t("common.create_success", { defaultValue: "Đã thêm thành viên mới thành công" }));
     } catch (err: any) {
-      message.error(`Không thể thêm thành viên: ${err.message}`);
+      message.error(t("members.error_add_member", { error: err.message, defaultValue: `Không thể thêm thành viên: ${err.message}` }));
     }
   };
 
@@ -114,7 +114,7 @@ export default function MembersPage() {
           setMembers((prev) => prev.filter((x) => x.id !== memberId));
           message.success(t("common.delete_success", { defaultValue: "Đã xóa thành viên thành công" }));
         } catch (err: any) {
-          message.error(`Không thể xóa thành viên: ${err.message}`);
+          message.error(t("members.error_delete_member", { error: err.message, defaultValue: `Không thể xóa thành viên: ${err.message}` }));
         }
       },
     });
@@ -144,7 +144,7 @@ export default function MembersPage() {
       setEditingMember(null);
       message.success(t("common.update_success", { defaultValue: "Đã cập nhật thông tin thành viên" }));
     } catch (err: any) {
-      message.error(`Không thể cập nhật thành viên: ${err.message}`);
+      message.error(t("members.error_update_member", { error: err.message, defaultValue: `Không thể cập nhật thành viên: ${err.message}` }));
     }
   };
 
@@ -441,7 +441,7 @@ export default function MembersPage() {
                                   </span>
                                 ))
                               ) : (
-                                <span className="text-on-surface-variant text-[11px]">Không có tag</span>
+                                <span className="text-on-surface-variant text-[11px]">{t("members.no_tags", "Không có tag")}</span>
                               )}
                             </div>
                           </td>
@@ -449,7 +449,7 @@ export default function MembersPage() {
                           <td className="py-3 px-3 text-on-surface-variant">{m.department}</td>
 
                           <td className="py-3 px-3 font-code-sm text-[11px] text-on-surface-variant">
-                            {m.last_active_at ? new Date(m.last_active_at).toLocaleDateString("vi-VN") : "Đang hoạt động"}
+                            {m.last_active_at ? new Date(m.last_active_at).toLocaleDateString() : t("members.status_active", "Đang hoạt động")}
                           </td>
 
                           <td className="py-3 px-4 text-right">
@@ -545,7 +545,7 @@ export default function MembersPage() {
                                 </span>
                               ))
                             ) : (
-                              <span className="text-on-surface-variant text-[11px]">Không có tag</span>
+                              <span className="text-on-surface-variant text-[11px]">{t("members.no_tags", "Không có tag")}</span>
                             )}
                           </div>
                         </div>
@@ -568,11 +568,11 @@ export default function MembersPage() {
                       <span className={`px-2.5 py-0.5 rounded-full font-semibold text-xs ${getTagColorClass(tag)}`}>
                         {tag}
                       </span>
-                      <span className="font-code-sm text-[11px] text-primary">Thẻ quyền hợp lệ</span>
+                      <span className="font-code-sm text-[11px] text-primary">{t("members.valid_tag_badge", "Thẻ quyền hợp lệ")}</span>
                     </div>
                     <div className="flex items-center gap-1.5 text-xs text-on-surface-variant">
                       <span className="material-symbols-outlined text-[15px] text-primary">verified_user</span>
-                      <span>Quyền truy xuất nội dung</span>
+                      <span>{t("members.content_access_right", "Quyền truy xuất nội dung")}</span>
                     </div>
                     <div className="pt-2 border-t border-surface-container-high text-[11px] text-on-surface font-medium flex justify-between">
                       <span>{t("members.tag_members_count", { count })}</span>

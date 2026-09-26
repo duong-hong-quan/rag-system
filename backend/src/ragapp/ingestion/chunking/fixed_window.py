@@ -3,7 +3,39 @@ cheap and predictable. Token count is approximated by whitespace-splitting
 rather than a real tokenizer — swap in a model-specific tokenizer if chunk
 boundaries need to match the embedding model's token budget exactly."""
 
+import re
+
 from ragapp.ingestion.chunking.base import TextChunk
+
+
+def _is_table_separator(line: str) -> bool:
+    clean = line.strip()
+    return bool(re.match(r"^\|?(\s*:?-+:?\s*\|)+\s*$", clean))
+
+
+def _build_chunk_text(lines: list[str], active_table_header: list[str] | None) -> str:
+    if not lines:
+        return ""
+    if active_table_header:
+        col_names_line = None
+        for h in active_table_header:
+            if "|" in h and not _is_table_separator(h):
+                col_names_line = h.strip()
+                break
+
+        has_col_names = bool(col_names_line and any(l.strip() == col_names_line for l in lines))
+        first_few = [l.strip() for l in lines if l.strip()][:3]
+        has_table_rows = any(l.startswith("|") for l in first_few)
+
+        if has_table_rows and not has_col_names:
+            clean_lines = list(lines)
+            while clean_lines and _is_table_separator(clean_lines[0]):
+                clean_lines.pop(0)
+            header_prefix = "".join(active_table_header).strip()
+            content = "".join(clean_lines).strip()
+            return f"{header_prefix}\n{content}" if content else header_prefix
+
+    return "".join(lines).strip()
 
 
 class FixedWindowChunker:
@@ -49,11 +81,23 @@ class FixedWindowChunker:
         current_lines: list[str] = []
         current_words = 0
         chunk_idx = 0
+        active_table_header: list[str] | None = None
 
-        for line in lines:
+        for i, line in enumerate(lines):
+            # Track active table header
+            if i + 1 < len(lines) and _is_table_separator(lines[i + 1]) and "|" in line:
+                active_table_header = []
+                if i > 0 and lines[i - 1].strip().startswith("### Sheet:"):
+                    active_table_header.append(lines[i - 1])
+                active_table_header.append(line)
+                active_table_header.append(lines[i + 1])
+            elif line.strip().startswith("#") and not line.strip().startswith("### Sheet:"):
+                if not ("|" in line or (i + 1 < len(lines) and _is_table_separator(lines[i + 1]))):
+                    active_table_header = None
+
             line_words = len(line.split())
             if current_words + line_words > self._chunk_size and current_lines:
-                chunk_str = "".join(current_lines).strip()
+                chunk_str = _build_chunk_text(current_lines, active_table_header)
                 if chunk_str:
                     chunks.append(TextChunk(index=chunk_idx, text=chunk_str))
                     chunk_idx += 1
@@ -76,7 +120,7 @@ class FixedWindowChunker:
             current_words += line_words
 
         if current_lines:
-            chunk_str = "".join(current_lines).strip()
+            chunk_str = _build_chunk_text(current_lines, active_table_header)
             if chunk_str:
                 chunks.append(TextChunk(index=chunk_idx, text=chunk_str))
 

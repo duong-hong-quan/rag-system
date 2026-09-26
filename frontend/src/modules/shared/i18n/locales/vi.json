@@ -16,6 +16,21 @@
     "system_ready": "ONLINE",
     "studio_subtitle": "RAG Studio Enterprise"
   },
+  "common": {
+    "loading": "Đang tải...",
+    "delete": "Xóa",
+    "copy": "Sao chép",
+    "copied": "Đã sao chép!",
+    "close": "Đóng",
+    "cancel": "Hủy",
+    "save": "Lưu",
+    "copy_code_tooltip": "Sao chép mã",
+    "close_menu": "Đóng menu",
+    "clear_search": "Xóa tìm kiếm",
+    "create_success": "Đã thêm mới thành công",
+    "update_success": "Đã cập nhật thành công",
+    "delete_success": "Đã xóa thành công"
+  },
   "topbar": {
     "project_prefix": "Dự án:",
     "select_project": "Chọn dự án RAG",
@@ -30,7 +45,9 @@
     "role_admin": "Admin",
     "kb_breadcrumb": "Knowledge Base",
     "cs_breadcrumb": "Customer Service",
-    "workspace_breadcrumb": "Workspace"
+    "workspace_breadcrumb": "Workspace",
+    "logout": "Đăng xuất",
+    "login": "Đăng nhập"
   },
   "dashboard": {
     "breadcrumb_home": "Trang chủ",
@@ -93,7 +110,32 @@
     "status_safe": "Đang hoạt động",
     "recent_docs_title": "Tài liệu nạp gần đây",
     "view_all": "Xem tất cả",
-    "try_playground_cta": "Truy cập RAG"
+    "try_playground_cta": "Truy cập RAG",
+    "status_active": "Đang hoạt động",
+    "default_desc": "Hệ thống hỏi đáp tài liệu và theo dõi tiến độ công việc dựa trên RAG.",
+    "ready_docs": "{{count}} tệp đã sẵn sàng",
+    "no_docs": "Chưa có tệp",
+    "waiting_docs": "Chờ tải tài liệu",
+    "topk_chunks": "Top-k: 5 chunks",
+    "access_tags_unit": "Access Tags",
+    "members_count": "{{count}} thành viên",
+    "no_conversations_title": "Chưa có phiên hỏi đáp nào",
+    "no_conversations_desc": "Hãy đặt câu hỏi trong RAG để trải nghiệm tìm kiếm câu trả lời có trích dẫn nguồn.",
+    "open_rag": "Mở RAG",
+    "col_actions": "Thao tác",
+    "conv_saved": "Hội thoại RAG đã lưu",
+    "view_conv": "Xem",
+    "showing_conversations": "Hiển thị {{shown}} trong tổng số {{total}} phiên trò chuyện",
+    "docs_in_kb": "{{count}} tệp trong kho tri thức",
+    "no_tags_desc": "Chưa có tài liệu nào để phân tích phân bổ quyền truy cập.",
+    "tag_item_count": "{{count}} tệp ({{percent}}%)",
+    "no_recent_docs_title": "Chưa có tài liệu nào trong dự án",
+    "upload_first_doc": "+ Tải tài liệu đầu tiên",
+    "today": "Hôm nay",
+    "infra_title": "Hạ tầng & Dịch vụ RAG",
+    "infra_storage": "Lưu trữ tệp",
+    "infra_retrieval": "Truy xuất",
+    "infra_sync": "Đồng bộ"
   },
   "documents": {
     "breadcrumb_home": "Trang chủ",
@@ -249,7 +291,10 @@
     "toast_job_failed": "Xử lý \"{{name}}\" thất bại: {{error}}",
     "toast_no_project": "Vui lòng chọn dự án trước khi nạp tài liệu.",
     "toast_no_file": "Vui lòng chọn ít nhất một tệp để nạp.",
-    "toast_no_version": "Chưa có phiên bản khả dụng để xem/tải."
+    "toast_no_version": "Chưa có phiên bản khả dụng để xem/tải.",
+    "toast_job_cancelled": "Đã hủy tiến trình xử lý '{{name}}'",
+    "toast_job_cancel_failed": "Không thể hủy tiến trình",
+    "job_cancelled_by_user": "Đã hủy bỏ bởi người dùng"
   },
   "playground": {
     "breadcrumb_home": "Trang chủ",
@@ -307,7 +352,16 @@
     "demo_steps_title": "Các bước tiếp nhận tại quầy CS Tier-1:",
     "demo_step_1": "Tiếp nhận sản phẩm và gắn tag định danh mã vé",
     "demo_step_2": "Chuyển phiếu sang bộ phận Kỹ thuật thẩm định trong vòng 24 giờ làm việc.",
-    "demo_step_3": "Khi có kết quả hợp lệ, duyệt lệnh hoàn tiền trực tiếp về tài khoản thanh toán ban đầu (dự kiến 3 - 5 ngày)."
+    "demo_step_3": "Khi có kết quả hợp lệ, duyệt lệnh hoàn tiền trực tiếp về tài khoản thanh toán ban đầu (dự kiến 3 - 5 ngày).",
+    "citations_empty_title": "Chưa có trích dẫn nào",
+    "citations_empty_desc": "Khi trợ lý AI đối soát các đoạn văn bản trong cơ sở tri thức để giải đáp câu hỏi, các đoạn trích nguồn sẽ tự động xuất hiện tại đây kèm điểm số phù hợp.",
+    "format_markdown": "Định dạng Markdown",
+    "format_raw": "Văn bản thô (Raw)",
+    "copy_snippet": "Sao chép đoạn trích",
+    "copied_tsv": "Đã sao chép dạng bảng TSV (Dán vào Excel / Sheets)",
+    "copy_tsv": "Sao chép dạng Bảng (Excel / Sheets)",
+    "view_mode_table": "Bảng tính",
+    "view_mode_cards": "Thẻ bản ghi"
   },
   "members": {
     "breadcrumb_home": "Home",
@@ -379,7 +433,14 @@
     "log_deny": "[DENY_BLOCKED]",
     "log_queried_via_tag": "đã truy vấn qua tag",
     "log_denied_access": "bị từ chối truy cập tài liệu",
-    "time_today": "{{time}} Hôm nay"
+    "time_today": "{{time}} Hôm nay",
+    "no_tags": "Không có tag",
+    "valid_tag_badge": "Thẻ quyền hợp lệ",
+    "content_access_right": "Quyền truy xuất nội dung",
+    "error_add_member": "Không thể thêm thành viên: {{error}}",
+    "error_delete_member": "Không thể xóa thành viên: {{error}}",
+    "error_update_member": "Không thể cập nhật thành viên: {{error}}",
+    "status_active": "Đang hoạt động"
   },
   "settings": {
     "breadcrumb_home": "Home",
@@ -411,7 +472,26 @@
     "enforced_badge": "ĐÃ KÍCH HOẠT",
     "isolation_desc": "Toàn bộ tài liệu, vector chunks và cấu hình được quản lý tập trung theo không gian dự án đã chọn.",
     "save_success": "Đã lưu cấu hình thành công!",
-    "save_button": "Lưu cấu hình Indexing"
+    "save_button": "Lưu cấu hình Indexing",
+    "spec_vector_tech": "Công nghệ Vector",
+    "spec_file_storage": "Lưu trữ tệp gốc",
+    "spec_index_scale": "Quy mô chỉ mục",
+    "spec_embedding_model": "Mô hình Nhúng (Embedding)",
+    "spec_vector_dim": "Số chiều Vector: 384 dims (Cosine)",
+    "spec_chunking_strategy": "Chiến lược Cắt đoạn (Chunking)",
+    "spec_chunk_window": "Cửa sổ: 384 tokens · Gối đầu: 15% (~57 tokens)",
+    "spec_retrieval_strategy": "Chiến lược Truy xuất (Retrieval)",
+    "spec_topk_candidates": "Top-k: 50 chunks ứng viên",
+    "spec_rank_fusion": "Hợp nhất Thứ hạng (Rank Fusion)",
+    "spec_smooth_constant": "Hằng số làm mịn k: 60",
+    "spec_reranker_module": "Mô đun Sắp xếp lại (Reranker)",
+    "spec_topk_llm": "Top-k trả về LLM: 15 passages",
+    "spec_guardrail": "Ngưỡng Chống Ảo giác (Guardrail)",
+    "spec_guardrail_desc": "Từ chối trả lời nếu độ tự tin thấp",
+    "enable_auto_sync": "Kích hoạt tự động quét đồng bộ",
+    "pipeline_config_title": "Thông số Cấu hình RAG Pipeline (Áp dụng theo Source Code)",
+    "current_project": "Dự án: {{name}}",
+    "current_default": "Hiện tại"
   },
   "project": {
     "select_placeholder": "Chọn dự án",
@@ -419,6 +499,7 @@
     "create_title": "Khởi tạo Dự án Mới",
     "name_label": "Tên dự án",
     "name_placeholder": "Ví dụ: Dự án Hợp đồng Sales",
+    "name_required": "Vui lòng nhập tên dự án",
     "desc_label": "Mô tả dự án",
     "desc_placeholder": "Mô tả ngắn gọn về mục đích của dự án",
     "security_label": "Cấp độ bảo mật dự án",
@@ -427,11 +508,24 @@
     "security_confidential": "Confidential (Bảo mật cao)",
     "cancel": "Hủy",
     "submit": "Tạo dự án",
-    "success_create": "Tạo dự án thành công!"
+    "success_create": "Tạo dự án thành công!",
+    "create_failed": "Không thể tạo dự án"
   },
   "chat": {
     "new_chat": "Cuộc trò chuyện mới",
     "history_title": "Lịch sử cuộc trò chuyện",
+    "history": "Lịch sử",
+    "new": "Mới",
+    "toggle_history_tooltip": "Ẩn / Hiện lịch sử phiên chat",
+    "new_session_tooltip": "Tạo phiên mới",
+    "close_history_tooltip": "Đóng lịch sử",
+    "search_placeholder": "Tìm kiếm phiên chat...",
+    "no_session": "Chưa có phiên chat",
+    "start_new_prompt": "Nhập câu hỏi để bắt đầu phiên mới",
+    "delete_session_tooltip": "Xóa phiên chat",
+    "confirm_delete_title": "Xóa phiên hội thoại?",
+    "confirm_delete_desc": "Hành động này sẽ xóa vĩnh viễn toàn bộ tin nhắn trong phiên chat này.",
+    "delete_success": "Đã xóa phiên chat",
     "no_conversations": "Chưa có cuộc trò chuyện nào trong dự án này.",
     "input_placeholder": "Đặt câu hỏi về tài liệu của bạn (Nhấn Enter để gửi)...",
     "send": "Gửi",
@@ -471,7 +565,12 @@
     "vpn_update_button": "Đổi file .conf khác",
     "vpn_remove_button": "Gỡ bỏ VPN",
     "vpn_processing": "Đang xử lý...",
-    "never_synced": "Chưa từng đồng bộ"
+    "never_synced": "Chưa từng đồng bộ",
+    "integration_title": "Tích hợp & Đồng bộ OpenProject",
+    "test_connection": "Kiểm tra kết nối",
+    "testing_connection": "Đang kiểm tra...",
+    "saving": "Đang lưu...",
+    "syncing": "Đang đồng bộ..."
   },
   "loading": {
     "title_prefix": "TGL SOLUTIONS",

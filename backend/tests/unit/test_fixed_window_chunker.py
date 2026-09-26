@@ -36,3 +36,25 @@ def test_oversized_single_line_is_broken_into_chunks():
         # Every chunk should respect the approximate chunk size
         assert len(c.text.split()) <= 15
 
+
+def test_table_header_preserved_across_chunks():
+    # Construct a table with 20 rows
+    lines = [
+        "### Sheet: Q&A\n",
+        "| STT | Status | Question | Answer |\n",
+        "| --- | --- | --- | --- |\n",
+    ]
+    for i in range(1, 25):
+        lines.append(f"| {i} | Answered | Question number {i} with details | Detailed answer for QA {i} |\n")
+    table_text = "".join(lines)
+
+    chunker = FixedWindowChunker(chunk_size_tokens=30, overlap_ratio=0.1)
+    chunks = chunker.chunk(table_text)
+    assert len(chunks) > 1
+
+    # Every chunk should contain the table header so it is valid markdown
+    for c in chunks:
+        assert "| STT | Status | Question | Answer |" in c.text
+        assert "| --- | --- | --- | --- |" in c.text
+
+

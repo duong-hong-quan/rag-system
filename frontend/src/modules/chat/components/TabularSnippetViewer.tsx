@@ -1,0 +1,404 @@
+"use client";
+
+import React, { useState, useMemo } from "react";
+import { useTranslation } from "react-i18next";
+import { message } from "antd";
+
+interface TabularSnippetViewerProps {
+  snippet: string;
+  fileName?: string;
+  compact?: boolean;
+}
+
+interface ParsedTableData {
+  sheetName?: string;
+  leadText?: string;
+  headers: string[];
+  rows: string[][];
+  trailingText?: string;
+}
+
+// Cleans raw CKEditor HTML table tags into structured rows if present
+function parseHtmlTable(html: string): { headers: string[]; rows: string[][] } | null {
+  if (typeof window === "undefined") return null;
+  try {
+    const parser = new DOMParser();
+    const doc = parser.parseFromString(html, "text/html");
+    const table = doc.querySelector("table");
+    if (!table) return null;
+
+    const trList = Array.from(table.querySelectorAll("tr"));
+    if (trList.length === 0) return null;
+
+    const allRows: string[][] = trList.map((tr) =>
+      Array.from(tr.querySelectorAll("th, td")).map((cell) => cell.textContent?.trim() || "")
+    ).filter((r) => r.some((c) => c.length > 0));
+
+    if (allRows.length === 0) return null;
+
+    const maxCols = Math.max(...allRows.map((r) => r.length));
+    const normalized = allRows.map((r) => [...r, ...Array(maxCols - r.length).fill("")]);
+
+    return {
+      headers: normalized[0] || [],
+      rows: normalized.slice(1),
+    };
+  } catch {
+    return null;
+  }
+}
+
+// Parses snippet text containing Markdown tables or pipe-separated lines
+export function parseTabularData(snippet: string): ParsedTableData | null {
+  if (!snippet) return null;
+
+  // 1. Check for HTML table tags first (e.g. from OpenProject tickets)
+  if (snippet.includes("<table") || snippet.includes("<figure")) {
+    const htmlParsed = parseHtmlTable(snippet);
+    if (htmlParsed && htmlParsed.headers.length > 1) {
+      const cleanLead = snippet
+        .replace(/<figure[\s\S]*?<\/figure>/gi, "")
+        .replace(/<table[\s\S]*?<\/table>/gi, "")
+        .replace(/<[^>]+>/g, " ")
+        .trim();
+      return {
+        leadText: cleanLead,
+        headers: htmlParsed.headers,
+        rows: htmlParsed.rows,
+      };
+    }
+  }
+
+  // 2. Check for pipe-delimited tables or lines
+  if (!snippet.includes("|")) return null;
+
+  const rawLines = snippet.split("\n");
+  let sheetName: string | undefined;
+  const leadLines: string[] = [];
+  const tableLines: string[] = [];
+  const trailingLines: string[] = [];
+
+  let tableStarted = false;
+  let tableEnded = false;
+
+  for (const line of rawLines) {
+    const trimmed = line.trim();
+    if (!trimmed) continue;
+
+    if (trimmed.startsWith("### Sheet:") || trimmed.startsWith("## Sheet:")) {
+      sheetName = trimmed.replace(/^#{2,3}\s*Sheet:\s*/i, "").trim();
+      continue;
+    }
+
+    if (trimmed.startsWith("|") || (trimmed.includes("|") && trimmed.split("|").length >= 3)) {
+      if (!tableEnded) {
+        tableStarted = true;
+        tableLines.push(trimmed);
+      } else {
+        trailingLines.push(trimmed);
+      }
+    } else {
+      if (!tableStarted) {
+        leadLines.push(trimmed);
+      } else {
+        tableEnded = true;
+        trailingLines.push(trimmed);
+      }
+    }
+  }
+
+  if (tableLines.length === 0) return null;
+
+  // Parse lines with pipes into cell rows
+  const parsedRows: string[][] = [];
+  let separatorIndex = -1;
+
+  tableLines.forEach((tl, idx) => {
+    // Check if separator line e.g. |---|---| or |:---|:---|
+    const isSep = /^\|?(\s*:?-+:?\s*\|)+\s*$/.test(tl);
+    if (isSep) {
+      if (separatorIndex === -1) separatorIndex = idx;
+      return;
+    }
+
+    // Split by pipe
+    const rawCells = tl.split("|").map((c) => c.trim());
+    if (tl.startsWith("|") && rawCells.length > 0 && rawCells[0] === "") rawCells.shift();
+    if (tl.endsWith("|") && rawCells.length > 0 && rawCells[rawCells.length - 1] === "") rawCells.pop();
+
+    if (rawCells.length > 0 && rawCells.some((c) => c.length > 0)) {
+      parsedRows.push(rawCells);
+    }
+  });
+
+  if (parsedRows.length === 0) return null;
+
+  // Determine headers and rows
+  const maxCols = Math.max(...parsedRows.map((r) => r.length));
+  if (maxCols <= 1) return null;
+
+  const normalizedRows = parsedRows.map((r) => [...r, ...Array(maxCols - r.length).fill("")]);
+
+  let headers: string[] = [];
+  let rows: string[][] = [];
+
+  if (separatorIndex === 1 && normalizedRows.length > 1) {
+    headers = normalizedRows[0] || [];
+    rows = normalizedRows.slice(1);
+  } else {
+    const firstRowText = (normalizedRows[0] || []).join(" ").toLowerCase();
+    const looksLikeHeader = /(stt|id|mã|loại|type|status|trạng thái|câu hỏi|question|answer|trả lời|người|hành vi|action|subject|tiêu đề|date|ngày)/i.test(
+      firstRowText
+    );
+
+    if (looksLikeHeader && normalizedRows.length > 1) {
+      headers = normalizedRows[0] || [];
+      rows = normalizedRows.slice(1);
+    } else {
+      headers = Array.from({ length: maxCols }, (_, i) => `Cột ${i + 1}`);
+      rows = normalizedRows;
+    }
+  }
+
+  return {
+    sheetName,
+    leadText: leadLines.join("\n"),
+    headers,
+    rows,
+    trailingText: trailingLines.join("\n"),
+  };
+}
+
+function renderFormattedCell(val: string) {
+  if (!val) return <span className="text-outline/40 italic">-</span>;
+
+  const trimmed = val.trim();
+  const lower = trimmed.toLowerCase();
+
+  // Status badges: Yes / No / Answered / Closed / Pending
+  if (lower === "yes" || lower === "có" || lower === "pass" || lower === "đã duyệt") {
+    return (
+      <span className="inline-flex items-center px-1.5 py-0.2 rounded font-semibold text-[10px] bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300 border border-emerald-300/60">
+        {trimmed}
+      </span>
+    );
+  }
+  if (lower === "no" || lower === "không" || lower === "fail" || lower === "từ chối") {
+    return (
+      <span className="inline-flex items-center px-1.5 py-0.2 rounded font-semibold text-[10px] bg-rose-100 text-rose-800 dark:bg-rose-950/60 dark:text-rose-300 border border-rose-300/60">
+        {trimmed}
+      </span>
+    );
+  }
+  if (lower === "answered" || lower === "đã trả lời" || lower === "done" || lower === "closed") {
+    return (
+      <span className="inline-flex items-center px-1.5 py-0.2 rounded font-semibold text-[10px] bg-blue-100 text-blue-800 dark:bg-blue-950/60 dark:text-blue-300 border border-blue-300/60">
+        {trimmed}
+      </span>
+    );
+  }
+  if (lower === "pending" || lower === "waiting" || lower === "đang chờ" || lower === "new") {
+    return (
+      <span className="inline-flex items-center px-1.5 py-0.2 rounded font-semibold text-[10px] bg-amber-100 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300 border border-amber-300/60">
+        {trimmed}
+      </span>
+    );
+  }
+
+  // Question/Ticket Code: Q-156, #27399, etc.
+  if (/^[QTPqtp]-\d+$/.test(trimmed) || /^#\d+$/.test(trimmed)) {
+    return (
+      <span className="inline-flex items-center px-1.5 py-0.2 rounded font-mono font-bold text-[10px] bg-indigo-50 text-indigo-700 dark:bg-indigo-950/60 dark:text-indigo-300 border border-indigo-200/60">
+        {trimmed}
+      </span>
+    );
+  }
+
+  // Date values: YYYY-MM-DD
+  if (/^\d{4}-\d{2}-\d{2}/.test(trimmed)) {
+    const datePart = trimmed.split(" ")[0];
+    return <span className="font-mono text-[11px] text-on-surface-variant">{datePart}</span>;
+  }
+
+  return <span>{trimmed}</span>;
+}
+
+export function TabularSnippetViewer({
+  snippet,
+  fileName,
+  compact = false,
+}: TabularSnippetViewerProps) {
+  const { t } = useTranslation();
+  const [viewMode, setViewMode] = useState<"table" | "cards">("table");
+
+  const tableData = useMemo(() => parseTabularData(snippet), [snippet]);
+
+  if (!tableData || tableData.headers.length === 0) {
+    return null;
+  }
+
+  const { sheetName, leadText, headers, rows, trailingText } = tableData;
+
+  const handleCopyTSV = () => {
+    const tsvContent = [
+      headers.join("\t"),
+      ...rows.map((r) => r.join("\t")),
+    ].join("\n");
+    navigator.clipboard.writeText(tsvContent);
+    message.success(t("playground.copied_tsv", "Đã sao chép dạng bảng TSV (Dán vào Excel / Sheets)"));
+  };
+
+  return (
+    <div className="space-y-2 text-xs">
+      {/* Table Header Bar */}
+      <div className="flex flex-wrap items-center justify-between gap-1.5 pb-1 border-b border-surface-container-high/60">
+        <div className="flex items-center gap-1.5 min-w-0">
+          <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-emerald-600/10 text-emerald-700 dark:text-emerald-400 font-semibold text-[10px] border border-emerald-600/20 shrink-0">
+            <span className="material-symbols-outlined text-[13px]">table_chart</span>
+            <span>{sheetName ? `Sheet: ${sheetName}` : (fileName?.endsWith(".xlsx") || fileName?.endsWith(".xls") ? "Excel Sheet" : "Bảng dữ liệu")}</span>
+          </span>
+          <span className="text-[10px] text-on-surface-variant font-mono">
+            {rows.length} {rows.length === 1 ? "dòng" : "dòng"} · {headers.length} cột
+          </span>
+        </div>
+
+        {/* View Mode Toggle & Copy Button */}
+        <div className="flex items-center gap-1">
+          <div className="inline-flex rounded-md bg-surface-container-high p-0.5 text-[10px] font-semibold border border-outline-variant/30">
+            <button
+              type="button"
+              onClick={(e) => {
+                e.stopPropagation();
+                setViewMode("table");
+              }}
+              className={`px-1.5 py-0.5 rounded transition-all flex items-center gap-0.5 ${
+                viewMode === "table"
+                  ? "bg-surface-container-lowest text-primary font-bold shadow-2xs"
+                  : "text-on-surface-variant hover:text-on-surface"
+              }`}
+              title="Xem dạng Bảng tính (Spreadsheet Table)"
+            >
+              <span className="material-symbols-outlined text-[12px]">grid_on</span>
+              <span className="hidden sm:inline">Bảng</span>
+            </button>
+            <button
+              type="button"
+              onClick={(e) => {
+                e.stopPropagation();
+                setViewMode("cards");
+              }}
+              className={`px-1.5 py-0.5 rounded transition-all flex items-center gap-0.5 ${
+                viewMode === "cards"
+                  ? "bg-surface-container-lowest text-primary font-bold shadow-2xs"
+                  : "text-on-surface-variant hover:text-on-surface"
+              }`}
+              title="Xem dạng Thẻ bản ghi (Record Cards)"
+            >
+              <span className="material-symbols-outlined text-[12px]">view_agenda</span>
+              <span className="hidden sm:inline">Thẻ</span>
+            </button>
+          </div>
+
+          <button
+            type="button"
+            onClick={(e) => {
+              e.stopPropagation();
+              handleCopyTSV();
+            }}
+            className="p-1 rounded text-on-surface-variant hover:text-primary hover:bg-surface-container-high transition-colors"
+            title="Sao chép dạng bảng (Dán trực tiếp vào Excel / Google Sheets)"
+          >
+            <span className="material-symbols-outlined text-[14px]">content_paste</span>
+          </button>
+        </div>
+      </div>
+
+      {/* Optional Lead Text */}
+      {leadText && (
+        <p className="text-on-surface-variant text-[11px] leading-relaxed italic bg-surface-container-low/60 p-1.5 rounded">
+          {leadText}
+        </p>
+      )}
+
+      {/* Mode 1: Spreadsheet Table View */}
+      {viewMode === "table" && (
+        <div className="relative rounded-lg border border-outline-variant/30 bg-surface-container-lowest overflow-hidden shadow-2xs">
+          <div className={`overflow-x-auto ${compact ? "max-h-60" : "max-h-96"} overflow-y-auto`}>
+            <table className="min-w-full border-collapse text-[11px]">
+              <thead className="bg-surface-container-high sticky top-0 z-10 border-b border-outline-variant/30 text-on-surface">
+                <tr>
+                  {headers.map((h, i) => (
+                    <th
+                      key={i}
+                      className="px-2.5 py-1.5 text-left font-bold tracking-tight text-on-surface border-r border-outline-variant/20 last:border-r-0 whitespace-nowrap bg-surface-container-high"
+                    >
+                      {h || `Cột ${i + 1}`}
+                    </th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-outline-variant/20">
+                {rows.map((row, rIdx) => (
+                  <tr
+                    key={rIdx}
+                    className="hover:bg-amber-50/60 dark:hover:bg-amber-950/30 transition-colors even:bg-surface-container-low/40"
+                  >
+                    {row.map((cell, cIdx) => (
+                      <td
+                        key={cIdx}
+                        className="px-2.5 py-1.5 text-on-surface border-r border-outline-variant/20 last:border-r-0 align-top leading-relaxed max-w-xs break-words"
+                      >
+                        {renderFormattedCell(cell)}
+                      </td>
+                    ))}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      )}
+
+      {/* Mode 2: Record Cards View (Perfect for Q&A and narrow sidebars) */}
+      {viewMode === "cards" && (
+        <div className={`space-y-2 ${compact ? "max-h-64" : "max-h-96"} overflow-y-auto pr-1`}>
+          {rows.map((row, rIdx) => (
+            <div
+              key={rIdx}
+              className="p-2.5 rounded-lg bg-surface-container-lowest border border-outline-variant/30 shadow-2xs space-y-1.5 hover:border-amber-300 transition-colors"
+            >
+              <div className="flex items-center justify-between pb-1 border-b border-surface-container-high/60 text-[10px]">
+                <span className="font-mono font-bold text-primary">#Dòng {rIdx + 1}</span>
+                {row[0] && renderFormattedCell(row[0])}
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-3 gap-y-1 text-[11px]">
+                {headers.map((h, cIdx) => {
+                  const val = row[cIdx];
+                  if (!val) return null;
+                  return (
+                    <div key={cIdx} className={cIdx >= 2 ? "sm:col-span-2" : ""}>
+                      <span className="text-[10px] font-semibold text-on-surface-variant block uppercase tracking-wider">
+                        {h}:
+                      </span>
+                      <div className="mt-0.5 text-on-surface leading-relaxed">
+                        {renderFormattedCell(val)}
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          ))}
+        </div>
+      )}
+
+      {/* Optional Trailing Text */}
+      {trailingText && (
+        <p className="text-on-surface-variant text-[11px] leading-relaxed pt-1">
+          {trailingText}
+        </p>
+      )}
+    </div>
+  );
+}

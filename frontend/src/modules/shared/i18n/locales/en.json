@@ -16,6 +16,21 @@
     "system_ready": "ONLINE",
     "studio_subtitle": "RAG Studio Enterprise"
   },
+  "common": {
+    "loading": "Loading...",
+    "delete": "Delete",
+    "copy": "Copy",
+    "copied": "Copied!",
+    "close": "Close",
+    "cancel": "Cancel",
+    "save": "Save",
+    "copy_code_tooltip": "Copy code",
+    "close_menu": "Close menu",
+    "clear_search": "Clear search",
+    "create_success": "Created successfully",
+    "update_success": "Updated successfully",
+    "delete_success": "Deleted successfully"
+  },
   "topbar": {
     "project_prefix": "Project:",
     "select_project": "Select RAG Project",
@@ -30,7 +45,9 @@
     "role_admin": "Admin",
     "kb_breadcrumb": "Knowledge Base",
     "cs_breadcrumb": "Customer Service",
-    "workspace_breadcrumb": "Workspace"
+    "workspace_breadcrumb": "Workspace",
+    "logout": "Sign out",
+    "login": "Sign in"
   },
   "dashboard": {
     "breadcrumb_home": "Home",
@@ -93,7 +110,32 @@
     "status_safe": "Operational",
     "recent_docs_title": "Recently Indexed Documents",
     "view_all": "View all",
-    "try_playground_cta": "Open RAG"
+    "try_playground_cta": "Open RAG",
+    "status_active": "Active",
+    "default_desc": "Enterprise document question answering and task tracking system based on RAG.",
+    "ready_docs": "{{count}} files ready",
+    "no_docs": "No files",
+    "waiting_docs": "Waiting for docs",
+    "topk_chunks": "Top-k: 5 chunks",
+    "access_tags_unit": "Access Tags",
+    "members_count": "{{count}} members",
+    "no_conversations_title": "No conversation sessions yet",
+    "no_conversations_desc": "Ask a question in RAG to experience accurate cited answers.",
+    "open_rag": "Open RAG",
+    "col_actions": "Actions",
+    "conv_saved": "RAG conversation saved",
+    "view_conv": "View",
+    "showing_conversations": "Showing {{shown}} of {{total}} conversation sessions",
+    "docs_in_kb": "{{count}} files in knowledge base",
+    "no_tags_desc": "No documents available for access tag distribution analysis.",
+    "tag_item_count": "{{count}} files ({{percent}}%)",
+    "no_recent_docs_title": "No documents in project",
+    "upload_first_doc": "+ Upload First Document",
+    "today": "Today",
+    "infra_title": "RAG Infrastructure & Services",
+    "infra_storage": "File Storage",
+    "infra_retrieval": "Retrieval",
+    "infra_sync": "Sync"
   },
   "documents": {
     "breadcrumb_home": "Home",
@@ -249,7 +291,10 @@
     "toast_job_failed": "Processing \"{{name}}\" failed: {{error}}",
     "toast_no_project": "Please select a project before uploading documents.",
     "toast_no_file": "Please select at least one file to upload.",
-    "toast_no_version": "No version available to view or download."
+    "toast_no_version": "No version available to view or download.",
+    "toast_job_cancelled": "Cancelled processing for '{{name}}'",
+    "toast_job_cancel_failed": "Failed to cancel processing",
+    "job_cancelled_by_user": "Cancelled by user"
   },
   "playground": {
     "breadcrumb_home": "Home",
@@ -307,7 +352,16 @@
     "demo_steps_title": "Intake steps at CS Tier-1 desk:",
     "demo_step_1": "Receive product and tag with ticket code",
     "demo_step_2": "Forward ticket to Technical Inspection within 24 working hours.",
-    "demo_step_3": "Upon valid results, approve direct refund to original payment account (est. 3 - 5 days)."
+    "demo_step_3": "Upon valid results, approve direct refund to original payment account (est. 3 - 5 days).",
+    "citations_empty_title": "No citations available",
+    "citations_empty_desc": "When the AI assistant cross-references passages in the knowledge base to answer questions, source citations will appear here along with match scores.",
+    "format_markdown": "Markdown Format",
+    "format_raw": "Raw Text",
+    "copy_snippet": "Copy Snippet",
+    "copied_tsv": "Copied as TSV table (Paste into Excel / Sheets)",
+    "copy_tsv": "Copy Table (Excel / Sheets)",
+    "view_mode_table": "Table Grid",
+    "view_mode_cards": "Record Cards"
   },
   "members": {
     "breadcrumb_home": "Home",
@@ -379,7 +433,14 @@
     "log_deny": "[DENY_BLOCKED]",
     "log_queried_via_tag": "queried via tag",
     "log_denied_access": "was denied access to document",
-    "time_today": "{{time}} Today"
+    "time_today": "{{time}} Today",
+    "no_tags": "No tags",
+    "valid_tag_badge": "Valid Tag",
+    "content_access_right": "Content Access Privilege",
+    "error_add_member": "Failed to add member: {{error}}",
+    "error_delete_member": "Failed to delete member: {{error}}",
+    "error_update_member": "Failed to update member: {{error}}",
+    "status_active": "Active"
   },
   "settings": {
     "breadcrumb_home": "Home",
@@ -411,7 +472,26 @@
     "enforced_badge": "ACTIVE",
     "isolation_desc": "All documents, vector chunks, and settings are managed systematically within the selected project workspace.",
     "save_success": "Settings saved successfully!",
-    "save_button": "Save Indexing Settings"
+    "save_button": "Save Indexing Settings",
+    "spec_vector_tech": "Vector Technology",
+    "spec_file_storage": "Raw File Storage",
+    "spec_index_scale": "Index Scale",
+    "spec_embedding_model": "Embedding Model",
+    "spec_vector_dim": "Vector Dimension: 384 dims (Cosine)",
+    "spec_chunking_strategy": "Chunking Strategy",
+    "spec_chunk_window": "Window: 384 tokens · Overlap: 15% (~57 tokens)",
+    "spec_retrieval_strategy": "Retrieval Strategy",
+    "spec_topk_candidates": "Top-k: 50 candidate chunks",
+    "spec_rank_fusion": "Rank Fusion",
+    "spec_smooth_constant": "Smoothing constant k: 60",
+    "spec_reranker_module": "Reranker Module",
+    "spec_topk_llm": "Top-k returned to LLM: 15 passages",
+    "spec_guardrail": "Hallucination Guardrail",
+    "spec_guardrail_desc": "Abstain if confidence is low",
+    "enable_auto_sync": "Enable automatic sync scan",
+    "pipeline_config_title": "RAG Pipeline Configuration Specifications (Applied from Source Code)",
+    "current_project": "Project: {{name}}",
+    "current_default": "Current"
   },
   "project": {
     "select_placeholder": "Select Project",
@@ -419,6 +499,7 @@
     "create_title": "Create New Project",
     "name_label": "Project Name",
     "name_placeholder": "e.g. Sales Contract Project",
+    "name_required": "Please enter project name",
     "desc_label": "Description",
     "desc_placeholder": "Brief description of the project purpose",
     "security_label": "Project Security Level",
@@ -427,11 +508,24 @@
     "security_confidential": "Confidential",
     "cancel": "Cancel",
     "submit": "Create Project",
-    "success_create": "Project created successfully!"
+    "success_create": "Project created successfully!",
+    "create_failed": "Failed to create project"
   },
   "chat": {
     "new_chat": "New Conversation",
     "history_title": "Conversation History",
+    "history": "History",
+    "new": "New",
+    "toggle_history_tooltip": "Toggle conversation history",
+    "new_session_tooltip": "New conversation",
+    "close_history_tooltip": "Close history",
+    "search_placeholder": "Search conversations...",
+    "no_session": "No conversations yet",
+    "start_new_prompt": "Type a question to start a new session",
+    "delete_session_tooltip": "Delete session",
+    "confirm_delete_title": "Delete conversation session?",
+    "confirm_delete_desc": "This action will permanently delete all messages in this conversation.",
+    "delete_success": "Conversation deleted",
     "no_conversations": "No conversations in this project yet.",
     "input_placeholder": "Ask a question about your documents (Press Enter to send)...",
     "send": "Send",
@@ -471,7 +565,12 @@
     "vpn_update_button": "Update .conf File",
     "vpn_remove_button": "Remove VPN",
     "vpn_processing": "Processing...",
-    "never_synced": "Never synced"
+    "never_synced": "Never synced",
+    "integration_title": "OpenProject Integration & Sync",
+    "test_connection": "Test Connection",
+    "testing_connection": "Testing...",
+    "saving": "Saving...",
+    "syncing": "Syncing..."
   },
   "loading": {
     "title_prefix": "TGL SOLUTIONS",

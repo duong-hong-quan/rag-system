@@ -16,6 +16,80 @@ def _format_date_variants(date_str: str) -> str:
     return str(date_str)
 
 
+class _SingleTableParser(re._parser.re.Match if False else object):  # type: ignore
+    pass
+
+
+from html.parser import HTMLParser
+import html
+
+
+class _HTMLTableParser(HTMLParser):
+    def __init__(self) -> None:
+        super().__init__()
+        self.in_cell = False
+        self.current_row: list[str] = []
+        self.current_cell: list[str] = []
+        self.rows: list[list[str]] = []
+
+    def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
+        if tag == "tr":
+            self.current_row = []
+        elif tag in ("th", "td"):
+            self.in_cell = True
+            self.current_cell = []
+
+    def handle_endtag(self, tag: str) -> None:
+        if tag in ("th", "td"):
+            cell_text = "".join(self.current_cell).strip().replace("|", "-")
+            cell_text = " ".join(cell_text.split())
+            self.current_row.append(cell_text)
+            self.in_cell = False
+        elif tag == "tr":
+            if self.current_row:
+                self.rows.append(self.current_row)
+
+    def handle_data(self, data: str) -> None:
+        if self.in_cell:
+            self.current_cell.append(data)
+
+
+def clean_html_to_markdown(raw_html: str) -> str:
+    """Converts HTML content (e.g. CKEditor tables, figures, spans) to clean Markdown."""
+    if not raw_html or ("<" not in raw_html and "&" not in raw_html):
+        return raw_html
+
+    def _replace_table(match: re.Match[str]) -> str:
+        parser = _HTMLTableParser()
+        parser.feed(match.group(0))
+        rows = parser.rows
+        if not rows:
+            return ""
+        num_cols = max(len(r) for r in rows)
+        if num_cols == 0:
+            return ""
+        norm_rows = [r + [""] * (num_cols - len(r)) for r in rows]
+        md_lines = []
+        header = norm_rows[0]
+        md_lines.append("| " + " | ".join(header) + " |")
+        md_lines.append("| " + " | ".join(["---"] * num_cols) + " |")
+        for row in norm_rows[1:]:
+            md_lines.append("| " + " | ".join(row) + " |")
+        return "\n\n" + "\n".join(md_lines) + "\n\n"
+
+    text = re.sub(r"<table[\s\S]*?</table>", _replace_table, raw_html, flags=re.IGNORECASE)
+    text = re.sub(r"</?figure[^>]*>", "", text, flags=re.IGNORECASE)
+    text = re.sub(r"<br\s*/?>", "\n", text, flags=re.IGNORECASE)
+    text = re.sub(r"</p>", "\n\n", text, flags=re.IGNORECASE)
+    text = re.sub(r"<p[^>]*>", "", text, flags=re.IGNORECASE)
+    text = re.sub(r"<strong[^>]*>(.*?)</strong>", r"**\1**", text, flags=re.IGNORECASE)
+    text = re.sub(r"<em[^>]*>(.*?)</em>", r"*\1*", text, flags=re.IGNORECASE)
+    text = re.sub(r"<[^>]+>", " ", text)
+    text = html.unescape(text)
+    text = re.sub(r"\n{3,}", "\n\n", text)
+    return text.strip()
+
+
 def format_work_package_to_markdown(
     work_package: dict[str, Any],
     comments: list[dict[str, Any]] | None = None,
@@ -33,7 +107,8 @@ def format_work_package_to_markdown(
     author = work_package.get("author", "System")
     created_at = work_package.get("created_at", "")
     updated_at = work_package.get("updated_at", "")
-    description = work_package.get("description", "").strip()
+    raw_desc = work_package.get("description", "").strip()
+    description = clean_html_to_markdown(raw_desc)
 
     lines = [
         f"# Ticket #{wp_id}: {subject}",
@@ -52,7 +127,8 @@ def format_work_package_to_markdown(
         for idx, comment in enumerate(comments, start=1):
             c_author = comment.get("author", "Unknown")
             c_time = comment.get("created_at", "")
-            c_text = comment.get("text", "").strip()
+            c_raw = comment.get("text", "").strip()
+            c_text = clean_html_to_markdown(c_raw)
             if c_text:
                 lines.append(f"### Comment {idx} by {c_author} ({c_time})")
                 lines.append(c_text)

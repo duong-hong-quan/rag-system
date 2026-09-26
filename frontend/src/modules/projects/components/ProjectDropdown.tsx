@@ -60,7 +60,7 @@ export function ProjectDropdown({ mounted = true }: ProjectDropdownProps) {
             <button
               onClick={() => setSearchTerm("")}
               className="absolute right-2 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 text-[14px]"
-              title="Xóa tìm kiếm"
+              title={t("common.clear_search", "Xóa tìm kiếm")}
             >
               <span className="material-symbols-outlined text-[16px]">close</span>
             </button>

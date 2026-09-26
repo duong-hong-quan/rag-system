@@ -648,7 +648,8 @@ Auto-generated — do not edit by hand.
 │   │   │   │   │   ├── ExportButton.tsx
 │   │   │   │   │   ├── FeedbackControls.tsx
 │   │   │   │   │   ├── MessageActions.tsx
-│   │   │   │   │   └── QueryInput.tsx
+│   │   │   │   │   ├── QueryInput.tsx
+│   │   │   │   │   └── TabularSnippetViewer.tsx
 │   │   │   │   └── hooks/
 │   │   │   │       └── useChatQuery.ts
 │   │   │   ├── conversations/

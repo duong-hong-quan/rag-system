@@ -159,19 +159,19 @@ export default function SettingsPage() {
 
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-space-md">
                 <div className="p-3 bg-surface-container-low rounded-lg space-y-1">
-                  <span className="text-[11px] text-on-surface-variant font-medium">Công nghệ Vector</span>
+                  <span className="text-[11px] text-on-surface-variant font-medium">{t("settings.spec_vector_tech", "Công nghệ Vector")}</span>
                   <p className="text-xs font-bold text-on-surface">PostgreSQL 16 + pgvector</p>
                   <p className="text-[10px] text-on-surface-variant">Cosine Distance / IVFFlat</p>
                 </div>
                 <div className="p-3 bg-surface-container-low rounded-lg space-y-1">
-                  <span className="text-[11px] text-on-surface-variant font-medium">Lưu trữ tệp gốc</span>
+                  <span className="text-[11px] text-on-surface-variant font-medium">{t("settings.spec_file_storage", "Lưu trữ tệp gốc")}</span>
                   <p className="text-xs font-bold text-on-surface">MinIO S3 Storage</p>
                   <p className="text-[10px] text-on-surface-variant">Bucket: ragapp-documents</p>
                 </div>
                 <div className="p-3 bg-surface-container-low rounded-lg space-y-1">
-                  <span className="text-[11px] text-on-surface-variant font-medium">Quy mô chỉ mục</span>
-                  <p className="text-xs font-bold text-primary">{docCount} tài liệu · {chunkCount.toLocaleString()} chunks</p>
-                  <p className="text-[10px] text-on-surface-variant">Dự án: {activeProject?.name || "Hiện tại"}</p>
+                  <span className="text-[11px] text-on-surface-variant font-medium">{t("settings.spec_index_scale", "Quy mô chỉ mục")}</span>
+                  <p className="text-xs font-bold text-primary">{t("dashboard.docs_in_kb", { count: docCount, defaultValue: "{{count}} tài liệu" })} · {chunkCount.toLocaleString()} chunks</p>
+                  <p className="text-[10px] text-on-surface-variant">{t("settings.current_project", { name: activeProject?.name || t("settings.current_default", "Hiện tại"), defaultValue: `Dự án: ${activeProject?.name || "Hiện tại"}` })}</p>
                 </div>
               </div>
             </div>
@@ -182,7 +182,7 @@ export default function SettingsPage() {
                 <div className="flex items-center gap-2">
                   <span className="material-symbols-outlined text-primary text-[22px]">tune</span>
                   <h2 className="font-headline-sm text-sm font-bold text-on-surface">
-                    Thông số Cấu hình RAG Pipeline (Áp dụng theo Source Code)
+                    {t("settings.pipeline_config_title", "Thông số Cấu hình RAG Pipeline (Áp dụng theo Source Code)")}
                   </h2>
                 </div>
                 <span className="text-[11px] px-2 py-0.5 rounded bg-primary/10 text-primary font-semibold font-code-sm">
@@ -192,39 +192,39 @@ export default function SettingsPage() {
 
               <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-space-md">
                 <div className="p-3 bg-surface-container-low rounded-lg space-y-1">
-                  <span className="text-[11px] text-on-surface-variant font-medium">Mô hình Nhúng (Embedding)</span>
+                  <span className="text-[11px] text-on-surface-variant font-medium">{t("settings.spec_embedding_model", "Mô hình Nhúng (Embedding)")}</span>
                   <p className="text-xs font-bold text-primary">sentence-transformers/all-MiniLM-L6-v2</p>
-                  <p className="text-[10px] text-on-surface-variant">Số chiều Vector: 384 dims (Cosine)</p>
+                  <p className="text-[10px] text-on-surface-variant">{t("settings.spec_vector_dim", "Số chiều Vector: 384 dims (Cosine)")}</p>
                 </div>
 
                 <div className="p-3 bg-surface-container-low rounded-lg space-y-1">
-                  <span className="text-[11px] text-on-surface-variant font-medium">Chiến lược Cắt đoạn (Chunking)</span>
+                  <span className="text-[11px] text-on-surface-variant font-medium">{t("settings.spec_chunking_strategy", "Chiến lược Cắt đoạn (Chunking)")}</span>
                   <p className="text-xs font-bold text-on-surface">Fixed Window Chunker</p>
-                  <p className="text-[10px] text-on-surface-variant">Cửa sổ: 384 tokens · Gối đầu: 15% (~57 tokens)</p>
+                  <p className="text-[10px] text-on-surface-variant">{t("settings.spec_chunk_window", "Cửa sổ: 384 tokens · Gối đầu: 15% (~57 tokens)")}</p>
                 </div>
 
                 <div className="p-3 bg-surface-container-low rounded-lg space-y-1">
-                  <span className="text-[11px] text-on-surface-variant font-medium">Chiến lược Truy xuất (Retrieval)</span>
+                  <span className="text-[11px] text-on-surface-variant font-medium">{t("settings.spec_retrieval_strategy", "Chiến lược Truy xuất (Retrieval)")}</span>
                   <p className="text-xs font-bold text-on-surface">Hybrid Search (Vector kNN + BM25 FTS)</p>
-                  <p className="text-[10px] text-on-surface-variant">Top-k: 50 chunks ứng viên</p>
+                  <p className="text-[10px] text-on-surface-variant">{t("settings.spec_topk_candidates", "Top-k: 50 chunks ứng viên")}</p>
                 </div>
 
                 <div className="p-3 bg-surface-container-low rounded-lg space-y-1">
-                  <span className="text-[11px] text-on-surface-variant font-medium">Hợp nhất Thứ hạng (Rank Fusion)</span>
+                  <span className="text-[11px] text-on-surface-variant font-medium">{t("settings.spec_rank_fusion", "Hợp nhất Thứ hạng (Rank Fusion)")}</span>
                   <p className="text-xs font-bold text-on-surface">Reciprocal Rank Fusion (RRF)</p>
-                  <p className="text-[10px] text-on-surface-variant">Hằng số làm mịn k: 60</p>
+                  <p className="text-[10px] text-on-surface-variant">{t("settings.spec_smooth_constant", "Hằng số làm mịn k: 60")}</p>
                 </div>
 
                 <div className="p-3 bg-surface-container-low rounded-lg space-y-1">
-                  <span className="text-[11px] text-on-surface-variant font-medium">Mô đun Sắp xếp lại (Reranker)</span>
+                  <span className="text-[11px] text-on-surface-variant font-medium">{t("settings.spec_reranker_module", "Mô đun Sắp xếp lại (Reranker)")}</span>
                   <p className="text-xs font-bold text-on-surface">Identity Reranker (theo RRF Score)</p>
-                  <p className="text-[10px] text-on-surface-variant">Top-k trả về LLM: 15 passages</p>
+                  <p className="text-[10px] text-on-surface-variant">{t("settings.spec_topk_llm", "Top-k trả về LLM: 15 passages")}</p>
                 </div>
 
                 <div className="p-3 bg-surface-container-low rounded-lg space-y-1">
-                  <span className="text-[11px] text-on-surface-variant font-medium">Ngưỡng Chống Ảo giác (Guardrail)</span>
+                  <span className="text-[11px] text-on-surface-variant font-medium">{t("settings.spec_guardrail", "Ngưỡng Chống Ảo giác (Guardrail)")}</span>
                   <p className="text-xs font-bold text-primary">Confidence Threshold τ = 0.01</p>
-                  <p className="text-[10px] text-on-surface-variant">Từ chối trả lời nếu độ tự tin thấp</p>
+                  <p className="text-[10px] text-on-surface-variant">{t("settings.spec_guardrail_desc", "Từ chối trả lời nếu độ tự tin thấp")}</p>
                 </div>
               </div>
             </div>
@@ -236,7 +236,7 @@ export default function SettingsPage() {
                   <span className="material-symbols-outlined text-primary text-[22px]">cloud_sync</span>
                   <div>
                     <h2 className="font-headline-sm text-sm font-bold text-on-surface">
-                      Tích hợp & Đồng bộ OpenProject
+                      {t("openproject.integration_title", "Tích hợp & Đồng bộ OpenProject")}
                     </h2>
                     <p className="text-xs text-on-surface-variant">
                       Tự động nạp Work Packages, bình luận và đồng bộ người dùng vào dự án
@@ -386,7 +386,7 @@ export default function SettingsPage() {
                       onChange={(e) => setOpIsActive(e.target.checked)}
                       className="rounded text-primary focus:ring-primary"
                     />
-                    <span>Kích hoạt tự động quét đồng bộ</span>
+                    <span>{t("settings.enable_auto_sync", "Kích hoạt tự động quét đồng bộ")}</span>
                   </label>
 
                   <div className="flex flex-wrap items-center gap-2 justify-end">
@@ -399,14 +399,14 @@ export default function SettingsPage() {
                       <span className={`material-symbols-outlined text-[16px] ${opTestingConnection ? "animate-spin" : ""}`}>
                         {opTestingConnection ? "sync" : "cable"}
                       </span>
-                      <span>{opTestingConnection ? "Đang kiểm tra..." : "Kiểm tra kết nối"}</span>
+                      <span>{opTestingConnection ? t("openproject.testing_connection", "Đang kiểm tra...") : t("openproject.test_connection", "Kiểm tra kết nối")}</span>
                     </button>
                     <button
                       type="submit"
                       disabled={opLoading}
                       className="px-4 py-2 rounded-lg bg-surface-container-high hover:bg-surface-container-highest text-on-surface font-label-md text-xs font-semibold transition-colors disabled:opacity-50"
                     >
-                      {opLoading ? "Đang lưu..." : "Lưu cấu hình"}
+                      {opLoading ? t("openproject.saving", "Đang lưu...") : t("openproject.save_config", "Lưu cấu hình")}
                     </button>
                     <button
                       type="button"
@@ -417,7 +417,7 @@ export default function SettingsPage() {
                       <span className={`material-symbols-outlined text-[16px] ${opSyncing ? "animate-spin" : ""}`}>
                         sync
                       </span>
-                      <span>{opSyncing ? "Đang đồng bộ..." : "Đồng bộ ngay"}</span>
+                      <span>{opSyncing ? t("openproject.syncing", "Đang đồng bộ...") : t("openproject.sync_now", "Đồng bộ ngay")}</span>
                     </button>
                   </div>
                 </div>

@@ -32,3 +32,21 @@ def test_xlsx_registry_detection():
     assert detect_format("data.xls") == "xlsx"
     parser = get_parser("xlsx")
     assert isinstance(parser, XlsxParser)
+
+
+def test_xlsx_parser_clean_types():
+    from datetime import datetime
+    wb = openpyxl.Workbook()
+    ws = wb.active
+    ws.title = "Q&A"
+    ws.append(["STT", "Status", "Date", "Assignee", "Question"])
+    ws.append([1.0, "Answered", datetime(2024, 4, 22, 0, 0, 0), "Quang", "How order splitting works?"])
+
+    buffer = io.BytesIO()
+    wb.save(buffer)
+    file_bytes = buffer.getvalue()
+
+    parser = XlsxParser()
+    parsed_doc = parser.parse(file_bytes)
+    assert "| 1 | Answered | 2024-04-22 | Quang | How order splitting works? |" in parsed_doc.text
+

@@ -107,7 +107,7 @@ export function Sidebar() {
           <button
             onClick={() => dispatch(setMobileSidebarOpen(false))}
             className="p-1 rounded-lg text-on-surface-variant hover:bg-surface-container-high lg:hidden"
-            aria-label="Đóng menu"
+            aria-label={t("common.close_menu", "Đóng menu")}
           >
             <span className="material-symbols-outlined text-[20px]">close</span>
           </button>
