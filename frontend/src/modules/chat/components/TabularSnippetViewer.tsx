@@ -48,11 +48,36 @@ function parseHtmlTable(html: string): { headers: string[]; rows: string[][] } |
   }
 }
 
+/**
+ * Determines whether a citation should be rendered in dedicated spreadsheet mode
+ * (TabularSnippetViewer) vs formatted rich-text document mode (ReactMarkdown).
+ */
+export function isTabularCitation(snippet?: string | null, fileName?: string | null): boolean {
+  if (!snippet) return false;
+  const name = (fileName || "").toLowerCase();
+
+  // 1. Definite spreadsheet files: always use spreadsheet tabular viewer
+  if (/\.(xlsx?|csv|tsv)$/i.test(name)) return true;
+
+  // 2. Definite document/ticket files: always use document markdown viewer
+  // (e.g. openproject_ticket_*.md, README.md, report.pdf, manual.docx)
+  if (/\.(md|markdown|txt|pdf|docx?|html?|json)$/i.test(name)) return false;
+
+  // 3. Untitled or unknown extensions:
+  // Only classify as tabular if it has a valid tabular structure AND no long prose paragraphs
+  const parsed = parseTabularData(snippet);
+  if (!parsed || parsed.rows.length === 0) return false;
+  const proseLength = (parsed.leadText?.trim().length || 0) + (parsed.trailingText?.trim().length || 0);
+  if (proseLength > 80) return false;
+
+  return true;
+}
+
 // Parses snippet text containing Markdown tables or pipe-separated lines
 export function parseTabularData(snippet: string): ParsedTableData | null {
   if (!snippet) return null;
 
-  // 1. Check for HTML table tags first (e.g. from OpenProject tickets)
+  // 1. Check for HTML table tags only if snippet is primarily a standalone table (not a full ticket)
   if (snippet.includes("<table") || snippet.includes("<figure")) {
     const htmlParsed = parseHtmlTable(snippet);
     if (htmlParsed && htmlParsed.headers.length > 1) {
@@ -61,11 +86,14 @@ export function parseTabularData(snippet: string): ParsedTableData | null {
         .replace(/<table[\s\S]*?<\/table>/gi, "")
         .replace(/<[^>]+>/g, " ")
         .trim();
-      return {
-        leadText: cleanLead,
-        headers: htmlParsed.headers,
-        rows: htmlParsed.rows,
-      };
+      if (cleanLead.length <= 80) {
+        return {
+          leadText: cleanLead,
+          headers: htmlParsed.headers,
+          rows: htmlParsed.rows,
+        };
+      }
+      return null;
     }
   }
 
@@ -146,18 +174,83 @@ export function parseTabularData(snippet: string): ParsedTableData | null {
     headers = normalizedRows[0] || [];
     rows = normalizedRows.slice(1);
   } else {
-    const firstRowText = (normalizedRows[0] || []).join(" ").toLowerCase();
-    const looksLikeHeader = /(stt|id|mã|loại|type|status|trạng thái|câu hỏi|question|answer|trả lời|người|hành vi|action|subject|tiêu đề|date|ngày)/i.test(
-      firstRowText
-    );
+    // Robust heuristic: check if row 0 is actually an item/data row rather than a header
+    const firstRow = normalizedRows[0] || [];
+    const firstCell = (firstRow[0] || "").trim();
+    const secondRowFirstCell = (normalizedRows[1]?.[0] || "").trim();
 
-    if (looksLikeHeader && normalizedRows.length > 1) {
-      headers = normalizedRows[0] || [];
-      rows = normalizedRows.slice(1);
+    // Check for item/row numbering pattern (e.g. "NO.4", "NO.5", "1", "2", "#3", "Mục 4")
+    const isItemIndex = (val: string) => /^(no\.?|stt|#|item|mục)?\s*\d+(\.|\b)/i.test(val);
+    const row0IsItem = isItemIndex(firstCell);
+    const row1IsItem = isItemIndex(secondRowFirstCell);
+
+    // If first row has long descriptive cells (> 50 chars), or both rows have item numbering,
+    // then row 0 is definitely DATA, NOT a column header
+    const row0HasLongText = firstRow.some((c) => c.length > 50);
+    const row0IsData = (row0IsItem && row1IsItem) || row0HasLongText;
+
+    if (!row0IsData) {
+      const isHeaderCell = (c: string) => {
+        const lower = c.trim().toLowerCase();
+        return (
+          lower.length > 0 &&
+          lower.length < 35 &&
+          /^(stt|no\.?|no|id|mã|loại|type|status|trạng thái|câu hỏi|question|answer|trả lời|người|hành vi|action|subject|tiêu đề|date|ngày|chức năng|mô tả|description|ghi chú|note|kết quả|result|tên|name|bước|step|cột\s*\d+)/i.test(
+            lower
+          )
+        );
+      };
+
+      const matchCount = firstRow.filter(isHeaderCell).length;
+      if (matchCount >= 1 && normalizedRows.length > 1) {
+        headers = firstRow;
+        rows = normalizedRows.slice(1);
+      } else {
+        headers = [];
+        rows = normalizedRows;
+      }
     } else {
-      headers = Array.from({ length: maxCols }, (_, i) => `Cột ${i + 1}`);
+      headers = [];
       rows = normalizedRows;
     }
+  }
+
+  // 3. Prune empty columns across all rows (and headers if generic/empty)
+  if (rows.length > 0) {
+    const colCount = Math.max(headers.length, ...rows.map((r) => r.length));
+    const isGenericHeader = (h: string) => /^cột\s*\d+$/i.test(h.trim()) || !h.trim() || h.trim() === "-";
+    const activeIndices: number[] = [];
+
+    for (let c = 0; c < colCount; c++) {
+      const headerVal = (headers[c] || "").trim();
+      const hasMeaningfulHeader = headerVal && !isGenericHeader(headerVal);
+      const hasData = rows.some((r) => {
+        const val = (r[c] || "").trim();
+        return val && val !== "-" && val !== "N/A" && val !== "None";
+      });
+
+      if (hasData || hasMeaningfulHeader) {
+        activeIndices.push(c);
+      }
+    }
+
+    if (activeIndices.length > 0 && activeIndices.length < colCount) {
+      headers = activeIndices.map(
+        (c, idx) => headers[c] || (idx === 0 ? "STT / Mã" : idx === 1 ? "Nội dung / Mô tả" : `Cột ${idx + 1}`)
+      );
+      rows = rows.map((r) => activeIndices.map((c) => r[c] || ""));
+    }
+  }
+
+  // If headers still empty or generic, assign clean friendly headers
+  if (headers.length === 0) {
+    const colCount = rows[0]?.length || maxCols;
+    headers = Array.from({ length: colCount }, (_, i) => {
+      if (i === 0) return "STT / Mã";
+      if (i === 1) return "Nội dung / Mô tả";
+      if (i === 2) return "Ghi chú";
+      return `Cột ${i + 1}`;
+    });
   }
 
   return {
@@ -322,15 +415,17 @@ export function TabularSnippetViewer({
 
       {/* Mode 1: Spreadsheet Table View */}
       {viewMode === "table" && (
-        <div className="relative rounded-lg border border-outline-variant/30 bg-surface-container-lowest overflow-hidden shadow-2xs">
-          <div className={`overflow-x-auto ${compact ? "max-h-60" : "max-h-96"} overflow-y-auto`}>
-            <table className="min-w-full border-collapse text-[11px]">
+        <div className="relative rounded-xl border border-outline-variant/30 bg-surface-container-lowest overflow-hidden shadow-2xs">
+          <div className={`overflow-x-auto ${compact ? "max-h-60" : "max-h-[55vh]"} overflow-y-auto`}>
+            <table className="min-w-full border-collapse text-xs">
               <thead className="bg-surface-container-high sticky top-0 z-10 border-b border-outline-variant/30 text-on-surface">
                 <tr>
                   {headers.map((h, i) => (
                     <th
                       key={i}
-                      className="px-2.5 py-1.5 text-left font-bold tracking-tight text-on-surface border-r border-outline-variant/20 last:border-r-0 whitespace-nowrap bg-surface-container-high"
+                      className={`px-3 py-2 text-left font-bold tracking-tight text-on-surface border-r border-outline-variant/20 last:border-r-0 whitespace-nowrap bg-surface-container-high ${
+                        i === 0 ? "w-28 min-w-[70px]" : "min-w-[160px]"
+                      }`}
                     >
                       {h || `Cột ${i + 1}`}
                     </th>
@@ -346,7 +441,9 @@ export function TabularSnippetViewer({
                     {row.map((cell, cIdx) => (
                       <td
                         key={cIdx}
-                        className="px-2.5 py-1.5 text-on-surface border-r border-outline-variant/20 last:border-r-0 align-top leading-relaxed max-w-xs break-words"
+                        className={`px-3 py-2 text-on-surface border-r border-outline-variant/20 last:border-r-0 align-top leading-relaxed break-words [overflow-wrap:anywhere] ${
+                          cIdx === 0 ? "font-mono font-medium text-xs whitespace-nowrap" : "text-xs"
+                        }`}
                       >
                         {renderFormattedCell(cell)}
                       </td>
@@ -361,27 +458,27 @@ export function TabularSnippetViewer({
 
       {/* Mode 2: Record Cards View (Perfect for Q&A and narrow sidebars) */}
       {viewMode === "cards" && (
-        <div className={`space-y-2 ${compact ? "max-h-64" : "max-h-96"} overflow-y-auto pr-1`}>
+        <div className={`space-y-2.5 ${compact ? "max-h-64" : "max-h-[55vh]"} overflow-y-auto pr-1`}>
           {rows.map((row, rIdx) => (
             <div
               key={rIdx}
-              className="p-2.5 rounded-lg bg-surface-container-lowest border border-outline-variant/30 shadow-2xs space-y-1.5 hover:border-amber-300 transition-colors"
+              className="p-3 rounded-xl bg-surface-container-lowest border border-outline-variant/30 shadow-2xs space-y-2 hover:border-amber-300 transition-colors"
             >
-              <div className="flex items-center justify-between pb-1 border-b border-surface-container-high/60 text-[10px]">
+              <div className="flex items-center justify-between pb-1.5 border-b border-surface-container-high/60 text-xs">
                 <span className="font-mono font-bold text-primary">#Dòng {rIdx + 1}</span>
                 {row[0] && renderFormattedCell(row[0])}
               </div>
 
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-3 gap-y-1 text-[11px]">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-4 gap-y-2 text-xs">
                 {headers.map((h, cIdx) => {
                   const val = row[cIdx];
                   if (!val) return null;
                   return (
-                    <div key={cIdx} className={cIdx >= 2 ? "sm:col-span-2" : ""}>
-                      <span className="text-[10px] font-semibold text-on-surface-variant block uppercase tracking-wider">
+                    <div key={cIdx} className={cIdx >= 1 ? "sm:col-span-2" : ""}>
+                      <span className="text-[11px] font-semibold text-on-surface-variant block uppercase tracking-wider">
                         {h}:
                       </span>
-                      <div className="mt-0.5 text-on-surface leading-relaxed">
+                      <div className="mt-0.5 text-on-surface leading-relaxed [overflow-wrap:anywhere]">
                         {renderFormattedCell(val)}
                       </div>
                     </div>
@@ -395,9 +492,15 @@ export function TabularSnippetViewer({
 
       {/* Optional Trailing Text */}
       {trailingText && (
-        <p className="text-on-surface-variant text-[11px] leading-relaxed pt-1">
-          {trailingText}
-        </p>
+        <div className="mt-3 p-3 rounded-xl bg-surface-container-low border border-outline-variant/30 text-xs">
+          <div className="flex items-center gap-1.5 text-on-surface-variant font-semibold text-[11px] mb-1">
+            <span className="material-symbols-outlined text-[15px] text-primary">info</span>
+            <span>Ghi chú bổ sung / Thuyết minh</span>
+          </div>
+          <p className="text-on-surface leading-relaxed text-xs whitespace-pre-wrap font-sans [overflow-wrap:anywhere]">
+            {trailingText}
+          </p>
+        </div>
       )}
     </div>
   );
