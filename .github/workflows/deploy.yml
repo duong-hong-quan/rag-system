@@ -38,4 +38,7 @@ jobs:
               exit 1
             fi
             cd "$TARGET_DIR"
+            git fetch origin main
+            git checkout main
+            git pull origin main
             bash infra/scripts/deploy.sh "$TARGET_DIR"
