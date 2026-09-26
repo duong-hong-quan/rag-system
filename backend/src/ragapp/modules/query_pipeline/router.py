@@ -56,8 +56,15 @@ async def _resolve_conversation_and_history(
     await repo.add_message(conversation_id=conv.id, role="user", content=request.query)
     await repo._session.commit()
 
-    effective_project_id = project_uuid or conv.project_id
-    access_filter = AccessFilter.from_tags(caller.access_tags, project_id=effective_project_id)
+    effective_project_id = project_uuid or (conv.project_id if conv else None)
+    if effective_project_id:
+        from ragapp.core.security import verify_project_access
+
+        effective_tags = await verify_project_access(effective_project_id, caller, repo._session)
+    else:
+        effective_tags = caller.access_tags
+
+    access_filter = AccessFilter.from_tags(effective_tags, project_id=effective_project_id)
     return conv, history, access_filter
 
 

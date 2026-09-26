@@ -223,6 +223,23 @@ async def create_project_member(
         )
     )
     await session.commit()
+
+    try:
+        from ragapp.modules.notifications.repository import send_notification
+
+        await send_notification(
+            session=session,
+            title="Cấp quyền thành viên dự án",
+            message=f"Thành viên {request.name} ({request.email}) đã được cấp quyền vai trò {request.role}.",
+            type="info",
+            user_email=request.email.strip().lower(),
+            project_id=project_id,
+            link="/members",
+        )
+        await session.commit()
+    except Exception:
+        pass
+
     return _to_member_out(member)
 
 

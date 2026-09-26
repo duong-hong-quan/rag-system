@@ -22,13 +22,28 @@ export async function runQuery(
   if (accessTags && accessTags.length > 0) {
     headers["x-access-tags"] = accessTags.join(",");
   }
+  if (typeof window !== "undefined") {
+    const token = localStorage.getItem("tgl_rag_token");
+    if (token) {
+      headers["Authorization"] = `Bearer ${token}`;
+    }
+  }
 
   const response = await fetch(`${API_BASE_URL}/query`, {
     method: "POST",
     headers,
     body: JSON.stringify({ query, conversation_id: conversationId, project_id: projectId }),
   });
-  if (!response.ok) throw new Error(`Query failed: ${response.status}`);
+  if (!response.ok) {
+    let errorDetail = `Truy vấn thất bại: mã lỗi ${response.status}`;
+    try {
+      const errJson = await response.json();
+      if (errJson.detail) errorDetail = errJson.detail;
+    } catch {
+      // fallback
+    }
+    throw new Error(errorDetail);
+  }
   return response.json();
 }
 
@@ -48,6 +63,12 @@ export async function runQueryStream(
   if (accessTags && accessTags.length > 0) {
     headers["x-access-tags"] = accessTags.join(",");
   }
+  if (typeof window !== "undefined") {
+    const token = localStorage.getItem("tgl_rag_token");
+    if (token) {
+      headers["Authorization"] = `Bearer ${token}`;
+    }
+  }
 
   const response = await fetch(`${API_BASE_URL}/query/stream`, {
     method: "POST",
@@ -57,7 +78,14 @@ export async function runQueryStream(
   });
 
   if (!response.ok) {
-    throw new Error(`Stream query failed: ${response.status}`);
+    let errorDetail = `Truy vấn trực tiếp thất bại: mã lỗi ${response.status}`;
+    try {
+      const errJson = await response.json();
+      if (errJson.detail) errorDetail = errJson.detail;
+    } catch {
+      // fallback
+    }
+    throw new Error(errorDetail);
   }
 
   const reader = response.body?.getReader();

@@ -47,6 +47,28 @@ class ProjectMemberRepository:
     async def get(self, member_id: uuid.UUID) -> ProjectMember | None:
         return await self._session.get(ProjectMember, member_id)
 
+    async def get_by_project_and_email(self, project_id: uuid.UUID, email: str) -> ProjectMember | None:
+        from sqlalchemy import func
+
+        result = await self._session.execute(
+            select(ProjectMember).where(
+                ProjectMember.project_id == project_id,
+                func.lower(ProjectMember.email) == email.strip().lower(),
+            )
+        )
+        return result.scalar_one_or_none()
+
+    async def list_project_ids_for_email(self, email: str) -> list[uuid.UUID]:
+        from sqlalchemy import func
+
+        result = await self._session.execute(
+            select(ProjectMember.project_id).where(
+                func.lower(ProjectMember.email) == email.strip().lower(),
+                ProjectMember.status == "active",
+            )
+        )
+        return list(result.scalars().all())
+
     async def delete(self, member_id: uuid.UUID) -> bool:
         member = await self.get(member_id)
         if member is None:
@@ -54,4 +76,5 @@ class ProjectMemberRepository:
         await self._session.delete(member)
         await self._session.flush()
         return True
+
 
