@@ -42,3 +42,10 @@ body {
   }
 }
 
+/* Ant Design Popover refinements */
+.project-dropdown-popover .ant-popover-inner,
+.notifications-popover .ant-popover-inner {
+  box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.08), 0 8px 10px -6px rgba(0, 0, 0, 0.04) !important;
+  border: 1px solid rgba(226, 232, 240, 0.9) !important;
+}
+

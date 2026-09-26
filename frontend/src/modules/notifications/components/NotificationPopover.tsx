@@ -106,9 +106,9 @@ export function NotificationPopover() {
   };
 
   const content = (
-    <div className="w-[340px] sm:w-[380px] max-h-[480px] flex flex-col text-on-surface">
+    <div className="w-[340px] sm:w-[380px] max-h-[480px] flex flex-col text-slate-800 dark:text-slate-100 bg-white dark:bg-slate-900">
       {/* Popover Header */}
-      <div className="flex items-center justify-between px-3.5 py-2.5 border-b border-outline-variant/20 bg-surface-container-lowest">
+      <div className="flex items-center justify-between px-3.5 py-2.5 border-b border-slate-100 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-900/50">
         <div className="flex items-center gap-2">
           <span className="font-semibold text-xs sm:text-sm">
             {t("notifications.title", "Thông báo")}
@@ -131,7 +131,7 @@ export function NotificationPopover() {
       </div>
 
       {/* Notifications List */}
-      <div className="overflow-y-auto max-h-[380px] divide-y divide-outline-variant/10">
+      <div className="overflow-y-auto max-h-[380px] divide-y divide-slate-100 dark:divide-slate-800/60">
         {notifications.length > 0 ? (
           notifications.map((notif) => {
             const { icon, color, bg } = getTypeIcon(notif.type);
@@ -141,7 +141,7 @@ export function NotificationPopover() {
                 onClick={() => handleNotificationClick(notif)}
                 className={`flex items-start gap-3 p-3 transition-colors cursor-pointer ${
                   notif.is_read
-                    ? "hover:bg-surface-container-low"
+                    ? "hover:bg-slate-50 dark:hover:bg-slate-800/60"
                     : "bg-primary/5 hover:bg-primary/10"
                 }`}
               >
@@ -154,7 +154,7 @@ export function NotificationPopover() {
                   <div className="flex items-center justify-between gap-1">
                     <span
                       className={`text-xs font-semibold truncate ${
-                        notif.is_read ? "text-on-surface" : "text-on-surface font-bold"
+                        notif.is_read ? "text-slate-800 dark:text-slate-200" : "text-slate-900 dark:text-slate-100 font-bold"
                       }`}
                     >
                       {notif.title}
@@ -163,10 +163,10 @@ export function NotificationPopover() {
                       <span className="h-2 w-2 rounded-full bg-primary shrink-0"></span>
                     )}
                   </div>
-                  <p className="text-[11px] text-on-surface-variant line-clamp-2 mt-0.5 font-normal leading-relaxed">
+                  <p className="text-[11px] text-slate-500 dark:text-slate-400 line-clamp-2 mt-0.5 font-normal leading-relaxed">
                     {notif.message}
                   </p>
-                  <span className="text-[10px] text-outline mt-1 block">
+                  <span className="text-[10px] text-slate-400 dark:text-slate-500 mt-1 block">
                     {formatRelativeTime(notif.created_at)}
                   </span>
                 </div>
@@ -174,8 +174,8 @@ export function NotificationPopover() {
             );
           })
         ) : (
-          <div className="py-8 text-center text-on-surface-variant flex flex-col items-center">
-            <span className="material-symbols-outlined text-outline text-[32px] mb-1">
+          <div className="py-8 text-center text-slate-500 dark:text-slate-400 flex flex-col items-center">
+            <span className="material-symbols-outlined text-slate-400 text-[32px] mb-1">
               notifications_none
             </span>
             <span className="text-xs">
@@ -195,6 +195,7 @@ export function NotificationPopover() {
       onOpenChange={setOpen}
       placement="bottomRight"
       overlayClassName="notifications-popover"
+      overlayInnerStyle={{ padding: 0, borderRadius: 12, overflow: "hidden" }}
     >
       <button
         className="relative p-1.5 rounded-lg text-on-surface-variant hover:bg-surface-container-high hover:text-on-surface transition-colors cursor-pointer"
