@@ -1,4 +1,9 @@
-import type { AccessTag, IngestAcceptedResponse, IngestJobStatusResponse } from "@/modules/shared/types/api";
+import type {
+  AccessTag,
+  IngestAcceptedResponse,
+  IngestJobListResponse,
+  IngestJobStatusResponse,
+} from "@/modules/shared/types/api";
 import { API_BASE_URL } from "@/modules/shared/api/config";
 
 export async function uploadDocument(
@@ -19,8 +24,34 @@ export async function uploadDocument(
 }
 
 export async function getIngestStatus(jobId: string): Promise<IngestJobStatusResponse> {
-  const response = await fetch(`${API_BASE_URL}/ingest/${jobId}`);
-  if (!response.ok) throw new Error(`Status check failed: ${response.status}`);
+  const response = await fetch(`${API_BASE_URL}/ingest/jobs/${jobId}`);
+  if (!response.ok) {
+    // Fallback to legacy path if needed
+    const fallbackRes = await fetch(`${API_BASE_URL}/ingest/${jobId}`);
+    if (!fallbackRes.ok) throw new Error(`Status check failed: ${fallbackRes.status}`);
+    return fallbackRes.json();
+  }
   return response.json();
 }
+
+export async function listProjectIngestJobs(projectId?: string): Promise<IngestJobListResponse> {
+  const url = projectId
+    ? `${API_BASE_URL}/ingest/jobs?project_id=${encodeURIComponent(projectId)}`
+    : `${API_BASE_URL}/ingest/jobs`;
+  const response = await fetch(url);
+  if (!response.ok) throw new Error(`Failed to list jobs: ${response.status}`);
+  return response.json();
+}
+
+export async function cancelIngestJob(jobId: string): Promise<{ status: string; job_id: string }> {
+  const response = await fetch(`${API_BASE_URL}/ingest/jobs/${jobId}/cancel`, {
+    method: "POST",
+  });
+  if (!response.ok) {
+    const errorData = await response.json().catch(() => ({}));
+    throw new Error(errorData.detail || `Failed to cancel job: ${response.status}`);
+  }
+  return response.json();
+}
+
 

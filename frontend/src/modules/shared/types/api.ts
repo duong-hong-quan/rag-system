@@ -69,19 +69,49 @@ export interface ConversationTurn {
 
 export type AccessTag = "public" | "internal" | "confidential";
 
-export type IngestJobStatus = "pending" | "running" | "done" | "failed";
+export type IngestJobStatus = "pending" | "running" | "done" | "failed" | "cancelled";
+
+export type IngestJobStage =
+  | "queued"
+  | "parsing"
+  | "storage"
+  | "chunking"
+  | "embedding"
+  | "indexing"
+  | "completed"
+  | "failed"
+  | "cancelled";
 
 export interface IngestAcceptedResponse {
   job_id: string;
   status: IngestJobStatus;
+  stage?: IngestJobStage;
+  progress?: number;
+  message?: string;
+  filename?: string;
+  project_id?: string;
 }
 
 export interface IngestJobStatusResponse {
   job_id: string;
   status: IngestJobStatus;
+  stage?: IngestJobStage;
+  progress?: number;
+  message?: string;
+  filename?: string;
+  project_id?: string;
+  total_chunks?: number;
+  chunks_processed?: number;
   document_id?: string | null;
   version_id?: string | null;
   error?: string | null;
+  created_at?: string | null;
+  updated_at?: string | null;
+}
+
+export interface IngestJobListResponse {
+  jobs: IngestJobStatusResponse[];
+  total: number;
 }
 
 export interface Project {

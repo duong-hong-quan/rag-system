@@ -518,6 +518,7 @@ Auto-generated — do not edit by hand.
 │   │       ├── test_fusion.py
 │   │       ├── test_gemini_provider.py
 │   │       ├── test_guardrail.py
+│   │       ├── test_ingestion_jobs.py
 │   │       ├── test_intent_classifier.py
 │   │       ├── test_notifications.py
 │   │       ├── test_openproject_sync.py

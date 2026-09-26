@@ -1,12 +1,17 @@
 "use client";
 
 import { useState, useMemo, useEffect, useCallback, useRef } from "react";
-import { Modal, message, Tooltip } from "antd";
+import { Modal, message, Tooltip, Progress } from "antd";
 import { useTranslation } from "react-i18next";
 import { AppShell } from "@/modules/shared/components/AppShell";
 import { useProjects } from "@/modules/projects/hooks/useProjects";
 import { listProjectDocuments, getProjectStats } from "@/modules/projects/api/projectApi";
-import { uploadDocument, getIngestStatus } from "@/modules/ingest/api/ingestApi";
+import {
+  uploadDocument,
+  getIngestStatus,
+  listProjectIngestJobs,
+  cancelIngestJob,
+} from "@/modules/ingest/api/ingestApi";
 import {
   listVersions,
   getVersionUrl,
@@ -21,6 +26,7 @@ import type {
   DocumentVersion,
   AccessTag,
   IngestJobStatus,
+  IngestJobStage,
 } from "@/modules/shared/types/api";
 
 interface DocItem {
@@ -44,6 +50,11 @@ export interface IngestJobEntry {
   jobId: string;
   filename: string;
   status: IngestJobStatus;
+  stage?: IngestJobStage;
+  progress?: number;
+  message?: string;
+  totalChunks?: number;
+  chunksProcessed?: number;
   documentId?: string | null;
   error?: string | null;
   startedAt: string;
@@ -186,12 +197,42 @@ export default function DocumentsPage({ defaultTab = "repository" }: DocumentsPa
     }
   }, [activeProjectId, t, currentLocale]);
 
+  // Load active & recent project jobs from persistent backend
+  const loadProjectJobs = useCallback(async () => {
+    if (!activeProjectId) return;
+    try {
+      const res = await listProjectIngestJobs(activeProjectId);
+      if (res && res.jobs) {
+        setJobs(
+          res.jobs.map((j) => ({
+            jobId: j.job_id,
+            filename: j.filename || "Document",
+            status: j.status,
+            stage: j.stage,
+            progress: j.progress ?? (j.status === "done" ? 100 : 0),
+            message: j.message,
+            totalChunks: j.total_chunks,
+            chunksProcessed: j.chunks_processed,
+            documentId: j.document_id,
+            error: j.error,
+            startedAt: j.created_at
+              ? new Date(j.created_at).toLocaleTimeString(currentLocale)
+              : new Date().toLocaleTimeString(currentLocale),
+          }))
+        );
+      }
+    } catch (err) {
+      console.warn("Failed to load project jobs:", err);
+    }
+  }, [activeProjectId, currentLocale]);
+
   useEffect(() => {
     const timer = setTimeout(() => {
       loadRealDocuments();
+      loadProjectJobs();
     }, 0);
     return () => clearTimeout(timer);
-  }, [loadRealDocuments]);
+  }, [loadRealDocuments, loadProjectJobs]);
 
   // Load versions when selected doc changes
   useEffect(() => {
@@ -224,20 +265,30 @@ export default function DocumentsPage({ defaultTab = "repository" }: DocumentsPa
       let hasCompleted = false;
       const updated = await Promise.all(
         jobs.map(async (job) => {
-          if (job.status === "done" || job.status === "failed") return job;
+          if (job.status === "done" || job.status === "failed" || job.status === "cancelled") return job;
           try {
             const statusRes = await getIngestStatus(job.jobId);
             if (statusRes.status === "done") {
               hasCompleted = true;
               message.success(t("documents.toast_job_completed", { name: job.filename }));
             } else if (statusRes.status === "failed") {
-              message.error(t("documents.toast_job_failed", { name: job.filename, error: statusRes.error || "Unknown error" }));
+              message.error(
+                t("documents.toast_job_failed", {
+                  name: job.filename,
+                  error: statusRes.error || "Unknown error",
+                })
+              );
             }
             return {
               ...job,
               status: statusRes.status,
-              documentId: statusRes.document_id,
-              error: statusRes.error,
+              stage: statusRes.stage ?? job.stage,
+              progress: statusRes.progress ?? job.progress,
+              message: statusRes.message ?? job.message,
+              totalChunks: statusRes.total_chunks ?? job.totalChunks,
+              chunksProcessed: statusRes.chunks_processed ?? job.chunksProcessed,
+              documentId: statusRes.document_id ?? job.documentId,
+              error: statusRes.error ?? job.error,
             };
           } catch {
             return job;
@@ -253,6 +304,22 @@ export default function DocumentsPage({ defaultTab = "repository" }: DocumentsPa
 
     return () => clearInterval(interval);
   }, [jobs, loadRealDocuments, t]);
+
+  const handleCancelJob = async (jobId: string, filename: string) => {
+    try {
+      await cancelIngestJob(jobId);
+      message.info(`Đã hủy tiến trình xử lý '${filename}'`);
+      setJobs((prev) =>
+        prev.map((j) =>
+          j.jobId === jobId
+            ? { ...j, status: "cancelled", stage: "cancelled", message: "Đã hủy bỏ bởi người dùng" }
+            : j
+        )
+      );
+    } catch (err: any) {
+      message.error(err.message || "Không thể hủy tiến trình");
+    }
+  };
 
   // Open file in browser or download
   const handleOpenFile = async (disposition: "inline" | "attachment") => {
@@ -385,7 +452,10 @@ export default function DocumentsPage({ defaultTab = "repository" }: DocumentsPa
             {
               jobId: res.job_id,
               filename: file.name,
-              status: "pending",
+              status: res.status || "pending",
+              stage: res.stage || "queued",
+              progress: res.progress ?? 0,
+              message: res.message || "Đang chờ trong hàng đợi...",
               startedAt: new Date().toLocaleTimeString(currentLocale),
             },
             ...prev,
@@ -420,7 +490,10 @@ export default function DocumentsPage({ defaultTab = "repository" }: DocumentsPa
         {
           jobId: res.job_id,
           filename: fileName,
-          status: "pending",
+          status: res.status || "pending",
+          stage: res.stage || "queued",
+          progress: res.progress ?? 0,
+          message: res.message || "Đang chờ trong hàng đợi...",
           startedAt: new Date().toLocaleTimeString(currentLocale),
         },
         ...prev,
@@ -1509,30 +1582,77 @@ export default function DocumentsPage({ defaultTab = "repository" }: DocumentsPa
                     {jobs.map((job) => (
                       <div
                         key={job.jobId}
-                        className="p-3.5 rounded-xl border border-slate-200/80 dark:border-slate-800 bg-slate-50 dark:bg-slate-800/60 flex flex-col gap-2"
+                        className="p-3.5 rounded-xl border border-slate-200/80 dark:border-slate-800 bg-slate-50 dark:bg-slate-800/60 flex flex-col gap-2.5 transition-all"
                       >
                         <div className="flex items-start justify-between gap-2">
-                          <div className="min-w-0">
-                            <h5 className="font-bold text-xs text-slate-900 dark:text-slate-100 truncate">
+                          <div className="min-w-0 flex-1">
+                            <h5
+                              className="font-bold text-xs text-slate-900 dark:text-slate-100 truncate"
+                              title={job.filename}
+                            >
                               {job.filename}
                             </h5>
                             <p className="text-[10px] text-slate-500 dark:text-slate-400 mt-0.5">
                               {t("documents.job_started_at", { time: job.startedAt })}
                             </p>
                           </div>
-                          <JobStatusBadge status={job.status} />
+                          <div className="flex items-center gap-1.5 shrink-0">
+                            <JobStatusBadge status={job.status} stage={job.stage} />
+                            {(job.status === "pending" || job.status === "running") && (
+                              <Tooltip title="Hủy tác vụ nạp này">
+                                <button
+                                  onClick={() => handleCancelJob(job.jobId, job.filename)}
+                                  className="text-[11px] text-slate-400 hover:text-rose-500 p-0.5 rounded transition-colors"
+                                >
+                                  <span className="material-symbols-outlined text-[15px]">cancel</span>
+                                </button>
+                              </Tooltip>
+                            )}
+                          </div>
+                        </div>
+
+                        {/* Progress Bar */}
+                        <div className="w-full">
+                          <Progress
+                            percent={job.status === "done" ? 100 : job.progress ?? 0}
+                            status={
+                              job.status === "failed"
+                                ? "exception"
+                                : job.status === "done"
+                                ? "success"
+                                : "active"
+                            }
+                            strokeColor={
+                              job.status === "failed"
+                                ? "#ef4444"
+                                : { "0%": "#3b82f6", "100%": "#10b981" }
+                            }
+                            size="small"
+                            showInfo={false}
+                          />
+                        </div>
+
+                        {/* Status Message & Chunk Count */}
+                        <div className="flex items-center justify-between text-[11px] text-slate-600 dark:text-slate-300">
+                          <span className="truncate pr-2">
+                            {job.message ||
+                              (job.status === "done"
+                                ? t("documents.job_done_desc")
+                                : "Đang xử lý...")}
+                          </span>
+                          {job.totalChunks ? (
+                            <span className="shrink-0 font-medium text-[10px] bg-slate-200/60 dark:bg-slate-700/60 px-1.5 py-0.5 rounded text-slate-700 dark:text-slate-200">
+                              {job.chunksProcessed
+                                ? `${job.chunksProcessed}/${job.totalChunks}`
+                                : `${job.totalChunks}`}{" "}
+                              chunks
+                            </span>
+                          ) : null}
                         </div>
 
                         {job.status === "failed" && job.error && (
                           <div className="p-2 rounded bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-900/60 text-rose-700 dark:text-rose-400 text-[11px]">
                             {t("documents.job_error_prefix", { error: job.error })}
-                          </div>
-                        )}
-
-                        {job.status === "done" && (
-                          <div className="text-[11px] text-emerald-700 dark:text-emerald-400 flex items-center gap-1 font-semibold">
-                            <span className="material-symbols-outlined text-[14px]">check_circle</span>
-                            {t("documents.job_done_desc")}
                           </div>
                         )}
                       </div>
