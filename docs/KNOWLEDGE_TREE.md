@@ -523,6 +523,7 @@ Auto-generated — do not edit by hand.
 │   │       ├── test_notifications.py
 │   │       ├── test_openproject_sync.py
 │   │       ├── test_project_permissions.py
+│   │       ├── test_prompt_rewriter.py
 │   │       └── test_xlsx_parser.py
 │   ├── .env.example
 │   ├── alembic.ini

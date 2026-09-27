@@ -52,8 +52,8 @@ class QueryPipeline:
             effective_retrieval_k = max(self._retrieval_top_k, 60)
             effective_rerank_k = max(self._rerank_top_k, 25)
         else:
-            effective_retrieval_k = min(self._retrieval_top_k, 25)
-            effective_rerank_k = min(self._rerank_top_k, 5)
+            effective_retrieval_k = max(self._retrieval_top_k, 50)
+            effective_rerank_k = min(max(self._rerank_top_k, 8), 15)
 
         # 2. Query Rewriting (Contextual if history present)
         rewritten = await _timed(
@@ -123,8 +123,8 @@ class QueryPipeline:
             effective_retrieval_k = max(self._retrieval_top_k, 60)
             effective_rerank_k = max(self._rerank_top_k, 25)
         else:
-            effective_retrieval_k = min(self._retrieval_top_k, 25)
-            effective_rerank_k = min(self._rerank_top_k, 5)
+            effective_retrieval_k = max(self._retrieval_top_k, 50)
+            effective_rerank_k = min(max(self._rerank_top_k, 8), 15)
 
         # Stage 2: Rewrite
         yield {"type": "stage", "stage": "rewrite", "message": "Contextualizing search query..."}

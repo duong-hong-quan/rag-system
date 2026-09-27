@@ -46,12 +46,78 @@ def expand_query_dates(query: str) -> str:
     return " ".join(dict.fromkeys(expanded_parts))
 
 
+VI_CONVERSATIONAL_STOPWORDS = {
+    "có", "những", "nào", "và", "hoặc", "của", "ở", "tại", "trong", "cho", "với",
+    "ra", "sao", "thế", "là", "gì", "như", "các", "được", "này", "đó", "kia",
+    "làm", "thì", "bao", "nhiêu", "hãy", "tôi", "biết", "về", "cần", "giúp",
+    "hỏi", "xem", "xin", "ơi", "ạ", "nhé", "nhỉ",
+}
+
+
+def expand_spec_technical_terms(query: str) -> str:
+    """Expands technical terminology, screen identifiers, and synonyms to ensure structured
+
+    specs and technical documentation match user queries regardless of colloquial wording.
+    """
+    expanded_parts = [query]
+
+    # Normalize and boost screen codes e.g. 'SCREEN 000', 'screen-000', 'Screen000' -> canonical 'SCREEN-000'
+    screen_matches = re.findall(r"\b(?:SCREEN|Screen|screen)[-\s]?(\d{1,3})\b", query)
+    for num in screen_matches:
+        canonical_code = f"SCREEN-{int(num):03d}"
+        # Repeat canonical code twice to amplify BM25 term frequency in specs
+        expanded_parts.extend([canonical_code, canonical_code])
+
+    q_lower = query.lower()
+    # Validation & check conditions
+    if any(k in q_lower for k in ["validate", "điều kiện", "kiểm tra", "check", "bắt buộc"]):
+        expanded_parts.extend(["check", "validate", "bắt buộc"])
+    # Fields & columns
+    if any(k in q_lower for k in ["trường", "field", "cột", "mục", "phần tử"]):
+        expanded_parts.extend(["field", "name"])
+    # Authentication & Login
+    if "đăng nhập" in q_lower and "login" not in q_lower:
+        expanded_parts.append("login")
+    elif "login" in q_lower and "đăng nhập" not in q_lower:
+        expanded_parts.append("đăng nhập")
+    # Password
+    if "mật khẩu" in q_lower and "password" not in q_lower:
+        expanded_parts.append("password")
+    elif "password" in q_lower and "mật khẩu" not in q_lower:
+        expanded_parts.append("mật khẩu")
+    # Button & actions
+    if "nút" in q_lower and "button" not in q_lower:
+        expanded_parts.append("button")
+    elif "button" in q_lower and "nút" not in q_lower:
+        expanded_parts.append("nút")
+
+    return " ".join(dict.fromkeys(expanded_parts))
+
+
+def clean_conversational_words(query: str) -> str:
+    """Strips colloquial Vietnamese filler stopwords so that full-text search and dense retrieval
+
+    are not polluted with conversational noise that penalizes concise technical tables.
+    """
+    tokens = query.split()
+    kept = []
+    for t in tokens:
+        stripped = t.lower().strip("()?,.:;\"'")
+        # Keep technical identifiers, hyphens, and non-stopwords
+        if stripped not in VI_CONVERSATIONAL_STOPWORDS or "-" in t or t.isupper():
+            kept.append(t)
+    return " ".join(kept)
+
+
 class PromptRewriter:
     async def rewrite(self, query: str, history: list[dict] | None = None) -> str:
         # Standardize Vietnamese decomposed unicode (NFD) to precomposed (NFC)
         nfc_query = unicodedata.normalize("NFC", query)
         normalized = re.sub(r"\s+", " ", nfc_query).strip()
-        expanded = expand_query_dates(normalized)
+        expanded_dates = expand_query_dates(normalized)
+        expanded_terms = expand_spec_technical_terms(expanded_dates)
+        cleaned = clean_conversational_words(expanded_terms)
+        final_query = cleaned if cleaned.strip() else normalized
 
         # Contextual resolution for follow-up queries if history is present
         if history:
@@ -67,9 +133,9 @@ class PromptRewriter:
                         if ticket_matches:
                             new_tickets = [t for t in ticket_matches if t.lower() not in query.lower()]
                             if new_tickets:
-                                expanded = f"{expanded} {' '.join(new_tickets)}"
+                                final_query = f"{final_query} {' '.join(new_tickets)}"
                         break
 
-        return expanded
+        return final_query
 
 
