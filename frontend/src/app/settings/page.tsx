@@ -18,29 +18,29 @@ export default function SettingsPage() {
   // OpenProject Integration form state
   const {
     config,
+    serviceStatus: opServiceStatus,
     loading: opLoading,
     syncing: opSyncing,
     progress: opProgress,
     jobMessage: opJobMessage,
     activeJob: opActiveJob,
-    wireguardInfo: opVpnInfo,
-    uploadingVpn: opUploadingVpn,
-    uploadWireGuard: opUploadWireGuard,
-    deleteWireGuard: opDeleteWireGuard,
     saveConfig,
     triggerSync,
     testConnection,
     testingConnection: opTestingConnection,
+    refreshServiceStatus: opRefreshServiceStatus,
   } = useOpenProjectSync(activeProjectId);
   const [opBaseUrl, setOpBaseUrl] = useState("https://community.openproject.org");
   const [opIdentifier, setOpIdentifier] = useState("");
   const [opApiKey, setOpApiKey] = useState("");
   const [opIsActive, setOpIsActive] = useState(true);
+  const [showOpAdvanced, setShowOpAdvanced] = useState(false);
+  const [showOpApiKey, setShowOpApiKey] = useState(false);
+  const [isRefreshingOpStatus, setIsRefreshingOpStatus] = useState(false);
 
   const handleTestOpenProject = async () => {
-    if (!opBaseUrl.trim()) return;
     await testConnection({
-      base_url: opBaseUrl.trim(),
+      base_url: opBaseUrl.trim() || undefined,
       openproject_project_identifier: opIdentifier.trim() || undefined,
       api_key: opApiKey.trim(),
     });
@@ -99,8 +99,8 @@ export default function SettingsPage() {
     e.preventDefault();
     if (!activeProjectId) return;
     await saveConfig({
-      base_url: opBaseUrl.trim(),
-      openproject_project_identifier: opIdentifier.trim(),
+      base_url: opBaseUrl.trim() || undefined,
+      openproject_project_identifier: opIdentifier.trim() || undefined,
       api_key: opApiKey.trim(),
       is_active: opIsActive,
     });
@@ -235,9 +235,14 @@ export default function SettingsPage() {
                 <div className="flex items-center gap-2">
                   <span className="material-symbols-outlined text-primary text-[22px]">cloud_sync</span>
                   <div>
-                    <h2 className="font-headline-sm text-sm font-bold text-on-surface">
-                      {t("openproject.integration_title", "Tích hợp & Đồng bộ OpenProject")}
-                    </h2>
+                    <div className="flex items-center gap-2">
+                      <h2 className="font-headline-sm text-sm font-bold text-on-surface">
+                        {t("openproject.integration_title", "Tích hợp & Đồng bộ OpenProject")}
+                      </h2>
+                      <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-semibold bg-surface-container-high text-on-surface-variant font-code-sm">
+                        internal
+                      </span>
+                    </div>
                     <p className="text-xs text-on-surface-variant">
                       Tự động nạp Work Packages, bình luận và đồng bộ người dùng vào dự án
                     </p>
@@ -250,112 +255,167 @@ export default function SettingsPage() {
                 )}
               </div>
 
-              <form onSubmit={handleSaveOpenProject} className="space-y-4">
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-space-md">
-                  <div>
-                    <label className="text-xs font-semibold text-on-surface block mb-1">
-                      OpenProject Base URL <span className="text-error">*</span>
-                    </label>
-                    <input
-                      type="text"
-                      required
-                      value={opBaseUrl}
-                      onChange={(e) => setOpBaseUrl(e.target.value)}
-                      placeholder="https://community.openproject.org"
-                      className="w-full px-3 py-2 rounded-lg bg-surface-container-low border border-outline-variant/30 text-xs focus:ring-1 focus:ring-primary focus:outline-none"
-                    />
+              {/* Whitelisted Worker Status Card */}
+              <div className="bg-surface-container-low border border-outline-variant/30 rounded-xl p-3.5">
+                <div className="flex items-center justify-between gap-3">
+                  <div className="flex items-center gap-2.5">
+                    <div className="relative flex items-center justify-center">
+                      <span
+                        className={`w-2.5 h-2.5 rounded-full ${
+                          opServiceStatus?.is_healthy ? "bg-emerald-500" : "bg-amber-500"
+                        }`}
+                      />
+                      {opServiceStatus?.is_healthy && (
+                        <span className="absolute w-2.5 h-2.5 rounded-full bg-emerald-400 animate-ping opacity-75" />
+                      )}
+                    </div>
+                    <div>
+                      <div className="flex items-center gap-2">
+                        <span className="text-xs font-bold text-on-surface">
+                          {t("openproject.service_status_title", "Dịch vụ đồng bộ qua IP Cấp phép (Whitelisted Worker)")}
+                        </span>
+                        <span
+                          className={`inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-semibold ${
+                            opServiceStatus?.is_healthy
+                              ? "bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 border border-emerald-500/20"
+                              : "bg-amber-500/10 text-amber-700 dark:text-amber-400 border border-amber-500/20"
+                          }`}
+                        >
+                          {opServiceStatus?.is_healthy
+                            ? t("openproject.service_status_online", "Đang hoạt động (Online)")
+                            : t("openproject.service_status_offline", "Ngoại tuyến (Offline)")}
+                        </span>
+                      </div>
+                      <p className="text-[11px] text-on-surface-variant mt-0.5">
+                        {t(
+                          "openproject.service_status_desc",
+                          "Hệ thống tự động thực hiện đồng bộ qua máy chủ trung gian trên địa chỉ IP được cấp phép kết nối OpenProject. Bạn chỉ cần cấu hình x-api-key để phân quyền truy cập."
+                        )}
+                      </p>
+                    </div>
                   </div>
 
-                  <div>
-                    <label className="text-xs font-semibold text-on-surface block mb-1">
-                      Mã dự án OpenProject (Identifier) <span className="text-error">*</span>
-                    </label>
-                    <input
-                      type="text"
-                      required
-                      value={opIdentifier}
-                      onChange={(e) => setOpIdentifier(e.target.value)}
-                      placeholder="e.g. sales-rag-project"
-                      className="w-full px-3 py-2 rounded-lg bg-surface-container-low border border-outline-variant/30 text-xs focus:ring-1 focus:ring-primary focus:outline-none"
-                    />
-                  </div>
+                  <button
+                    type="button"
+                    onClick={async () => {
+                      setIsRefreshingOpStatus(true);
+                      try {
+                        await opRefreshServiceStatus();
+                      } finally {
+                        setIsRefreshingOpStatus(false);
+                      }
+                    }}
+                    disabled={isRefreshingOpStatus}
+                    className="p-1 rounded-lg text-on-surface-variant hover:text-on-surface hover:bg-surface-container-high transition-colors shrink-0"
+                    title="Làm mới trạng thái"
+                  >
+                    <span
+                      className={`material-symbols-outlined text-[18px] ${
+                        isRefreshingOpStatus ? "animate-spin" : ""
+                      }`}
+                    >
+                      refresh
+                    </span>
+                  </button>
                 </div>
+              </div>
 
-                <div>
-                  <label className="text-xs font-semibold text-on-surface block mb-1">
-                    API Token / Personal Access Token
+              <form onSubmit={handleSaveOpenProject} className="space-y-4">
+                {/* Core Field: x-api-key */}
+                <div className="space-y-1.5">
+                  <label className="text-xs font-semibold text-on-surface flex items-center justify-between">
+                    <span className="flex items-center gap-1">
+                      <span>{t("openproject.api_key_label", "Khóa xác thực API (x-api-key)")}</span>
+                      <span className="text-error font-bold">*</span>
+                    </span>
+                    <span className="text-[11px] text-primary font-normal">
+                      {opApiKey ? "✓ Đã điền khóa" : "Bắt buộc"}
+                    </span>
                   </label>
-                  <input
-                    type="password"
-                    value={opApiKey}
-                    onChange={(e) => setOpApiKey(e.target.value)}
-                    placeholder="Nhập API Token của OpenProject (hoặc để trống để dùng mock dev)"
-                    className="w-full px-3 py-2 rounded-lg bg-surface-container-low border border-outline-variant/30 text-xs focus:ring-1 focus:ring-primary focus:outline-none"
-                  />
+                  <div className="relative">
+                    <input
+                      type={showOpApiKey ? "text" : "password"}
+                      value={opApiKey}
+                      onChange={(e) => setOpApiKey(e.target.value)}
+                      placeholder={t(
+                        "openproject.api_key_placeholder",
+                        "Nhập OpenProject API Token (hoặc Personal Access Token)"
+                      )}
+                      className="w-full pl-3 pr-10 py-2.5 rounded-xl bg-surface-container-low border border-outline-variant/30 text-xs font-mono text-on-surface focus:ring-1 focus:ring-primary focus:outline-none"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setShowOpApiKey(!showOpApiKey)}
+                      className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1 text-on-surface-variant hover:text-on-surface transition-colors"
+                    >
+                      <span className="material-symbols-outlined text-[18px]">
+                        {showOpApiKey ? "visibility_off" : "visibility"}
+                      </span>
+                    </button>
+                  </div>
                   <span className="text-[11px] text-on-surface-variant mt-1 block">
-                    Hệ thống kết nối bảo mật qua HTTP Basic Auth (apikey : token). Dữ liệu được gán Access Tag <code>internal</code>.
+                    {t(
+                      "openproject.api_key_help",
+                      "Lấy token tại OpenProject > My Account > Access Tokens. Dữ liệu đồng bộ sẽ tự động gán nhãn Access Tag: internal."
+                    )}
                   </span>
                 </div>
 
-                {/* WireGuard VPN Configuration Box */}
-                <div className="p-3.5 bg-surface-container-low border border-outline-variant/30 rounded-lg space-y-2">
-                  <div className="flex items-center justify-between">
+                {/* Collapsible Advanced Settings (Base URL & Identifier) */}
+                <div className="border border-outline-variant/30 rounded-xl overflow-hidden bg-surface-container-low/50">
+                  <button
+                    type="button"
+                    onClick={() => setShowOpAdvanced(!showOpAdvanced)}
+                    className="w-full flex items-center justify-between px-4 py-2.5 text-left text-xs font-semibold text-on-surface hover:bg-surface-container-high/40 transition-colors"
+                  >
                     <div className="flex items-center gap-2">
-                      <span className="material-symbols-outlined text-primary text-[18px]">vpn_key</span>
-                      <span className="text-xs font-bold text-on-surface">{t("openproject.vpn_title")}</span>
+                      <span className="material-symbols-outlined text-primary text-[18px]">tune</span>
+                      <span>{t("openproject.advanced_title", "Cấu hình nâng cao (Instance URL & Project Identifier)")}</span>
                     </div>
-                    {opVpnInfo?.has_config ? (
-                      <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-primary/10 text-primary text-[11px] font-semibold border border-primary/20">
-                        <span className="material-symbols-outlined text-[12px]">check_circle</span>
-                        <span>{t("openproject.vpn_status_configured")}</span>
-                      </span>
-                    ) : (
-                      <span className="inline-flex items-center px-2 py-0.5 rounded-full bg-surface-container-high text-on-surface-variant text-[11px]">
-                        {t("openproject.vpn_status_missing")}
-                      </span>
-                    )}
-                  </div>
-                  <p className="text-[11px] text-on-surface-variant leading-relaxed">
-                    {t("openproject.vpn_desc")}
-                  </p>
-                  <div className="flex flex-wrap items-center gap-2 pt-1">
-                    <label className="cursor-pointer inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-surface-container-high hover:bg-surface-container-highest text-on-surface font-medium text-xs transition-colors">
-                      <span className="material-symbols-outlined text-[15px]">upload_file</span>
-                      <span>{opVpnInfo?.has_config ? t("openproject.vpn_update_button") : t("openproject.vpn_upload_button")}</span>
-                      <input
-                        type="file"
-                        accept=".conf,.txt"
-                        className="hidden"
-                        onChange={(e) => {
-                          const file = e.target.files?.[0];
-                          if (file) {
-                            void opUploadWireGuard(file);
-                            e.target.value = "";
-                          }
-                        }}
-                      />
-                    </label>
-                    {opVpnInfo?.has_config && (
-                      <button
-                        type="button"
-                        onClick={() => void opDeleteWireGuard()}
-                        disabled={opUploadingVpn}
-                        className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg text-xs font-medium text-error hover:bg-error/10 transition-colors"
-                      >
-                        <span className="material-symbols-outlined text-[14px]">delete</span>
-                        <span>{t("openproject.vpn_remove_button")}</span>
-                      </button>
-                    )}
-                    {opUploadingVpn && (
-                      <span className="text-xs text-primary flex items-center gap-1">
-                        <span className="material-symbols-outlined text-[14px] animate-spin">sync</span>
-                        <span>{t("openproject.vpn_processing")}</span>
-                      </span>
-                    )}
-                  </div>
-                  {opVpnInfo?.preview && (
-                    <div className="mt-2 p-2 bg-surface-container-lowest rounded border border-outline-variant/20 font-mono text-[10px] text-on-surface-variant max-h-24 overflow-y-auto whitespace-pre">
-                      {opVpnInfo.preview}
+                    <span
+                      className={`material-symbols-outlined text-[18px] text-on-surface-variant transition-transform duration-200 ${
+                        showOpAdvanced ? "rotate-180" : ""
+                      }`}
+                    >
+                      expand_more
+                    </span>
+                  </button>
+
+                  {showOpAdvanced && (
+                    <div className="p-4 pt-2 border-t border-outline-variant/20 space-y-3 bg-surface-container-lowest">
+                      <p className="text-[11px] text-on-surface-variant">
+                        {t(
+                          "openproject.advanced_desc",
+                          "Tùy chọn ghi đè địa chỉ OpenProject Base URL hoặc mã định danh dự án. Mặc định hệ thống tự nhận diện theo dự án hiện tại."
+                        )}
+                      </p>
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                        <div className="space-y-1">
+                          <label className="text-[11px] font-semibold text-on-surface block">
+                            {t("openproject.base_url", "OpenProject Base URL")}
+                          </label>
+                          <input
+                            type="text"
+                            value={opBaseUrl}
+                            onChange={(e) => setOpBaseUrl(e.target.value)}
+                            placeholder="https://community.openproject.org"
+                            className="w-full px-3 py-2 rounded-lg bg-surface-container-low border border-outline-variant/30 text-xs text-on-surface focus:ring-1 focus:ring-primary focus:outline-none"
+                          />
+                        </div>
+
+                        <div className="space-y-1">
+                          <label className="text-[11px] font-semibold text-on-surface block">
+                            {t("openproject.identifier", "Mã dự án OpenProject (Identifier)")}
+                          </label>
+                          <input
+                            type="text"
+                            value={opIdentifier}
+                            onChange={(e) => setOpIdentifier(e.target.value)}
+                            placeholder="e.g. sales-rag-project (để trống để tự lấy theo dự án)"
+                            className="w-full px-3 py-2 rounded-lg bg-surface-container-low border border-outline-variant/30 text-xs text-on-surface focus:ring-1 focus:ring-primary focus:outline-none"
+                          />
+                        </div>
+                      </div>
                     </div>
                   )}
                 </div>
@@ -393,7 +453,7 @@ export default function SettingsPage() {
                     <button
                       type="button"
                       onClick={handleTestOpenProject}
-                      disabled={opTestingConnection || !opBaseUrl.trim()}
+                      disabled={opTestingConnection}
                       className="flex items-center gap-1.5 px-3 py-2 rounded-lg bg-surface-container-high hover:bg-surface-container-highest text-on-surface font-label-md text-xs font-semibold transition-colors disabled:opacity-50"
                     >
                       <span className={`material-symbols-outlined text-[16px] ${opTestingConnection ? "animate-spin" : ""}`}>

@@ -7,6 +7,7 @@ import {
   getLatestProjectSyncJob,
   getOpenProjectConfig,
   getOpenProjectJobStatus,
+  getOpenProjectServiceStatus,
   getWireGuardConfigStatus,
   saveOpenProjectConfig,
   testOpenProjectConnection,
@@ -14,12 +15,14 @@ import {
   uploadWireGuardConfigFile,
   type OpenProjectConfig,
   type OpenProjectConfigCreate,
+  type OpenProjectServiceStatusResponse,
   type SyncJobStatusResponse,
   type WireGuardConfigResponse,
 } from "../api/openprojectApi";
 
 export function useOpenProjectSync(projectId: string | null) {
   const [config, setConfig] = useState<OpenProjectConfig | null>(null);
+  const [serviceStatus, setServiceStatus] = useState<OpenProjectServiceStatusResponse | null>(null);
   const [loading, setLoading] = useState<boolean>(false);
   const [syncing, setSyncing] = useState<boolean>(false);
   const [testingConnection, setTestingConnection] = useState<boolean>(false);
@@ -49,6 +52,17 @@ export function useOpenProjectSync(projectId: string | null) {
     }
   }, []);
 
+  const fetchServiceStatus = useCallback(async () => {
+    try {
+      const status = await getOpenProjectServiceStatus();
+      setServiceStatus(status);
+      return status;
+    } catch (err: any) {
+      console.warn("Failed to check OpenProject sync service status:", err);
+      return null;
+    }
+  }, []);
+
   const fetchConfig = useCallback(async () => {
     if (!projectId) {
       setConfig(null);
@@ -56,14 +70,17 @@ export function useOpenProjectSync(projectId: string | null) {
     }
     setLoading(true);
     try {
-      const data = await getOpenProjectConfig(projectId);
+      const [data] = await Promise.all([
+        getOpenProjectConfig(projectId),
+        fetchServiceStatus(),
+      ]);
       setConfig(data);
     } catch (err: any) {
       console.warn("Failed to load OpenProject configuration from DB:", err);
     } finally {
       setLoading(false);
     }
-  }, [projectId]);
+  }, [projectId, fetchServiceStatus]);
 
   const pollJobStatus = useCallback(
     (jobId: string) => {
@@ -116,15 +133,15 @@ export function useOpenProjectSync(projectId: string | null) {
       }
       setLoading(true);
       try {
-        const [configData, latestJob, vpnStatus] = await Promise.all([
+        const [configData, latestJob, sStatus] = await Promise.all([
           getOpenProjectConfig(projectId),
           getLatestProjectSyncJob(projectId).catch(() => null),
-          getWireGuardConfigStatus(projectId).catch(() => null),
+          getOpenProjectServiceStatus().catch(() => null),
         ]);
 
         if (mounted) {
           setConfig(configData);
-          if (vpnStatus) setWireguardInfo(vpnStatus);
+          if (sStatus) setServiceStatus(sStatus);
           if (latestJob && (latestJob.status === "running" || latestJob.status === "pending")) {
             setActiveJob(latestJob);
             setSyncing(true);
@@ -260,7 +277,7 @@ export function useOpenProjectSync(projectId: string | null) {
   };
 
   const handleTestConnection = async (params: {
-    base_url: string;
+    base_url?: string;
     api_key: string;
     openproject_project_identifier?: string;
   }) => {
@@ -308,6 +325,7 @@ export function useOpenProjectSync(projectId: string | null) {
 
   return {
     config,
+    serviceStatus,
     loading,
     syncing,
     testingConnection,
@@ -322,5 +340,6 @@ export function useOpenProjectSync(projectId: string | null) {
     triggerSync: handleTriggerSync,
     testConnection: handleTestConnection,
     refreshConfig: fetchConfig,
+    refreshServiceStatus: fetchServiceStatus,
   };
 }

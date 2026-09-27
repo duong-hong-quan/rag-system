@@ -24,6 +24,7 @@ from ragapp.modules.openproject_sync.openproject_client import OpenProjectClient
 from ragapp.modules.openproject_sync.schemas import (
     OpenProjectConfigCreate,
     OpenProjectConfigOut,
+    OpenProjectServiceStatusResponse,
     OpenProjectTestConnectionRequest,
     OpenProjectTestConnectionResponse,
     SyncJobResponse,
@@ -44,12 +45,63 @@ def _mask_api_key(key: str | None) -> str:
 router = APIRouter(prefix="/openproject", tags=["openproject"])
 
 
+@router.get("/service-status", response_model=OpenProjectServiceStatusResponse)
+async def get_openproject_service_status() -> OpenProjectServiceStatusResponse:
+    """Checks the health and connectivity of the remote OpenProject sync microservice on the permitted IP."""
+    import httpx
+    from ragapp.core.config import get_settings
+
+    sync_service_url = get_settings().openproject_sync_service_url
+    if not sync_service_url:
+        return OpenProjectServiceStatusResponse(
+            is_configured=False,
+            service_url=None,
+            is_healthy=False,
+            service_name=None,
+            mode="direct_connection",
+            message="Chưa cấu hình OpenProject Sync Service URL (Chế độ kết nối trực tiếp)",
+        )
+
+    clean_url = sync_service_url.rstrip("/")
+    try:
+        async with httpx.AsyncClient(timeout=3.0) as client:
+            resp = await client.get(f"{clean_url}/health")
+            if resp.status_code == 200:
+                data = resp.json()
+                return OpenProjectServiceStatusResponse(
+                    is_configured=True,
+                    service_url=clean_url,
+                    is_healthy=True,
+                    service_name=data.get("service", "openproject-sync-worker"),
+                    mode="whitelisted_ip_service",
+                    message="Dịch vụ đồng bộ qua dải IP cấp phép đang hoạt động bình thường (Online)",
+                )
+            return OpenProjectServiceStatusResponse(
+                is_configured=True,
+                service_url=clean_url,
+                is_healthy=False,
+                service_name=None,
+                mode="whitelisted_ip_service",
+                message=f"Dịch vụ đồng bộ phản hồi mã lỗi HTTP {resp.status_code}",
+            )
+    except Exception as exc:
+        return OpenProjectServiceStatusResponse(
+            is_configured=True,
+            service_url=clean_url,
+            is_healthy=False,
+            service_name=None,
+            mode="whitelisted_ip_service",
+            message=f"Không thể kết nối tới dịch vụ đồng bộ IP cấp phép: {str(exc)}",
+        )
+
+
 @router.post("/test-connection", response_model=OpenProjectTestConnectionResponse)
 async def test_openproject_connection(
     request: OpenProjectTestConnectionRequest,
 ) -> OpenProjectTestConnectionResponse:
     """Verifies connection and credentials with the specified OpenProject instance."""
-    client = OpenProjectClient(base_url=request.base_url.strip(), api_key=request.api_key.strip())
+    base_url = request.base_url.strip() if request.base_url and request.base_url.strip() else "https://community.openproject.org"
+    client = OpenProjectClient(base_url=base_url, api_key=request.api_key.strip())
     success, msg, code = await client.test_connection(
         project_identifier=request.openproject_project_identifier.strip()
         if request.openproject_project_identifier
@@ -69,29 +121,41 @@ async def save_openproject_config(
     session: DbSession,
 ) -> OpenProjectConfigOut:
     """Creates or updates OpenProject connection settings for a given project."""
-    if await ProjectRepository(session).get(project_id) is None:
+    project = await ProjectRepository(session).get(project_id)
+    if project is None:
         raise HTTPException(status_code=404, detail="Unknown project_id")
 
     stmt = select(OpenProjectConfig).where(OpenProjectConfig.project_id == project_id)
     result = await session.execute(stmt)
     config = result.scalar_one_or_none()
 
+    base_url = (
+        request.base_url.strip()
+        if request.base_url and request.base_url.strip()
+        else (config.base_url if config and config.base_url else "https://community.openproject.org")
+    )
+    identifier = (
+        request.openproject_project_identifier.strip()
+        if request.openproject_project_identifier and request.openproject_project_identifier.strip()
+        else (config.openproject_project_identifier if config and config.openproject_project_identifier else (project.name.lower().replace(" ", "-") if project.name else str(project_id)))
+    )
+
     if config is None:
         config = OpenProjectConfig(
             id=uuid.uuid4(),
             project_id=project_id,
-            base_url=request.base_url.strip(),
+            base_url=base_url,
             api_key=request.api_key.strip(),
-            openproject_project_identifier=request.openproject_project_identifier.strip(),
+            openproject_project_identifier=identifier,
             is_active=request.is_active,
             wireguard_conf=request.wireguard_conf,
         )
         session.add(config)
     else:
-        config.base_url = request.base_url.strip()
+        config.base_url = base_url
         if request.api_key and request.api_key.strip():
             config.api_key = request.api_key.strip()
-        config.openproject_project_identifier = request.openproject_project_identifier.strip()
+        config.openproject_project_identifier = identifier
         config.is_active = request.is_active
         if request.wireguard_conf is not None:
             config.wireguard_conf = request.wireguard_conf
