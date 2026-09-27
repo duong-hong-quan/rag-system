@@ -1,3 +1,5 @@
+import re
+
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -66,6 +68,40 @@ class ChunkRepository:
             rows = [(row[0], float(row[1]), row[2], row[3]) for row in result.all()]
             if rows:
                 return rows
+
+            # Fallback: Relaxed OR-based tsquery across clean terms
+            # When websearch AND is too strict for colloquial questions, OR allows
+            # technical spec identifiers (e.g. SCREEN-000, Login) to still match.
+            raw_terms = [
+                re.sub(r"[^\w\-]", "", w)
+                for w in query.split()
+                if len(re.sub(r"[^\w\-]", "", w)) >= 2
+            ]
+            terms = [t for t in raw_terms if t and not t.isdigit()][:12]
+            if terms:
+                # Escape terms with single quotes for to_tsquery
+                escaped = [f"'{t}'" for t in terms]
+                or_query = func.to_tsquery("simple", " | ".join(escaped))
+                or_rank = func.ts_rank_cd(ts_vector, or_query)
+                or_stmt = (
+                    select(
+                        Chunk,
+                        or_rank.label("score"),
+                        Document.title.label("document_title"),
+                        DocumentVersion.original_filename.label("file_name"),
+                    )
+                    .join(DocumentVersion, Chunk.document_version_id == DocumentVersion.id)
+                    .join(Document, DocumentVersion.document_id == Document.id)
+                    .where(Chunk.access_tag.in_(access_filter.allowed_tags))
+                    .where(ts_vector.bool_op("@@")(or_query))
+                )
+                if access_filter.project_id is not None:
+                    or_stmt = or_stmt.where(Document.project_id == access_filter.project_id)
+                or_stmt = or_stmt.order_by(or_rank.desc()).limit(top_k)
+                or_result = await self._session.execute(or_stmt)
+                or_rows = [(row[0], float(row[1]), row[2], row[3]) for row in or_result.all()]
+                if or_rows:
+                    return or_rows
         except Exception:
             # Fallback for dialects without native tsvector (e.g. SQLite in unit tests)
             pass
