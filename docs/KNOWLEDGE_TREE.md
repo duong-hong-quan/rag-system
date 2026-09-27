@@ -769,7 +769,8 @@ Auto-generated — do not edit by hand.
 │   ├── docker-compose.prod.yml
 │   └── docker-compose.yml
 ├── scripts/
-│   └── gen_knowledge_tree.py
+│   ├── gen_knowledge_tree.py
+│   └── verify-all.sh
 ├── services/
 │   └── openproject_sync/
 │       ├── Dockerfile
@@ -785,6 +786,8 @@ Auto-generated — do not edit by hand.
 ├── .env.example
 ├── .env.production.example
 ├── .gitignore
+├── AGENTS.md
+├── GEMINI.md
 ├── README.md
 └── docker-compose.yml
 ```
