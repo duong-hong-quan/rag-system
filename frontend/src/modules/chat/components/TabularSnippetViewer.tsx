@@ -7,6 +7,7 @@ import { message } from "antd";
 interface TabularSnippetViewerProps {
   snippet: string;
   fileName?: string;
+  sheetName?: string | null;
   compact?: boolean;
 }
 
@@ -52,18 +53,19 @@ function parseHtmlTable(html: string): { headers: string[]; rows: string[][] } |
  * Determines whether a citation should be rendered in dedicated spreadsheet mode
  * (TabularSnippetViewer) vs formatted rich-text document mode (ReactMarkdown).
  */
-export function isTabularCitation(snippet?: string | null, fileName?: string | null): boolean {
+export function isTabularCitation(
+  snippet?: string | null,
+  fileName?: string | null,
+  sheetName?: string | null
+): boolean {
   if (!snippet) return false;
   const name = (fileName || "").toLowerCase();
 
   const parsed = parseTabularData(snippet);
   if (!parsed || parsed.rows.length === 0) return false;
 
-  // 1. Definite spreadsheet files: always use spreadsheet tabular viewer
-  if (/\.(xlsx?|csv|tsv)$/i.test(name)) {
-    if (snippet.includes("![") && snippet.includes("](") && parsed.rows.length <= 1) {
-      return false;
-    }
+  // 1. Definite spreadsheet files or sheet citations: always use spreadsheet tabular viewer
+  if (sheetName || parsed.sheetName || /\.(xlsx?|csv|tsv)$/i.test(name)) {
     return true;
   }
 
@@ -124,13 +126,46 @@ export function parseTabularData(snippet: string): ParsedTableData | null {
       continue;
     }
 
-    if (trimmed.startsWith("|") || (trimmed.includes("|") && trimmed.split("|").length >= 3)) {
-      if (!tableEnded) {
-        tableStarted = true;
-        tableLines.push(trimmed);
+    // Metadata blockquotes (e.g. > Test Specification | **Project name**: ... | **Screen name**: ...)
+    if (trimmed.startsWith(">")) {
+      if (!sheetName) {
+        const metaMatch = trimmed.match(/\*\*(?:Screen name|Sheet|Màn hình|Screen)\*\*:\s*([^|\n*]+)/i);
+        if (metaMatch && metaMatch[1]) {
+          sheetName = metaMatch[1].trim();
+        }
+      }
+      if (!tableStarted) {
+        leadLines.push(trimmed);
       } else {
+        tableEnded = true;
         trailingLines.push(trimmed);
       }
+      continue;
+    }
+
+    // Section headers, images or image annotation lines outside table
+    if (
+      trimmed.startsWith("#") ||
+      trimmed.startsWith("!") ||
+      /^[*-]\s+\*\*Image\*\*/i.test(trimmed)
+    ) {
+      if (!tableStarted) {
+        leadLines.push(trimmed);
+      } else {
+        tableEnded = true;
+        trailingLines.push(trimmed);
+      }
+      continue;
+    }
+
+    // Markdown table rows start with '|' or contain '|' separators (e.g. col1 | col2 | col3)
+    const isTableRow =
+      trimmed.startsWith("|") ||
+      (trimmed.includes("|") && trimmed.split("|").length >= 3 && !trimmed.startsWith("-") && !trimmed.startsWith("*"));
+
+    if (isTableRow && !tableEnded) {
+      tableStarted = true;
+      tableLines.push(trimmed);
     } else {
       if (!tableStarted) {
         leadLines.push(trimmed);
@@ -325,39 +360,56 @@ function renderFormattedCell(val: string) {
 export function TabularSnippetViewer({
   snippet,
   fileName,
+  sheetName,
   compact = false,
 }: TabularSnippetViewerProps) {
   const { t } = useTranslation();
   const [viewMode, setViewMode] = useState<"table" | "cards">("table");
 
   const tableData = useMemo(() => parseTabularData(snippet), [snippet]);
+  const effectiveSheetName = sheetName || tableData?.sheetName;
 
   const rawLead = tableData?.leadText || "";
   const rawTrailing = tableData?.trailingText || "";
 
   const leadImages = useMemo(() => {
-    const combined = `${rawLead} \n ${rawTrailing}`;
-    const imgRegex = /!\[([^\]]*)\]\(([^)]+)\)/g;
+    // Search the full snippet for any markdown images so none are ever dropped
+    const imgRegex = /!\[([\s\S]*?)\]\(([^)]+)\)/g;
     const list: { alt: string; src: string }[] = [];
     let m;
-    while ((m = imgRegex.exec(combined)) !== null) {
-      if (m[2]) {
-        list.push({ alt: m[1] || "", src: m[2] });
+    while ((m = imgRegex.exec(snippet)) !== null) {
+      const src = (m[2] || "").trim();
+      const alt = (m[1] || "").replace(/\n/g, " ").trim();
+      if (src && !list.some((img) => img.src === src)) {
+        list.push({ alt, src });
       }
     }
     return list;
-  }, [rawLead, rawTrailing]);
+  }, [snippet]);
 
   const cleanLeadText = useMemo(() => {
     if (!rawLead) return "";
-    return rawLead.replace(/!\[([^\]]*)\]\([^)]+\)/g, "").trim();
+    return rawLead
+      .replace(/!\[[\s\S]*?\]\([^)]+\)/g, "")
+      .replace(/^[*-]\s+\*\*Image\*\*.*$/gim, "")
+      .replace(/^>+\s*/gm, "")
+      .trim();
   }, [rawLead]);
+
+  const cleanTrailingText = useMemo(() => {
+    if (!rawTrailing) return "";
+    return rawTrailing
+      .replace(/!\[[\s\S]*?\]\([^)]+\)/g, "")
+      .replace(/^[*-]\s+\*\*Image\*\*.*$/gim, "")
+      .replace(/^>+\s*/gm, "")
+      .trim();
+  }, [rawTrailing]);
 
   if (!tableData || tableData.headers.length === 0) {
     return null;
   }
 
-  const { sheetName, headers, rows, trailingText } = tableData;
+  const { headers, rows } = tableData;
 
   const handleCopyTSV = () => {
     const tsvContent = [
@@ -375,10 +427,20 @@ export function TabularSnippetViewer({
         <div className="flex items-center gap-1.5 min-w-0">
           <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-emerald-600/10 text-emerald-700 dark:text-emerald-400 font-semibold text-[10px] border border-emerald-600/20 shrink-0">
             <span className="material-symbols-outlined text-[13px]">table_chart</span>
-            <span>{sheetName ? `Sheet: ${sheetName}` : (fileName?.endsWith(".xlsx") || fileName?.endsWith(".xls") ? "Excel Sheet" : "Bảng dữ liệu")}</span>
+            <span>
+              {effectiveSheetName
+                ? t("playground.sheet_label", { sheet: effectiveSheetName, defaultValue: `Sheet: ${effectiveSheetName}` })
+                : (fileName?.endsWith(".xlsx") || fileName?.endsWith(".xls")
+                  ? t("playground.excel_sheet", "Excel Sheet")
+                  : t("playground.data_table", "Bảng dữ liệu"))}
+            </span>
           </span>
           <span className="text-[10px] text-on-surface-variant font-mono">
-            {rows.length} {rows.length === 1 ? "dòng" : "dòng"} · {headers.length} cột
+            {t("playground.table_rows_cols", {
+              rows: rows.length,
+              cols: headers.length,
+              defaultValue: `${rows.length} dòng · ${headers.length} cột`,
+            })}
           </span>
         </div>
 
@@ -396,10 +458,10 @@ export function TabularSnippetViewer({
                   ? "bg-surface-container-lowest text-primary font-bold shadow-2xs"
                   : "text-on-surface-variant hover:text-on-surface"
               }`}
-              title="Xem dạng Bảng tính (Spreadsheet Table)"
+              title={t("playground.view_mode_table_title", "Xem dạng Bảng tính (Spreadsheet Table)")}
             >
               <span className="material-symbols-outlined text-[12px]">grid_on</span>
-              <span className="hidden sm:inline">Bảng</span>
+              <span className="hidden sm:inline">{t("playground.view_mode_table", "Bảng")}</span>
             </button>
             <button
               type="button"
@@ -412,10 +474,10 @@ export function TabularSnippetViewer({
                   ? "bg-surface-container-lowest text-primary font-bold shadow-2xs"
                   : "text-on-surface-variant hover:text-on-surface"
               }`}
-              title="Xem dạng Thẻ bản ghi (Record Cards)"
+              title={t("playground.view_mode_cards_title", "Xem dạng Thẻ bản ghi (Record Cards)")}
             >
               <span className="material-symbols-outlined text-[12px]">view_agenda</span>
-              <span className="hidden sm:inline">Thẻ</span>
+              <span className="hidden sm:inline">{t("playground.view_mode_cards", "Thẻ")}</span>
             </button>
           </div>
 
@@ -426,7 +488,7 @@ export function TabularSnippetViewer({
               handleCopyTSV();
             }}
             className="p-1 rounded text-on-surface-variant hover:text-primary hover:bg-surface-container-high transition-colors"
-            title="Sao chép dạng bảng (Dán trực tiếp vào Excel / Google Sheets)"
+            title={t("playground.copy_tsv_title", "Sao chép dạng bảng (Dán trực tiếp vào Excel / Google Sheets)")}
           >
             <span className="material-symbols-outlined text-[14px]">content_paste</span>
           </button>
@@ -528,7 +590,9 @@ export function TabularSnippetViewer({
               className="p-3 rounded-xl bg-surface-container-lowest border border-outline-variant/30 shadow-2xs space-y-2 hover:border-amber-300 transition-colors"
             >
               <div className="flex items-center justify-between pb-1.5 border-b border-surface-container-high/60 text-xs">
-                <span className="font-mono font-bold text-primary">#Dòng {rIdx + 1}</span>
+                <span className="font-mono font-bold text-primary">
+                  {t("playground.row_item_prefix", { index: rIdx + 1, defaultValue: `#Dòng ${rIdx + 1}` })}
+                </span>
                 {row[0] && renderFormattedCell(row[0])}
               </div>
 
@@ -554,14 +618,14 @@ export function TabularSnippetViewer({
       )}
 
       {/* Optional Trailing Text */}
-      {trailingText && (
+      {cleanTrailingText && (
         <div className="mt-3 p-3 rounded-xl bg-surface-container-low border border-outline-variant/30 text-xs">
           <div className="flex items-center gap-1.5 text-on-surface-variant font-semibold text-[11px] mb-1">
             <span className="material-symbols-outlined text-[15px] text-primary">info</span>
-            <span>Ghi chú bổ sung / Thuyết minh</span>
+            <span>{t("playground.additional_notes", "Ghi chú bổ sung / Thuyết minh")}</span>
           </div>
           <p className="text-on-surface leading-relaxed text-xs whitespace-pre-wrap font-sans [overflow-wrap:anywhere]">
-            {trailingText}
+            {cleanTrailingText}
           </p>
         </div>
       )}

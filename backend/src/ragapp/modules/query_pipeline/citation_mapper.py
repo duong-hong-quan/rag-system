@@ -18,6 +18,7 @@ class Citation:
     document_title: str | None = None
     file_name: str | None = None
     page_number: int | None = None
+    sheet_name: str | None = None
     score: float | None = None
 
 
@@ -53,7 +54,28 @@ def map_citations(answer_text: str, passages: list[ScoredPassage]) -> list[Citat
                 document_title=passage.metadata.get("document_title"),
                 file_name=passage.metadata.get("file_name"),
                 page_number=passage.metadata.get("page_number"),
+                sheet_name=passage.metadata.get("sheet_name"),
                 score=_normalize_score(passage.score),
             )
+
+    # Also include passages whose images or media were embedded into answer_text
+    for idx, passage in enumerate(passages, start=1):
+        if idx in seen:
+            continue
+        passage_media = re.findall(r"/api/documents/[^/]+/media/([^\s\)\"]+)", passage.text)
+        if passage_media and any(m in answer_text for m in passage_media):
+            seen[idx] = Citation(
+                marker_index=idx,
+                passage_id=passage.passage_id,
+                document_id=passage.document_id,
+                snippet=passage.text,
+                access_tag=passage.access_tag,
+                document_title=passage.metadata.get("document_title"),
+                file_name=passage.metadata.get("file_name"),
+                page_number=passage.metadata.get("page_number"),
+                sheet_name=passage.metadata.get("sheet_name"),
+                score=_normalize_score(passage.score),
+            )
+
     return [seen[i] for i in sorted(seen)]
 

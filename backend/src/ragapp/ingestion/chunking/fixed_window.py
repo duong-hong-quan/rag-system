@@ -84,6 +84,18 @@ class FixedWindowChunker:
         active_table_header: list[str] | None = None
 
         for i, line in enumerate(lines):
+            # Sheet-aware boundary: When encountering a new sheet header, flush previous content
+            # so chunks never cross sheet boundaries or mix different screens.
+            stripped_line = line.strip()
+            if (stripped_line.startswith("### Sheet:") or stripped_line.startswith("## Sheet:")) and current_lines:
+                chunk_str = _build_chunk_text(current_lines, active_table_header)
+                if chunk_str:
+                    chunks.append(TextChunk(index=chunk_idx, text=chunk_str))
+                    chunk_idx += 1
+                current_lines = []
+                current_words = 0
+                active_table_header = None
+
             # Track active table header
             if i + 1 < len(lines) and _is_table_separator(lines[i + 1]) and "|" in line:
                 active_table_header = []

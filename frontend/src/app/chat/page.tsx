@@ -941,11 +941,18 @@ export default function ChatPlaygroundPage() {
                                 </span>
                               </div>
                               <span className="font-body-sm text-[11px] text-on-surface-variant mt-0.5">
-                                {t("playground.chunk_page_info", {
-                                  page: c.page_number ?? 1,
-                                  marker: c.marker_index,
-                                  id: c.passage_id ? c.passage_id.slice(0, 8) : "",
-                                })}
+                                {c.sheet_name
+                                  ? t("playground.chunk_sheet_info", {
+                                      sheet: c.sheet_name,
+                                      marker: c.marker_index,
+                                      id: c.passage_id ? c.passage_id.slice(0, 8) : "",
+                                      defaultValue: `Sheet: ${c.sheet_name} · Đoạn #${c.marker_index}`,
+                                    })
+                                  : t("playground.chunk_page_info", {
+                                      page: c.page_number ?? 1,
+                                      marker: c.marker_index,
+                                      id: c.passage_id ? c.passage_id.slice(0, 8) : "",
+                                    })}
                               </span>
                             </div>
                           </div>
@@ -962,10 +969,11 @@ export default function ChatPlaygroundPage() {
                               : "border-amber-300/80 bg-surface-container-low"
                           }`}
                         >
-                          {isTabularCitation(c.snippet, c.file_name || c.document_title) ? (
+                          {isTabularCitation(c.snippet, c.file_name || c.document_title, c.sheet_name) ? (
                             <TabularSnippetViewer
                               snippet={c.snippet}
                               fileName={c.file_name || c.document_title || undefined}
+                              sheetName={c.sheet_name}
                               compact={true}
                             />
                           ) : (
@@ -1116,12 +1124,19 @@ export default function ChatPlaygroundPage() {
                   </div>
                   <p className="font-body-sm text-xs text-on-surface-variant mt-0.5 flex items-center gap-1.5 flex-wrap">
                     <span>
-                      {t("playground.chunk_page_info", {
-                        page: modalCitation.page_number ?? 1,
-                        marker: modalCitation.marker_index,
-                        id: modalCitation.passage_id,
-                        defaultValue: `Trang ${modalCitation.page_number ?? 1} · Đoạn #${modalCitation.marker_index}`,
-                      })}
+                      {modalCitation.sheet_name
+                        ? t("playground.chunk_sheet_info", {
+                            sheet: modalCitation.sheet_name,
+                            marker: modalCitation.marker_index,
+                            id: modalCitation.passage_id,
+                            defaultValue: `Sheet: ${modalCitation.sheet_name} · Đoạn #${modalCitation.marker_index}`,
+                          })
+                        : t("playground.chunk_page_info", {
+                            page: modalCitation.page_number ?? 1,
+                            marker: modalCitation.marker_index,
+                            id: modalCitation.passage_id,
+                            defaultValue: `Trang ${modalCitation.page_number ?? 1} · Đoạn #${modalCitation.marker_index}`,
+                          })}
                     </span>
                     <span>·</span>
                     <span className="text-primary font-medium">
@@ -1179,11 +1194,12 @@ export default function ChatPlaygroundPage() {
             {/* Modal Content */}
             <div className="p-5 overflow-y-auto flex-1 bg-surface space-y-4">
               {modalViewMode === "markdown" ? (
-                isTabularCitation(modalCitation.snippet, modalCitation.file_name || modalCitation.document_title) ? (
+                isTabularCitation(modalCitation.snippet, modalCitation.file_name || modalCitation.document_title, modalCitation.sheet_name) ? (
                   <div className="rounded-xl border border-outline-variant/30 overflow-hidden bg-surface-container-lowest shadow-2xs">
                     <TabularSnippetViewer
                       snippet={modalCitation.snippet}
                       fileName={modalCitation.file_name || modalCitation.document_title || undefined}
+                      sheetName={modalCitation.sheet_name}
                       compact={false}
                     />
                   </div>
@@ -1279,7 +1295,7 @@ export default function ChatPlaygroundPage() {
             {/* Modal Footer */}
             <div className="p-3 bg-surface-container-low border-t border-surface-container-high flex items-center justify-between gap-2">
               <div className="flex items-center gap-2">
-                {isTabularCitation(modalCitation.snippet, modalCitation.file_name || modalCitation.document_title) && (
+                {isTabularCitation(modalCitation.snippet, modalCitation.file_name || modalCitation.document_title, modalCitation.sheet_name) && (
                   <button
                     onClick={() => {
                       const table = parseTabularData(modalCitation.snippet);
