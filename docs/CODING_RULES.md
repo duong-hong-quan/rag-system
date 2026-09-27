@@ -85,3 +85,29 @@ rag-system/
 └── docs/
     └── CODING_RULES.md          # Quy tắc và chuẩn hóa mã nguồn này
 ```
+
+---
+
+## 5. Pre-Push Quality Verification Standards (Bắt buộc Pass 100% trước khi Push)
+
+Nghiêm cấm tuyệt đối hành vi commit hoặc push code trực tiếp lên git khi chưa chạy kiểm tra hoặc đang có lỗi kiểm tra linter/typecheck/test/build.
+
+### 5.1 Quy trình kiểm tra bắt buộc (Tự động hoặc Thủ công)
+Trước khi thực hiện `git push`:
+1. Chạy script kiểm tra hợp nhất toàn diện:
+   ```bash
+   ./scripts/verify-all.sh
+   ```
+2. Hoặc kiểm tra chi tiết theo phân vùng thay đổi:
+   - **Backend**:
+     - `ruff check src tests`: Bắt buộc 0 lỗi (không để sót lỗi sort import `I001`).
+     - `mypy src`: Bắt buộc 0 lỗi.
+     - `pytest tests/unit/`: Bắt buộc 100% tests pass.
+   - **Frontend**:
+     - `npm run lint`: Bắt buộc 0 lỗi.
+     - `npm run typecheck`: Bắt buộc 0 lỗi.
+     - `npm run build`: Bắt buộc biên dịch thành công toàn bộ các routes.
+
+### 5.2 Xử lý khi có lỗi
+- Nếu bất kỳ bước nào thất bại (exit code != 0), **DỪNG LẠI NGAY LẬP TỨC**.
+- Tìm nguyên nhân, khắc phục triệt để và chạy lại quy trình kiểm tra cho đến khi toàn bộ các kiểm tra đều đạt màu xanh (pass) mới được phép tạo commit và push.
