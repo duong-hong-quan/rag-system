@@ -50,6 +50,10 @@ export function CitationCard({ citation, active, onClick }: CitationCardProps) {
               <span className="text-[10px] text-emerald-600 dark:text-emerald-400 font-medium truncate max-w-[170px]">
                 {t("playground.sheet_label", { sheet: citation.sheet_name, defaultValue: `Sheet: ${citation.sheet_name}` })}
               </span>
+            ) : /\.(xlsx?|csv|tsv)$/i.test(citation.file_name || citation.document_title || "") ? (
+              <span className="text-[10px] text-emerald-600 dark:text-emerald-400 font-medium truncate max-w-[170px]">
+                {t("playground.excel_sheet", "Excel Sheet")}
+              </span>
             ) : citation.page_number ? (
               <span className="text-[10px] text-blue-600 dark:text-blue-400 font-medium">
                 {t("playground.page_label", { page: citation.page_number, defaultValue: `Trang ${citation.page_number}` })}

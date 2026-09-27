@@ -303,12 +303,12 @@ class XlsxParser:
                         continue
 
                     if curr_table_rows and curr_cols:
-                        if any(c in row_dict for c in curr_cols):
-                            curr_table_rows.append([row_dict.get(c, "") for c in curr_cols])
-                        else:
-                            lines.append("- " + " | ".join(row_vals))
+                        curr_table_rows.append([row_dict.get(c, "") for c in curr_cols])
                     else:
-                        lines.append("- " + " | ".join(row_vals))
+                        if len(row_vals) == 1:
+                            lines.append(f"#### {row_vals[0]}")
+                        else:
+                            lines.append("> " + " | ".join(row_vals))
 
                 if curr_table_rows:
                     lines.append(_format_markdown_table(curr_table_rows))
@@ -333,21 +333,45 @@ class XlsxParser:
                         r_vals = [row_cells[r].get(c, "") for c in range(min_c, max_c + 1)]
                         while r_vals and not r_vals[-1]:
                             r_vals.pop()
-                        if r_vals:
+                        if r_vals and any(v.strip() for v in r_vals):
                             rows_data.append(r_vals)
 
-                if len(rows_data) > 1 and len(rows_data[0]) > 1:
-                    header = rows_data[0]
-                    num_cols = max(len(header), max(len(r) for r in rows_data[1:]))
-                    padded_header = header + [f"Col {j + 1}" for j in range(len(header), num_cols)]
-                    lines.append("| " + " | ".join(padded_header) + " |")
-                    lines.append("| " + " | ".join(["---"] * num_cols) + " |")
-                    for row_vals in rows_data[1:]:
-                        padded = row_vals + [""] * (num_cols - len(row_vals))
-                        lines.append("| " + " | ".join(padded[:num_cols]) + " |")
-                else:
-                    for row_vals in rows_data:
-                        lines.append("- " + " | ".join(row_vals))
+                if rows_data:
+                    # Find the first row that acts as a multi-column header (length >= 2)
+                    header_idx = 0
+                    for idx, r_vals in enumerate(rows_data):
+                        if len(r_vals) >= 2:
+                            header_idx = idx
+                            break
+
+                    # Any single-cell or title rows before the main table are emitted cleanly as section titles or blockquotes
+                    if header_idx > 0:
+                        for pre_vals in rows_data[:header_idx]:
+                            if len(pre_vals) == 1:
+                                lines.append(f"#### {pre_vals[0]}")
+                            else:
+                                lines.append("> " + " | ".join(pre_vals))
+                        lines.append("")
+
+                    table_rows = rows_data[header_idx:]
+                    if table_rows:
+                        header = table_rows[0]
+                        num_cols = (
+                            max(len(header), max(len(r) for r in table_rows[1:]))
+                            if len(table_rows) > 1
+                            else len(header)
+                        )
+                        num_cols = max(num_cols, 1)
+
+                        padded_header = [
+                            h if h else f"Cột {j + 1}"
+                            for j, h in enumerate(header + [""] * (num_cols - len(header)))
+                        ]
+                        lines.append("| " + " | ".join(padded_header) + " |")
+                        lines.append("| " + " | ".join(["---"] * num_cols) + " |")
+                        for row_vals in table_rows[1:]:
+                            padded = row_vals + [""] * (num_cols - len(row_vals))
+                            lines.append("| " + " | ".join(padded[:num_cols]) + " |")
 
             sheets_text.append("\n".join(lines))
 

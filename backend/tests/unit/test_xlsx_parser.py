@@ -91,3 +91,41 @@ def test_xlsx_parser_spec_layout():
     assert "| No | Name | Type | Check | Default | Next action | Mô tả | Note |" in parsed_doc.text
     assert "| 1 | Email | Input Field | Bắt buộc | Placeholder: Email |  | Nhập email |  |" in parsed_doc.text
 
+
+def test_xlsx_parser_testcase_layout():
+    wb = openpyxl.Workbook()
+    ws = wb.active
+    ws.title = "TC_Login"
+
+    # Row 1: Single cell title banner
+    ws.cell(1, 1).value = "[OPEN EX MOS] Test Case Login"
+
+    # Row 2: Table header
+    headers = ["No", "Function", "Test Scenario", "Steps", "Expected", "Date", "Status"]
+    for i, h in enumerate(headers, start=1):
+        ws.cell(2, i).value = h
+
+    # Row 3: Test case row
+    row_vals = [
+        "1",
+        "Save Login",
+        "Kiểm tra lưu trạng thái đăng nhập",
+        "1. Nhập email 2. Nhập pw",
+        "Hiển thị màn hình Home",
+        "2024-03-22",
+        "OK",
+    ]
+    for i, v in enumerate(row_vals, start=1):
+        ws.cell(3, i).value = v
+
+    buffer = io.BytesIO()
+    wb.save(buffer)
+
+    parser = XlsxParser()
+    parsed_doc = parser.parse(buffer.getvalue())
+
+    assert "### Sheet: TC_Login" in parsed_doc.text
+    assert "#### [OPEN EX MOS] Test Case Login" in parsed_doc.text
+    assert "| No | Function | Test Scenario | Steps | Expected | Date | Status |" in parsed_doc.text
+    assert "| 1 | Save Login | Kiểm tra lưu trạng thái đăng nhập | 1. Nhập email 2. Nhập pw | Hiển thị màn hình Home | 2024-03-22 | OK |" in parsed_doc.text
+

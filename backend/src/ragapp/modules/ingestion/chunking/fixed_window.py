@@ -13,9 +13,18 @@ def _is_table_separator(line: str) -> bool:
     return bool(re.match(r"^\|?(\s*:?-+:?\s*\|)+\s*$", clean))
 
 
-def _build_chunk_text(lines: list[str], active_table_header: list[str] | None) -> str:
+def _build_chunk_text(
+    lines: list[str],
+    active_table_header: list[str] | None,
+    current_sheet_header: str | None = None,
+) -> str:
     if not lines:
         return ""
+
+    body = "".join(lines).strip()
+    if not body:
+        return ""
+
     if active_table_header:
         col_names_line = None
         for h in active_table_header:
@@ -33,9 +42,17 @@ def _build_chunk_text(lines: list[str], active_table_header: list[str] | None) -
                 clean_lines.pop(0)
             header_prefix = "".join(active_table_header).strip()
             content = "".join(clean_lines).strip()
-            return f"{header_prefix}\n{content}" if content else header_prefix
+            body = f"{header_prefix}\n{content}" if content else header_prefix
 
-    return "".join(lines).strip()
+    if current_sheet_header:
+        has_sheet = any(
+            ln.strip().startswith("### Sheet:") or ln.strip().startswith("## Sheet:")
+            for ln in body.splitlines()
+        )
+        if not has_sheet:
+            body = f"{current_sheet_header}\n\n{body}"
+
+    return body
 
 
 class FixedWindowChunker:
@@ -82,34 +99,36 @@ class FixedWindowChunker:
         current_words = 0
         chunk_idx = 0
         active_table_header: list[str] | None = None
+        current_sheet_header: str | None = None
 
         for i, line in enumerate(lines):
+            stripped_line = line.strip()
+
             # Sheet-aware boundary: When encountering a new sheet header, flush previous content
             # so chunks never cross sheet boundaries or mix different screens.
-            stripped_line = line.strip()
-            if (stripped_line.startswith("### Sheet:") or stripped_line.startswith("## Sheet:")) and current_lines:
-                chunk_str = _build_chunk_text(current_lines, active_table_header)
-                if chunk_str:
-                    chunks.append(TextChunk(index=chunk_idx, text=chunk_str))
-                    chunk_idx += 1
-                current_lines = []
-                current_words = 0
-                active_table_header = None
+            if stripped_line.startswith("### Sheet:") or stripped_line.startswith("## Sheet:"):
+                if current_lines:
+                    chunk_str = _build_chunk_text(current_lines, active_table_header, current_sheet_header)
+                    if chunk_str:
+                        chunks.append(TextChunk(index=chunk_idx, text=chunk_str))
+                        chunk_idx += 1
+                    current_lines = []
+                    current_words = 0
+                    active_table_header = None
+                current_sheet_header = stripped_line
 
             # Track active table header
             if i + 1 < len(lines) and _is_table_separator(lines[i + 1]) and "|" in line:
-                active_table_header = []
-                if i > 0 and lines[i - 1].strip().startswith("### Sheet:"):
-                    active_table_header.append(lines[i - 1])
-                active_table_header.append(line)
-                active_table_header.append(lines[i + 1])
-            elif line.strip().startswith("#") and not line.strip().startswith("### Sheet:"):
+                active_table_header = [line, lines[i + 1]]
+            elif line.strip().startswith("#") and not (
+                line.strip().startswith("### Sheet:") or line.strip().startswith("## Sheet:")
+            ):
                 if not ("|" in line or (i + 1 < len(lines) and _is_table_separator(lines[i + 1]))):
                     active_table_header = None
 
             line_words = len(line.split())
             if current_words + line_words > self._chunk_size and current_lines:
-                chunk_str = _build_chunk_text(current_lines, active_table_header)
+                chunk_str = _build_chunk_text(current_lines, active_table_header, current_sheet_header)
                 if chunk_str:
                     chunks.append(TextChunk(index=chunk_idx, text=chunk_str))
                     chunk_idx += 1
@@ -132,7 +151,7 @@ class FixedWindowChunker:
             current_words += line_words
 
         if current_lines:
-            chunk_str = _build_chunk_text(current_lines, active_table_header)
+            chunk_str = _build_chunk_text(current_lines, active_table_header, current_sheet_header)
             if chunk_str:
                 chunks.append(TextChunk(index=chunk_idx, text=chunk_str))
 
