@@ -288,7 +288,7 @@ class XlsxParser:
                         lines.append(f"#### {row_vals[0]}")
                         continue
 
-                    # Check for table header
+                    # Check for explicit table header by keywords
                     is_table_hdr = (
                         sum(1 for kw in header_keywords if any(kw == w.lower().strip() for w in row_vals))
                         >= 2
@@ -302,8 +302,22 @@ class XlsxParser:
                         curr_table_rows.append([row_dict.get(c, "") for c in curr_cols])
                         continue
 
-                    if curr_table_rows and curr_cols:
+                    if not curr_table_rows and len(row_dict) >= 2:
+                        # Start table if row has multiple columns even if no keywords matched
+                        curr_cols = row_cols
                         curr_table_rows.append([row_dict.get(c, "") for c in curr_cols])
+                        continue
+
+                    if curr_table_rows and curr_cols:
+                        # If row column count changed significantly, flush previous table and start next
+                        if abs(len(row_cols) - len(curr_cols)) >= 3 and len(row_cols) >= 2:
+                            lines.append(_format_markdown_table(curr_table_rows))
+                            lines.append("")
+                            curr_table_rows = []
+                            curr_cols = row_cols
+                            curr_table_rows.append([row_dict.get(c, "") for c in curr_cols])
+                        else:
+                            curr_table_rows.append([row_dict.get(c, "") for c in curr_cols])
                     else:
                         if len(row_vals) == 1:
                             lines.append(f"#### {row_vals[0]}")

@@ -126,14 +126,35 @@ export function parseTabularData(snippet: string): ParsedTableData | null {
       continue;
     }
 
-    // Metadata blockquotes (e.g. > Test Specification | **Project name**: ... | **Screen name**: ...)
+    // Handle lines starting with '>'
     if (trimmed.startsWith(">")) {
-      if (!sheetName) {
-        const metaMatch = trimmed.match(/\*\*(?:Screen name|Sheet|Màn hình|Screen)\*\*:\s*([^|\n*]+)/i);
-        if (metaMatch && metaMatch[1]) {
-          sheetName = metaMatch[1].trim();
+      const clean = trimmed.replace(/^>+\s*/, "").trim();
+
+      // Check if this line is metadata banner (key-value) vs data table row
+      const isMetadata =
+        /(\*\*(?:Project name|Screen name|Created by|Created date|Sample|Tester by|Testcase name)\*\*|specification)/i.test(clean) ||
+        (clean.includes(":") && clean.split("|").length <= 2);
+
+      if (isMetadata && !tableStarted) {
+        if (!sheetName) {
+          const metaMatch = clean.match(/\*\*(?:Screen name|Sheet|Màn hình|Screen|Testcase name)\*\*:\s*([^|\n*]+)/i);
+          if (metaMatch && metaMatch[1]) {
+            sheetName = metaMatch[1].trim();
+          }
+        }
+        leadLines.push(trimmed);
+        continue;
+      }
+
+      // If it has pipes and is not metadata banner, treat as table row (even if prefixed with '>')
+      if (clean.includes("|") && clean.split("|").length >= 2) {
+        if (!tableEnded) {
+          tableStarted = true;
+          tableLines.push(clean);
+          continue;
         }
       }
+
       if (!tableStarted) {
         leadLines.push(trimmed);
       } else {
@@ -436,12 +457,13 @@ export function TabularSnippetViewer({
     const lines = snippet.split("\n").map((l) => l.trim()).filter(Boolean);
     const fallbackRows: string[][] = [];
     for (const l of lines) {
-      if (l.startsWith("### Sheet:") || l.startsWith(">")) continue;
-      const clean = l.replace(/^[*-]\s+/, "");
+      if (l.startsWith("### Sheet:")) continue;
+      const clean = l.replace(/^[>*\-\s]+/, "").trim();
+      if (!clean) continue;
       if (clean.includes("|")) {
         const cells = clean.split("|").map((c) => c.trim()).filter(Boolean);
         if (cells.length > 0) fallbackRows.push(cells);
-      } else if (clean.length > 0) {
+      } else if (clean.length > 0 && !clean.startsWith("####")) {
         fallbackRows.push([clean]);
       }
     }
@@ -466,8 +488,12 @@ export function TabularSnippetViewer({
     };
   }, [tableData, snippet, sheetName]);
 
-  if (!effectiveData || effectiveData.headers.length === 0) {
-    return null;
+  if (!effectiveData || effectiveData.headers.length === 0 || effectiveData.rows.length === 0) {
+    return (
+      <div className="p-3 text-xs leading-relaxed text-on-surface whitespace-pre-wrap font-sans bg-surface-container-low rounded-lg">
+        {cleanLeadText || cleanTrailingText || snippet}
+      </div>
+    );
   }
 
   const { headers, rows } = effectiveData;

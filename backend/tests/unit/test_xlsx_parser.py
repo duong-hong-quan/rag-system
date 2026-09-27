@@ -129,3 +129,68 @@ def test_xlsx_parser_testcase_layout():
     assert "| No | Function | Test Scenario | Steps | Expected | Date | Status |" in parsed_doc.text
     assert "| 1 | Save Login | Kiểm tra lưu trạng thái đăng nhập | 1. Nhập email 2. Nhập pw | Hiển thị màn hình Home | 2024-03-22 | OK |" in parsed_doc.text
 
+
+def test_xlsx_parser_testcase_with_metadata_header():
+    wb = openpyxl.Workbook()
+    ws = wb.active
+    ws.title = "TC-004- Quản lý Order"
+
+    # Row 1: Top metadata card with project name & screen name
+    ws.cell(1, 1).value = "Testcase name:"
+    ws.cell(1, 2).value = "TC-004"
+    ws.cell(1, 3).value = "Project name:"
+    ws.cell(1, 4).value = "OPEN EX: Material Order System"
+    ws.cell(1, 5).value = "Screen name:"
+    ws.cell(1, 6).value = "SCREEN-003"
+
+    # Row 2: Summary header
+    for i, h in enumerate(["Total", "OK", "NG", "N/A", "SKIP"], start=1):
+        ws.cell(2, i).value = h
+    # Row 3: Summary data
+    for i, v in enumerate(["Self-Test", 62, 51, 0, 5], start=1):
+        ws.cell(3, i).value = v
+
+    # Row 4: Test case header (9 columns, non-standard names)
+    tc_headers = [
+        "ID",
+        "Category",
+        "Testcase",
+        "Condition",
+        "Steps",
+        "Expected result",
+        "Bug reference",
+        "Test result",
+        "Explanation",
+    ]
+    for i, h in enumerate(tc_headers, start=1):
+        ws.cell(4, i).value = h
+
+    # Row 5: Test case data
+    tc_data = [
+        "UI",
+        "Kiểm tra Bố cục",
+        "Layout giống design?",
+        "Màn hình Quản lý order",
+        "1. Kiểm tra layout",
+        "Mapping design",
+        "-",
+        "OK",
+        "-",
+    ]
+    for i, v in enumerate(tc_data, start=1):
+        ws.cell(5, i).value = v
+
+    buffer = io.BytesIO()
+    wb.save(buffer)
+
+    parser = XlsxParser()
+    parsed_doc = parser.parse(buffer.getvalue())
+
+    assert "### Sheet: TC-004- Quản lý Order" in parsed_doc.text
+    assert "**Project name**: OPEN EX: Material Order System" in parsed_doc.text
+    assert "| Total | OK | NG | N/A | SKIP |" in parsed_doc.text
+    assert "| ID | Category | Testcase | Condition | Steps | Expected result | Bug reference | Test result | Explanation |" in parsed_doc.text
+    assert "| UI | Kiểm tra Bố cục | Layout giống design? | Màn hình Quản lý order | 1. Kiểm tra layout | Mapping design | - | OK | - |" in parsed_doc.text
+    # Ensure rows are not dumped with '> '
+    assert "\n> UI |" not in parsed_doc.text
+
