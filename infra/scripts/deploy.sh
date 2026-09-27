@@ -45,8 +45,10 @@ git checkout main
 git pull origin main
 
 # 4. Build containers
-echo -e "\n${YELLOW}[2/5] Building Docker images...${NC}"
-docker compose -f infra/docker-compose.yml build
+echo -e "\n${YELLOW}[2/5] Building Docker images (BuildKit enabled)...${NC}"
+export DOCKER_BUILDKIT=1
+export COMPOSE_DOCKER_CLI_BUILD=1
+docker compose -f infra/docker-compose.yml build --parallel
 
 # 5. Start/Update services
 echo -e "\n${YELLOW}[3/5] Starting application services...${NC}"
