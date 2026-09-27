@@ -555,7 +555,7 @@ export default function DocumentsPage({ defaultTab = "repository" }: DocumentsPa
       case "txt":
         return {
           icon: "text_snippet",
-          bg: "bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700",
+          bg: "bg-surface-container-high text-on-surface-variant border-outline-variant/30",
         };
       default:
         return {
@@ -567,198 +567,200 @@ export default function DocumentsPage({ defaultTab = "repository" }: DocumentsPa
 
   return (
     <AppShell>
-      <div className="w-full p-4 sm:p-6 lg:p-8 space-y-6 max-w-7xl mx-auto">
-        {/* Top Header & Dynamic Breadcrumb */}
-        <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 pb-4 border-b border-slate-200/80 dark:border-slate-800">
-          <div className="space-y-1.5">
-            <div className="flex items-center gap-1.5 text-xs text-slate-500 dark:text-slate-400 font-medium">
-              <span className="hover:text-primary transition-colors cursor-pointer">
-                {t("documents.breadcrumb_home")}
-              </span>
-              <span>/</span>
-              <span className="hover:text-primary transition-colors cursor-pointer">
-                {activeProject?.name || activeProjectId || t("documents.breadcrumb_project")}
-              </span>
-              <span>/</span>
-              <span className="text-primary font-semibold">
-                {t("documents.breadcrumb_ingest")}
-              </span>
+      <div className="w-full p-3 sm:p-4 lg:p-6">
+        <div className="flex flex-col w-full gap-space-md">
+          {/* Top Header Card with Dynamic Breadcrumb & Integrated Line Tabs */}
+          <div className="flex flex-col gap-space-sm bg-surface-container-lowest p-3.5 sm:p-space-lg rounded-xl shadow-xs border border-outline-variant/30">
+            <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
+              <div className="flex flex-col gap-1">
+                <div className="flex items-center gap-space-xs font-body-sm text-xs text-on-surface-variant">
+                  <span>{t("documents.breadcrumb_home")}</span>
+                  <span className="material-symbols-outlined text-[14px]">chevron_right</span>
+                  <span>{activeProject?.name || activeProjectId || t("documents.breadcrumb_project")}</span>
+                  <span className="material-symbols-outlined text-[14px]">chevron_right</span>
+                  <span className="text-primary font-semibold">{t("documents.breadcrumb_ingest")}</span>
+                </div>
+                <div className="flex items-center gap-3">
+                  <h1 className="font-headline-lg text-lg sm:text-2xl text-on-surface font-bold tracking-tight">
+                    {t("documents.page_title")}
+                  </h1>
+                  {activeProject && (
+                    <span className="px-2 py-0.5 rounded-lg bg-primary-fixed text-on-primary-fixed font-code-sm text-xs font-semibold tracking-wide uppercase">
+                      {activeProject.name}
+                    </span>
+                  )}
+                </div>
+                <p className="font-body-md text-xs sm:text-sm text-on-surface-variant">
+                  {t("documents.page_subtitle")}
+                </p>
+              </div>
+
+              {/* Header Action Buttons */}
+              <div className="flex items-center flex-wrap gap-2">
+                <button
+                  onClick={() => loadRealDocuments()}
+                  className="h-9 px-3.5 rounded-lg bg-surface-container-high hover:bg-surface-variant text-on-surface border border-outline-variant/30 font-label-md text-xs font-medium flex items-center gap-1.5 transition-colors shadow-xs"
+                  title={t("documents.btn_refresh_tooltip")}
+                >
+                  <span className={`material-symbols-outlined text-[18px] ${loading ? "animate-spin text-primary" : "text-on-surface-variant"}`}>
+                    sync
+                  </span>
+                  <span className="hidden sm:inline">{t("documents.btn_refresh")}</span>
+                </button>
+
+                <button
+                  onClick={() => {
+                    setModalTargetDoc(null);
+                    setModalFile(null);
+                    setIsUploadModalOpen(true);
+                  }}
+                  className="h-9 px-3.5 rounded-lg bg-primary hover:bg-primary-container text-on-primary font-label-md text-xs font-semibold flex items-center gap-1.5 transition-colors shadow-xs"
+                >
+                  <span className="material-symbols-outlined text-[18px]">cloud_upload</span>
+                  <span>{t("documents.btn_quick_upload")}</span>
+                </button>
+              </div>
             </div>
-            <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-slate-900 dark:text-slate-100 flex items-center gap-2.5">
-              <span>{t("documents.page_title")}</span>
-              {activeProject && (
-                <span className="text-xs px-2.5 py-0.5 rounded-full bg-primary/10 text-primary border border-primary/20 font-semibold">
-                  {activeProject.name}
+
+            {/* Line Tabs integrated inside Header Card */}
+            <div className="flex items-center gap-4 sm:gap-6 border-b border-surface-container-high/60 mt-3 overflow-x-auto no-scrollbar">
+              <button
+                onClick={() => setActiveTab("repository")}
+                className={`flex items-center gap-1.5 pb-2.5 px-1 font-label-md text-xs sm:text-sm font-semibold relative transition-all whitespace-nowrap ${
+                  activeTab === "repository"
+                    ? "text-primary after:content-[''] after:absolute after:bottom-0 after:left-0 after:right-0 after:h-0.5 after:bg-primary"
+                    : "text-on-surface-variant hover:text-on-surface"
+                }`}
+              >
+                <span className="material-symbols-outlined text-[18px]">folder_data</span>
+                <span>{t("documents.tab_repository")}</span>
+                <span className="ml-1 px-1.5 py-0.2 rounded-full bg-primary-fixed text-on-primary-fixed font-code-sm text-[10px] font-bold">
+                  {docs.length}
                 </span>
-              )}
-            </h1>
-            <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400">
-              {t("documents.page_subtitle")}
-            </p>
-          </div>
+              </button>
 
-          {/* Header Action Buttons */}
-          <div className="flex items-center flex-wrap gap-2.5">
-            <button
-              onClick={() => loadRealDocuments()}
-              className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 border border-slate-200/80 dark:border-slate-800 hover:bg-slate-50 dark:hover:bg-slate-800/80 text-xs sm:text-sm font-semibold shadow-xs transition-all"
-              title={t("documents.btn_refresh_tooltip")}
-            >
-              <span className={`material-symbols-outlined text-[18px] ${loading ? "animate-spin text-primary" : "text-slate-500 dark:text-slate-400"}`}>
-                sync
-              </span>
-              <span className="hidden sm:inline">{t("documents.btn_refresh")}</span>
-            </button>
+              <button
+                onClick={() => setActiveTab("upload")}
+                className={`flex items-center gap-1.5 pb-2.5 px-1 font-label-md text-xs sm:text-sm font-semibold relative transition-all whitespace-nowrap ${
+                  activeTab === "upload"
+                    ? "text-primary after:content-[''] after:absolute after:bottom-0 after:left-0 after:right-0 after:h-0.5 after:bg-primary"
+                    : "text-on-surface-variant hover:text-on-surface"
+                }`}
+              >
+                <span className="material-symbols-outlined text-[18px]">rocket_launch</span>
+                <span>{t("documents.tab_upload_pipeline")}</span>
+                {jobs.some((j) => j.status === "pending" || j.status === "running") && (
+                  <span className="w-2 h-2 rounded-full bg-primary animate-ping"></span>
+                )}
+              </button>
 
-            <button
-              onClick={() => {
-                setModalTargetDoc(null);
-                setModalFile(null);
-                setIsUploadModalOpen(true);
-              }}
-              className="flex items-center gap-1.5 px-4 py-2 rounded-xl bg-primary hover:bg-primary/90 text-white text-xs sm:text-sm font-semibold shadow-sm transition-all"
-            >
-              <span className="material-symbols-outlined text-[18px]">cloud_upload</span>
-              <span>{t("documents.btn_quick_upload")}</span>
-            </button>
-          </div>
-        </div>
-
-        {/* Dynamic Metrics Cards Strip */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-          {/* Card 1: Total Documents */}
-          <div className="bg-white dark:bg-slate-900 p-4 sm:p-5 rounded-2xl shadow-xs border border-slate-200/80 dark:border-slate-800 flex flex-col justify-between transition-all hover:border-primary/40">
-            <div className="flex items-center justify-between text-slate-500 dark:text-slate-400 text-xs font-semibold">
-              <span>{t("documents.stat_total_docs")}</span>
-              <span className="material-symbols-outlined text-primary text-[20px]">folder_open</span>
-            </div>
-            <div className="mt-3 flex items-baseline justify-between">
-              <span className="text-2xl font-bold text-slate-900 dark:text-slate-100">{docs.length}</span>
-              <span className="text-emerald-700 dark:text-emerald-400 font-mono text-[11px] font-semibold flex items-center gap-1 bg-emerald-50 dark:bg-emerald-950/40 px-2 py-0.5 rounded-full border border-emerald-200/80 dark:border-emerald-800">
-                <span className="material-symbols-outlined text-[13px]">verified</span>
-                {t("documents.stat_synced")}
-              </span>
+              <button
+                onClick={() => setActiveTab("openproject")}
+                className={`flex items-center gap-1.5 pb-2.5 px-1 font-label-md text-xs sm:text-sm font-semibold relative transition-all whitespace-nowrap ${
+                  activeTab === "openproject"
+                    ? "text-primary after:content-[''] after:absolute after:bottom-0 after:left-0 after:right-0 after:h-0.5 after:bg-primary"
+                    : "text-on-surface-variant hover:text-on-surface"
+                }`}
+              >
+                <span className="material-symbols-outlined text-[18px]">sync_alt</span>
+                <span>{t("documents.tab_openproject")}</span>
+                {opConfig?.is_active && (
+                  <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
+                )}
+              </button>
             </div>
           </div>
 
-          {/* Card 2: Vector Chunks (HNSW) */}
-          <div className="bg-white dark:bg-slate-900 p-4 sm:p-5 rounded-2xl shadow-xs border border-slate-200/80 dark:border-slate-800 flex flex-col justify-between transition-all hover:border-primary/40">
-            <div className="flex items-center justify-between text-slate-500 dark:text-slate-400 text-xs font-semibold">
-              <span>{t("documents.stat_vector_chunks")}</span>
-              <span className="material-symbols-outlined text-blue-600 dark:text-blue-400 text-[20px]">hub</span>
+          {/* 4 Quick Metric Cards matching /members design */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-space-md">
+            {/* Card 1: Total Documents */}
+            <div className="p-space-md bg-surface-container-lowest rounded-xl shadow-xs border border-outline-variant/30 flex items-center justify-between">
+              <div className="flex flex-col">
+                <span className="font-label-sm text-xs text-on-surface-variant">{t("documents.stat_total_docs")}</span>
+                <span className="font-headline-lg text-2xl font-bold text-on-surface mt-1">{docs.length}</span>
+                <span className="font-body-sm text-[11px] text-emerald-600 dark:text-emerald-400 flex items-center gap-1 mt-1">
+                  <span className="material-symbols-outlined text-[14px]">verified</span>
+                  {t("documents.stat_synced")}
+                </span>
+              </div>
+              <div className="w-10 h-10 rounded-lg bg-primary/10 text-primary flex items-center justify-center shrink-0">
+                <span className="material-symbols-outlined text-[20px]">folder_open</span>
+              </div>
             </div>
-            <div className="mt-3 flex items-baseline justify-between">
-              <span className="text-2xl font-bold text-blue-600 dark:text-blue-400">
-                {totalChunks !== null ? totalChunks.toLocaleString(currentLocale) : "0"}
-              </span>
-              <span className="text-blue-700 dark:text-blue-300 bg-blue-50 dark:bg-blue-950/40 px-2 py-0.5 rounded-full text-[11px] font-semibold border border-blue-200/80 dark:border-blue-800">
-                {t("documents.stat_dim_sbert")}
-              </span>
+
+            {/* Card 2: Vector Chunks (HNSW) */}
+            <div className="p-space-md bg-surface-container-lowest rounded-xl shadow-xs border border-outline-variant/30 flex items-center justify-between">
+              <div className="flex flex-col">
+                <span className="font-label-sm text-xs text-on-surface-variant">{t("documents.stat_vector_chunks")}</span>
+                <span className="font-headline-lg text-2xl font-bold text-primary mt-1">
+                  {totalChunks !== null ? totalChunks.toLocaleString(currentLocale) : "0"}
+                </span>
+                <span className="font-body-sm text-[11px] text-primary flex items-center gap-1 mt-1">
+                  <span className="material-symbols-outlined text-[14px]">hub</span>
+                  {t("documents.stat_dim_sbert")}
+                </span>
+              </div>
+              <div className="w-10 h-10 rounded-lg bg-primary/10 text-primary flex items-center justify-center shrink-0">
+                <span className="material-symbols-outlined text-[20px]">hub</span>
+              </div>
+            </div>
+
+            {/* Card 3: RBAC Security Permissions */}
+            <div className="p-space-md bg-surface-container-lowest rounded-xl shadow-xs border border-outline-variant/30 flex items-center justify-between">
+              <div className="flex flex-col">
+                <span className="font-label-sm text-xs text-on-surface-variant">{t("documents.stat_permission_groups")}</span>
+                <span className="font-headline-lg text-2xl font-bold text-on-surface mt-1">
+                  {uniqueAccessTags} {t("documents.stat_groups_unit")}
+                </span>
+                <span className="font-body-sm text-[11px] text-amber-600 dark:text-amber-400 flex items-center gap-1 mt-1">
+                  <span className="material-symbols-outlined text-[14px]">shield</span>
+                  {t("documents.stat_rbac_active")}
+                </span>
+              </div>
+              <div className="w-10 h-10 rounded-lg bg-amber-500/10 text-amber-600 dark:text-amber-400 flex items-center justify-center shrink-0">
+                <span className="material-symbols-outlined text-[20px]">lock</span>
+              </div>
+            </div>
+
+            {/* Card 4: Storage & Pipeline */}
+            <div className="p-space-md bg-surface-container-lowest rounded-xl shadow-xs border border-outline-variant/30 flex items-center justify-between">
+              <div className="flex flex-col">
+                <span className="font-label-sm text-xs text-on-surface-variant">{t("documents.stat_storage_pipeline")}</span>
+                <span className="font-headline-lg text-2xl font-bold text-primary mt-1">MinIO S3</span>
+                <span className="font-body-sm text-[11px] text-primary flex items-center gap-1 mt-1">
+                  <span className="material-symbols-outlined text-[14px]">cloud_done</span>
+                  {t("documents.stat_auto_chunking")}
+                </span>
+              </div>
+              <div className="w-10 h-10 rounded-lg bg-purple-500/10 text-purple-600 dark:text-purple-400 flex items-center justify-center shrink-0">
+                <span className="material-symbols-outlined text-[20px]">cloud_done</span>
+              </div>
             </div>
           </div>
-
-          {/* Card 3: RBAC Security Permissions */}
-          <div className="bg-white dark:bg-slate-900 p-4 sm:p-5 rounded-2xl shadow-xs border border-slate-200/80 dark:border-slate-800 flex flex-col justify-between transition-all hover:border-primary/40">
-            <div className="flex items-center justify-between text-slate-500 dark:text-slate-400 text-xs font-semibold">
-              <span>{t("documents.stat_permission_groups")}</span>
-              <span className="material-symbols-outlined text-amber-600 dark:text-amber-400 text-[20px]">lock</span>
-            </div>
-            <div className="mt-3 flex items-baseline justify-between">
-              <span className="text-2xl font-bold text-slate-900 dark:text-slate-100">
-                {uniqueAccessTags} {t("documents.stat_groups_unit")}
-              </span>
-              <span className="px-2 py-0.5 bg-amber-50 dark:bg-amber-950/40 text-amber-700 dark:text-amber-400 border border-amber-200/80 dark:border-amber-800 rounded-full font-mono text-[11px] font-semibold">
-                {t("documents.stat_rbac_active")}
-              </span>
-            </div>
-          </div>
-
-          {/* Card 4: Storage & Pipeline */}
-          <div className="bg-white dark:bg-slate-900 p-4 sm:p-5 rounded-2xl shadow-xs border border-slate-200/80 dark:border-slate-800 flex flex-col justify-between transition-all hover:border-primary/40">
-            <div className="flex items-center justify-between text-slate-500 dark:text-slate-400 text-xs font-semibold">
-              <span>{t("documents.stat_storage_pipeline")}</span>
-              <span className="material-symbols-outlined text-purple-600 dark:text-purple-400 text-[20px]">cloud_done</span>
-            </div>
-            <div className="mt-3 flex items-baseline justify-between">
-              <span className="text-2xl font-bold text-purple-600 dark:text-purple-400">MinIO S3</span>
-              <span className="text-purple-700 dark:text-purple-300 bg-purple-50 dark:bg-purple-950/40 px-2 py-0.5 rounded-full text-[11px] font-semibold border border-purple-200/80 dark:border-purple-800">
-                {t("documents.stat_auto_chunking")}
-              </span>
-            </div>
-          </div>
-        </div>
-
-        {/* 3 Main Segmented Enterprise Tabs */}
-        <div className="flex items-center p-1 bg-slate-100 dark:bg-slate-800/80 rounded-2xl border border-slate-200/80 dark:border-slate-700/80 gap-1 w-full max-w-xl">
-          <button
-            onClick={() => setActiveTab("repository")}
-            className={`flex-1 py-2 px-3 rounded-xl text-xs sm:text-sm font-semibold flex items-center justify-center gap-2 transition-all ${
-              activeTab === "repository"
-                ? "bg-white dark:bg-slate-900 text-primary shadow-xs border border-slate-200/80 dark:border-slate-700"
-                : "text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200"
-            }`}
-          >
-            <span className="material-symbols-outlined text-[18px]">folder_data</span>
-            <span>{t("documents.tab_repository")}</span>
-            <span className="px-1.5 py-0.2 rounded-full text-[11px] font-bold bg-primary/10 text-primary">
-              {docs.length}
-            </span>
-          </button>
-
-          <button
-            onClick={() => setActiveTab("upload")}
-            className={`flex-1 py-2 px-3 rounded-xl text-xs sm:text-sm font-semibold flex items-center justify-center gap-2 transition-all ${
-              activeTab === "upload"
-                ? "bg-white dark:bg-slate-900 text-primary shadow-xs border border-slate-200/80 dark:border-slate-700"
-                : "text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200"
-            }`}
-          >
-            <span className="material-symbols-outlined text-[18px]">rocket_launch</span>
-            <span>{t("documents.tab_upload_pipeline")}</span>
-            {jobs.some((j) => j.status === "pending" || j.status === "running") && (
-              <span className="w-2 h-2 rounded-full bg-blue-500 animate-ping"></span>
-            )}
-          </button>
-
-          <button
-            onClick={() => setActiveTab("openproject")}
-            className={`flex-1 py-2 px-3 rounded-xl text-xs sm:text-sm font-semibold flex items-center justify-center gap-2 transition-all ${
-              activeTab === "openproject"
-                ? "bg-white dark:bg-slate-900 text-primary shadow-xs border border-slate-200/80 dark:border-slate-700"
-                : "text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200"
-            }`}
-          >
-            <span className="material-symbols-outlined text-[18px]">sync_alt</span>
-            <span>{t("documents.tab_openproject")}</span>
-            {opConfig?.is_active && (
-              <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
-            )}
-          </button>
-        </div>
 
         {/* TAB 1: KHO TÀI LIỆU & CHỈ MỤC */}
         {activeTab === "repository" && (
           <div className="space-y-4">
             {/* Filter & Search Bar */}
-            <div className="bg-white dark:bg-slate-900 p-3.5 sm:p-4 rounded-2xl shadow-xs border border-slate-200/80 dark:border-slate-800">
+            <div className="bg-surface-container-lowest p-3.5 sm:p-4 rounded-xl shadow-xs border border-outline-variant/30">
               <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
                 <div className="flex flex-wrap items-center gap-2.5 flex-1">
                   {/* Search box */}
                   <div className="relative min-w-[240px] flex-1">
-                    <span className="material-symbols-outlined absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 text-[18px]">
+                    <span className="material-symbols-outlined absolute left-3 top-1/2 -translate-y-1/2 text-outline text-[18px]">
                       search
                     </span>
                     <input
                       value={searchQuery}
                       onChange={(e) => setSearchQuery(e.target.value)}
-                      className="w-full pl-9 pr-8 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 text-xs sm:text-sm text-slate-900 dark:text-slate-100 placeholder:text-slate-400 focus:outline-none focus:bg-white dark:focus:bg-slate-900 focus:ring-1 focus:ring-primary border border-slate-200/80 dark:border-slate-700 transition-colors"
+                      className="w-full pl-9 pr-8 py-2 rounded-lg bg-surface-container-high text-xs sm:text-sm text-on-surface placeholder:text-outline focus:outline-none focus:ring-1 focus:ring-primary border border-outline-variant/30 transition-colors"
                       placeholder={t("documents.search_placeholder")}
                       type="text"
                     />
                     {searchQuery && (
                       <button
                         onClick={() => setSearchQuery("")}
-                        className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200"
+                        className="absolute right-2.5 top-1/2 -translate-y-1/2 text-outline hover:text-on-surface"
                       >
                         <span className="material-symbols-outlined text-[16px]">close</span>
                       </button>
@@ -766,14 +768,14 @@ export default function DocumentsPage({ defaultTab = "repository" }: DocumentsPa
                   </div>
 
                   {/* Filter Access Tag */}
-                  <div className="flex items-center gap-1.5 bg-slate-50 dark:bg-slate-800 px-3 py-2 rounded-xl border border-slate-200/80 dark:border-slate-700 text-xs">
-                    <span className="text-slate-500 dark:text-slate-400 font-medium">
+                  <div className="flex items-center gap-1.5 bg-surface-container-high px-3 py-2 rounded-lg border border-outline-variant/30 text-xs">
+                    <span className="text-on-surface-variant font-medium">
                       {t("documents.filter_access")}
                     </span>
                     <select
                       value={filterTag}
                       onChange={(e) => setFilterTag(e.target.value)}
-                      className="bg-transparent text-slate-900 dark:text-slate-100 font-semibold focus:outline-none cursor-pointer"
+                      className="bg-transparent text-on-surface font-semibold focus:outline-none cursor-pointer"
                     >
                       <option value="all">{t("documents.all_access")}</option>
                       <option value="internal">{t("documents.access_internal")}</option>
@@ -783,14 +785,14 @@ export default function DocumentsPage({ defaultTab = "repository" }: DocumentsPa
                   </div>
 
                   {/* Filter Format */}
-                  <div className="flex items-center gap-1.5 bg-slate-50 dark:bg-slate-800 px-3 py-2 rounded-xl border border-slate-200/80 dark:border-slate-700 text-xs">
-                    <span className="text-slate-500 dark:text-slate-400 font-medium">
+                  <div className="flex items-center gap-1.5 bg-surface-container-high px-3 py-2 rounded-lg border border-outline-variant/30 text-xs">
+                    <span className="text-on-surface-variant font-medium">
                       {t("documents.filter_format")}
                     </span>
                     <select
                       value={filterFormat}
                       onChange={(e) => setFilterFormat(e.target.value)}
-                      className="bg-transparent text-slate-900 dark:text-slate-100 font-semibold focus:outline-none cursor-pointer"
+                      className="bg-transparent text-on-surface font-semibold focus:outline-none cursor-pointer"
                     >
                       <option value="all">{t("documents.all_formats")}</option>
                       <option value="pdf">{t("documents.format_pdf")}</option>
@@ -804,18 +806,18 @@ export default function DocumentsPage({ defaultTab = "repository" }: DocumentsPa
                 </div>
 
                 {/* View Mode Toggle & Count */}
-                <div className="flex items-center justify-between lg:justify-end gap-3 pt-2 lg:pt-0 border-t lg:border-t-0 border-slate-200/80 dark:border-slate-800">
-                  <span className="text-xs text-slate-500 dark:text-slate-400 font-medium">
+                <div className="flex items-center justify-between lg:justify-end gap-3 pt-2 lg:pt-0 border-t lg:border-t-0 border-outline-variant/20">
+                  <span className="text-xs text-on-surface-variant font-medium">
                     {t("documents.docs_count_ratio", { shown: filteredDocs.length, total: docs.length })}
                   </span>
 
-                  <div className="flex items-center p-0.5 bg-slate-100 dark:bg-slate-800 rounded-lg border border-slate-200/80 dark:border-slate-700">
+                  <div className="flex items-center p-0.5 bg-surface-container-high rounded-lg border border-outline-variant/30">
                     <button
                       onClick={() => setViewMode("table")}
                       className={`p-1.5 rounded-md transition-colors ${
                         viewMode === "table"
-                          ? "bg-white dark:bg-slate-900 text-primary shadow-xs"
-                          : "text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-100"
+                          ? "bg-surface-container-lowest text-primary shadow-xs"
+                          : "text-on-surface-variant hover:text-on-surface"
                       }`}
                       title={t("documents.view_table_title")}
                     >
@@ -825,8 +827,8 @@ export default function DocumentsPage({ defaultTab = "repository" }: DocumentsPa
                       onClick={() => setViewMode("grid")}
                       className={`p-1.5 rounded-md transition-colors ${
                         viewMode === "grid"
-                          ? "bg-white dark:bg-slate-900 text-primary shadow-xs"
-                          : "text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-100"
+                          ? "bg-surface-container-lowest text-primary shadow-xs"
+                          : "text-on-surface-variant hover:text-on-surface"
                       }`}
                       title={t("documents.view_grid_title")}
                     >
@@ -839,19 +841,19 @@ export default function DocumentsPage({ defaultTab = "repository" }: DocumentsPa
 
             {/* Empty State */}
             {docs.length === 0 && !loading ? (
-              <div className="bg-white dark:bg-slate-900 rounded-2xl p-12 text-center border border-slate-200/80 dark:border-slate-800 flex flex-col items-center justify-center gap-4">
-                <div className="w-16 h-16 rounded-2xl bg-primary/10 text-primary flex items-center justify-center">
+              <div className="bg-surface-container-lowest rounded-xl p-12 text-center border border-outline-variant/30 flex flex-col items-center justify-center gap-4">
+                <div className="w-16 h-16 rounded-xl bg-primary/10 text-primary flex items-center justify-center">
                   <span className="material-symbols-outlined text-3xl">upload_file</span>
                 </div>
                 <div className="max-w-md">
-                  <h3 className="text-lg font-bold text-slate-900 dark:text-slate-100">{t("documents.empty_repo_title")}</h3>
-                  <p className="text-xs text-slate-500 dark:text-slate-400 mt-1.5 leading-relaxed">
+                  <h3 className="text-lg font-bold text-on-surface">{t("documents.empty_repo_title")}</h3>
+                  <p className="text-xs text-on-surface-variant mt-1.5 leading-relaxed">
                     {t("documents.empty_repo_desc")}
                   </p>
                 </div>
                 <button
                   onClick={() => setActiveTab("upload")}
-                  className="px-5 py-2.5 rounded-xl bg-primary hover:bg-primary/90 text-white font-semibold text-xs flex items-center gap-2 shadow-xs transition-all"
+                  className="px-5 py-2.5 rounded-lg bg-primary hover:bg-primary-container text-on-primary font-semibold text-xs flex items-center gap-2 shadow-xs transition-colors"
                 >
                   <span className="material-symbols-outlined text-[18px]">cloud_upload</span>
                   <span>{t("documents.empty_repo_cta")}</span>
@@ -860,22 +862,22 @@ export default function DocumentsPage({ defaultTab = "repository" }: DocumentsPa
             ) : (
               <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
                 {/* Main Documents Content (Col 8) */}
-                <div className="lg:col-span-8 flex flex-col bg-white dark:bg-slate-900 rounded-2xl shadow-xs border border-slate-200/80 dark:border-slate-800 overflow-hidden">
+                <div className="lg:col-span-8 flex flex-col bg-surface-container-lowest rounded-xl shadow-xs border border-outline-variant/30 overflow-hidden">
                   {/* Table View */}
                   {viewMode === "table" ? (
                     <div className="overflow-x-auto">
                       <table className="w-full text-left border-collapse">
                         <thead>
-                          <tr className="bg-slate-50 dark:bg-slate-800/60 text-xs text-slate-700 dark:text-slate-300 border-b border-slate-200/80 dark:border-slate-800">
-                            <th className="py-3 px-3.5 font-semibold">{t("documents.col_name")}</th>
-                            <th className="py-3 px-3 font-semibold">{t("documents.col_access")}</th>
-                            <th className="py-3 px-3 font-semibold">{t("documents.col_version")}</th>
-                            <th className="py-3 px-3 font-semibold">{t("documents.col_date")}</th>
-                            <th className="py-3 px-3 font-semibold">{t("documents.col_ai_status")}</th>
-                            <th className="py-3 px-3.5 text-right font-semibold">{t("documents.col_actions")}</th>
+                          <tr className="bg-surface-container-low text-xs text-on-surface-variant border-b border-surface-container-high/60">
+                            <th className="py-3 px-3.5 font-semibold text-on-surface">{t("documents.col_name")}</th>
+                            <th className="py-3 px-3 font-semibold text-on-surface">{t("documents.col_access")}</th>
+                            <th className="py-3 px-3 font-semibold text-on-surface">{t("documents.col_version")}</th>
+                            <th className="py-3 px-3 font-semibold text-on-surface">{t("documents.col_date")}</th>
+                            <th className="py-3 px-3 font-semibold text-on-surface">{t("documents.col_ai_status")}</th>
+                            <th className="py-3 px-3.5 text-right font-semibold text-on-surface">{t("documents.col_actions")}</th>
                           </tr>
                         </thead>
-                        <tbody className="text-xs divide-y divide-slate-100 dark:divide-slate-800 text-slate-900 dark:text-slate-100">
+                        <tbody className="text-xs divide-y divide-outline-variant/20 text-on-surface">
                           {filteredDocs.map((item) => {
                             const isSelected = selectedDoc?.id === item.id;
                             const badge = getFileBadgeIcon(item.format);
@@ -885,14 +887,14 @@ export default function DocumentsPage({ defaultTab = "repository" }: DocumentsPa
                                 onClick={() => setSelectedDoc(item)}
                                 className={`cursor-pointer transition-colors ${
                                   isSelected
-                                    ? "bg-primary/5 dark:bg-primary/10 border-l-2 border-primary"
-                                    : "hover:bg-slate-50 dark:hover:bg-slate-800/40"
+                                    ? "bg-primary/5 border-l-2 border-primary"
+                                    : "hover:bg-surface-container-high/40"
                                 }`}
                               >
                                 <td className="py-3.5 px-3.5">
                                   <div className="flex items-center gap-2.5">
                                     <div
-                                      className={`w-9 h-9 rounded-xl flex items-center justify-center shrink-0 border ${badge.bg}`}
+                                      className={`w-9 h-9 rounded-lg flex items-center justify-center shrink-0 border ${badge.bg}`}
                                     >
                                       <span className="material-symbols-outlined text-[20px]">
                                         {badge.icon}
@@ -901,12 +903,12 @@ export default function DocumentsPage({ defaultTab = "repository" }: DocumentsPa
                                     <div className="flex flex-col min-w-0 max-w-[220px]">
                                       <span
                                         className={`font-semibold truncate text-xs ${
-                                          isSelected ? "text-primary" : "text-slate-900 dark:text-slate-100"
+                                          isSelected ? "text-primary" : "text-on-surface"
                                         }`}
                                       >
                                         {item.name}
                                       </span>
-                                      <span className="text-[11px] text-slate-400 dark:text-slate-500 truncate">
+                                      <span className="text-[11px] text-on-surface-variant truncate">
                                         v{item.latestVersionNumber} · {item.size}
                                       </span>
                                     </div>
@@ -917,10 +919,10 @@ export default function DocumentsPage({ defaultTab = "repository" }: DocumentsPa
                                   <span
                                     className={`px-2.5 py-0.5 rounded-lg text-[11px] font-semibold inline-flex items-center gap-1 ${
                                       item.tagType === "confidential"
-                                        ? "bg-rose-50 dark:bg-rose-950/40 text-rose-700 dark:text-rose-400 border border-rose-200/80 dark:border-rose-900/60"
+                                        ? "bg-rose-500/10 text-rose-600 dark:text-rose-400 border border-rose-500/20"
                                         : item.tagType === "public"
-                                        ? "bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-400 border border-emerald-200/80 dark:border-emerald-900/60"
-                                        : "bg-blue-50 dark:bg-blue-950/40 text-blue-700 dark:text-blue-400 border border-blue-200/80 dark:border-blue-900/60"
+                                        ? "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20"
+                                        : "bg-primary/10 text-primary border border-primary/20"
                                     }`}
                                   >
                                     {item.tagType === "confidential" && (
@@ -932,17 +934,17 @@ export default function DocumentsPage({ defaultTab = "repository" }: DocumentsPa
 
                                 <td className="py-3.5 px-3 font-mono font-semibold">
                                   v{item.latestVersionNumber}{" "}
-                                  <span className="text-slate-500 dark:text-slate-400 font-normal font-sans">
+                                  <span className="text-on-surface-variant font-normal font-sans">
                                     ({t("documents.version_count_suffix", { count: item.versionCount })})
                                   </span>
                                 </td>
 
-                                <td className="py-3.5 px-3 text-slate-500 dark:text-slate-400 font-medium">
+                                <td className="py-3.5 px-3 text-on-surface-variant font-medium">
                                   {item.date}
                                 </td>
 
                                 <td className="py-3.5 px-3">
-                                  <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-400 border border-emerald-200/80 dark:border-emerald-800 text-[11px] font-semibold">
+                                  <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20 text-[11px] font-semibold">
                                     <span className="material-symbols-outlined text-[13px]">check_circle</span>
                                     {t("documents.status_indexed")}
                                   </span>
@@ -957,7 +959,7 @@ export default function DocumentsPage({ defaultTab = "repository" }: DocumentsPa
                                           setSelectedDoc(item);
                                           handleOpenFile("inline");
                                         }}
-                                        className="p-1.5 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 text-primary transition-colors"
+                                        className="p-1.5 rounded-lg hover:bg-surface-container-high text-primary transition-colors"
                                       >
                                         <span className="material-symbols-outlined text-[18px]">visibility</span>
                                       </button>
@@ -971,7 +973,7 @@ export default function DocumentsPage({ defaultTab = "repository" }: DocumentsPa
                                           setTargetDocId(item.id);
                                           setActiveTab("upload");
                                         }}
-                                        className="p-1.5 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 text-blue-600 dark:text-blue-400 transition-colors"
+                                        className="p-1.5 rounded-lg hover:bg-surface-container-high text-primary transition-colors"
                                       >
                                         <span className="material-symbols-outlined text-[18px]">upgrade</span>
                                       </button>
@@ -983,7 +985,7 @@ export default function DocumentsPage({ defaultTab = "repository" }: DocumentsPa
                                           e.stopPropagation();
                                           handleDeleteDocument(item.id, item.name);
                                         }}
-                                        className="p-1.5 rounded-lg hover:bg-rose-50 dark:hover:bg-rose-950/40 text-rose-600 dark:text-rose-400 transition-colors"
+                                        className="p-1.5 rounded-lg hover:bg-rose-500/10 text-outline hover:text-rose-600 dark:hover:text-rose-400 transition-colors"
                                       >
                                         <span className="material-symbols-outlined text-[18px]">delete</span>
                                       </button>
@@ -1006,26 +1008,26 @@ export default function DocumentsPage({ defaultTab = "repository" }: DocumentsPa
                           <div
                             key={item.id}
                             onClick={() => setSelectedDoc(item)}
-                            className={`p-4 rounded-2xl border transition-all cursor-pointer flex flex-col justify-between gap-3 ${
+                            className={`p-4 rounded-xl border transition-all cursor-pointer flex flex-col justify-between gap-3 ${
                               isSelected
-                                ? "bg-primary/5 dark:bg-primary/10 border-primary/40 shadow-xs"
-                                : "bg-white dark:bg-slate-900 border-slate-200/80 dark:border-slate-800 hover:border-primary/40 hover:bg-slate-50 dark:hover:bg-slate-800/40"
+                                ? "bg-primary/5 border-primary/40 shadow-xs"
+                                : "bg-surface-container-lowest border-outline-variant/30 hover:border-primary/40 hover:bg-surface-container-high/30"
                             }`}
                           >
                             <div className="flex items-start justify-between gap-2">
                               <div className="flex items-center gap-2.5 min-w-0">
                                 <div
-                                  className={`w-10 h-10 rounded-xl flex items-center justify-center shrink-0 border ${badge.bg}`}
+                                  className={`w-10 h-10 rounded-lg flex items-center justify-center shrink-0 border ${badge.bg}`}
                                 >
                                   <span className="material-symbols-outlined text-[22px]">
                                     {badge.icon}
                                   </span>
                                 </div>
                                 <div className="min-w-0">
-                                  <h4 className="font-semibold text-xs text-slate-900 dark:text-slate-100 truncate">
+                                  <h4 className="font-semibold text-xs text-on-surface truncate">
                                     {item.name}
                                   </h4>
-                                  <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                                  <p className="text-[11px] text-on-surface-variant">
                                     v{item.latestVersionNumber} ({t("documents.version_count_suffix", { count: item.versionCount })}) · {item.date}
                                   </p>
                                 </div>
@@ -1033,17 +1035,17 @@ export default function DocumentsPage({ defaultTab = "repository" }: DocumentsPa
                               <span
                                 className={`px-2 py-0.5 rounded-lg text-[10px] font-semibold shrink-0 ${
                                   item.tagType === "confidential"
-                                    ? "bg-rose-50 dark:bg-rose-950/40 text-rose-700 dark:text-rose-400 border border-rose-200/80 dark:border-rose-900/60"
+                                    ? "bg-rose-500/10 text-rose-600 dark:text-rose-400 border border-rose-500/20"
                                     : item.tagType === "public"
-                                    ? "bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-400 border border-emerald-200/80 dark:border-emerald-900/60"
-                                    : "bg-blue-50 dark:bg-blue-950/40 text-blue-700 dark:text-blue-400 border border-blue-200/80 dark:border-blue-900/60"
+                                    ? "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20"
+                                    : "bg-primary/10 text-primary border border-primary/20"
                                 }`}
                               >
                                 {item.tag}
                               </span>
                             </div>
 
-                            <div className="flex items-center justify-between pt-2 border-t border-slate-100 dark:border-slate-800 text-xs">
+                            <div className="flex items-center justify-between pt-2 border-t border-outline-variant/20 text-xs">
                               <span className="inline-flex items-center gap-1 text-emerald-600 dark:text-emerald-400 font-semibold text-[11px]">
                                 <span className="material-symbols-outlined text-[13px]">check_circle</span>
                                 {t("documents.status_ready")}
@@ -1056,7 +1058,7 @@ export default function DocumentsPage({ defaultTab = "repository" }: DocumentsPa
                                     setSelectedDoc(item);
                                     handleOpenFile("inline");
                                   }}
-                                  className="p-1 text-slate-400 hover:text-primary"
+                                  className="p-1 text-outline hover:text-primary"
                                   title={t("documents.tooltip_view_original")}
                                 >
                                   <span className="material-symbols-outlined text-[18px]">visibility</span>
@@ -1068,7 +1070,7 @@ export default function DocumentsPage({ defaultTab = "repository" }: DocumentsPa
                                     setTargetDocId(item.id);
                                     setActiveTab("upload");
                                   }}
-                                  className="p-1 text-slate-400 hover:text-blue-600 dark:hover:text-blue-400"
+                                  className="p-1 text-outline hover:text-primary"
                                   title={t("documents.tooltip_upload_version")}
                                 >
                                   <span className="material-symbols-outlined text-[18px]">upgrade</span>
@@ -1078,7 +1080,7 @@ export default function DocumentsPage({ defaultTab = "repository" }: DocumentsPa
                                     e.stopPropagation();
                                     handleDeleteDocument(item.id, item.name);
                                   }}
-                                  className="p-1 text-slate-400 hover:text-rose-600 dark:hover:text-rose-400"
+                                  className="p-1 text-outline hover:text-rose-600 dark:hover:text-rose-400"
                                   title={t("documents.tooltip_delete_doc")}
                                 >
                                   <span className="material-symbols-outlined text-[18px]">delete</span>
@@ -1092,7 +1094,7 @@ export default function DocumentsPage({ defaultTab = "repository" }: DocumentsPa
                   )}
 
                   {/* Table Footer */}
-                  <div className="p-3.5 bg-slate-50 dark:bg-slate-800/50 flex items-center justify-between border-t border-slate-200/80 dark:border-slate-800 text-xs text-slate-500 dark:text-slate-400">
+                  <div className="p-3.5 bg-surface-container-low flex items-center justify-between border-t border-surface-container-high/60 text-xs text-on-surface-variant">
                     <span>
                       {t("documents.table_footer_showing", { shown: filteredDocs.length, total: docs.length })}
                     </span>
@@ -1103,26 +1105,26 @@ export default function DocumentsPage({ defaultTab = "repository" }: DocumentsPa
                 {/* Document Details & Version History Inspector (Col 4) */}
                 <div className="lg:col-span-4 flex flex-col gap-4">
                   {selectedDoc ? (
-                    <div className="bg-white dark:bg-slate-900 rounded-2xl shadow-xs border border-slate-200/80 dark:border-slate-800 p-4 sm:p-5 flex flex-col gap-4">
+                    <div className="bg-surface-container-lowest rounded-xl shadow-xs border border-outline-variant/30 p-4 sm:p-5 flex flex-col gap-4">
                       {/* Title & Badge */}
-                      <div className="flex items-center justify-between pb-3 border-b border-slate-200/80 dark:border-slate-800">
+                      <div className="flex items-center justify-between pb-3 border-b border-surface-container-high/60">
                         <div className="flex items-center gap-2">
                           <span className="material-symbols-outlined text-primary text-[20px]">
                             description
                           </span>
-                          <span className="text-sm font-bold text-slate-900 dark:text-slate-100">
+                          <span className="text-sm font-bold text-on-surface">
                             {t("documents.inspector_title")}
                           </span>
                         </div>
-                        <span className="text-[10px] px-2.5 py-0.5 rounded-full bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-400 font-semibold border border-emerald-200/80 dark:border-emerald-800">
+                        <span className="text-[10px] px-2.5 py-0.5 rounded-full bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 font-semibold border border-emerald-500/20">
                           {t("documents.inspector_hnsw")}
                         </span>
                       </div>
 
                       {/* Header file info */}
-                      <div className="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/60 flex items-center gap-3">
+                      <div className="p-3 rounded-xl bg-surface-container-high/40 border border-outline-variant/20 flex items-center gap-3">
                         <div
-                          className={`w-11 h-11 rounded-xl flex items-center justify-center shrink-0 border ${
+                          className={`w-11 h-11 rounded-lg flex items-center justify-center shrink-0 border ${
                             getFileBadgeIcon(selectedDoc.format).bg
                           }`}
                         >
@@ -1131,10 +1133,10 @@ export default function DocumentsPage({ defaultTab = "repository" }: DocumentsPa
                           </span>
                         </div>
                         <div className="min-w-0">
-                          <h4 className="font-bold text-xs text-slate-900 dark:text-slate-100 truncate">
+                          <h4 className="font-bold text-xs text-on-surface truncate">
                             {selectedDoc.name}
                           </h4>
-                          <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
+                          <p className="text-[11px] text-on-surface-variant mt-0.5">
                             {t("documents.inspector_latest_ver", { version: selectedDoc.latestVersionNumber, date: selectedDoc.date })}
                           </p>
                         </div>
@@ -1142,17 +1144,17 @@ export default function DocumentsPage({ defaultTab = "repository" }: DocumentsPa
 
                       {/* Metadata Grid */}
                       <div className="grid grid-cols-2 gap-2 text-xs">
-                        <div className="p-2.5 rounded-xl bg-slate-50 dark:bg-slate-800/60 flex flex-col gap-0.5">
-                          <span className="text-[10px] uppercase font-semibold text-slate-400 dark:text-slate-500">
+                        <div className="p-2.5 rounded-xl bg-surface-container-high/40 border border-outline-variant/20 flex flex-col gap-0.5">
+                          <span className="text-[10px] uppercase font-semibold text-on-surface-variant">
                             {t("documents.inspector_label_access")}
                           </span>
                           <span className="font-semibold text-primary truncate">{selectedDoc.tag}</span>
                         </div>
-                        <div className="p-2.5 rounded-xl bg-slate-50 dark:bg-slate-800/60 flex flex-col gap-0.5">
-                          <span className="text-[10px] uppercase font-semibold text-slate-400 dark:text-slate-500">
+                        <div className="p-2.5 rounded-xl bg-surface-container-high/40 border border-outline-variant/20 flex flex-col gap-0.5">
+                          <span className="text-[10px] uppercase font-semibold text-on-surface-variant">
                             {t("documents.inspector_label_versions")}
                           </span>
-                          <span className="font-semibold text-slate-900 dark:text-slate-100">
+                          <span className="font-semibold text-on-surface">
                             {t("documents.inspector_versions_sub", { count: selectedDoc.versionCount })}
                           </span>
                         </div>
@@ -1162,14 +1164,14 @@ export default function DocumentsPage({ defaultTab = "repository" }: DocumentsPa
                       <div className="flex items-center gap-2">
                         <button
                           onClick={() => handleOpenFile("inline")}
-                          className="flex-1 flex items-center justify-center gap-1.5 py-2 px-3 rounded-xl bg-primary text-white text-xs font-semibold hover:bg-primary/90 transition-all shadow-xs"
+                          className="flex-1 flex items-center justify-center gap-1.5 py-2 px-3 rounded-lg bg-primary hover:bg-primary-container text-on-primary text-xs font-semibold transition-colors shadow-xs"
                         >
                           <span className="material-symbols-outlined text-[16px]">visibility</span>
                           <span>{t("documents.inspector_btn_view_original")}</span>
                         </button>
                         <button
                           onClick={() => handleOpenFile("attachment")}
-                          className="flex-1 flex items-center justify-center gap-1.5 py-2 px-3 rounded-xl bg-slate-50 dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700/80 text-slate-700 dark:text-slate-200 text-xs font-semibold border border-slate-200/80 dark:border-slate-700 transition-all"
+                          className="flex-1 flex items-center justify-center gap-1.5 py-2 px-3 rounded-lg bg-surface-container-high hover:bg-surface-variant text-on-surface text-xs font-semibold border border-outline-variant/30 transition-colors shadow-xs"
                         >
                           <span className="material-symbols-outlined text-[16px]">download</span>
                           <span>{t("documents.inspector_btn_download")}</span>
@@ -1177,9 +1179,9 @@ export default function DocumentsPage({ defaultTab = "repository" }: DocumentsPa
                       </div>
 
                       {/* Version History List */}
-                      <div className="space-y-2 pt-2 border-t border-slate-200/80 dark:border-slate-800">
+                      <div className="space-y-2 pt-2 border-t border-surface-container-high/60">
                         <div className="flex items-center justify-between">
-                          <span className="text-xs font-bold text-slate-900 dark:text-slate-100 flex items-center gap-1.5">
+                          <span className="text-xs font-bold text-on-surface flex items-center gap-1.5">
                             <span className="material-symbols-outlined text-primary text-[16px]">
                               history
                             </span>
@@ -1202,18 +1204,18 @@ export default function DocumentsPage({ defaultTab = "repository" }: DocumentsPa
                             {docVersions.map((v) => (
                               <div
                                 key={v.id}
-                                className="p-2.5 rounded-xl bg-slate-50 dark:bg-slate-800/60 text-xs flex items-center justify-between group hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
+                                className="p-2.5 rounded-xl bg-surface-container-high/40 border border-outline-variant/20 text-xs flex items-center justify-between group hover:bg-surface-container-high transition-colors"
                               >
                                 <div className="flex flex-col min-w-0">
                                   <div className="flex items-center gap-2">
-                                    <span className="font-mono font-bold text-slate-900 dark:text-slate-100">
+                                    <span className="font-mono font-bold text-on-surface">
                                       v{v.version_number}
                                     </span>
-                                    <span className="text-[10px] px-1.5 py-0.2 rounded bg-primary/10 text-primary font-medium">
+                                    <span className="text-[10px] px-1.5 py-0.2 rounded-full bg-primary-fixed text-on-primary-fixed font-semibold">
                                       {v.access_tag}
                                     </span>
                                   </div>
-                                  <span className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
+                                  <span className="text-[11px] text-on-surface-variant mt-0.5">
                                     {formatBytes(v.size_bytes)} · {new Date(v.created_at).toLocaleDateString(currentLocale)}
                                   </span>
                                 </div>
@@ -1222,7 +1224,7 @@ export default function DocumentsPage({ defaultTab = "repository" }: DocumentsPa
                                   <Tooltip title={t("documents.tooltip_view_version")}>
                                     <button
                                       onClick={() => handleOpenVersionFile(v.id, "inline")}
-                                      className="p-1 rounded text-slate-400 hover:text-primary"
+                                      className="p-1 rounded text-outline hover:text-primary transition-colors"
                                     >
                                       <span className="material-symbols-outlined text-[16px]">
                                         visibility
@@ -1232,7 +1234,7 @@ export default function DocumentsPage({ defaultTab = "repository" }: DocumentsPa
                                   <Tooltip title={t("documents.tooltip_download_version")}>
                                     <button
                                       onClick={() => handleOpenVersionFile(v.id, "attachment")}
-                                      className="p-1 rounded text-slate-400 hover:text-primary"
+                                      className="p-1 rounded text-outline hover:text-primary transition-colors"
                                     >
                                       <span className="material-symbols-outlined text-[16px]">
                                         download
@@ -1245,7 +1247,7 @@ export default function DocumentsPage({ defaultTab = "repository" }: DocumentsPa
                                         onClick={() =>
                                           handleDeleteVersion(selectedDoc.id, v.id, v.version_number)
                                         }
-                                        className="p-1 rounded text-slate-400 hover:text-rose-600 dark:hover:text-rose-400"
+                                        className="p-1 rounded text-outline hover:text-rose-600 dark:hover:text-rose-400 transition-colors"
                                       >
                                         <span className="material-symbols-outlined text-[16px]">
                                           delete
@@ -1258,18 +1260,18 @@ export default function DocumentsPage({ defaultTab = "repository" }: DocumentsPa
                             ))}
                           </div>
                         ) : (
-                          <div className="p-4 text-center text-xs text-slate-400">
+                          <div className="p-4 text-center text-xs text-on-surface-variant">
                             {loading ? t("common.loading") : t("documents.inspector_versions_sub", { count: selectedDoc.versionCount })}
                           </div>
                         )}
                       </div>
                     </div>
                   ) : (
-                    <div className="bg-white dark:bg-slate-900 rounded-2xl shadow-xs border border-slate-200/80 dark:border-slate-800 p-8 text-center text-xs text-slate-500 dark:text-slate-400 flex flex-col items-center gap-2">
-                      <span className="material-symbols-outlined text-3xl text-slate-300 dark:text-slate-600">
+                    <div className="bg-surface-container-lowest rounded-xl shadow-xs border border-outline-variant/30 p-8 text-center text-xs text-on-surface-variant flex flex-col items-center gap-2">
+                      <span className="material-symbols-outlined text-3xl text-outline">
                         find_in_page
                       </span>
-                      <h4 className="font-semibold text-slate-700 dark:text-slate-300">{t("documents.inspector_no_selection_title")}</h4>
+                      <h4 className="font-semibold text-on-surface">{t("documents.inspector_no_selection_title")}</h4>
                       <p>{t("documents.inspector_no_selection_desc")}</p>
                     </div>
                   )}
@@ -1283,65 +1285,65 @@ export default function DocumentsPage({ defaultTab = "repository" }: DocumentsPa
         {activeTab === "upload" && (
           <div className="space-y-6">
             {/* Visual 4-Stage Ingestion Pipeline Stepper */}
-            <div className="bg-white dark:bg-slate-900 p-5 rounded-2xl shadow-xs border border-slate-200/80 dark:border-slate-800">
-              <div className="flex items-center justify-between pb-3 border-b border-slate-200/80 dark:border-slate-800 mb-4">
+            <div className="bg-surface-container-lowest p-5 rounded-xl shadow-xs border border-outline-variant/30">
+              <div className="flex items-center justify-between pb-3 border-b border-surface-container-high/60 mb-4">
                 <div className="flex items-center gap-2">
                   <span className="material-symbols-outlined text-primary text-[20px]">
                     account_tree
                   </span>
-                  <span className="text-sm font-bold text-slate-900 dark:text-slate-100">
+                  <span className="text-sm font-bold text-on-surface">
                     {t("documents.pipeline_title")}
                   </span>
                 </div>
-                <span className="text-[11px] font-semibold text-emerald-600 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-950/40 px-2.5 py-0.5 rounded-full border border-emerald-200/80 dark:border-emerald-800">
+                <span className="text-[11px] font-semibold text-emerald-600 dark:text-emerald-400 bg-emerald-500/10 px-2.5 py-0.5 rounded-full border border-emerald-500/20">
                   {t("documents.pipeline_online_badge")}
                 </span>
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
-                <div className="p-3.5 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200/60 dark:border-slate-700/60 flex items-start gap-3">
-                  <div className="w-8 h-8 rounded-lg bg-blue-100 dark:bg-blue-900/60 text-blue-700 dark:text-blue-300 flex items-center justify-center font-bold text-xs shrink-0">
+                <div className="p-3.5 rounded-xl bg-surface-container-high/40 border border-outline-variant/20 flex items-start gap-3">
+                  <div className="w-8 h-8 rounded-lg bg-primary/10 text-primary flex items-center justify-center font-bold text-xs shrink-0">
                     1
                   </div>
                   <div>
-                    <h5 className="font-bold text-xs text-slate-900 dark:text-slate-100">{t("documents.pipeline_step_1_title")}</h5>
-                    <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5 leading-relaxed">
+                    <h5 className="font-bold text-xs text-on-surface">{t("documents.pipeline_step_1_title")}</h5>
+                    <p className="text-[11px] text-on-surface-variant mt-0.5 leading-relaxed">
                       {t("documents.pipeline_step_1_desc")}
                     </p>
                   </div>
                 </div>
 
-                <div className="p-3.5 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200/60 dark:border-slate-700/60 flex items-start gap-3">
-                  <div className="w-8 h-8 rounded-lg bg-purple-100 dark:bg-purple-900/60 text-purple-700 dark:text-purple-300 flex items-center justify-center font-bold text-xs shrink-0">
+                <div className="p-3.5 rounded-xl bg-surface-container-high/40 border border-outline-variant/20 flex items-start gap-3">
+                  <div className="w-8 h-8 rounded-lg bg-purple-500/10 text-purple-600 dark:text-purple-400 flex items-center justify-center font-bold text-xs shrink-0">
                     2
                   </div>
                   <div>
-                    <h5 className="font-bold text-xs text-slate-900 dark:text-slate-100">{t("documents.pipeline_step_2_title")}</h5>
-                    <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5 leading-relaxed">
+                    <h5 className="font-bold text-xs text-on-surface">{t("documents.pipeline_step_2_title")}</h5>
+                    <p className="text-[11px] text-on-surface-variant mt-0.5 leading-relaxed">
                       {t("documents.pipeline_step_2_desc")}
                     </p>
                   </div>
                 </div>
 
-                <div className="p-3.5 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200/60 dark:border-slate-700/60 flex items-start gap-3">
-                  <div className="w-8 h-8 rounded-lg bg-amber-100 dark:bg-amber-900/60 text-amber-700 dark:text-amber-300 flex items-center justify-center font-bold text-xs shrink-0">
+                <div className="p-3.5 rounded-xl bg-surface-container-high/40 border border-outline-variant/20 flex items-start gap-3">
+                  <div className="w-8 h-8 rounded-lg bg-amber-500/10 text-amber-600 dark:text-amber-400 flex items-center justify-center font-bold text-xs shrink-0">
                     3
                   </div>
                   <div>
-                    <h5 className="font-bold text-xs text-slate-900 dark:text-slate-100">{t("documents.pipeline_step_3_title")}</h5>
-                    <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5 leading-relaxed">
+                    <h5 className="font-bold text-xs text-on-surface">{t("documents.pipeline_step_3_title")}</h5>
+                    <p className="text-[11px] text-on-surface-variant mt-0.5 leading-relaxed">
                       {t("documents.pipeline_step_3_desc")}
                     </p>
                   </div>
                 </div>
 
-                <div className="p-3.5 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200/60 dark:border-slate-700/60 flex items-start gap-3">
-                  <div className="w-8 h-8 rounded-lg bg-emerald-100 dark:bg-emerald-900/60 text-emerald-700 dark:text-emerald-300 flex items-center justify-center font-bold text-xs shrink-0">
+                <div className="p-3.5 rounded-xl bg-surface-container-high/40 border border-outline-variant/20 flex items-start gap-3">
+                  <div className="w-8 h-8 rounded-lg bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 flex items-center justify-center font-bold text-xs shrink-0">
                     4
                   </div>
                   <div>
-                    <h5 className="font-bold text-xs text-slate-900 dark:text-slate-100">{t("documents.pipeline_step_4_title")}</h5>
-                    <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5 leading-relaxed">
+                    <h5 className="font-bold text-xs text-on-surface">{t("documents.pipeline_step_4_title")}</h5>
+                    <p className="text-[11px] text-on-surface-variant mt-0.5 leading-relaxed">
                       {t("documents.pipeline_step_4_desc")}
                     </p>
                   </div>
@@ -1352,26 +1354,26 @@ export default function DocumentsPage({ defaultTab = "repository" }: DocumentsPa
             {/* Ingestion Studio: Upload Form + Staging Queue */}
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
               {/* Left Column: Dropzone & Settings (Col 7) */}
-              <div className="lg:col-span-7 space-y-4 bg-white dark:bg-slate-900 p-5 rounded-2xl shadow-xs border border-slate-200/80 dark:border-slate-800">
-                <div className="flex items-center justify-between pb-2 border-b border-slate-200/80 dark:border-slate-800">
-                  <h3 className="text-sm font-bold text-slate-900 dark:text-slate-100 flex items-center gap-2">
+              <div className="lg:col-span-7 space-y-4 bg-surface-container-lowest p-5 rounded-xl shadow-xs border border-outline-variant/30">
+                <div className="flex items-center justify-between pb-2 border-b border-surface-container-high/60">
+                  <h3 className="text-sm font-bold text-on-surface flex items-center gap-2">
                     <span className="material-symbols-outlined text-primary text-[20px]">
                       upload_file
                     </span>
                     {t("documents.studio_upload_title")}
                   </h3>
-                  <span className="text-xs text-slate-500 dark:text-slate-400">{t("documents.studio_size_limit")}</span>
+                  <span className="text-xs text-on-surface-variant">{t("documents.studio_size_limit")}</span>
                 </div>
 
                 {/* Target document selection (New vs Version upgrade) */}
                 <div className="space-y-1.5">
-                  <label className="text-xs font-bold text-slate-700 dark:text-slate-300">
+                  <label className="text-xs font-bold text-on-surface">
                     {t("documents.studio_target_label")}
                   </label>
                   <select
                     value={targetDocId}
                     onChange={(e) => setTargetDocId(e.target.value)}
-                    className="w-full p-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200/80 dark:border-slate-700 text-xs font-semibold text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-1 focus:ring-primary cursor-pointer"
+                    className="w-full p-2.5 rounded-lg bg-surface-container-high border border-outline-variant/30 text-xs font-semibold text-on-surface focus:outline-none focus:ring-1 focus:ring-primary cursor-pointer"
                   >
                     <option value="__new__">{t("documents.studio_target_new")}</option>
                     {docs.map((doc) => (
@@ -1388,20 +1390,20 @@ export default function DocumentsPage({ defaultTab = "repository" }: DocumentsPa
                   onDragLeave={handleDragLeave}
                   onDrop={handleDrop}
                   onClick={() => fileInputRef.current?.click()}
-                  className={`border-2 border-dashed rounded-2xl p-8 text-center cursor-pointer transition-all flex flex-col items-center justify-center gap-2.5 ${
+                  className={`border-2 border-dashed rounded-xl p-8 text-center cursor-pointer transition-all flex flex-col items-center justify-center gap-2.5 ${
                     dragActive
                       ? "border-primary bg-primary/5 scale-[0.99]"
-                      : "border-slate-300 dark:border-slate-700 hover:border-primary bg-slate-50/50 dark:bg-slate-800/40 hover:bg-slate-50 dark:hover:bg-slate-800/70"
+                      : "border-outline-variant/40 hover:border-primary bg-surface-container-high/20 hover:bg-surface-container-high/50"
                   }`}
                 >
-                  <div className="w-14 h-14 rounded-2xl bg-primary/10 text-primary flex items-center justify-center shadow-2xs">
+                  <div className="w-14 h-14 rounded-xl bg-primary/10 text-primary flex items-center justify-center shadow-2xs">
                     <span className="material-symbols-outlined text-3xl">cloud_upload</span>
                   </div>
                   <div>
-                    <p className="text-xs sm:text-sm font-bold text-slate-900 dark:text-slate-100">
+                    <p className="text-xs sm:text-sm font-bold text-on-surface">
                       {t("documents.dropzone_title")}
                     </p>
-                    <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-1">
+                    <p className="text-[11px] text-on-surface-variant mt-1">
                       {t("documents.dropzone_subtitle")}
                     </p>
                   </div>
@@ -1417,7 +1419,7 @@ export default function DocumentsPage({ defaultTab = "repository" }: DocumentsPa
 
                 {/* Access Tag Cards Selection */}
                 <div className="space-y-2">
-                  <label className="text-xs font-bold text-slate-700 dark:text-slate-300">
+                  <label className="text-xs font-bold text-on-surface">
                     {t("documents.access_tag_label")}
                   </label>
                   <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
@@ -1426,15 +1428,15 @@ export default function DocumentsPage({ defaultTab = "repository" }: DocumentsPa
                       onClick={() => setUploadTag("internal")}
                       className={`p-3 rounded-xl border text-left flex flex-col gap-1 transition-all ${
                         uploadTag === "internal"
-                          ? "bg-blue-50/80 dark:bg-blue-950/40 border-blue-500 shadow-xs"
-                          : "bg-slate-50 dark:bg-slate-800/60 border-slate-200/80 dark:border-slate-700 hover:border-slate-300 dark:hover:border-slate-600"
+                          ? "bg-primary-fixed/20 border-primary shadow-xs"
+                          : "bg-surface-container-high/40 border-outline-variant/30 hover:border-outline-variant text-on-surface"
                       }`}
                     >
-                      <div className="flex items-center gap-1.5 font-bold text-xs text-blue-700 dark:text-blue-300">
+                      <div className="flex items-center gap-1.5 font-bold text-xs text-primary">
                         <span className="material-symbols-outlined text-[16px]">apartment</span>
                         <span>{t("documents.tag_internal_title")}</span>
                       </div>
-                      <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                      <p className="text-[11px] text-on-surface-variant">
                         {t("documents.tag_internal_desc")}
                       </p>
                     </button>
@@ -1444,15 +1446,15 @@ export default function DocumentsPage({ defaultTab = "repository" }: DocumentsPa
                       onClick={() => setUploadTag("confidential")}
                       className={`p-3 rounded-xl border text-left flex flex-col gap-1 transition-all ${
                         uploadTag === "confidential"
-                          ? "bg-rose-50/80 dark:bg-rose-950/40 border-rose-500 shadow-xs"
-                          : "bg-slate-50 dark:bg-slate-800/60 border-slate-200/80 dark:border-slate-700 hover:border-slate-300 dark:hover:border-slate-600"
+                          ? "bg-rose-500/10 border-rose-500 shadow-xs"
+                          : "bg-surface-container-high/40 border-outline-variant/30 hover:border-outline-variant text-on-surface"
                       }`}
                     >
-                      <div className="flex items-center gap-1.5 font-bold text-xs text-rose-700 dark:text-rose-300">
+                      <div className="flex items-center gap-1.5 font-bold text-xs text-rose-600 dark:text-rose-400">
                         <span className="material-symbols-outlined text-[16px]">lock</span>
                         <span>{t("documents.tag_confidential_title")}</span>
                       </div>
-                      <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                      <p className="text-[11px] text-on-surface-variant">
                         {t("documents.tag_confidential_desc")}
                       </p>
                     </button>
@@ -1462,15 +1464,15 @@ export default function DocumentsPage({ defaultTab = "repository" }: DocumentsPa
                       onClick={() => setUploadTag("public")}
                       className={`p-3 rounded-xl border text-left flex flex-col gap-1 transition-all ${
                         uploadTag === "public"
-                          ? "bg-emerald-50/80 dark:bg-emerald-950/40 border-emerald-500 shadow-xs"
-                          : "bg-slate-50 dark:bg-slate-800/60 border-slate-200/80 dark:border-slate-700 hover:border-slate-300 dark:hover:border-slate-600"
+                          ? "bg-emerald-500/10 border-emerald-500 shadow-xs"
+                          : "bg-surface-container-high/40 border-outline-variant/30 hover:border-outline-variant text-on-surface"
                       }`}
                     >
-                      <div className="flex items-center gap-1.5 font-bold text-xs text-emerald-700 dark:text-emerald-300">
+                      <div className="flex items-center gap-1.5 font-bold text-xs text-emerald-600 dark:text-emerald-400">
                         <span className="material-symbols-outlined text-[16px]">public</span>
                         <span>{t("documents.tag_public_title")}</span>
                       </div>
-                      <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                      <p className="text-[11px] text-on-surface-variant">
                         {t("documents.tag_public_desc")}
                       </p>
                     </button>
@@ -1479,9 +1481,9 @@ export default function DocumentsPage({ defaultTab = "repository" }: DocumentsPa
 
                 {/* Staged Files List */}
                 {stagedFiles.length > 0 && (
-                  <div className="space-y-2 pt-2 border-t border-slate-200/80 dark:border-slate-800">
+                  <div className="space-y-2 pt-2 border-t border-surface-container-high/60">
                     <div className="flex items-center justify-between">
-                      <span className="text-xs font-bold text-slate-900 dark:text-slate-100">
+                      <span className="text-xs font-bold text-on-surface">
                         {t("documents.staged_title", { count: stagedFiles.length })}
                       </span>
                       <button
@@ -1496,22 +1498,22 @@ export default function DocumentsPage({ defaultTab = "repository" }: DocumentsPa
                       {stagedFiles.map((file, idx) => (
                         <div
                           key={idx}
-                          className="p-2.5 rounded-xl bg-slate-50 dark:bg-slate-800/60 flex items-center justify-between text-xs"
+                          className="p-2.5 rounded-xl bg-surface-container-high/40 border border-outline-variant/20 flex items-center justify-between text-xs"
                         >
                           <div className="flex items-center gap-2.5 min-w-0">
                             <span className="material-symbols-outlined text-primary text-[18px]">
                               attachment
                             </span>
                             <div className="min-w-0">
-                              <p className="font-semibold text-slate-900 dark:text-slate-100 truncate">{file.name}</p>
-                              <p className="text-[10px] text-slate-500 dark:text-slate-400">
+                              <p className="font-semibold text-on-surface truncate">{file.name}</p>
+                              <p className="text-[10px] text-on-surface-variant">
                                 {formatBytes(file.size)}
                               </p>
                             </div>
                           </div>
                           <button
                             onClick={() => removeStagedFile(idx)}
-                            className="p-1 text-slate-400 hover:text-rose-600 dark:hover:text-rose-400 rounded"
+                            className="p-1 text-outline hover:text-rose-600 dark:hover:text-rose-400 rounded transition-colors"
                           >
                             <span className="material-symbols-outlined text-[16px]">close</span>
                           </button>
@@ -1522,7 +1524,7 @@ export default function DocumentsPage({ defaultTab = "repository" }: DocumentsPa
                     <button
                       onClick={handleStartBatchUpload}
                       disabled={isUploadingBatch}
-                      className="w-full py-3 rounded-xl bg-primary hover:bg-primary/90 text-white font-bold text-xs sm:text-sm flex items-center justify-center gap-2 shadow-xs transition-all disabled:opacity-50"
+                      className="w-full py-3 rounded-lg bg-primary hover:bg-primary-container text-on-primary font-bold text-xs sm:text-sm flex items-center justify-center gap-2 shadow-xs transition-colors disabled:opacity-50"
                     >
                       {isUploadingBatch ? (
                         <>
@@ -1547,20 +1549,20 @@ export default function DocumentsPage({ defaultTab = "repository" }: DocumentsPa
               </div>
 
               {/* Right Column: Live Ingestion Queue (Col 5) */}
-              <div className="lg:col-span-5 bg-white dark:bg-slate-900 p-5 rounded-2xl shadow-xs border border-slate-200/80 dark:border-slate-800 space-y-4">
-                <div className="flex items-center justify-between pb-2 border-b border-slate-200/80 dark:border-slate-800">
+              <div className="lg:col-span-5 bg-surface-container-lowest p-5 rounded-xl shadow-xs border border-outline-variant/30 space-y-4">
+                <div className="flex items-center justify-between pb-2 border-b border-surface-container-high/60">
                   <div className="flex items-center gap-2">
                     <span className="material-symbols-outlined text-primary text-[20px]">
                       format_list_bulleted
                     </span>
-                    <h3 className="text-sm font-bold text-slate-900 dark:text-slate-100">
+                    <h3 className="text-sm font-bold text-on-surface">
                       {t("documents.queue_title")}
                     </h3>
                   </div>
                   {jobs.length > 0 && (
                     <button
                       onClick={() => setJobs([])}
-                      className="text-[11px] text-slate-500 dark:text-slate-400 hover:underline"
+                      className="text-[11px] text-on-surface-variant hover:text-on-surface hover:underline"
                     >
                       {t("documents.queue_clear")}
                     </button>
@@ -1568,12 +1570,12 @@ export default function DocumentsPage({ defaultTab = "repository" }: DocumentsPa
                 </div>
 
                 {jobs.length === 0 ? (
-                  <div className="p-8 text-center text-xs text-slate-500 dark:text-slate-400 flex flex-col items-center gap-2">
-                    <span className="material-symbols-outlined text-3xl text-slate-300 dark:text-slate-600">
+                  <div className="p-8 text-center text-xs text-on-surface-variant flex flex-col items-center gap-2">
+                    <span className="material-symbols-outlined text-3xl text-outline">
                       hourglass_empty
                     </span>
-                    <p className="font-semibold text-slate-700 dark:text-slate-300">{t("documents.queue_empty_title")}</p>
-                    <p className="text-[11px] text-slate-400 dark:text-slate-500">
+                    <p className="font-semibold text-on-surface">{t("documents.queue_empty_title")}</p>
+                    <p className="text-[11px] text-on-surface-variant">
                       {t("documents.queue_empty_desc")}
                     </p>
                   </div>
@@ -1582,17 +1584,17 @@ export default function DocumentsPage({ defaultTab = "repository" }: DocumentsPa
                     {jobs.map((job) => (
                       <div
                         key={job.jobId}
-                        className="p-3.5 rounded-xl border border-slate-200/80 dark:border-slate-800 bg-slate-50 dark:bg-slate-800/60 flex flex-col gap-2.5 transition-all"
+                        className="p-3.5 rounded-xl border border-outline-variant/30 bg-surface-container-high/30 flex flex-col gap-2.5 transition-all"
                       >
                         <div className="flex items-start justify-between gap-2">
                           <div className="min-w-0 flex-1">
                             <h5
-                              className="font-bold text-xs text-slate-900 dark:text-slate-100 truncate"
+                              className="font-bold text-xs text-on-surface truncate"
                               title={job.filename}
                             >
                               {job.filename}
                             </h5>
-                            <p className="text-[10px] text-slate-500 dark:text-slate-400 mt-0.5">
+                            <p className="text-[10px] text-on-surface-variant mt-0.5">
                               {t("documents.job_started_at", { time: job.startedAt })}
                             </p>
                           </div>
@@ -1602,7 +1604,7 @@ export default function DocumentsPage({ defaultTab = "repository" }: DocumentsPa
                               <Tooltip title="Hủy tác vụ nạp này">
                                 <button
                                   onClick={() => handleCancelJob(job.jobId, job.filename)}
-                                  className="text-[11px] text-slate-400 hover:text-rose-500 p-0.5 rounded transition-colors"
+                                  className="text-[11px] text-outline hover:text-rose-500 p-0.5 rounded transition-colors"
                                 >
                                   <span className="material-symbols-outlined text-[15px]">cancel</span>
                                 </button>
@@ -1625,7 +1627,7 @@ export default function DocumentsPage({ defaultTab = "repository" }: DocumentsPa
                             strokeColor={
                               job.status === "failed"
                                 ? "#ef4444"
-                                : { "0%": "#3b82f6", "100%": "#10b981" }
+                                : { "0%": "#0284c7", "100%": "#10b981" }
                             }
                             size="small"
                             showInfo={false}
@@ -1633,7 +1635,7 @@ export default function DocumentsPage({ defaultTab = "repository" }: DocumentsPa
                         </div>
 
                         {/* Status Message & Chunk Count */}
-                        <div className="flex items-center justify-between text-[11px] text-slate-600 dark:text-slate-300">
+                        <div className="flex items-center justify-between text-[11px] text-on-surface-variant">
                           <span className="truncate pr-2">
                             {job.message ||
                               (job.status === "done"
@@ -1641,7 +1643,7 @@ export default function DocumentsPage({ defaultTab = "repository" }: DocumentsPa
                                 : "Đang xử lý...")}
                           </span>
                           {job.totalChunks ? (
-                            <span className="shrink-0 font-medium text-[10px] bg-slate-200/60 dark:bg-slate-700/60 px-1.5 py-0.5 rounded text-slate-700 dark:text-slate-200">
+                            <span className="shrink-0 font-medium text-[10px] bg-surface-container-high px-1.5 py-0.5 rounded text-on-surface-variant">
                               {job.chunksProcessed
                                 ? `${job.chunksProcessed}/${job.totalChunks}`
                                 : `${job.totalChunks}`}{" "}
@@ -1651,7 +1653,7 @@ export default function DocumentsPage({ defaultTab = "repository" }: DocumentsPa
                         </div>
 
                         {job.status === "failed" && job.error && (
-                          <div className="p-2 rounded bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-900/60 text-rose-700 dark:text-rose-400 text-[11px]">
+                          <div className="p-2 rounded-lg bg-rose-500/10 border border-rose-500/20 text-rose-600 dark:text-rose-400 text-[11px]">
                             {t("documents.job_error_prefix", { error: job.error })}
                           </div>
                         )}
@@ -1666,22 +1668,23 @@ export default function DocumentsPage({ defaultTab = "repository" }: DocumentsPa
 
         {/* TAB 3: OPENPROJECT SYNC */}
         {activeTab === "openproject" && (
-          <div className="max-w-4xl mx-auto">
+          <div className="w-full">
             <OpenProjectSyncCard projectId={activeProjectId || ""} />
           </div>
         )}
+        </div>
       </div>
 
       {/* Quick Upload Modal (Accessible from any tab via top right button) */}
       {isUploadModalOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-xs p-4">
-          <div className="bg-white dark:bg-slate-900 rounded-2xl p-6 shadow-2xl border border-slate-200/80 dark:border-slate-800 w-full max-w-lg space-y-4">
-            <div className="flex items-center justify-between border-b border-slate-200/80 dark:border-slate-800 pb-3">
+          <div className="bg-surface-container-lowest rounded-xl p-6 shadow-2xl border border-outline-variant/30 w-full max-w-lg space-y-4">
+            <div className="flex items-center justify-between border-b border-surface-container-high/60 pb-3">
               <div className="flex items-center gap-2">
-                <div className="w-8 h-8 rounded-xl bg-primary text-white flex items-center justify-center shadow-xs">
+                <div className="w-8 h-8 rounded-lg bg-primary text-on-primary flex items-center justify-center shadow-xs">
                   <span className="material-symbols-outlined text-[18px]">cloud_upload</span>
                 </div>
-                <h3 className="font-bold text-base text-slate-900 dark:text-slate-100">
+                <h3 className="font-bold text-base text-on-surface">
                   {modalTargetDoc
                     ? t("documents.modal_title_version", { name: modalTargetDoc.name })
                     : t("documents.modal_title_new")}
@@ -1689,7 +1692,7 @@ export default function DocumentsPage({ defaultTab = "repository" }: DocumentsPa
               </div>
               <button
                 onClick={() => setIsUploadModalOpen(false)}
-                className="p-1 rounded-lg text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800"
+                className="p-1 rounded-lg text-outline hover:text-on-surface hover:bg-surface-container-high transition-colors"
               >
                 <span className="material-symbols-outlined text-[20px]">close</span>
               </button>
@@ -1698,13 +1701,13 @@ export default function DocumentsPage({ defaultTab = "repository" }: DocumentsPa
             <form onSubmit={handleModalUploadSubmit} className="space-y-4">
               <div
                 onClick={() => document.getElementById("fileInputModalPrompt")?.click()}
-                className="border-2 border-dashed border-slate-300 dark:border-slate-700 hover:border-primary rounded-xl p-6 text-center cursor-pointer bg-slate-50 dark:bg-slate-800/60 transition-colors space-y-2"
+                className="border-2 border-dashed border-outline-variant/40 hover:border-primary rounded-xl p-6 text-center cursor-pointer bg-surface-container-high/30 hover:bg-surface-container-high/60 transition-colors space-y-2"
               >
                 <span className="material-symbols-outlined text-primary text-4xl">upload_file</span>
-                <p className="text-xs font-bold text-slate-900 dark:text-slate-100">
+                <p className="text-xs font-bold text-on-surface">
                   {modalFile ? modalFile.name : t("documents.modal_dropzone_prompt")}
                 </p>
-                <p className="text-[11px] text-slate-500 dark:text-slate-400">{t("documents.modal_dropzone_limit")}</p>
+                <p className="text-[11px] text-on-surface-variant">{t("documents.modal_dropzone_limit")}</p>
                 <input
                   id="fileInputModalPrompt"
                   type="file"
@@ -1717,13 +1720,13 @@ export default function DocumentsPage({ defaultTab = "repository" }: DocumentsPa
               </div>
 
               <div className="space-y-1.5">
-                <label className="text-xs font-bold text-slate-700 dark:text-slate-300">
+                <label className="text-xs font-bold text-on-surface">
                   {t("documents.access_tag_label")}
                 </label>
                 <select
                   value={modalTag}
                   onChange={(e) => setModalTag(e.target.value as AccessTag)}
-                  className="w-full p-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200/80 dark:border-slate-700 text-xs font-semibold text-slate-900 dark:text-slate-100 focus:ring-1 focus:ring-primary focus:outline-none cursor-pointer"
+                  className="w-full p-2.5 rounded-lg bg-surface-container-high border border-outline-variant/30 text-xs font-semibold text-on-surface focus:ring-1 focus:ring-primary focus:outline-none cursor-pointer"
                 >
                   <option value="internal">{t("documents.access_internal")}</option>
                   <option value="confidential">{t("documents.access_confidential")}</option>
@@ -1731,18 +1734,18 @@ export default function DocumentsPage({ defaultTab = "repository" }: DocumentsPa
                 </select>
               </div>
 
-              <div className="flex items-center justify-end gap-2.5 pt-2 border-t border-slate-200/80 dark:border-slate-800">
+              <div className="flex items-center justify-end gap-2.5 pt-2 border-t border-surface-container-high/60">
                 <button
                   type="button"
                   onClick={() => setIsUploadModalOpen(false)}
-                  className="px-4 py-2 rounded-xl text-xs font-semibold text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
+                  className="px-4 py-2 rounded-lg text-xs font-semibold text-on-surface-variant hover:bg-surface-container-high transition-colors"
                 >
                   {t("documents.modal_btn_cancel")}
                 </button>
                 <button
                   type="submit"
                   disabled={!modalFile || modalUploading}
-                  className="px-4 py-2 rounded-xl text-xs font-bold bg-primary text-white hover:bg-primary/90 disabled:opacity-50 flex items-center gap-1.5 shadow-xs transition-all"
+                  className="px-4 py-2 rounded-lg text-xs font-bold bg-primary text-on-primary hover:bg-primary-container disabled:opacity-50 flex items-center gap-1.5 shadow-xs transition-colors"
                 >
                   {modalUploading && (
                     <span className="material-symbols-outlined text-[16px] animate-spin">sync</span>
