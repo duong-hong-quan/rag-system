@@ -335,6 +335,7 @@
     "verified_badge": "Đã đối chiếu",
     "chunk_page_info": "Trang {{page}} · Đoạn #{{marker}} ({{id}})",
     "chunk_sheet_info": "Sheet: {{sheet}} · Đoạn #{{marker}} ({{id}})",
+    "chunk_spreadsheet_info": "Bảng tính · Đoạn #{{marker}} ({{id}})",
     "sheet_label": "Sheet: {{sheet}}",
     "page_label": "Trang {{page}}",
     "match_score": "Độ trùng khớp: {{score}}%",

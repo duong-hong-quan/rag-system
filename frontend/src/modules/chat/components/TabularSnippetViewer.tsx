@@ -61,13 +61,13 @@ export function isTabularCitation(
   if (!snippet) return false;
   const name = (fileName || "").toLowerCase();
 
-  const parsed = parseTabularData(snippet);
-  if (!parsed || parsed.rows.length === 0) return false;
-
   // 1. Definite spreadsheet files or sheet citations: always use spreadsheet tabular viewer
-  if (sheetName || parsed.sheetName || /\.(xlsx?|csv|tsv)$/i.test(name)) {
+  if (sheetName || /\.(xlsx?|csv|tsv)$/i.test(name)) {
     return true;
   }
+
+  const parsed = parseTabularData(snippet);
+  if (!parsed || parsed.rows.length === 0) return false;
 
   // 2. Definite document/ticket files: always use document markdown viewer
   // (e.g. openproject_ticket_*.md, README.md, report.pdf, manual.docx)
@@ -158,20 +158,26 @@ export function parseTabularData(snippet: string): ParsedTableData | null {
       continue;
     }
 
-    // Markdown table rows start with '|' or contain '|' separators (e.g. col1 | col2 | col3)
+    // Clean bullet prefix (e.g. "* ", "- ") to inspect row content
+    const cleanLine = trimmed.replace(/^[*-]\s+/, "");
     const isTableRow =
-      trimmed.startsWith("|") ||
-      (trimmed.includes("|") && trimmed.split("|").length >= 3 && !trimmed.startsWith("-") && !trimmed.startsWith("*"));
+      cleanLine.startsWith("|") ||
+      (cleanLine.includes("|") && cleanLine.split("|").length >= 2);
 
     if (isTableRow && !tableEnded) {
       tableStarted = true;
-      tableLines.push(trimmed);
+      tableLines.push(cleanLine);
     } else {
       if (!tableStarted) {
         leadLines.push(trimmed);
       } else {
-        tableEnded = true;
-        trailingLines.push(trimmed);
+        // If table has started, check if this line is an indented bullet / continuation note
+        if (/^[*-]\s+/.test(trimmed) && tableLines.length > 0) {
+          tableLines[tableLines.length - 1] += ` / ${cleanLine}`;
+        } else {
+          tableEnded = true;
+          trailingLines.push(trimmed);
+        }
       }
     }
   }
@@ -191,9 +197,10 @@ export function parseTabularData(snippet: string): ParsedTableData | null {
     }
 
     // Split by pipe
-    const rawCells = tl.split("|").map((c) => c.trim());
-    if (tl.startsWith("|") && rawCells.length > 0 && rawCells[0] === "") rawCells.shift();
-    if (tl.endsWith("|") && rawCells.length > 0 && rawCells[rawCells.length - 1] === "") rawCells.pop();
+    const cleanTl = tl.replace(/^[*-]\s+/, "");
+    const rawCells = cleanTl.split("|").map((c) => c.trim());
+    if (cleanTl.startsWith("|") && rawCells.length > 0 && rawCells[0] === "") rawCells.shift();
+    if (cleanTl.endsWith("|") && rawCells.length > 0 && rawCells[rawCells.length - 1] === "") rawCells.pop();
 
     if (rawCells.length > 0 && rawCells.some((c) => c.length > 0)) {
       parsedRows.push(rawCells);
@@ -309,31 +316,46 @@ function renderFormattedCell(val: string) {
   const trimmed = val.trim();
   const lower = trimmed.toLowerCase();
 
-  // Status badges: Yes / No / Answered / Closed / Pending
-  if (lower === "yes" || lower === "có" || lower === "pass" || lower === "đã duyệt") {
+  // Status badges: Yes / No / Answered / Closed / Pending / OK / Skip / NG / Pass / Fail
+  if (
+    lower === "yes" ||
+    lower === "có" ||
+    lower === "pass" ||
+    lower === "ok" ||
+    lower === "đã duyệt" ||
+    lower === "passed"
+  ) {
     return (
       <span className="inline-flex items-center px-1.5 py-0.2 rounded font-semibold text-[10px] bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300 border border-emerald-300/60">
         {trimmed}
       </span>
     );
   }
-  if (lower === "no" || lower === "không" || lower === "fail" || lower === "từ chối") {
+  if (
+    lower === "no" ||
+    lower === "không" ||
+    lower === "fail" ||
+    lower === "ng" ||
+    lower === "failed" ||
+    lower === "từ chối" ||
+    lower === "block" ||
+    lower === "blocked"
+  ) {
     return (
       <span className="inline-flex items-center px-1.5 py-0.2 rounded font-semibold text-[10px] bg-rose-100 text-rose-800 dark:bg-rose-950/60 dark:text-rose-300 border border-rose-300/60">
         {trimmed}
       </span>
     );
   }
-  if (lower === "answered" || lower === "đã trả lời" || lower === "done" || lower === "closed") {
+  if (
+    lower === "skip" ||
+    lower === "skipped" ||
+    lower === "bỏ qua" ||
+    lower === "n/a" ||
+    lower === "na"
+  ) {
     return (
-      <span className="inline-flex items-center px-1.5 py-0.2 rounded font-semibold text-[10px] bg-blue-100 text-blue-800 dark:bg-blue-950/60 dark:text-blue-300 border border-blue-300/60">
-        {trimmed}
-      </span>
-    );
-  }
-  if (lower === "pending" || lower === "waiting" || lower === "đang chờ" || lower === "new") {
-    return (
-      <span className="inline-flex items-center px-1.5 py-0.2 rounded font-semibold text-[10px] bg-amber-100 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300 border border-amber-300/60">
+      <span className="inline-flex items-center px-1.5 py-0.2 rounded font-semibold text-[10px] bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-300 border border-slate-300/60">
         {trimmed}
       </span>
     );
@@ -405,11 +427,50 @@ export function TabularSnippetViewer({
       .trim();
   }, [rawTrailing]);
 
-  if (!tableData || tableData.headers.length === 0) {
+  const effectiveData = useMemo(() => {
+    if (tableData && tableData.headers.length > 0 && tableData.rows.length > 0) {
+      return tableData;
+    }
+
+    // Fallback for spreadsheet snippets with varied delimiters or lines
+    const lines = snippet.split("\n").map((l) => l.trim()).filter(Boolean);
+    const fallbackRows: string[][] = [];
+    for (const l of lines) {
+      if (l.startsWith("### Sheet:") || l.startsWith(">")) continue;
+      const clean = l.replace(/^[*-]\s+/, "");
+      if (clean.includes("|")) {
+        const cells = clean.split("|").map((c) => c.trim()).filter(Boolean);
+        if (cells.length > 0) fallbackRows.push(cells);
+      } else if (clean.length > 0) {
+        fallbackRows.push([clean]);
+      }
+    }
+    if (fallbackRows.length === 0) return null;
+
+    const maxCols = Math.max(...fallbackRows.map((r) => r.length));
+    const normalized = fallbackRows.map((r) => [...r, ...Array(maxCols - r.length).fill("")]);
+    return {
+      sheetName,
+      leadText: "",
+      headers: Array.from({ length: maxCols }, (_, i) => {
+        if (i === 0) return "STT / Chức năng";
+        if (i === 1) return "Kịch bản / Mô tả";
+        if (i === 2) return "Thao tác / Điều kiện";
+        if (i === 3) return "Kết quả mong đợi";
+        if (i === 4) return "Ngày / Ghi chú";
+        if (i === 5) return "Trạng thái";
+        return `Cột ${i + 1}`;
+      }),
+      rows: normalized,
+      trailingText: "",
+    };
+  }, [tableData, snippet, sheetName]);
+
+  if (!effectiveData || effectiveData.headers.length === 0) {
     return null;
   }
 
-  const { headers, rows } = tableData;
+  const { headers, rows } = effectiveData;
 
   const handleCopyTSV = () => {
     const tsvContent = [

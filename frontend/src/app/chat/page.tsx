@@ -948,11 +948,17 @@ export default function ChatPlaygroundPage() {
                                       id: c.passage_id ? c.passage_id.slice(0, 8) : "",
                                       defaultValue: `Sheet: ${c.sheet_name} · Đoạn #${c.marker_index}`,
                                     })
-                                  : t("playground.chunk_page_info", {
-                                      page: c.page_number ?? 1,
-                                      marker: c.marker_index,
-                                      id: c.passage_id ? c.passage_id.slice(0, 8) : "",
-                                    })}
+                                  : /\.(xlsx?|csv|tsv)$/i.test(c.file_name || c.document_title || "")
+                                    ? t("playground.chunk_spreadsheet_info", {
+                                        marker: c.marker_index,
+                                        id: c.passage_id ? c.passage_id.slice(0, 8) : "",
+                                        defaultValue: `Bảng tính · Đoạn #${c.marker_index}`,
+                                      })
+                                    : t("playground.chunk_page_info", {
+                                        page: c.page_number ?? 1,
+                                        marker: c.marker_index,
+                                        id: c.passage_id ? c.passage_id.slice(0, 8) : "",
+                                      })}
                               </span>
                             </div>
                           </div>
@@ -1131,12 +1137,18 @@ export default function ChatPlaygroundPage() {
                             id: modalCitation.passage_id,
                             defaultValue: `Sheet: ${modalCitation.sheet_name} · Đoạn #${modalCitation.marker_index}`,
                           })
-                        : t("playground.chunk_page_info", {
-                            page: modalCitation.page_number ?? 1,
-                            marker: modalCitation.marker_index,
-                            id: modalCitation.passage_id,
-                            defaultValue: `Trang ${modalCitation.page_number ?? 1} · Đoạn #${modalCitation.marker_index}`,
-                          })}
+                        : /\.(xlsx?|csv|tsv)$/i.test(modalCitation.file_name || modalCitation.document_title || "")
+                          ? t("playground.chunk_spreadsheet_info", {
+                              marker: modalCitation.marker_index,
+                              id: modalCitation.passage_id,
+                              defaultValue: `Bảng tính · Đoạn #${modalCitation.marker_index}`,
+                            })
+                          : t("playground.chunk_page_info", {
+                              page: modalCitation.page_number ?? 1,
+                              marker: modalCitation.marker_index,
+                              id: modalCitation.passage_id,
+                              defaultValue: `Trang ${modalCitation.page_number ?? 1} · Đoạn #${modalCitation.marker_index}`,
+                            })}
                     </span>
                     <span>·</span>
                     <span className="text-primary font-medium">

@@ -52,8 +52,9 @@ def test_table_header_preserved_across_chunks():
     chunks = chunker.chunk(table_text)
     assert len(chunks) > 1
 
-    # Every chunk should contain the table header so it is valid markdown
+    # Every chunk should contain the table header and sheet header so it is valid markdown
     for c in chunks:
+        assert "### Sheet: Q&A" in c.text
         assert "| STT | Status | Question | Answer |" in c.text
         assert "| --- | --- | --- | --- |" in c.text
 

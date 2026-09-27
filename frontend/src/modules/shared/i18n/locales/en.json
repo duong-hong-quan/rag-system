@@ -335,6 +335,7 @@
     "verified_badge": "Cross-referenced",
     "chunk_page_info": "Page {{page}} · Excerpt #{{marker}} ({{id}})",
     "chunk_sheet_info": "Sheet: {{sheet}} · Excerpt #{{marker}} ({{id}})",
+    "chunk_spreadsheet_info": "Spreadsheet · Excerpt #{{marker}} ({{id}})",
     "sheet_label": "Sheet: {{sheet}}",
     "page_label": "Page {{page}}",
     "match_score": "Similarity: {{score}}%",
