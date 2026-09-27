@@ -5,10 +5,12 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Annotated
 
+import httpx
 from fastapi import APIRouter, File, Form, HTTPException, UploadFile, status
 from sqlalchemy import select
 
 from ragapp.api.deps import DbSession
+from ragapp.core.config import get_settings
 from ragapp.core.db import session_scope
 from ragapp.modules.identity_project.repository import ProjectRepository
 from ragapp.modules.openproject_sync.jobs import (
@@ -48,9 +50,6 @@ router = APIRouter(prefix="/openproject", tags=["openproject"])
 @router.get("/service-status", response_model=OpenProjectServiceStatusResponse)
 async def get_openproject_service_status() -> OpenProjectServiceStatusResponse:
     """Checks the health and connectivity of the remote OpenProject sync microservice on the permitted IP."""
-    import httpx
-    from ragapp.core.config import get_settings
-
     sync_service_url = get_settings().openproject_sync_service_url
     if not sync_service_url:
         return OpenProjectServiceStatusResponse(

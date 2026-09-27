@@ -2,13 +2,16 @@
 
 from datetime import UTC
 
+import httpx
 import pytest
 
+from ragapp.core import config as config_mod
 from ragapp.modules.openproject_sync.formatter import (
     format_project_summary_to_markdown,
     format_work_package_to_markdown,
 )
 from ragapp.modules.openproject_sync.openproject_client import OpenProjectClient
+from ragapp.modules.openproject_sync.router import get_openproject_service_status
 
 
 def test_format_work_package_to_markdown():
@@ -604,10 +607,6 @@ def test_clean_html_to_markdown_ckeditor_table():
 
 @pytest.mark.asyncio
 async def test_get_openproject_service_status(monkeypatch):
-    import httpx
-    from ragapp.modules.openproject_sync.router import get_openproject_service_status
-    from ragapp.core import config as config_mod
-
     # Case 1: Service URL not set
     monkeypatch.setattr(config_mod.get_settings(), "openproject_sync_service_url", None)
     res = await get_openproject_service_status()
