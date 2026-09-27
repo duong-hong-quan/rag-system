@@ -50,3 +50,44 @@ def test_xlsx_parser_clean_types():
     parsed_doc = parser.parse(file_bytes)
     assert "| 1 | Answered | 2024-04-22 | Quang | How order splitting works? |" in parsed_doc.text
 
+
+def test_xlsx_parser_spec_layout():
+    wb = openpyxl.Workbook()
+    ws = wb.active
+    ws.title = "SCREEN-000"
+
+    # Row 1: Metadata card
+    ws.cell(1, 1).value = "Test Specification"
+    ws.cell(1, 5).value = "Project name:"
+    ws.cell(1, 6).value = "OPEN EX: Material Order System"
+    ws.cell(1, 9).value = "Screen name:"
+    ws.cell(1, 10).value = "Login"
+
+    # Row 4: Section title
+    ws.cell(4, 8).value = "1. Mô tả màn hình"
+
+    # Row 5: Table header
+    headers = ["No", "Name", "Type", "Check", "Default", "Next action", "Mô tả", "Note"]
+    for i, h in enumerate(headers, start=8):
+        ws.cell(5, i).value = h
+
+    # Row 6: First UI element
+    row_data = ["1", "Email", "Input Field", "Bắt buộc", "Placeholder: Email", "", "Nhập email", ""]
+    for i, val in enumerate(row_data, start=8):
+        ws.cell(6, i).value = val
+
+    buffer = io.BytesIO()
+    wb.save(buffer)
+
+    parser = XlsxParser()
+    parsed_doc = parser.parse(buffer.getvalue())
+
+    # Metadata blockquote
+    assert "**Project name**: OPEN EX: Material Order System" in parsed_doc.text
+    assert "**Screen name**: Login" in parsed_doc.text
+    # Section title
+    assert "#### 1. Mô tả màn hình" in parsed_doc.text
+    # Table without 7 prepended empty columns
+    assert "| No | Name | Type | Check | Default | Next action | Mô tả | Note |" in parsed_doc.text
+    assert "| 1 | Email | Input Field | Bắt buộc | Placeholder: Email |  | Nhập email |  |" in parsed_doc.text
+

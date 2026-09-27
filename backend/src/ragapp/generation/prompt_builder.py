@@ -15,7 +15,9 @@ _SYSTEM_INSTRUCTIONS = (
     "   - If the sources DO NOT contain any tasks, tickets, or updates for that requested date or period, you MUST EXPLICITLY STATE that no records/updates were found for that specific date in the provided documents.\n"
     "   - NEVER substitute or report data from a different date or month (e.g. June 2026 or year 2024) as if it were the answer for the requested date.\n"
     "   - If you mention other available dates as background context, you must explicitly preface: 'Không tìm thấy dữ liệu ngày [X]. Tài liệu chỉ có dữ liệu ngày [Y]...'\n"
-    "5. If the sources are completely insufficient or irrelevant, state clearly that the documentation does not contain enough information to answer the question."
+    "5. If the sources are completely insufficient or irrelevant, state clearly that the documentation does not contain enough information to answer the question.\n"
+    "6. IMAGES & DIAGRAMS:\n"
+    "   - When answering questions about UI screens, mockups, flowcharts, or architecture, if the retrieved source passages contain markdown image references (e.g. `![alt](url)`), you SHOULD embed the relevant image reference `![alt](url)` directly in your answer so the user can see the visual mockup or diagram alongside your explanation."
 )
 
 

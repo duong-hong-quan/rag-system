@@ -56,8 +56,16 @@ export function isTabularCitation(snippet?: string | null, fileName?: string | n
   if (!snippet) return false;
   const name = (fileName || "").toLowerCase();
 
+  const parsed = parseTabularData(snippet);
+  if (!parsed || parsed.rows.length === 0) return false;
+
   // 1. Definite spreadsheet files: always use spreadsheet tabular viewer
-  if (/\.(xlsx?|csv|tsv)$/i.test(name)) return true;
+  if (/\.(xlsx?|csv|tsv)$/i.test(name)) {
+    if (snippet.includes("![") && snippet.includes("](") && parsed.rows.length <= 1) {
+      return false;
+    }
+    return true;
+  }
 
   // 2. Definite document/ticket files: always use document markdown viewer
   // (e.g. openproject_ticket_*.md, README.md, report.pdf, manual.docx)
@@ -65,8 +73,6 @@ export function isTabularCitation(snippet?: string | null, fileName?: string | n
 
   // 3. Untitled or unknown extensions:
   // Only classify as tabular if it has a valid tabular structure AND no long prose paragraphs
-  const parsed = parseTabularData(snippet);
-  if (!parsed || parsed.rows.length === 0) return false;
   const proseLength = (parsed.leadText?.trim().length || 0) + (parsed.trailingText?.trim().length || 0);
   if (proseLength > 80) return false;
 
@@ -326,11 +332,32 @@ export function TabularSnippetViewer({
 
   const tableData = useMemo(() => parseTabularData(snippet), [snippet]);
 
+  const rawLead = tableData?.leadText || "";
+  const rawTrailing = tableData?.trailingText || "";
+
+  const leadImages = useMemo(() => {
+    const combined = `${rawLead} \n ${rawTrailing}`;
+    const imgRegex = /!\[([^\]]*)\]\(([^)]+)\)/g;
+    const list: { alt: string; src: string }[] = [];
+    let m;
+    while ((m = imgRegex.exec(combined)) !== null) {
+      if (m[2]) {
+        list.push({ alt: m[1] || "", src: m[2] });
+      }
+    }
+    return list;
+  }, [rawLead, rawTrailing]);
+
+  const cleanLeadText = useMemo(() => {
+    if (!rawLead) return "";
+    return rawLead.replace(/!\[([^\]]*)\]\([^)]+\)/g, "").trim();
+  }, [rawLead]);
+
   if (!tableData || tableData.headers.length === 0) {
     return null;
   }
 
-  const { sheetName, leadText, headers, rows, trailingText } = tableData;
+  const { sheetName, headers, rows, trailingText } = tableData;
 
   const handleCopyTSV = () => {
     const tsvContent = [
@@ -406,10 +433,46 @@ export function TabularSnippetViewer({
         </div>
       </div>
 
+      {/* Optional Extracted Specification Images */}
+      {leadImages.length > 0 && (
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 my-2">
+          {leadImages.map((img, i) => (
+            <div
+              key={i}
+              className="rounded-xl border border-outline-variant/30 bg-surface-container-low overflow-hidden shadow-2xs group"
+            >
+              <div className="relative p-1.5 flex items-center justify-center bg-black/5 dark:bg-white/5">
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img
+                  src={img.src}
+                  alt={img.alt || t("playground.spec_image_alt", "Hình ảnh đặc tả / sơ đồ đính kèm")}
+                  className="max-h-48 w-auto max-w-full rounded-lg object-contain transition-transform group-hover:scale-[1.02]"
+                  loading="lazy"
+                />
+              </div>
+              {img.alt && (
+                <div className="px-2.5 py-1 text-[10px] font-label-sm text-on-surface-variant border-t border-outline-variant/20 flex items-center justify-between bg-surface-container-high/40">
+                  <span className="truncate">{img.alt}</span>
+                  <a
+                    href={img.src}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="text-primary hover:underline flex items-center gap-0.5 shrink-0"
+                    title={t("playground.view_full_image", "Xem ảnh gốc")}
+                  >
+                    <span className="material-symbols-outlined text-[12px]">open_in_new</span>
+                  </a>
+                </div>
+              )}
+            </div>
+          ))}
+        </div>
+      )}
+
       {/* Optional Lead Text */}
-      {leadText && (
+      {cleanLeadText && (
         <p className="text-on-surface-variant text-[11px] leading-relaxed italic bg-surface-container-low/60 p-1.5 rounded">
-          {leadText}
+          {cleanLeadText}
         </p>
       )}
 

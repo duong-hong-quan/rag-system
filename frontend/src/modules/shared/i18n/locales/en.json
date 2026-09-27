@@ -361,7 +361,9 @@
     "copied_tsv": "Copied as TSV table (Paste into Excel / Sheets)",
     "copy_tsv": "Copy Table (Excel / Sheets)",
     "view_mode_table": "Table Grid",
-    "view_mode_cards": "Record Cards"
+    "view_mode_cards": "Record Cards",
+    "spec_image_alt": "Attached specification mockup / diagram",
+    "view_full_image": "View full image"
   },
   "members": {
     "breadcrumb_home": "Home",

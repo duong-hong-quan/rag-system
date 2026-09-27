@@ -106,12 +106,20 @@ class IngestionPipeline:
             )
         )
 
+        # Upload any extracted media/images to storage
+        if parsed.media_files:
+            storage = get_storage()
+            for media_name, media_bytes, media_type in parsed.media_files:
+                media_key = f"{project_id}/{document.id}/media/{media_name}"
+                await asyncio.to_thread(storage.upload, media_key, media_bytes, media_type)
+
         if progress_callback:
             progress_callback(
                 50, JobStage.CHUNKING, "Đang phân đoạn ngữ nghĩa văn bản...", 0, 0
             )
 
-        normalized_text = unicodedata.normalize("NFC", parsed.text)
+        raw_text = parsed.text.replace("__DOCUMENT_ID__", str(document.id))
+        normalized_text = unicodedata.normalize("NFC", raw_text)
         text_chunks = self._chunker.chunk(normalized_text)
         total_chunks = len(text_chunks)
 
