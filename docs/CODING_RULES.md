@@ -13,10 +13,13 @@ Hướng dẫn và quy định mã nguồn đồng nhất cho toàn bộ dự á
 
 ## 2. Frontend Architecture Standard (Next.js + Ant Design + Redux + i18n)
 
-### 2.1 UI Component Library & Theme
-- **Thư viện UI**: Sử dụng 100% **Ant Design (`antd`)** và `@ant-design/icons`. Không viết tự do các nút bấm hoặc ô nhập liệu HTML thuần nếu Antd đã có sẵn component tương ứng.
-- **Color Palette**: Tông màu chủ đạo **Ant Blue (`#1677ff`)**. Mọi màu sắc chủ đạo phải sử dụng token từ `theme.useToken()` hoặc Antd CSS variables.
-- **Responsive & Layout**: Sử dụng Antd `Layout` (`Header`, `Sider`, `Content`, `Footer`), `Grid` (`Row`, `Col`), `Space`, và `Flex`.
+### 2.1 Theme & UI Design System (Material Design 3 Tokens - Không tự chế giao diện)
+- **Check Theme Tổng quan trước khi code**: Không tự suy nghĩ hoặc phát minh style riêng biệt. Mọi trang, card, bảng hoặc modal mới phải tham chiếu cấu trúc giao diện mẫu chuẩn trong dự án (chuẩn mực là `/members` và `/documents`).
+- **Material Design 3 Tokens**:
+  - **Khung trang**: `w-full p-3 sm:p-4 lg:p-6` với layout Header Card thống nhất (`bg-surface-container-lowest border border-outline-variant/30 rounded-xl`).
+  - **Bảng màu**: `bg-surface-container-lowest` (card chính), `bg-surface-container-low` (card phụ), `bg-surface-container-high` (ô input/hover), `border-outline-variant/30` (viền mờ tinh tế), `text-on-surface`, `text-on-surface-variant`.
+  - **Biểu tượng (Iconography)**: Sử dụng đồng nhất 100% Google Material Symbols (`material-symbols-outlined`), không dùng icon rời rạc hay text thay thế icon.
+  - **Typography**: Sử dụng typography tokens `font-headline-sm`, `font-label-md`, `font-code-sm`.
 
 ### 2.2 State Management Rules (Redux Toolkit)
 - Tất cả State toàn cục (danh sách dự án, dự án đang chọn, danh sách hội thoại, cài đặt giao diện, ngôn ngữ) **phải lưu trữ trong Redux Store** (`frontend/src/modules/shared/store/`).
@@ -32,14 +35,17 @@ Hướng dẫn và quy định mã nguồn đồng nhất cho toàn bộ dự á
   - `useChatQuery()`: Quản lý gửi câu hỏi RAG, streaming, xử lý lỗi.
 - Custom Hooks chịu trách nhiệm dispatch Redux actions và trả về các helper methods cùng `loading`, `error` state.
 
-### 2.4 Internationalization (i18n) Rules
-- Mọi chuỗi văn bản giao diện (labels, placeholders, tooltips, thông báo lỗi, thông báo thành công) **KHÔNG ĐƯỢC hardcode**.
-- Phải sử dụng hook `useTranslation()` từ `react-i18next`:
+### 2.4 Internationalization (i18n) Rules - Luôn luôn xử lý i18n
+- **Nghiêm cấm Hardcode văn bản**: Mọi chuỗi văn bản giao diện (labels, placeholders, buttons, tooltips, thông báo lỗi, thông báo thành công, modal dialogs) **BẮT BUỘC KHÔNG ĐƯỢC hardcode chuỗi trần**.
+- **Hook `useTranslation()`**: Phải sử dụng hook `useTranslation()` từ `react-i18next`:
   ```tsx
   const { t } = useTranslation();
-  <Button>{t("common.create")}</Button>
+  <button>{t("common.save", "Lưu")}</button>
   ```
-- File từ điển ngôn ngữ được lưu tại `frontend/src/modules/shared/i18n/locales/vi.json` và `en.json`.
+- **Đồng bộ song ngữ bắt buộc**: Khi thêm bất kỳ key dịch mới nào, **bắt buộc phải cập nhật đồng thời ở cả 2 tệp**:
+  - `frontend/src/modules/shared/i18n/locales/vi.json` (Tiếng Việt)
+  - `frontend/src/modules/shared/i18n/locales/en.json` (Tiếng Anh)
+- **Tổ chức key có hệ thống**: Đặt tên key theo module/ngữ cảnh (ví dụ `documents.*`, `chat.*`, `members.*`, `settings.*`, `common.*`).
 
 ---
 

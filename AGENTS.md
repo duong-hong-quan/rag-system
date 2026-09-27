@@ -65,4 +65,32 @@ If ANY check fails:
 ### 3. General Codebase Guidelines
 - **Comments & Prompts**: 100% English for code comments, docstrings, and LLM system prompts.
 - **Tenant Isolation**: All database queries and RAG operations must enforce `project_id`.
-- **UI Consistency**: Use Material Design 3 design tokens (`bg-surface-container-lowest`, `border-outline-variant/30`, `rounded-xl`, `font-headline-sm`, `material-symbols-outlined`).
+
+---
+
+## 🎨 MANDATORY FRONTEND RULES: THEME ALIGNMENT & 100% i18n ENFORCEMENT
+
+### 1. Strict Theme Alignment (Không tự suy nghĩ / chế giao diện tùy tiện)
+- **Check Existing Layouts First**: Trước khi tạo mới hoặc sửa bất kỳ trang, component, modal hay form nào, Agent **BẮT BUỘC** phải tham chiếu giao diện mẫu chuẩn đã có trong dự án (chuẩn mực là `/members` và `/documents`).
+- **Nghiêm cấm tự phát minh giao diện**: Tuyệt đối không tự sáng tạo phong cách, không dùng mã màu hex tùy tiện, không pha tạp style không có trong Design System.
+- **Tuân thủ 100% Material Design 3 Design Tokens**:
+  - **Nền (Backgrounds)**: `bg-surface-container-lowest` (thẻ chính), `bg-surface-container-low` (tiểu mục/subcard), `bg-surface-container-high` (ô input/hover), `bg-surface-container-highest`.
+  - **Đường viền (Borders)**: `border border-outline-variant/30` (hoặc `/20` cho thành phần phụ).
+  - **Bo góc (Border Radius)**: `rounded-xl` (12px) cho card, `rounded-lg` (8px) cho button/input, `rounded-2xl` cho khung master.
+  - **Khoảng cách (Spacing)**: Khung trang chuẩn `w-full p-3 sm:p-4 lg:p-6`, khoảng cách thẻ `p-space-md sm:p-space-lg`.
+  - **Kiểu chữ (Typography)**: `font-headline-sm`, `font-label-md`, `font-code-sm`.
+  - **Biểu tượng (Icons)**: Đồng nhất 100% bằng Google Material Symbols (`material-symbols-outlined`). Tuyệt đối không dùng icon thư viện khác lung tung hoặc text trần.
+  - **Màu chữ & Nhấn**: `text-on-surface`, `text-on-surface-variant`, `text-primary`, `bg-primary text-on-primary`, `bg-primary/10 text-primary`.
+
+### 2. Mandatory Internationalization (Luôn luôn xử lý i18n - Tuyệt đối không hardcode text)
+- **Zero Hardcoded Strings**: Nghiêm cấm hardcode bất kỳ văn bản giao diện nào (kể cả Tiếng Việt hay Tiếng Anh) trực tiếp vào file TSX/JSX (tiêu đề, label, nút bấm, placeholder, tooltip, modal alert, thông báo lỗi/thành công).
+- **Sử dụng Hook `useTranslation()`**:
+  ```tsx
+  const { t } = useTranslation();
+  // Luôn gọi qua t()
+  <button>{t("common.save", "Lưu")}</button>
+  ```
+- **Đồng bộ song ngữ (Dual-locale)**: Bất kỳ key dịch mới nào được thêm vào **BẮT BUỘC PHẢI KHAI BÁO CẢ 2 NƠI**:
+  1. `frontend/src/modules/shared/i18n/locales/vi.json` (Tiếng Việt)
+  2. `frontend/src/modules/shared/i18n/locales/en.json` (Tiếng Anh)
+- **Cấu trúc Key i18n có thứ tự**: Đặt key theo domain/module (ví dụ `documents.*`, `openproject.*`, `members.*`, `common.*`).
