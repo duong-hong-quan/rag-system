@@ -129,6 +129,41 @@ async def get_version_file_url(
     return FileUrlOut(url=url, expires_in_seconds=settings.s3_presigned_url_expires_seconds)
 
 
+@documents_router.get("/{document_id}/media/{media_name}")
+async def get_document_media(
+    document_id: uuid.UUID,
+    media_name: str,
+    session: DbSession,
+) -> StreamingResponse:
+    """Streams extracted media/images associated with a document directly from storage."""
+    doc = await DocumentRepository(session).get(document_id)
+    if doc is None:
+        raise HTTPException(status_code=404, detail="Document not found")
+
+    storage_key = f"{doc.project_id}/{doc.id}/media/{media_name}"
+    storage = get_storage()
+    try:
+        body, content_type = await asyncio.to_thread(storage.get_object, storage_key)
+    except Exception as exc:
+        raise HTTPException(status_code=404, detail=f"Media not found: {exc}") from exc
+
+    if not content_type:
+        guessed, _ = mimetypes.guess_type(media_name)
+        content_type = guessed or "image/png"
+
+    quoted = urllib.parse.quote(media_name)
+    headers = {
+        "Cache-Control": "public, max-age=86400",
+        "Content-Disposition": f'inline; filename="{media_name}"; filename*=UTF-8\'\'{quoted}',
+    }
+
+    return StreamingResponse(
+        body.iter_chunks(chunk_size=65536),
+        media_type=content_type,
+        headers=headers,
+    )
+
+
 @documents_router.delete("/{document_id}")
 async def delete_document(
     document_id: uuid.UUID,

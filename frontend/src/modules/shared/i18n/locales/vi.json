@@ -361,7 +361,9 @@
     "copied_tsv": "Đã sao chép dạng bảng TSV (Dán vào Excel / Sheets)",
     "copy_tsv": "Sao chép dạng Bảng (Excel / Sheets)",
     "view_mode_table": "Bảng tính",
-    "view_mode_cards": "Thẻ bản ghi"
+    "view_mode_cards": "Thẻ bản ghi",
+    "spec_image_alt": "Hình ảnh đặc tả / sơ đồ đính kèm",
+    "view_full_image": "Xem ảnh gốc"
   },
   "members": {
     "breadcrumb_home": "Home",

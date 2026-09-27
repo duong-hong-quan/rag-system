@@ -600,6 +600,33 @@ export default function ChatPlaygroundPage() {
                                     ol: ({ children }) => <ol className="list-decimal pl-5 space-y-1 mb-2 text-sm">{children}</ol>,
                                     li: ({ children }) => <li className="text-sm leading-relaxed">{children}</li>,
                                     strong: ({ children }) => <strong className="font-semibold text-on-surface">{children}</strong>,
+                                    img: ({ src, alt }: any) => (
+                                      <div className="my-3 overflow-hidden rounded-xl border border-outline-variant/30 bg-surface-container-low shadow-xs group">
+                                        <div className="relative p-2 flex items-center justify-center bg-black/5 dark:bg-white/5">
+                                          {/* eslint-disable-next-line @next/next/no-img-element */}
+                                          <img
+                                            src={src}
+                                            alt={alt || t("playground.spec_image_alt", "Hình ảnh đặc tả / sơ đồ đính kèm")}
+                                            className="max-h-96 w-auto max-w-full rounded-lg object-contain transition-transform group-hover:scale-[1.01]"
+                                            loading="lazy"
+                                          />
+                                        </div>
+                                        {alt && (
+                                          <div className="px-3 py-1.5 text-[11px] font-label-sm text-on-surface-variant border-t border-outline-variant/20 flex items-center justify-between bg-surface-container-high/40">
+                                            <span className="truncate">{alt}</span>
+                                            <a
+                                              href={src}
+                                              target="_blank"
+                                              rel="noopener noreferrer"
+                                              className="text-primary hover:underline flex items-center gap-0.5 shrink-0"
+                                              title={t("playground.view_full_image", "Xem ảnh gốc")}
+                                            >
+                                              <span className="material-symbols-outlined text-[13px]">open_in_new</span>
+                                            </a>
+                                          </div>
+                                        )}
+                                      </div>
+                                    ),
                                     table: ({ children }) => (
                                       <div className="my-2 overflow-x-auto rounded-lg border border-outline-variant/30 shadow-2xs">
                                         <table className="min-w-full text-xs border-collapse">{children}</table>
@@ -974,6 +1001,33 @@ export default function ChatPlaygroundPage() {
                                     </li>
                                   ),
                                   strong: ({ children }) => <strong className="font-semibold text-on-surface">{children}</strong>,
+                                  img: ({ src, alt }: any) => (
+                                    <div className="my-2 overflow-hidden rounded-xl border border-outline-variant/30 bg-surface-container-low shadow-2xs group">
+                                      <div className="relative p-1.5 flex items-center justify-center bg-black/5 dark:bg-white/5">
+                                        {/* eslint-disable-next-line @next/next/no-img-element */}
+                                        <img
+                                          src={src}
+                                          alt={alt || t("playground.spec_image_alt", "Hình ảnh đặc tả / sơ đồ đính kèm")}
+                                          className="max-h-48 w-auto max-w-full rounded-lg object-contain transition-transform group-hover:scale-[1.01]"
+                                          loading="lazy"
+                                        />
+                                      </div>
+                                      {alt && (
+                                        <div className="px-2.5 py-1 text-[10px] font-label-sm text-on-surface-variant border-t border-outline-variant/20 flex items-center justify-between bg-surface-container-high/40">
+                                          <span className="truncate">{alt}</span>
+                                          <a
+                                            href={src}
+                                            target="_blank"
+                                            rel="noopener noreferrer"
+                                            className="text-primary hover:underline flex items-center gap-0.5 shrink-0"
+                                            title={t("playground.view_full_image", "Xem ảnh gốc")}
+                                          >
+                                            <span className="material-symbols-outlined text-[12px]">open_in_new</span>
+                                          </a>
+                                        </div>
+                                      )}
+                                    </div>
+                                  ),
                                   table: ({ children }) => (
                                     <div className="my-1.5 overflow-x-auto rounded border border-outline-variant/30 shadow-2xs bg-surface-container-lowest">
                                       <table className="min-w-full text-[10px] border-collapse">{children}</table>
@@ -1162,6 +1216,33 @@ export default function ChatPlaygroundPage() {
                           </li>
                         ),
                         strong: ({ children }) => <strong className="font-semibold text-on-surface">{children}</strong>,
+                        img: ({ src, alt }: any) => (
+                          <div className="my-3 overflow-hidden rounded-xl border border-outline-variant/30 bg-surface-container-low shadow-xs group">
+                            <div className="relative p-2 flex items-center justify-center bg-black/5 dark:bg-white/5">
+                              {/* eslint-disable-next-line @next/next/no-img-element */}
+                              <img
+                                src={src}
+                                alt={alt || t("playground.spec_image_alt", "Hình ảnh đặc tả / sơ đồ đính kèm")}
+                                className="max-h-96 w-auto max-w-full rounded-lg object-contain transition-transform group-hover:scale-[1.01]"
+                                loading="lazy"
+                              />
+                            </div>
+                            {alt && (
+                              <div className="px-3 py-1.5 text-[11px] font-label-sm text-on-surface-variant border-t border-outline-variant/20 flex items-center justify-between bg-surface-container-high/40">
+                                <span className="truncate">{alt}</span>
+                                <a
+                                  href={src}
+                                  target="_blank"
+                                  rel="noopener noreferrer"
+                                  className="text-primary hover:underline flex items-center gap-0.5 shrink-0"
+                                  title={t("playground.view_full_image", "Xem ảnh gốc")}
+                                >
+                                  <span className="material-symbols-outlined text-[13px]">open_in_new</span>
+                                </a>
+                              </div>
+                            )}
+                          </div>
+                        ),
                         table: ({ children }) => (
                           <div className="my-3 overflow-x-auto rounded-lg border border-outline-variant/30 shadow-2xs bg-surface-container-lowest">
                             <table className="min-w-full text-xs border-collapse">{children}</table>
