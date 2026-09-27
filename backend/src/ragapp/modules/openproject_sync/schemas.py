@@ -6,9 +6,9 @@ from pydantic import BaseModel, Field
 
 
 class OpenProjectConfigCreate(BaseModel):
-    base_url: str = Field(min_length=1, max_length=512)
+    base_url: str = Field(default="", max_length=512)
     api_key: str = Field(default="", max_length=255)
-    openproject_project_identifier: str = Field(min_length=1, max_length=128)
+    openproject_project_identifier: str = Field(default="", max_length=128)
     is_active: bool = True
     wireguard_conf: str | None = None
 
@@ -23,6 +23,15 @@ class OpenProjectConfigOut(BaseModel):
     wireguard_conf: str | None = None
     last_synced_at: datetime | None = None
     created_at: datetime
+
+
+class OpenProjectServiceStatusResponse(BaseModel):
+    is_configured: bool
+    service_url: str | None = None
+    is_healthy: bool
+    service_name: str | None = None
+    mode: str = "whitelisted_ip_service"
+    message: str
 
 
 class WireGuardConfigResponse(BaseModel):
@@ -64,7 +73,7 @@ class SyncJobStatusResponse(BaseModel):
 
 
 class OpenProjectTestConnectionRequest(BaseModel):
-    base_url: str = Field(min_length=1, max_length=512)
+    base_url: str = Field(default="", max_length=512)
     api_key: str = Field(default="", max_length=255)
     openproject_project_identifier: str | None = Field(default=None, max_length=128)
 

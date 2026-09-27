@@ -13,11 +13,20 @@ export interface OpenProjectConfig {
 }
 
 export interface OpenProjectConfigCreate {
-  base_url: string;
+  base_url?: string;
   api_key: string;
-  openproject_project_identifier: string;
+  openproject_project_identifier?: string;
   is_active?: boolean;
   wireguard_conf?: string | null;
+}
+
+export interface OpenProjectServiceStatusResponse {
+  is_configured: boolean;
+  service_url?: string | null;
+  is_healthy: boolean;
+  service_name?: string | null;
+  mode: string;
+  message: string;
 }
 
 export interface WireGuardConfigResponse {
@@ -219,7 +228,7 @@ export interface OpenProjectTestConnectionResponse {
  * Test connection and authentication to OpenProject.
  */
 export async function testOpenProjectConnection(params: {
-  base_url: string;
+  base_url?: string;
   api_key: string;
   openproject_project_identifier?: string;
 }): Promise<OpenProjectTestConnectionResponse> {
@@ -237,5 +246,31 @@ export async function testOpenProjectConnection(params: {
 
   return response.json();
 }
+
+/**
+ * Fetch health & configuration status of the OpenProject Whitelisted IP worker microservice.
+ */
+export async function getOpenProjectServiceStatus(): Promise<OpenProjectServiceStatusResponse> {
+  try {
+    const response = await fetch(`${API_BASE_URL}/openproject/service-status`);
+    if (!response.ok) {
+      return {
+        is_configured: false,
+        is_healthy: false,
+        mode: "whitelisted_ip_service",
+        message: `Máy chủ dịch vụ phản hồi HTTP ${response.status}`,
+      };
+    }
+    return response.json();
+  } catch (err: any) {
+    return {
+      is_configured: false,
+      is_healthy: false,
+      mode: "whitelisted_ip_service",
+      message: err.message || "Không thể kết nối đến máy chủ kiểm tra trạng thái",
+    };
+  }
+}
+
 
 

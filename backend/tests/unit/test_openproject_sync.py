@@ -602,6 +602,45 @@ def test_clean_html_to_markdown_ckeditor_table():
     assert "<p" not in result
 
 
+@pytest.mark.asyncio
+async def test_get_openproject_service_status(monkeypatch):
+    import httpx
+    from ragapp.modules.openproject_sync.router import get_openproject_service_status
+    from ragapp.core import config as config_mod
+
+    # Case 1: Service URL not set
+    monkeypatch.setattr(config_mod.get_settings(), "openproject_sync_service_url", None)
+    res = await get_openproject_service_status()
+    assert res.is_configured is False
+    assert res.is_healthy is False
+
+    # Case 2: Service URL set and healthy
+    monkeypatch.setattr(config_mod.get_settings(), "openproject_sync_service_url", "http://worker:8001")
+
+    async def mock_get(self, url, **kwargs):
+        if url == "http://worker:8001/health":
+            return httpx.Response(200, json={"status": "ok", "service": "openproject-sync-worker"})
+        return httpx.Response(404)
+
+    monkeypatch.setattr(httpx.AsyncClient, "get", mock_get)
+    res = await get_openproject_service_status()
+    assert res.is_configured is True
+    assert res.is_healthy is True
+    assert res.service_name == "openproject-sync-worker"
+    assert res.mode == "whitelisted_ip_service"
+
+
+def test_openproject_config_create_defaults():
+    from ragapp.modules.openproject_sync.schemas import OpenProjectConfigCreate
+
+    # Allows creating config with just api_key
+    cfg = OpenProjectConfigCreate(api_key="secret-token-123")
+    assert cfg.api_key == "secret-token-123"
+    assert cfg.base_url == ""
+    assert cfg.openproject_project_identifier == ""
+
+
+
 
 
 
