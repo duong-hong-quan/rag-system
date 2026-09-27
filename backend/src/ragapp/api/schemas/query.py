@@ -20,6 +20,7 @@ class CitationOut(BaseModel):
     document_title: str | None = None
     file_name: str | None = None
     page_number: int | None = None
+    sheet_name: str | None = None
     score: float | None = None
 
 

@@ -334,6 +334,9 @@
     "inspector_subtitle": "Tìm thấy {{count}} đoạn trích phù hợp với phân quyền",
     "verified_badge": "Đã đối chiếu",
     "chunk_page_info": "Trang {{page}} · Đoạn #{{marker}} ({{id}})",
+    "chunk_sheet_info": "Sheet: {{sheet}} · Đoạn #{{marker}} ({{id}})",
+    "sheet_label": "Sheet: {{sheet}}",
+    "page_label": "Trang {{page}}",
     "match_score": "Độ trùng khớp: {{score}}%",
     "view_chunk_detail": "Xem chi tiết đoạn trích",
     "zero_leakage_verified": "Nguồn trích dẫn xác thực",
@@ -363,7 +366,15 @@
     "view_mode_table": "Bảng tính",
     "view_mode_cards": "Thẻ bản ghi",
     "spec_image_alt": "Hình ảnh đặc tả / sơ đồ đính kèm",
-    "view_full_image": "Xem ảnh gốc"
+    "view_full_image": "Xem ảnh gốc",
+    "excel_sheet": "Excel Sheet",
+    "data_table": "Bảng dữ liệu",
+    "table_rows_cols": "{{rows}} dòng · {{cols}} cột",
+    "view_mode_table_title": "Xem dạng Bảng tính (Spreadsheet Table)",
+    "view_mode_cards_title": "Xem dạng Thẻ bản ghi (Record Cards)",
+    "copy_tsv_title": "Sao chép dạng bảng (Dán trực tiếp vào Excel / Google Sheets)",
+    "row_item_prefix": "#Dòng {{index}}",
+    "additional_notes": "Ghi chú bổ sung / Thuyết minh"
   },
   "members": {
     "breadcrumb_home": "Home",

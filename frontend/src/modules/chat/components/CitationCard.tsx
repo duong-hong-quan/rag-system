@@ -1,3 +1,4 @@
+import { useTranslation } from "react-i18next";
 import type { Citation } from "@/modules/shared/types/api";
 
 interface CitationCardProps {
@@ -7,6 +8,7 @@ interface CitationCardProps {
 }
 
 export function CitationCard({ citation, active, onClick }: CitationCardProps) {
+  const { t } = useTranslation();
   const isInternal = citation.access_tag === "internal";
   const isConfidential = citation.access_tag === "confidential";
 
@@ -44,9 +46,13 @@ export function CitationCard({ citation, active, onClick }: CitationCardProps) {
             >
               {docDisplayName}
             </span>
-            {citation.page_number ? (
+            {citation.sheet_name ? (
+              <span className="text-[10px] text-emerald-600 dark:text-emerald-400 font-medium truncate max-w-[170px]">
+                {t("playground.sheet_label", { sheet: citation.sheet_name, defaultValue: `Sheet: ${citation.sheet_name}` })}
+              </span>
+            ) : citation.page_number ? (
               <span className="text-[10px] text-blue-600 dark:text-blue-400 font-medium">
-                Trang {citation.page_number}
+                {t("playground.page_label", { page: citation.page_number, defaultValue: `Trang ${citation.page_number}` })}
               </span>
             ) : null}
           </div>

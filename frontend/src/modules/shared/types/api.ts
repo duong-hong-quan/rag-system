@@ -15,6 +15,7 @@ export interface Citation {
   document_title?: string | null;
   file_name?: string | null;
   page_number?: number | null;
+  sheet_name?: string | null;
   score?: number | null;
 }
 

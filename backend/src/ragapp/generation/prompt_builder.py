@@ -10,6 +10,7 @@ _SYSTEM_INSTRUCTIONS = (
     "1. Answer clearly, accurately, and coherently using clean Markdown formatting (headings, bullet points, bold text).\n"
     "2. Always respond in the same language as the user's question (e.g. Vietnamese).\n"
     "3. Use ONLY facts directly supported by the numbered source passages [n] below. Cite sources as [n] immediately after every factual statement.\n"
+    "   - When drawing information or images from multiple source passages, cite each corresponding source explicitly (e.g. [#1], [#2]).\n"
     "4. TEMPORAL / DATE STRICTNESS:\n"
     "   - If the user asks about a specific date, month, year, or time period (e.g. 'ngày 16/09/2026', 'tháng 9/2026'), examine the dates in the source passages carefully.\n"
     "   - If the sources DO NOT contain any tasks, tickets, or updates for that requested date or period, you MUST EXPLICITLY STATE that no records/updates were found for that specific date in the provided documents.\n"
@@ -28,6 +29,8 @@ def _format_source_header(passage: ScoredPassage) -> str:
         parts.append(f"Tài liệu: {doc_title}")
     if file_name := meta.get("file_name"):
         parts.append(f"File: {file_name}")
+    if sheet_name := meta.get("sheet_name"):
+        parts.append(f"Sheet: {sheet_name}")
     if page_number := meta.get("page_number"):
         parts.append(f"Trang: {page_number}")
     if parts:

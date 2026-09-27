@@ -334,6 +334,9 @@
     "inspector_subtitle": "Found {{count}} excerpts matching permissions",
     "verified_badge": "Cross-referenced",
     "chunk_page_info": "Page {{page}} · Excerpt #{{marker}} ({{id}})",
+    "chunk_sheet_info": "Sheet: {{sheet}} · Excerpt #{{marker}} ({{id}})",
+    "sheet_label": "Sheet: {{sheet}}",
+    "page_label": "Page {{page}}",
     "match_score": "Similarity: {{score}}%",
     "view_chunk_detail": "View chunk detail",
     "zero_leakage_verified": "Verified Citation Sources",
@@ -363,7 +366,15 @@
     "view_mode_table": "Table Grid",
     "view_mode_cards": "Record Cards",
     "spec_image_alt": "Attached specification mockup / diagram",
-    "view_full_image": "View full image"
+    "view_full_image": "View full image",
+    "excel_sheet": "Excel Sheet",
+    "data_table": "Data Table",
+    "table_rows_cols": "{{rows}} rows · {{cols}} cols",
+    "view_mode_table_title": "Spreadsheet Table View",
+    "view_mode_cards_title": "Record Cards View",
+    "copy_tsv_title": "Copy table (Paste directly into Excel / Google Sheets)",
+    "row_item_prefix": "#Row {{index}}",
+    "additional_notes": "Additional Notes / Remarks"
   },
   "members": {
     "breadcrumb_home": "Home",

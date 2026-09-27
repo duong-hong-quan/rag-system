@@ -14,6 +14,7 @@ export interface Citation {
   access_tag: string;
   document_title?: string | null;
   file_name?: string | null;
+  sheet_name?: string | null;
   page_number?: number | null;
   score?: number | null;
 }
