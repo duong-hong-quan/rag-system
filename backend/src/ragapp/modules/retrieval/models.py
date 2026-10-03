@@ -1,9 +1,9 @@
 import uuid
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any
 
 from pgvector.sqlalchemy import Vector
 from sqlalchemy import ForeignKey, Integer, String, Text
-from sqlalchemy.dialects.postgresql import UUID
+from sqlalchemy.dialects.postgresql import JSONB, UUID
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from ragapp.core.config import get_settings
@@ -24,6 +24,12 @@ class Chunk(Base):
     text: Mapped[str] = mapped_column(Text)
     access_tag: Mapped[str] = mapped_column(String(64), index=True)
     embedding: Mapped[list[float]] = mapped_column(Vector(get_settings().embedding_dim))
+    # Structured provenance computed at ingestion (see ragapp.modules.citations):
+    # {"locator": {...}, "section_path": [...], "sheet_context": {...},
+    #  "table": {"headers", "rows", "row_numbers"}, "deprecated": bool, "confidence": float}
+    chunk_metadata: Mapped[dict[str, Any]] = mapped_column(
+        JSONB, nullable=False, default=dict, server_default="{}"
+    )
 
     document_version: Mapped["DocumentVersion"] = relationship(back_populates="chunks")
 

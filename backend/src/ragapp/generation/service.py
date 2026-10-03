@@ -5,11 +5,11 @@ the generator when confidence is too low (proposal §sequence)."""
 from collections.abc import AsyncIterator
 from dataclasses import dataclass
 
-from ragapp.generation.citation_mapper import Citation, map_citations
 from ragapp.generation.guardrail import evaluate_guardrail
 from ragapp.generation.llm_providers.base import LLMProvider
-from ragapp.generation.prompt_builder import build_prompt
-from ragapp.retrieval.base import ScoredPassage
+from ragapp.modules.citations import Citation, map_citations, normalize_answer_markers
+from ragapp.modules.generation.prompt_builder import build_prompt
+from ragapp.modules.retrieval.base import ScoredPassage
 
 _ABSTENTION_MESSAGE = (
     "I don't have strong enough supporting evidence in the corpus to answer this "
@@ -55,7 +55,7 @@ class GroundedGenerationService:
             )
 
         prompt = build_prompt(query, passages)
-        answer_text = await self._provider.complete(prompt)
+        answer_text = normalize_answer_markers(await self._provider.complete(prompt), len(passages))
         citations = map_citations(answer_text, passages)
         return GenerationResult(
             answer=answer_text, citations=citations, abstained=False, confidence=decision.confidence
@@ -88,7 +88,7 @@ class GroundedGenerationService:
             tokens.append(answer_text)
             yield (answer_text, None)
 
-        full_answer = "".join(tokens)
+        full_answer = normalize_answer_markers("".join(tokens), len(passages))
         citations = map_citations(full_answer, passages)
         final_result = GenerationResult(
             answer=full_answer,

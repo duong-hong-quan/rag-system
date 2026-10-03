@@ -8,6 +8,7 @@ import {
   setConversations,
   setFetchingHistory,
   setMessages,
+  type ActiveCitation,
 } from "@/modules/conversations/store/conversationSlice";
 import {
   deleteConversation,
@@ -97,8 +98,8 @@ export function useConversations() {
     }
   };
 
-  const selectCitation = (markerIndex: number | null) => {
-    dispatch(setActiveCitation(markerIndex));
+  const selectCitation = (selection: ActiveCitation | null) => {
+    dispatch(setActiveCitation(selection));
   };
 
   return {

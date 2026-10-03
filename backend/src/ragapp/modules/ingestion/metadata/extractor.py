@@ -4,7 +4,7 @@ version, headings) shape attached to every resulting chunk (proposal
 
 from dataclasses import dataclass
 
-from ragapp.ingestion.parsers.base import ParsedDocument
+from ragapp.modules.ingestion.parsers.base import ParsedDocument
 
 
 @dataclass(frozen=True)

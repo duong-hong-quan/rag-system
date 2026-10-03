@@ -1,6 +1,12 @@
 import { createSlice, type PayloadAction } from "@reduxjs/toolkit";
 import type { ChatMessageItem, ConversationItem } from "@/modules/shared/types/api";
 
+/** Identifies one citation marker inside one specific assistant message. */
+export interface ActiveCitation {
+  messageId: string;
+  marker: number;
+}
+
 interface ConversationState {
   conversations: ConversationItem[];
   activeId: string | null;
@@ -8,7 +14,7 @@ interface ConversationState {
   loading: boolean;
   currentStage: string | null;
   fetchingHistory: boolean;
-  activeCitation: number | null;
+  activeCitation: ActiveCitation | null;
 }
 
 const initialState: ConversationState = {
@@ -65,7 +71,7 @@ export const conversationSlice = createSlice({
     setFetchingHistory: (state, action: PayloadAction<boolean>) => {
       state.fetchingHistory = action.payload;
     },
-    setActiveCitation: (state, action: PayloadAction<number | null>) => {
+    setActiveCitation: (state, action: PayloadAction<ActiveCitation | null>) => {
       state.activeCitation = action.payload;
     },
     resetChat: (state) => {

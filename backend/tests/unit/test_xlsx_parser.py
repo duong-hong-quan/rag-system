@@ -1,6 +1,7 @@
 import io
 
 import openpyxl
+import pytest
 
 from ragapp.modules.ingestion.parsers.registry import detect_format, get_parser
 from ragapp.modules.ingestion.parsers.xlsx_parser import XlsxParser
@@ -29,7 +30,9 @@ def test_xlsx_parser():
 
 def test_xlsx_registry_detection():
     assert detect_format("sample_budget.xlsx") == "xlsx"
-    assert detect_format("data.xls") == "xlsx"
+    # Legacy binary .xls cannot be read by openpyxl: reject it up front.
+    with pytest.raises(ValueError):
+        detect_format("data.xls")
     parser = get_parser("xlsx")
     assert isinstance(parser, XlsxParser)
 

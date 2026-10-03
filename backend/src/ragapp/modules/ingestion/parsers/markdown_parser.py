@@ -1,6 +1,6 @@
 import re
 
-from ragapp.ingestion.parsers.base import ParsedDocument
+from ragapp.modules.ingestion.parsers.base import ParsedDocument
 
 _TITLE_HEADING = re.compile(r"^#\s+(.+)$", re.MULTILINE)
 

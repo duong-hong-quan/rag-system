@@ -1,4 +1,4 @@
-from ragapp.ingestion.parsers.base import ParsedDocument
+from ragapp.modules.ingestion.parsers.base import ParsedDocument
 
 
 class TextParser:

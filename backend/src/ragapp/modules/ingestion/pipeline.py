@@ -1,5 +1,6 @@
 import asyncio
 import hashlib
+import json
 import mimetypes
 import unicodedata
 import uuid
@@ -9,7 +10,12 @@ from typing import Any
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from ragapp.embedding.base import EmbeddingModel
-from ragapp.modules.ingestion.chunking.base import Chunker
+from ragapp.modules.ingestion.chunking.base import Chunker, TextChunk
+from ragapp.modules.ingestion.chunking.structure_aware import (
+    StructureAwareChunker,
+    attach_text_locators,
+)
+from ragapp.modules.ingestion.ir import Block
 from ragapp.modules.ingestion.jobs import JobStage
 from ragapp.modules.ingestion.metadata.access_tags import validate_access_tag
 from ragapp.modules.ingestion.metadata.extractor import extract_metadata
@@ -28,6 +34,15 @@ def _guess_content_type(filename: str) -> str:
     return content_type or "application/octet-stream"
 
 
+def _resolve_placeholders(chunk: TextChunk, document_id: str) -> TextChunk:
+    """Substitutes the logical document id into media URLs and NFC-normalises,
+    in both the chunk text and its structured metadata."""
+    text = unicodedata.normalize("NFC", chunk.text.replace("__DOCUMENT_ID__", document_id))
+    meta_json = json.dumps(chunk.metadata, ensure_ascii=False).replace("__DOCUMENT_ID__", document_id)
+    metadata = json.loads(unicodedata.normalize("NFC", meta_json))
+    return TextChunk(index=chunk.index, text=text, metadata=metadata)
+
+
 class IngestionPipeline:
     def __init__(self, session: AsyncSession, chunker: Chunker, embedder: EmbeddingModel) -> None:
         self._session = session
@@ -36,6 +51,17 @@ class IngestionPipeline:
         self._documents = DocumentRepository(session)
         self._versions = DocumentVersionRepository(session)
         self._chunks = ChunkRepository(session)
+
+    def _build_chunks(
+        self, text: str, blocks: list[Block], source_format: str, document_id: str
+    ) -> list[TextChunk]:
+        """Structure-aware chunking when the parser produced IR blocks; otherwise
+        the configured flat-text chunker plus page/section locators."""
+        if blocks:
+            raw_chunks = StructureAwareChunker().chunk_blocks(blocks)
+        else:
+            raw_chunks = attach_text_locators(self._chunker.chunk(text), source_format)
+        return [_resolve_placeholders(c, document_id) for c in raw_chunks]
 
     async def ingest(
         self,
@@ -118,9 +144,7 @@ class IngestionPipeline:
                 50, JobStage.CHUNKING, "Đang phân đoạn ngữ nghĩa văn bản...", 0, 0
             )
 
-        raw_text = parsed.text.replace("__DOCUMENT_ID__", str(document.id))
-        normalized_text = unicodedata.normalize("NFC", raw_text)
-        text_chunks = self._chunker.chunk(normalized_text)
+        text_chunks = self._build_chunks(parsed.text, parsed.blocks, source_format, str(document.id))
         total_chunks = len(text_chunks)
 
         if text_chunks:
@@ -169,6 +193,7 @@ class IngestionPipeline:
                         text=text_chunk.text,
                         access_tag=access_tag,
                         embedding=embedding,
+                        chunk_metadata=text_chunk.metadata,
                     )
                     for text_chunk, embedding in zip(text_chunks, all_embeddings, strict=True)
                 ]

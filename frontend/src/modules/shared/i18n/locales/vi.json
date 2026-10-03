@@ -639,5 +639,30 @@
     "footer_iso": "Tiêu chuẩn ISO/IEC 27001",
     "footer_policy": "Chính sách AI & RAG",
     "loading": "Đang tải..."
+  },
+  "citations": {
+    "sheet": "Sheet {{sheet}}",
+    "sheetRange": "{{sheet}} · {{range}}",
+    "itemKey": "Mục số {{key}}",
+    "page": "Trang {{page}}",
+    "pageRange": "Trang {{start}}–{{end}}",
+    "section": "{{path}}",
+    "sectionUnknown": "Đoạn trích tài liệu",
+    "image": "Hình ảnh nhúng",
+    "imageAtCell": "Hình ảnh · {{sheet}}!{{cell}}",
+    "imageAtPage": "Hình ảnh · Trang {{page}}",
+    "markerTooltip": "Xem tài liệu trích dẫn [{{marker}}]",
+    "untitledDocument": "Tài liệu không tên",
+    "detailTitle": "Chi tiết đoạn trích dẫn",
+    "score": "Độ phù hợp {{score}}%",
+    "flagDeprecated": "Đã loại bỏ",
+    "flagDeprecatedHint": "Nguồn này đã được đánh dấu là loại bỏ / không còn hiệu lực",
+    "flagLowConfidence": "Độ tin cậy thấp",
+    "flagLowConfidenceHint": "Vị trí nguồn được xác định với độ tin cậy thấp",
+    "passageId": "ID: {{id}}…",
+    "rowNumber": "Dòng",
+    "emptyTable": "Bảng trống",
+    "openOriginal": "Mở tài liệu gốc",
+    "openOriginalFailed": "Không thể mở tài liệu gốc"
   }
 }

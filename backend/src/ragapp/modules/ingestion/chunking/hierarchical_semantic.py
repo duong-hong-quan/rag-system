@@ -4,7 +4,7 @@ coherent chunks than fixed windows. Explicitly a stretch goal — the plan
 treats fixed-window-only as the MVP cut line (plan §5)."""
 
 from ragapp.embedding.base import EmbeddingModel
-from ragapp.ingestion.chunking.base import TextChunk
+from ragapp.modules.ingestion.chunking.base import TextChunk
 
 
 class HierarchicalSemanticChunker:

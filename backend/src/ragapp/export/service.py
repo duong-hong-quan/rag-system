@@ -4,7 +4,7 @@ web UI lets a user "export the answer with citations to Markdown/JSON")."""
 import json
 from typing import Literal
 
-from ragapp.generation.citation_mapper import Citation
+from ragapp.modules.citations.schemas import Citation
 
 ExportFormat = Literal["markdown", "json"]
 
@@ -15,7 +15,7 @@ def export_answer(query: str, answer: str, citations: list[Citation], fmt: Expor
             {
                 "query": query,
                 "answer": answer,
-                "citations": [c.__dict__ for c in citations],
+                "citations": [c.model_dump(mode="json") for c in citations],
             },
             indent=2,
         )

@@ -20,7 +20,6 @@ _EXTENSION_TO_FORMAT = {
     ".markdown": "markdown",
     ".txt": "text",
     ".xlsx": "xlsx",
-    ".xls": "xlsx",
 }
 
 

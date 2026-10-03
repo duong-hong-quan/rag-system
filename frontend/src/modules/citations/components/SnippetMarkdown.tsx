@@ -1,0 +1,119 @@
+"use client";
+
+import type { ReactNode } from "react";
+import ReactMarkdown from "react-markdown";
+import remarkGfm from "remark-gfm";
+import { useTranslation } from "react-i18next";
+
+interface SnippetMarkdownProps {
+  snippet: string;
+  /** "compact" for inspector cards, "full" for the preview modal. */
+  size?: "compact" | "full";
+}
+
+/** Flattens stray HTML (e.g. CKEditor ticket bodies) into plain text lines. */
+function stripHtml(raw: string): string {
+  if (!/<\/?[a-z][^>]*>/i.test(raw)) return raw;
+  return raw
+    .replace(/<br\s*\/?>/gi, "\n")
+    .replace(/<\/(p|div|li|tr|h[1-6])>/gi, "\n")
+    .replace(/<\/t[dh]>/gi, " | ")
+    .replace(/<[^>]+>/g, "")
+    .replace(/\n{3,}/g, "\n\n")
+    .trim();
+}
+
+/** Highlights ticket numbers (#31444) so they stand out in excerpts. */
+function highlightTickets(node: ReactNode): ReactNode {
+  if (typeof node === "string") {
+    const parts = node.split(/(#\d+)/g);
+    if (parts.length === 1) return node;
+    return parts.map((part, i) =>
+      /^#\d+$/.test(part) ? (
+        <span key={i} className="px-1 mx-0.5 rounded bg-primary/10 text-primary font-code-sm font-semibold">
+          {part}
+        </span>
+      ) : (
+        part
+      ),
+    );
+  }
+  if (Array.isArray(node)) return node.map((child, i) => <span key={i}>{highlightTickets(child)}</span>);
+  return node;
+}
+
+/** Markdown rendering of a free-text citation snippet (no layout heuristics). */
+export function SnippetMarkdown({ snippet, size = "compact" }: SnippetMarkdownProps) {
+  const { t } = useTranslation();
+  const compact = size === "compact";
+  const text = compact ? "text-xs" : "text-sm";
+
+  return (
+    <div
+      className={`prose max-w-none dark:prose-invert font-sans break-words [overflow-wrap:anywhere] text-on-surface ${
+        compact ? "prose-xs text-xs max-h-56 overflow-y-auto pr-1" : "prose-sm text-sm"
+      }`}
+    >
+      <ReactMarkdown
+        remarkPlugins={[remarkGfm]}
+        components={{
+          h1: ({ children }) => (
+            <h1 className={`${text} font-bold text-primary mt-1.5 mb-1 pb-0.5 border-b border-outline-variant/30`}>
+              {children}
+            </h1>
+          ),
+          h2: ({ children }) => (
+            <h2 className={`${text} font-bold text-primary mt-1.5 mb-1 pb-0.5 border-b border-outline-variant/30`}>
+              {children}
+            </h2>
+          ),
+          h3: ({ children }) => <h3 className="text-xs font-semibold text-on-surface mt-1 mb-0.5">{children}</h3>,
+          p: ({ children }) => (
+            <p className={`my-1 ${text} text-on-surface leading-relaxed whitespace-pre-wrap`}>
+              {highlightTickets(children)}
+            </p>
+          ),
+          ul: ({ children }) => <ul className={`list-disc pl-4 space-y-0.5 my-1 ${text}`}>{children}</ul>,
+          ol: ({ children }) => <ol className={`list-decimal pl-4 space-y-0.5 my-1 ${text}`}>{children}</ol>,
+          li: ({ children }) => (
+            <li className={`${text} text-on-surface leading-normal`}>{highlightTickets(children)}</li>
+          ),
+          strong: ({ children }) => <strong className="font-semibold text-on-surface">{children}</strong>,
+          img: ({ src, alt }) => (
+            <span className="block my-2 overflow-hidden rounded-xl border border-outline-variant/30 bg-surface-container-low">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img
+                src={typeof src === "string" ? src : undefined}
+                alt={alt || t("playground.spec_image_alt", "Hình ảnh đặc tả / sơ đồ đính kèm")}
+                className={`${compact ? "max-h-48" : "max-h-96"} w-auto max-w-full mx-auto object-contain`}
+                loading="lazy"
+              />
+            </span>
+          ),
+          table: ({ children }) => (
+            <div className="my-1.5 overflow-x-auto rounded-lg border border-outline-variant/30 bg-surface-container-lowest">
+              <table className={`min-w-full ${compact ? "text-[10px]" : "text-xs"} border-collapse`}>{children}</table>
+            </div>
+          ),
+          tr: ({ children }) => (
+            <tr className="border-b border-outline-variant/20 hover:bg-surface-container-high/40 transition-colors">
+              {children}
+            </tr>
+          ),
+          th: ({ children }) => (
+            <th className="bg-surface-container-low px-2 py-1 text-left font-semibold border-b border-outline-variant/30 text-on-surface">
+              {children}
+            </th>
+          ),
+          td: ({ children }) => (
+            <td className="px-2 py-1 border-b border-outline-variant/20 whitespace-pre-wrap">
+              {highlightTickets(children)}
+            </td>
+          ),
+        }}
+      >
+        {stripHtml(snippet)}
+      </ReactMarkdown>
+    </div>
+  );
+}
