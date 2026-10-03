@@ -4,6 +4,8 @@
 from dataclasses import dataclass, field
 from typing import Protocol
 
+from ragapp.modules.ingestion.ir import Block
+
 
 @dataclass(frozen=True)
 class ParsedDocument:
@@ -12,6 +14,9 @@ class ParsedDocument:
     # for metadata.extractor to turn into title/author/version/headings.
     raw_metadata: dict = field(default_factory=dict)
     media_files: list[tuple[str, bytes, str]] = field(default_factory=list)
+    # Structured regions with locators. When non-empty the pipeline chunks
+    # from blocks (structure-aware) instead of the flat `text`.
+    blocks: list[Block] = field(default_factory=list)
 
 
 class Parser(Protocol):

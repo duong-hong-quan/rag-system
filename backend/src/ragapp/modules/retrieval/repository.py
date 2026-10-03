@@ -1,11 +1,43 @@
 import re
+from dataclasses import dataclass
 
-from sqlalchemy import func, select
+from sqlalchemy import Row, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from ragapp.modules.ingestion.models import Document, DocumentVersion
 from ragapp.modules.retrieval.access_filter import AccessFilter
 from ragapp.modules.retrieval.models import Chunk
+
+
+@dataclass(frozen=True)
+class ChunkHit:
+    """A chunk joined with the document fields every citation needs."""
+
+    chunk: Chunk
+    score: float
+    document_title: str | None
+    file_name: str | None
+    logical_document_id: str | None
+    source_format: str | None
+
+
+_DOC_COLUMNS = (
+    Document.title.label("document_title"),
+    DocumentVersion.original_filename.label("file_name"),
+    Document.id.label("logical_document_id"),
+    DocumentVersion.source_format.label("source_format"),
+)
+
+
+def _hit(row: Row, score: float) -> ChunkHit:
+    return ChunkHit(
+        chunk=row[0],
+        score=score,
+        document_title=row.document_title,
+        file_name=row.file_name,
+        logical_document_id=str(row.logical_document_id) if row.logical_document_id else None,
+        source_format=row.source_format,
+    )
 
 
 class ChunkRepository:
@@ -18,16 +50,12 @@ class ChunkRepository:
 
     async def fetch_allowed(
         self, access_filter: AccessFilter, limit: int = 500
-    ) -> list[tuple[Chunk, str | None, str | None]]:
-        """All chunks visible to the caller along with document title and original filename."""
+    ) -> list[ChunkHit]:
+        """All chunks visible to the caller along with their document fields (score=0)."""
         if not access_filter.allowed_tags:
             return []
         stmt = (
-            select(
-                Chunk,
-                Document.title.label("document_title"),
-                DocumentVersion.original_filename.label("file_name"),
-            )
+            select(Chunk, *_DOC_COLUMNS)
             .join(DocumentVersion, Chunk.document_version_id == DocumentVersion.id)
             .join(Document, DocumentVersion.document_id == Document.id)
             .where(Chunk.access_tag.in_(access_filter.allowed_tags))
@@ -36,11 +64,11 @@ class ChunkRepository:
             stmt = stmt.where(Document.project_id == access_filter.project_id)
         stmt = stmt.limit(limit)
         result = await self._session.execute(stmt)
-        return [(row[0], row[1], row[2]) for row in result.all()]
+        return [_hit(row, 0.0) for row in result.all()]
 
     async def search_by_text(
         self, query: str, access_filter: AccessFilter, top_k: int
-    ) -> list[tuple[Chunk, float, str | None, str | None]]:
+    ) -> list[ChunkHit]:
         """Search chunks by text. Uses PostgreSQL Full-Text Search when available."""
         if not access_filter.allowed_tags or not query.strip():
             return []
@@ -50,12 +78,7 @@ class ChunkRepository:
             rank = func.ts_rank_cd(ts_vector, ts_query)
 
             stmt = (
-                select(
-                    Chunk,
-                    rank.label("score"),
-                    Document.title.label("document_title"),
-                    DocumentVersion.original_filename.label("file_name"),
-                )
+                select(Chunk, rank.label("score"), *_DOC_COLUMNS)
                 .join(DocumentVersion, Chunk.document_version_id == DocumentVersion.id)
                 .join(Document, DocumentVersion.document_id == Document.id)
                 .where(Chunk.access_tag.in_(access_filter.allowed_tags))
@@ -65,7 +88,7 @@ class ChunkRepository:
                 stmt = stmt.where(Document.project_id == access_filter.project_id)
             stmt = stmt.order_by(rank.desc()).limit(top_k)
             result = await self._session.execute(stmt)
-            rows = [(row[0], float(row[1]), row[2], row[3]) for row in result.all()]
+            rows = [_hit(row, float(row[1])) for row in result.all()]
             if rows:
                 return rows
 
@@ -84,12 +107,7 @@ class ChunkRepository:
                 or_query = func.to_tsquery("simple", " | ".join(escaped))
                 or_rank = func.ts_rank_cd(ts_vector, or_query)
                 or_stmt = (
-                    select(
-                        Chunk,
-                        or_rank.label("score"),
-                        Document.title.label("document_title"),
-                        DocumentVersion.original_filename.label("file_name"),
-                    )
+                    select(Chunk, or_rank.label("score"), *_DOC_COLUMNS)
                     .join(DocumentVersion, Chunk.document_version_id == DocumentVersion.id)
                     .join(Document, DocumentVersion.document_id == Document.id)
                     .where(Chunk.access_tag.in_(access_filter.allowed_tags))
@@ -99,7 +117,7 @@ class ChunkRepository:
                     or_stmt = or_stmt.where(Document.project_id == access_filter.project_id)
                 or_stmt = or_stmt.order_by(or_rank.desc()).limit(top_k)
                 or_result = await self._session.execute(or_stmt)
-                or_rows = [(row[0], float(row[1]), row[2], row[3]) for row in or_result.all()]
+                or_rows = [_hit(row, float(row[1])) for row in or_result.all()]
                 if or_rows:
                     return or_rows
         except Exception:
@@ -109,18 +127,13 @@ class ChunkRepository:
 
     async def search_by_vector(
         self, query_embedding: list[float], access_filter: AccessFilter, top_k: int
-    ) -> list[tuple[Chunk, float, str | None, str | None]]:
+    ) -> list[ChunkHit]:
         """pgvector kNN, access-tag and project_id filtered before distance scan."""
         if not access_filter.allowed_tags:
             return []
         distance = Chunk.embedding.cosine_distance(query_embedding)
         stmt = (
-            select(
-                Chunk,
-                distance.label("distance"),
-                Document.title.label("document_title"),
-                DocumentVersion.original_filename.label("file_name"),
-            )
+            select(Chunk, distance.label("distance"), *_DOC_COLUMNS)
             .join(DocumentVersion, Chunk.document_version_id == DocumentVersion.id)
             .join(Document, DocumentVersion.document_id == Document.id)
             .where(Chunk.access_tag.in_(access_filter.allowed_tags))
@@ -129,5 +142,6 @@ class ChunkRepository:
             stmt = stmt.where(Document.project_id == access_filter.project_id)
         stmt = stmt.order_by(distance).limit(top_k)
         result = await self._session.execute(stmt)
-        return [(row[0], float(row[1]), row[2], row[3]) for row in result.all()]
+        # Score carries the cosine distance; the dense retriever converts it to similarity.
+        return [_hit(row, float(row[1])) for row in result.all()]
 

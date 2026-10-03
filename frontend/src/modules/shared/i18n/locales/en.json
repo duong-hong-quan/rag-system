@@ -639,5 +639,30 @@
     "footer_iso": "ISO/IEC 27001 Standard",
     "footer_policy": "AI & RAG Policy",
     "loading": "Loading..."
+  },
+  "citations": {
+    "sheet": "Sheet {{sheet}}",
+    "sheetRange": "{{sheet}} · {{range}}",
+    "itemKey": "Item No. {{key}}",
+    "page": "p. {{page}}",
+    "pageRange": "pp. {{start}}–{{end}}",
+    "section": "{{path}}",
+    "sectionUnknown": "Document excerpt",
+    "image": "Embedded image",
+    "imageAtCell": "Image · {{sheet}}!{{cell}}",
+    "imageAtPage": "Image · p. {{page}}",
+    "markerTooltip": "View cited source [{{marker}}]",
+    "untitledDocument": "Untitled document",
+    "detailTitle": "Citation detail",
+    "score": "Relevance {{score}}%",
+    "flagDeprecated": "Deprecated",
+    "flagDeprecatedHint": "This source has been marked as deprecated / no longer valid",
+    "flagLowConfidence": "Low confidence",
+    "flagLowConfidenceHint": "The source location was detected with low confidence",
+    "passageId": "ID: {{id}}…",
+    "rowNumber": "Row",
+    "emptyTable": "Empty table",
+    "openOriginal": "Open original document",
+    "openOriginalFailed": "Could not open the original document"
   }
 }

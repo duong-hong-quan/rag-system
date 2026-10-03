@@ -4,25 +4,16 @@ derive from (plan §4, "Shared Citation schema")."""
 
 from pydantic import BaseModel, Field
 
+# Single Citation v2 definition shared with the modules tree.
+from ragapp.modules.citations.schemas import CitationOut
+
+__all__ = ["CitationOut", "QueryRequest", "QueryResponse"]
+
 
 class QueryRequest(BaseModel):
     query: str = Field(min_length=1, max_length=2000)
     conversation_id: str | None = None
     project_id: str | None = None
-
-
-class CitationOut(BaseModel):
-    marker_index: int
-    passage_id: str
-    document_id: str
-    snippet: str
-    access_tag: str
-    document_title: str | None = None
-    file_name: str | None = None
-    page_number: int | None = None
-    sheet_name: str | None = None
-    score: float | None = None
-
 
 
 class QueryResponse(BaseModel):

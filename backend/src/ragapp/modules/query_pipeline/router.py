@@ -78,7 +78,7 @@ async def run_query(
     result = await pipeline.run(request.query, access_filter, conversation_history=history)
     record_query_timings(result.stage_timings_ms)
 
-    citations_list = [c.__dict__ for c in result.citations]
+    citations_list = [c.model_dump(mode="json") for c in result.citations]
 
     # Save assistant response
     msg = await repo.add_message(
@@ -124,7 +124,7 @@ async def run_query_stream(
         ):
             if event.get("type") == "done":
                 final_answer = event["answer"]
-                final_citations = [c.__dict__ for c in event["citations"]]
+                final_citations = [c.model_dump(mode="json") for c in event["citations"]]
                 final_abstained = event["abstained"]
                 final_confidence = event["confidence"]
                 final_stage_timings = event["stage_timings_ms"]

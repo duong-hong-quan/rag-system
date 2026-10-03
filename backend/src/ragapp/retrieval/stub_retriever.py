@@ -12,7 +12,7 @@ _CANNED_PASSAGES = [
         text="The quarterly compliance policy requires all access requests to be logged.",
         score=0.92,
         access_tag="public",
-        metadata={"title": "Compliance Policy v3"},
+        metadata={"document_title": "Compliance Policy v3"},
     ),
     ScoredPassage(
         passage_id="stub-2",
@@ -20,7 +20,7 @@ _CANNED_PASSAGES = [
         text="Internal wiki: on-call rotation is handled via the scheduling tool.",
         score=0.81,
         access_tag="internal",
-        metadata={"title": "On-call Handbook"},
+        metadata={"document_title": "On-call Handbook"},
     ),
 ]
 

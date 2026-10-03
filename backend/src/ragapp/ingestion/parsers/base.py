@@ -1,18 +1,5 @@
-"""Strategy interface so a new format is a drop-in `Parser`, registered in
-`registry.py`, with no changes to the ingestion pipeline itself."""
+"""Deprecated import path — see `ragapp.modules.ingestion.parsers.base`."""
 
-from dataclasses import dataclass, field
-from typing import Protocol
+from ragapp.modules.ingestion.parsers.base import ParsedDocument, Parser
 
-
-@dataclass(frozen=True)
-class ParsedDocument:
-    text: str
-    # Raw, format-specific hints (e.g. docx core-properties, PDF /Info dict)
-    # for metadata.extractor to turn into title/author/version/headings.
-    raw_metadata: dict = field(default_factory=dict)
-    media_files: list[tuple[str, bytes, str]] = field(default_factory=list)
-
-
-class Parser(Protocol):
-    def parse(self, file_bytes: bytes) -> ParsedDocument: ...
+__all__ = ["ParsedDocument", "Parser"]

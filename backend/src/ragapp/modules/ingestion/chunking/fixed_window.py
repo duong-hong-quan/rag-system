@@ -5,7 +5,7 @@ boundaries need to match the embedding model's token budget exactly."""
 
 import re
 
-from ragapp.ingestion.chunking.base import TextChunk
+from ragapp.modules.ingestion.chunking.base import TextChunk
 
 
 def _is_table_separator(line: str) -> bool:

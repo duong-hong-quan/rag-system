@@ -1,12 +1,5 @@
-from dataclasses import dataclass
-from typing import Protocol
+"""Deprecated import path — see `ragapp.modules.ingestion.chunking.base`."""
 
+from ragapp.modules.ingestion.chunking.base import Chunker, TextChunk
 
-@dataclass(frozen=True)
-class TextChunk:
-    index: int
-    text: str
-
-
-class Chunker(Protocol):
-    def chunk(self, text: str) -> list[TextChunk]: ...
+__all__ = ["Chunker", "TextChunk"]

@@ -268,7 +268,8 @@ Auto-generated — do not edit by hand.
 │   │   │   ├── 0007_openproject_wireguard_conf.py
 │   │   │   ├── 0008_op_sync_cascade.py
 │   │   │   ├── 0009_chunks_fts_gin_index.py
-│   │   │   └── 0010_notifications.py
+│   │   │   ├── 0010_notifications.py
+│   │   │   └── 0011_chunk_metadata.py
 │   │   ├── env.py
 │   │   └── script.py.mako
 │   ├── src/
@@ -365,6 +366,12 @@ Auto-generated — do not edit by hand.
 │   │       │   │   ├── router.py
 │   │       │   │   ├── schemas.py
 │   │       │   │   └── security.py
+│   │       │   ├── citations/
+│   │       │   │   ├── __init__.py
+│   │       │   │   ├── formatter.py
+│   │       │   │   ├── locator.py
+│   │       │   │   ├── mapper.py
+│   │       │   │   └── schemas.py
 │   │       │   ├── conversations/
 │   │       │   │   ├── __init__.py
 │   │       │   │   ├── models.py
@@ -396,7 +403,8 @@ Auto-generated — do not edit by hand.
 │   │       │   │   ├── chunking/
 │   │       │   │   │   ├── base.py
 │   │       │   │   │   ├── fixed_window.py
-│   │       │   │   │   └── hierarchical_semantic.py
+│   │       │   │   │   ├── hierarchical_semantic.py
+│   │       │   │   │   └── structure_aware.py
 │   │       │   │   ├── metadata/
 │   │       │   │   │   ├── __init__.py
 │   │       │   │   │   ├── access_tags.py
@@ -408,8 +416,10 @@ Auto-generated — do not edit by hand.
 │   │       │   │   │   ├── pdf_parser.py
 │   │       │   │   │   ├── registry.py
 │   │       │   │   │   ├── text_parser.py
+│   │       │   │   │   ├── xlsx_layout.py
 │   │       │   │   │   └── xlsx_parser.py
 │   │       │   │   ├── __init__.py
+│   │       │   │   ├── ir.py
 │   │       │   │   ├── jobs.py
 │   │       │   │   ├── models.py
 │   │       │   │   ├── pipeline.py
@@ -449,6 +459,7 @@ Auto-generated — do not edit by hand.
 │   │       │       ├── fusion.py
 │   │       │       ├── hybrid_retriever.py
 │   │       │       ├── models.py
+│   │       │       ├── passage_factory.py
 │   │       │       ├── repository.py
 │   │       │       └── stub_retriever.py
 │   │       ├── orchestration/
@@ -524,6 +535,7 @@ Auto-generated — do not edit by hand.
 │   │       ├── test_openproject_sync.py
 │   │       ├── test_project_permissions.py
 │   │       ├── test_prompt_rewriter.py
+│   │       ├── test_xlsx_layout.py
 │   │       └── test_xlsx_parser.py
 │   ├── .env.example
 │   ├── alembic.ini
@@ -570,31 +582,9 @@ Auto-generated — do not edit by hand.
 │   │   │   ├── layout.tsx
 │   │   │   └── page.tsx
 │   │   ├── components/
-│   │   │   ├── chat/
-│   │   │   │   ├── AbstentionNotice.tsx
-│   │   │   │   ├── AnswerPanel.tsx
-│   │   │   │   ├── CitationCard.tsx
-│   │   │   │   ├── CitationSidebar.tsx
-│   │   │   │   ├── ConfidenceBadge.tsx
-│   │   │   │   ├── ConversationHistory.tsx
-│   │   │   │   ├── ConversationListItem.tsx
-│   │   │   │   ├── ExportButton.tsx
-│   │   │   │   ├── FeedbackControls.tsx
-│   │   │   │   ├── MessageActions.tsx
-│   │   │   │   └── QueryInput.tsx
-│   │   │   ├── ingest/
-│   │   │   │   ├── AccessTagBadge.tsx
-│   │   │   │   ├── DocumentUploadForm.tsx
-│   │   │   │   ├── IngestJobList.tsx
-│   │   │   │   └── JobStatusBadge.tsx
 │   │   │   ├── layout/
 │   │   │   │   ├── ThemeToggle.tsx
 │   │   │   │   └── TopBar.tsx
-│   │   │   ├── projects/
-│   │   │   │   ├── DocumentHistoryList.tsx
-│   │   │   │   ├── DocumentVersionList.tsx
-│   │   │   │   ├── ProjectModal.tsx
-│   │   │   │   └── ProjectSelector.tsx
 │   │   │   └── ui/
 │   │   │       ├── Avatar.tsx
 │   │   │       ├── Badge.tsx
@@ -615,17 +605,6 @@ Auto-generated — do not edit by hand.
 │   │   │   │   └── vi.json
 │   │   │   └── i18n.ts
 │   │   ├── lib/
-│   │   │   ├── api/
-│   │   │   │   ├── conversationApi.ts
-│   │   │   │   ├── documentApi.ts
-│   │   │   │   ├── ingestApi.ts
-│   │   │   │   ├── projectApi.ts
-│   │   │   │   └── queryApi.ts
-│   │   │   ├── mock/
-│   │   │   │   ├── mockDocumentApi.ts
-│   │   │   │   ├── mockIngestApi.ts
-│   │   │   │   ├── mockProjectApi.ts
-│   │   │   │   └── mockQueryApi.ts
 │   │   │   └── theme/
 │   │   │       ├── AntdProvider.tsx
 │   │   │       ├── ThemeProvider.tsx
@@ -642,9 +621,6 @@ Auto-generated — do not edit by hand.
 │   │   │   │   │   └── queryApi.ts
 │   │   │   │   ├── components/
 │   │   │   │   │   ├── AbstentionNotice.tsx
-│   │   │   │   │   ├── AnswerPanel.tsx
-│   │   │   │   │   ├── CitationCard.tsx
-│   │   │   │   │   ├── CitationSidebar.tsx
 │   │   │   │   │   ├── ConfidenceBadge.tsx
 │   │   │   │   │   ├── ExportButton.tsx
 │   │   │   │   │   ├── FeedbackControls.tsx
@@ -653,6 +629,18 @@ Auto-generated — do not edit by hand.
 │   │   │   │   │   └── TabularSnippetViewer.tsx
 │   │   │   │   └── hooks/
 │   │   │   │       └── useChatQuery.ts
+│   │   │   ├── citations/
+│   │   │   │   ├── components/
+│   │   │   │   │   ├── CitationBadges.tsx
+│   │   │   │   │   ├── CitationCard.tsx
+│   │   │   │   │   ├── CitationMarker.tsx
+│   │   │   │   │   ├── CitationPanel.tsx
+│   │   │   │   │   ├── CitationPreviewModal.tsx
+│   │   │   │   │   ├── SnippetMarkdown.tsx
+│   │   │   │   │   └── SnippetTable.tsx
+│   │   │   │   ├── markers.ts
+│   │   │   │   ├── normalizeCitation.ts
+│   │   │   │   └── registry.ts
 │   │   │   ├── conversations/
 │   │   │   │   ├── api/
 │   │   │   │   │   └── conversationApi.ts
@@ -742,7 +730,6 @@ Auto-generated — do not edit by hand.
 │   │   │   ├── globals.css
 │   │   │   └── tokens.css
 │   │   └── types/
-│   │       ├── api.ts
 │   │       └── markdown.d.ts
 │   ├── .env.example
 │   ├── AGENTS.md
