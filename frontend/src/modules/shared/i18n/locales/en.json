@@ -375,7 +375,11 @@
     "view_mode_cards_title": "Record Cards View",
     "copy_tsv_title": "Copy table (Paste directly into Excel / Google Sheets)",
     "row_item_prefix": "#Row {{index}}",
-    "additional_notes": "Additional Notes / Remarks"
+    "additional_notes": "Additional Notes / Remarks",
+    "candidate_sources_title": "Candidate Sources",
+    "candidate_sources_subtitle": "Matching candidate sources...",
+    "candidate_sources_badge": "Streaming",
+    "candidate_source_status": "Matching candidate sources..."
   },
   "members": {
     "breadcrumb_home": "Home",
@@ -553,7 +557,13 @@
     "welcome_title": "Enterprise Document QA System",
     "welcome_desc": "Permission-aware RAG system supporting precise document QA.",
     "suggestions_title": "Suggested prompts:",
-    "thinking": "Searching & reasoning from documents..."
+    "thinking": "Searching & reasoning from documents...",
+    "session_subtitle": "Session #{{id}}",
+    "session_subtitle_default": "Support question answering and document verification",
+    "new_session_default": "New chat session",
+    "assistant_name": "TGL Solutions Assistant",
+    "liked": "Liked",
+    "feedback_sent": "Feedback sent"
   },
   "sources": {
     "title": "Sources & Citations",
@@ -663,6 +673,26 @@
     "rowNumber": "Row",
     "emptyTable": "Empty table",
     "openOriginal": "Open original document",
-    "openOriginalFailed": "Could not open the original document"
+    "openOriginalFailed": "Could not open the original document",
+    "sheetLoading": "Loading worksheet…",
+    "sheetUnsupported": "Preview is only available for .xlsx files",
+    "sheetNotFound": "Worksheet not found in this document version",
+    "sheetError": "Could not load the worksheet preview",
+    "sheetEmpty": "This range contains no data",
+    "sheetTruncated": "Preview truncated — showing a limited number of rows",
+    "sheetHeaderRow": "Header row",
+    "retry": "Retry",
+    "pdfLoading": "Loading PDF document…",
+    "pdfError": "Could not load the PDF document",
+    "pageTitle": "Page {{page}} / {{total}}",
+    "jumpToCitedPage": "Jump to cited page",
+    "jumpToPage": "Go to page {{page}}",
+    "prevPage": "Previous page",
+    "nextPage": "Next page",
+    "zoomOut": "Zoom out",
+    "zoomIn": "Zoom in",
+    "highlighted": "Excerpt",
+    "tabExcerpt": "Excerpt",
+    "tabOriginal": "Original document"
   }
 }

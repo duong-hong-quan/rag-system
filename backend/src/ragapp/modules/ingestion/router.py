@@ -11,6 +11,7 @@ from ragapp.api.deps import DbSession
 from ragapp.core.config import get_settings
 from ragapp.core.db import session_scope
 from ragapp.embedding.sbert_embedder import get_embedder
+from ragapp.modules.citations.sheet_grid import SheetGridOut, build_sheet_grid, workbook_cache
 from ragapp.modules.ingestion.chunking.fixed_window import FixedWindowChunker
 from ragapp.modules.ingestion.jobs import (
     JobStage,
@@ -162,6 +163,39 @@ async def get_document_media(
         media_type=content_type,
         headers=headers,
     )
+
+
+@documents_router.get(
+    "/{document_id}/versions/{version_id}/sheet-grid", response_model=SheetGridOut
+)
+async def get_sheet_grid(
+    document_id: uuid.UUID,
+    version_id: uuid.UUID,
+    session: DbSession,
+    sheet: Annotated[str, Query(min_length=1, max_length=255)],
+    range: Annotated[str | None, Query(max_length=32)] = None,  # noqa: A002
+    header_range: Annotated[str | None, Query(max_length=32)] = None,
+    padding: Annotated[int, Query(ge=0, le=20)] = 3,
+) -> SheetGridOut:
+    """Window of the original worksheet around a cited cell range (citation preview)."""
+    version = await DocumentVersionRepository(session).get(version_id)
+    if version is None or version.document_id != document_id:
+        raise HTTPException(status_code=404, detail="Unknown document_id/version_id")
+    if version.source_format != "xlsx":
+        raise HTTPException(status_code=415, detail="Sheet preview is only available for xlsx")
+
+    def _load() -> bytes:
+        body, _ = get_storage().get_object(version.storage_key)
+        return bytes(body.read())
+
+    try:
+        wb = await asyncio.to_thread(workbook_cache.get, str(version.id), _load)
+    except Exception as exc:
+        raise HTTPException(status_code=404, detail=f"File not found in storage: {exc}") from exc
+    try:
+        return await asyncio.to_thread(build_sheet_grid, wb, sheet, range, padding, header_range)
+    except KeyError as exc:
+        raise HTTPException(status_code=404, detail=f"Unknown sheet: {sheet}") from exc
 
 
 @documents_router.delete("/{document_id}")

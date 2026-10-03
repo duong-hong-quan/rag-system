@@ -74,6 +74,12 @@ export const conversationSlice = createSlice({
     setActiveCitation: (state, action: PayloadAction<ActiveCitation | null>) => {
       state.activeCitation = action.payload;
     },
+    /** Re-targets the selected marker when a streaming message receives its final id. */
+    remapActiveCitationMessage: (state, action: PayloadAction<{ from: string; to: string }>) => {
+      if (state.activeCitation?.messageId === action.payload.from) {
+        state.activeCitation.messageId = action.payload.to;
+      }
+    },
     resetChat: (state) => {
       state.activeId = null;
       state.messages = [];
@@ -95,6 +101,7 @@ export const {
   setLoading,
   setFetchingHistory,
   setActiveCitation,
+  remapActiveCitationMessage,
   resetChat,
 } = conversationSlice.actions;
 

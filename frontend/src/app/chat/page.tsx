@@ -61,9 +61,23 @@ export default function ChatPlaygroundPage() {
   // The inspector follows the message of the selected marker; it falls back to the latest answer.
   const inspectorMessage =
     (activeCitation && messages.find((m) => m.id === activeCitation.messageId)) || lastAssistantMsg;
+  const isInspectorStreaming = Boolean(
+    loading && inspectorMessage && inspectorMessage.id === lastAssistantMsg?.id,
+  );
+  const rawCitations =
+    inspectorMessage?.citations && inspectorMessage.citations.length > 0
+      ? inspectorMessage.citations
+      : isInspectorStreaming
+        ? inspectorMessage?.pending_sources
+        : inspectorMessage?.citations;
+  const isCandidateSources = Boolean(
+    isInspectorStreaming &&
+      (!inspectorMessage?.citations || inspectorMessage.citations.length === 0) &&
+      (inspectorMessage?.pending_sources?.length ?? 0) > 0,
+  );
   const inspectorCitations = useMemo(
-    () => normalizeCitations(inspectorMessage?.citations),
-    [inspectorMessage?.citations],
+    () => normalizeCitations(rawCitations),
+    [rawCitations],
   );
   const inspectorMessageId = inspectorMessage?.id ?? null;
   const activeMarker =
@@ -224,8 +238,11 @@ export default function ChatPlaygroundPage() {
                     </div>
                     <div className="font-body-sm text-[11px] text-on-surface-variant truncate">
                       {activeConv
-                        ? `Phiên #${activeConv.id.slice(0, 8)}`
-                        : "Hỗ trợ trả lời câu hỏi và đối soát tài liệu"}
+                        ? t("chat.session_subtitle", {
+                            id: activeConv.id.slice(0, 8),
+                            defaultValue: `Phiên #${activeConv.id.slice(0, 8)}`,
+                          })
+                        : t("chat.session_subtitle_default", "Hỗ trợ trả lời câu hỏi và đối soát tài liệu")}
                     </div>
                   </div>
                 </div>
@@ -340,7 +357,7 @@ export default function ChatPlaygroundPage() {
                                 </span>
                                 <div className="truncate text-left min-w-0">
                                   <p className="truncate text-xs font-medium leading-snug">
-                                    {conv.title || "Phiên chat mới"}
+                                    {conv.title || t("chat.new_session_default", "Phiên chat mới")}
                                   </p>
                                   <span className="text-[10px] text-on-surface-variant/70">
                                     {new Date(conv.created_at).toLocaleDateString("vi-VN", {
@@ -397,7 +414,10 @@ export default function ChatPlaygroundPage() {
                         {t("playground.welcome_title", "Trợ lý Tri thức Doanh nghiệp")}
                       </h3>
                       <p className="font-body-sm text-xs text-on-surface-variant leading-relaxed">
-                        Đặt câu hỏi để tra cứu thông tin từ tài liệu dự án kèm nguồn trích dẫn đối chiếu.
+                        {t(
+                          "chat.welcome_desc",
+                          "Đặt câu hỏi để tra cứu thông tin từ tài liệu dự án kèm nguồn trích dẫn đối chiếu.",
+                        )}
                       </p>
                     </div>
                   </div>
@@ -432,7 +452,9 @@ export default function ChatPlaygroundPage() {
                         </div>
                         <div className="flex flex-col max-w-[88%]">
                           <div className="flex items-center gap-2 mb-1.5">
-                            <span className="font-label-sm text-xs font-bold text-primary">TGL Solutions Assistant</span>
+                            <span className="font-label-sm text-xs font-bold text-primary">
+                              {t("chat.assistant_name", "TGL Solutions Assistant")}
+                            </span>
                           </div>
                           <div className="p-4 bg-surface-container-lowest rounded-2xl rounded-tl-xs shadow-xs space-y-3 font-body-md text-sm text-on-surface border border-outline-variant/20">
                             {msg.content ? (
@@ -598,7 +620,11 @@ export default function ChatPlaygroundPage() {
                                 }`}
                               >
                                 <span className="material-symbols-outlined text-[16px]">thumb_up</span>
-                                <span>{feedbackSent[msg.id || ""] === "helpful" ? "Đã thích" : t("playground.helpful", "Hữu ích")}</span>
+                                <span>
+                                  {feedbackSent[msg.id || ""] === "helpful"
+                                    ? t("chat.liked", "Đã thích")
+                                    : t("playground.helpful", "Hữu ích")}
+                                </span>
                               </button>
                               <button
                                 onClick={() => handleFeedback(msg.id, "unhelpful")}
@@ -607,7 +633,11 @@ export default function ChatPlaygroundPage() {
                                 }`}
                               >
                                 <span className="material-symbols-outlined text-[16px]">thumb_down</span>
-                                <span>{feedbackSent[msg.id || ""] === "unhelpful" ? "Đã phản hồi" : t("playground.not_enough", "Chưa đủ ý")}</span>
+                                <span>
+                                  {feedbackSent[msg.id || ""] === "unhelpful"
+                                    ? t("chat.feedback_sent", "Đã phản hồi")
+                                    : t("playground.not_enough", "Chưa đủ ý")}
+                                </span>
                               </button>
                               <button
                                 onClick={() => copyToClipboard(msg.content, msg.id || `${idx}`)}
@@ -705,6 +735,7 @@ export default function ChatPlaygroundPage() {
                   if (inspectorMessageId) handleSelectCitation(inspectorMessageId, marker);
                 }}
                 onOpenDetail={setModalCitation}
+                isCandidateSources={isCandidateSources}
               />
             </div>
           </div>

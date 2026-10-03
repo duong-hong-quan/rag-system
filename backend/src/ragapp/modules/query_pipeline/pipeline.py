@@ -2,7 +2,7 @@ import time
 from dataclasses import dataclass, field
 
 from ragapp.generation.service import GroundedGenerationService
-from ragapp.modules.query_pipeline.citation_mapper import Citation
+from ragapp.modules.citations import Citation, build_citation
 from ragapp.modules.query_pipeline.intent_classifier import IntentClassifier, QueryIntent
 from ragapp.modules.retrieval.access_filter import AccessFilter
 from ragapp.modules.retrieval.base import Retriever
@@ -160,6 +160,16 @@ class QueryPipeline:
             "rerank",
             self._reranker.rerank(search_query, candidates, effective_rerank_k),
         )
+
+        # Candidate sources, numbered exactly as in the prompt, so the UI can show
+        # (and resolve [n] markers against) evidence before generation finishes.
+        yield {
+            "type": "sources",
+            "sources": [
+                build_citation(i, passage).model_dump(mode="json")
+                for i, passage in enumerate(reranked, start=1)
+            ],
+        }
 
         # Stage 5: Generation Stream
         yield {"type": "stage", "stage": "generation", "message": "Synthesizing answer with citations..."}

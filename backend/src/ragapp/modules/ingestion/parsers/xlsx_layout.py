@@ -36,6 +36,12 @@ _KEY_COLUMN_NAMES = {"no", "no.", "stt", "#", "id", "item id", "tt"}
 _DEPRECATED_RE = re.compile(
     r"(?:\bbỏ\b|\bdeprecated\b|\bobsolete\b|\bunused\b|không dùng|\bold\b|廃止|削除)", re.IGNORECASE
 )
+# Common column titles (EN/VI/JA) that strongly indicate a header row.
+_HEADER_WORDS = {
+    "name", "type", "status", "description", "note", "question", "answer", "date",
+    "tên", "loại", "mô tả", "ghi chú", "trạng thái", "câu hỏi", "trả lời", "nội dung",
+    "内容", "ステータス", "備考", "回答",
+}
 _NUMERIC_RE = re.compile(r"^[\d.,:/\- ]+$")
 _MAX_HEADER_CELL_LEN = 40
 _MAX_TABLE_GAP_ROWS = 1
@@ -228,15 +234,18 @@ class SheetLayoutAnalyzer:
         cells, _lead = cls._header_cells(row)
         if len(cells) < 3:
             return False
-        if any(_NUMERIC_RE.match(c.text) for c in cells):
-            return False
         if any("\n" in c.text or len(c.text) > _MAX_HEADER_CELL_LEN for c in cells):
             return False
         if any(c.text.endswith(":") for c in cells):
             return False
         lower = {c.text.strip().lower() for c in cells}
         styled = sum(1 for c in cells if c.bold or c.filled)
-        keyword = bool(lower & _KEY_COLUMN_NAMES)
+        keyword = bool(lower & (_KEY_COLUMN_NAMES | _HEADER_WORDS))
+        numeric = sum(1 for c in cells if _NUMERIC_RE.match(c.text))
+        # Body rows carry numbers; a header may hold at most one (e.g. a row
+        # counter typed in the corner cell) and only when otherwise clearly a header.
+        if numeric > 1 or (numeric == 1 and not (keyword and styled * 2 >= len(cells) - 1)):
+            return False
         if nxt is None:
             return False
         span = (min(c.col for c in cells), max(c.col for c in cells))
@@ -257,9 +266,14 @@ class SheetLayoutAnalyzer:
         text_buf: list[_Cell] = []
 
         def flush_text() -> None:
-            if text_buf:
-                blocks.append(self._text_block(list(text_buf), list(section_path)))
-                text_buf.clear()
+            # One block per sheet row: the chunker re-packs neighbouring rows, so a
+            # chunk's range covers only the rows it actually contains.
+            by_row: dict[int, list[_Cell]] = {}
+            for cell in text_buf:
+                by_row.setdefault(cell.row, []).append(cell)
+            for r in sorted(by_row):
+                blocks.append(self._text_block(by_row[r], list(section_path)))
+            text_buf.clear()
 
         i = 0
         last_text_row = -10
@@ -301,7 +315,9 @@ class SheetLayoutAnalyzer:
                 table_block, side_cells, i = self._consume_table(rows, i, list(section_path))
                 blocks.append(table_block)
                 for side in self._group_cells(side_cells):
-                    blocks.append(self._text_block(side, list(section_path), confidence=0.8))
+                    for r in sorted({c.row for c in side}):
+                        row_cells = [c for c in side if c.row == r]
+                        blocks.append(self._text_block(row_cells, list(section_path), confidence=0.8))
                 continue
 
             if text_buf and row.index - last_text_row > _MAX_TEXT_GAP_ROWS + 1:

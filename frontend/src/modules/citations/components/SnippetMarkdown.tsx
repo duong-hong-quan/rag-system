@@ -92,7 +92,9 @@ export function SnippetMarkdown({ snippet, size = "compact" }: SnippetMarkdownPr
           ),
           table: ({ children }) => (
             <div className="my-1.5 overflow-x-auto rounded-lg border border-outline-variant/30 bg-surface-container-lowest">
-              <table className={`min-w-full ${compact ? "text-[10px]" : "text-xs"} border-collapse`}>{children}</table>
+              <table className={`min-w-full w-max table-auto ${compact ? "text-[11px]" : "text-xs"} border-collapse`}>
+                {children}
+              </table>
             </div>
           ),
           tr: ({ children }) => (
@@ -101,12 +103,12 @@ export function SnippetMarkdown({ snippet, size = "compact" }: SnippetMarkdownPr
             </tr>
           ),
           th: ({ children }) => (
-            <th className="bg-surface-container-low px-2 py-1 text-left font-semibold border-b border-outline-variant/30 text-on-surface">
+            <th className="bg-surface-container-low px-3 py-1.5 text-left font-semibold border-b border-outline-variant/30 text-on-surface whitespace-nowrap min-w-[5.5rem] sm:min-w-[7rem] max-w-[20rem]">
               {children}
             </th>
           ),
           td: ({ children }) => (
-            <td className="px-2 py-1 border-b border-outline-variant/20 whitespace-pre-wrap">
+            <td className="px-3 py-1.5 border-b border-outline-variant/20 whitespace-pre-wrap min-w-[6.5rem] max-w-[22rem] align-top">
               {highlightTickets(children)}
             </td>
           ),

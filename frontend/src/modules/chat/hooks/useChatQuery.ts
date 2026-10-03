@@ -4,6 +4,7 @@ import { useAppDispatch, useAppSelector } from "@/modules/shared/store/store";
 import {
   addMessage,
   appendLastMessageToken,
+  remapActiveCitationMessage,
   setActiveCitation,
   setActiveId,
   setConversations,
@@ -68,6 +69,9 @@ export function useChatQuery() {
           onStage: (_stage, message) => {
             dispatch(setCurrentStage(message));
           },
+          onSources: (sources) => {
+            dispatch(updateLastAssistantMessage({ pending_sources: sources }));
+          },
           onToken: (token) => {
             dispatch(appendLastMessageToken(token));
           },
@@ -90,11 +94,15 @@ export function useChatQuery() {
                 conversation_id: response.conversation_id || activeId || "",
                 content: response.answer,
                 citations: response.citations,
+                pending_sources: null,
                 abstained: response.abstained,
                 confidence: response.confidence,
                 stage_timings_ms: response.stage_timings_ms,
               })
             );
+            if (response.query_id) {
+              dispatch(remapActiveCitationMessage({ from: streamingAssistantMsg.id, to: response.query_id }));
+            }
           },
         },
         activeId || undefined,

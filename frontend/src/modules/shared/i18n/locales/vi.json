@@ -375,7 +375,11 @@
     "view_mode_cards_title": "Xem dạng Thẻ bản ghi (Record Cards)",
     "copy_tsv_title": "Sao chép dạng bảng (Dán trực tiếp vào Excel / Google Sheets)",
     "row_item_prefix": "#Dòng {{index}}",
-    "additional_notes": "Ghi chú bổ sung / Thuyết minh"
+    "additional_notes": "Ghi chú bổ sung / Thuyết minh",
+    "candidate_sources_title": "Nguồn tài liệu ứng viên",
+    "candidate_sources_subtitle": "Đang đối chiếu tài liệu ứng viên...",
+    "candidate_sources_badge": "Đang stream",
+    "candidate_source_status": "Đang đối chiếu nguồn ứng viên..."
   },
   "members": {
     "breadcrumb_home": "Home",
@@ -553,7 +557,13 @@
     "welcome_title": "Enterprise Document QA System",
     "welcome_desc": "Hệ thống RAG hỗ trợ tra cứu thông tin chính xác từ kho tài liệu dự án được phân quyền.",
     "suggestions_title": "Gợi ý câu hỏi:",
-    "thinking": "Đang tìm kiếm & suy luận từ kho tài liệu..."
+    "thinking": "Đang tìm kiếm & suy luận từ kho tài liệu...",
+    "session_subtitle": "Phiên #{{id}}",
+    "session_subtitle_default": "Hỗ trợ trả lời câu hỏi và đối soát tài liệu",
+    "new_session_default": "Phiên chat mới",
+    "assistant_name": "TGL Solutions Assistant",
+    "liked": "Đã thích",
+    "feedback_sent": "Đã phản hồi"
   },
   "sources": {
     "title": "Nguồn trích dẫn",
@@ -663,6 +673,26 @@
     "rowNumber": "Dòng",
     "emptyTable": "Bảng trống",
     "openOriginal": "Mở tài liệu gốc",
-    "openOriginalFailed": "Không thể mở tài liệu gốc"
+    "openOriginalFailed": "Không thể mở tài liệu gốc",
+    "sheetLoading": "Đang tải trang tính…",
+    "sheetUnsupported": "Bản xem trước chỉ khả dụng cho tệp .xlsx",
+    "sheetNotFound": "Không tìm thấy trang tính trong phiên bản tài liệu này",
+    "sheetError": "Không thể tải bản xem trước trang tính",
+    "sheetEmpty": "Phạm vi này không chứa dữ liệu",
+    "sheetTruncated": "Bản xem trước bị cắt ngắn — hiển thị số lượng hàng giới hạn",
+    "sheetHeaderRow": "Hàng tiêu đề",
+    "retry": "Thử lại",
+    "pdfLoading": "Đang tải tài liệu PDF…",
+    "pdfError": "Không thể tải trang PDF",
+    "pageTitle": "Trang {{page}} / {{total}}",
+    "jumpToCitedPage": "Về trang được trích dẫn",
+    "jumpToPage": "Đến trang {{page}}",
+    "prevPage": "Trang trước",
+    "nextPage": "Trang sau",
+    "zoomOut": "Thu nhỏ",
+    "zoomIn": "Phóng to",
+    "highlighted": "Đoạn trích",
+    "tabExcerpt": "Đoạn trích",
+    "tabOriginal": "Tài liệu gốc"
   }
 }

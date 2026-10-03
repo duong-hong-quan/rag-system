@@ -15,29 +15,9 @@
 import re
 from typing import Any
 
-from ragapp.modules.citations.locator import a1_range, column_letter
+from ragapp.modules.citations.locator import a1_range, column_letter, parse_a1
 from ragapp.modules.ingestion.chunking.base import TextChunk
 from ragapp.modules.ingestion.ir import Block
-
-_A1_RE = re.compile(r"^([A-Z]+)(\d+)(?::([A-Z]+)(\d+))?$")
-
-
-def _col_index(letters: str) -> int:
-    n = 0
-    for ch in letters:
-        n = n * 26 + (ord(ch) - 64)
-    return n
-
-
-def _parse_a1(rng: str | None) -> tuple[int, int, int, int] | None:
-    if not rng:
-        return None
-    m = _A1_RE.match(rng)
-    if not m:
-        return None
-    c0, r0 = _col_index(m.group(1)), int(m.group(2))
-    c1, r1 = (_col_index(m.group(3)), int(m.group(4))) if m.group(3) else (c0, r0)
-    return r0, c0, r1, c1
 
 
 def _tokens(text: str) -> int:
@@ -62,6 +42,8 @@ def _prefix(block: Block) -> str:
     loc = block.locator
     if loc.get("kind") == "sheet":
         lines.append(f"### Sheet: {loc.get('sheet')}")
+    elif loc.get("kind") == "page":
+        lines.append(f"[Page {loc.get('page_start')}]")
     if block.context:
         lines.append(
             "> " + " | ".join(f"**{k}**: {v}".replace("\n", " ") for k, v in block.context.items())
@@ -212,9 +194,11 @@ class StructureAwareChunker:
     @staticmethod
     def _union_locator(blocks: list[Block]) -> dict[str, Any]:
         first = dict(blocks[0].locator)
+        if first.get("kind") == "page":
+            return StructureAwareChunker._union_page(blocks, first)
         if first.get("kind") != "sheet":
             return first
-        boxes = [b for b in (_parse_a1(x.locator.get("range")) for x in blocks) if b]
+        boxes = [b for b in (parse_a1(x.locator.get("range")) for x in blocks) if b]
         if not boxes:
             return first
         r0 = min(b[0] for b in boxes)
@@ -222,6 +206,24 @@ class StructureAwareChunker:
         r1 = max(b[2] for b in boxes)
         c1 = max(b[3] for b in boxes)
         first.update(range=a1_range(r0, c0, r1, c1), row_start=r0, row_end=r1)
+        return first
+
+    @staticmethod
+    def _union_page(blocks: list[Block], first: dict[str, Any]) -> dict[str, Any]:
+        starts = [b.locator.get("page_start") or 0 for b in blocks]
+        ends = [b.locator.get("page_end") or b.locator.get("page_start") or 0 for b in blocks]
+        first.update(page_start=min(starts), page_end=max(ends))
+        boxes = [b.locator.get("bbox") for b in blocks]
+        if min(starts) == max(ends) and all(boxes):
+            first["bbox"] = [
+                min(bx[0] for bx in boxes if bx),
+                min(bx[1] for bx in boxes if bx),
+                max(bx[2] for bx in boxes if bx),
+                max(bx[3] for bx in boxes if bx),
+            ]
+        else:
+            # A bbox is only meaningful on a single page; keep the first one.
+            first["bbox"] = boxes[0]
         return first
 
     @staticmethod

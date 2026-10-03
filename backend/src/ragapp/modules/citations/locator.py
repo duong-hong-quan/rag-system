@@ -7,6 +7,7 @@ query time. The frontend renders citations purely by `locator.kind`, so adding
 a new document format means adding a locator kind, not new UI heuristics.
 """
 
+import re
 from typing import Annotated, Any, Literal
 
 from pydantic import BaseModel, Field, TypeAdapter, ValidationError
@@ -91,3 +92,26 @@ def a1_range(row_start: int, col_start: int, row_end: int, col_end: int) -> str:
     start = f"{column_letter(col_start)}{row_start}"
     end = f"{column_letter(col_end)}{row_end}"
     return start if start == end else f"{start}:{end}"
+
+
+_A1_RE = re.compile(r"^\$?([A-Z]+)\$?(\d+)(?::\$?([A-Z]+)\$?(\d+))?$")
+
+
+def column_index(letters: str) -> int:
+    """Excel column letters -> 1-based index (A -> 1, AB -> 28)."""
+    n = 0
+    for ch in letters:
+        n = n * 26 + (ord(ch) - 64)
+    return n
+
+
+def parse_a1(rng: str | None) -> tuple[int, int, int, int] | None:
+    """"H5:R12" -> (row_start, col_start, row_end, col_end); None if invalid."""
+    if not rng:
+        return None
+    m = _A1_RE.match(rng.strip().upper())
+    if not m:
+        return None
+    c0, r0 = column_index(m.group(1)), int(m.group(2))
+    c1, r1 = (column_index(m.group(3)), int(m.group(4))) if m.group(3) else (c0, r0)
+    return min(r0, r1), min(c0, c1), max(r0, r1), max(c0, c1)

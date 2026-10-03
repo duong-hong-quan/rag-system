@@ -13,6 +13,7 @@ interface CitationPanelProps {
   activeMarker: number | null;
   onSelect: (marker: number) => void;
   onOpenDetail: (citation: NormalizedCitation) => void;
+  isCandidateSources?: boolean;
 }
 
 export function citationCardDomId(messageId: string | null, marker: number): string {
@@ -20,7 +21,14 @@ export function citationCardDomId(messageId: string | null, marker: number): str
 }
 
 /** Retrieval inspector: header, citation list of ONE message, footer. */
-export function CitationPanel({ messageId, citations, activeMarker, onSelect, onOpenDetail }: CitationPanelProps) {
+export function CitationPanel({
+  messageId,
+  citations,
+  activeMarker,
+  onSelect,
+  onOpenDetail,
+  isCandidateSources = false,
+}: CitationPanelProps) {
   const { t } = useTranslation();
 
   // Bring the selected card into view whenever the selection changes.
@@ -36,23 +44,36 @@ export function CitationPanel({ messageId, citations, activeMarker, onSelect, on
         <div className="flex items-center justify-between gap-2">
           <div className="flex items-center gap-2.5 min-w-0">
             <div className="w-8 h-8 rounded-lg bg-primary/10 text-primary flex items-center justify-center shrink-0 shadow-xs">
-              <span className="material-symbols-outlined text-[18px]">library_books</span>
+              <span className="material-symbols-outlined text-[18px]">
+                {isCandidateSources ? "hourglass_top" : "library_books"}
+              </span>
             </div>
             <div className="min-w-0">
               <h2 className="font-headline-sm text-sm font-bold text-on-surface truncate">
-                {t("playground.inspector_title", "Nguồn tài liệu trích xuất")}
+                {isCandidateSources
+                  ? t("playground.candidate_sources_title", "Nguồn tài liệu ứng viên")
+                  : t("playground.inspector_title", "Nguồn tài liệu trích xuất")}
               </h2>
               <p className="font-body-sm text-[11px] text-on-surface-variant truncate">
-                {citations.length > 0
-                  ? t("playground.inspector_subtitle", { count: citations.length })
-                  : t("playground.citations_empty_title", "Chưa có trích dẫn nào")}
+                {isCandidateSources
+                  ? t("playground.candidate_sources_subtitle", "Đang đối chiếu tài liệu ứng viên...")
+                  : citations.length > 0
+                    ? t("playground.inspector_subtitle", { count: citations.length })
+                    : t("playground.citations_empty_title", "Chưa có trích dẫn nào")}
               </p>
             </div>
           </div>
-          <div className="px-2.5 py-1 rounded-full bg-primary/10 text-primary border border-primary/20 font-label-sm text-[11px] font-semibold flex items-center gap-1 shrink-0">
-            <span className="material-symbols-outlined text-[15px]">verified</span>
-            <span>{t("playground.verified_badge", "Đã đối chiếu")}</span>
-          </div>
+          {isCandidateSources ? (
+            <div className="px-2.5 py-1 rounded-full bg-amber-500/10 text-amber-600 dark:text-amber-400 border border-amber-500/20 font-label-sm text-[11px] font-semibold flex items-center gap-1 shrink-0 animate-pulse">
+              <span className="material-symbols-outlined text-[15px]">sync</span>
+              <span>{t("playground.candidate_sources_badge", "Đang stream")}</span>
+            </div>
+          ) : (
+            <div className="px-2.5 py-1 rounded-full bg-primary/10 text-primary border border-primary/20 font-label-sm text-[11px] font-semibold flex items-center gap-1 shrink-0">
+              <span className="material-symbols-outlined text-[15px]">verified</span>
+              <span>{t("playground.verified_badge", "Đã đối chiếu")}</span>
+            </div>
+          )}
         </div>
       </div>
 
@@ -86,8 +107,14 @@ export function CitationPanel({ messageId, citations, activeMarker, onSelect, on
 
       <div className="p-3 bg-surface-container-low border-t border-surface-container-high/60 flex items-center justify-between font-code-sm text-[11px] text-on-surface-variant">
         <span className="flex items-center gap-1.5">
-          <span className="material-symbols-outlined text-primary text-[15px]">verified</span>
-          <span>{t("playground.citation_source_status", "Nguồn trích dẫn xác thực")}</span>
+          <span className="material-symbols-outlined text-primary text-[15px]">
+            {isCandidateSources ? "sync" : "verified"}
+          </span>
+          <span>
+            {isCandidateSources
+              ? t("playground.candidate_source_status", "Đang đối chiếu nguồn ứng viên...")
+              : t("playground.citation_source_status", "Nguồn trích dẫn xác thực")}
+          </span>
         </span>
         <span className="text-primary font-semibold font-mono">
           {citations.length} {t("playground.sources_count", "nguồn")}
