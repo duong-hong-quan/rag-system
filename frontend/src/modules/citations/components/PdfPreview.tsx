@@ -1,0 +1,307 @@
+"use client";
+
+import { useEffect, useRef, useState } from "react";
+import { useTranslation } from "react-i18next";
+import { getVersionFileBytes, HttpError } from "@/modules/projects/api/documentApi";
+import { StateBox } from "@/modules/citations/components/SheetPreview";
+
+interface PdfPreviewProps {
+  documentId: string;
+  versionId: string;
+  pageStart: number;
+  pageEnd?: number | null;
+  bbox?: number[] | null;
+}
+
+type PdfDocProxy = any;
+
+type PdfLoadResult =
+  | { key: string; status: "ok"; doc: PdfDocProxy; numPages: number }
+  | { key: string; status: "error"; httpStatus: number | null | "unknown" };
+
+export function PdfPreview({
+  documentId,
+  versionId,
+  pageStart,
+  pageEnd: _pageEnd,
+  bbox,
+}: PdfPreviewProps) {
+  const { t } = useTranslation();
+  const [attempt, setAttempt] = useState(0);
+  const [result, setResult] = useState<PdfLoadResult | null>(null);
+  const [currentPage, setCurrentPage] = useState<number>(Math.max(1, pageStart || 1));
+  const [prevPageStart, setPrevPageStart] = useState(pageStart);
+  const [scale, setScale] = useState<number>(1.2);
+  const [rendering, setRendering] = useState(false);
+
+  if (pageStart !== prevPageStart) {
+    setPrevPageStart(pageStart);
+    setCurrentPage(Math.max(1, pageStart || 1));
+  }
+
+  const containerRef = useRef<HTMLDivElement>(null);
+  const canvasRef = useRef<HTMLCanvasElement>(null);
+  const renderTaskRef = useRef<any>(null);
+  const highlightRef = useRef<HTMLDivElement>(null);
+
+  const requestKey = `${documentId}|${versionId}|${attempt}`;
+
+  // Load PDF document bytes
+  useEffect(() => {
+    const controller = new AbortController();
+    let isCancelled = false;
+
+    async function loadPdf() {
+      try {
+        const bytes = await getVersionFileBytes(documentId, versionId, controller.signal);
+        if (isCancelled) return;
+
+        const pdfjs = await import("pdfjs-dist");
+        // Configure worker client-side
+        if (!pdfjs.GlobalWorkerOptions.workerSrc) {
+          try {
+            pdfjs.GlobalWorkerOptions.workerSrc = new URL(
+              "pdfjs-dist/build/pdf.worker.min.mjs",
+              import.meta.url,
+            ).toString();
+          } catch {
+            // Worker fallback
+            pdfjs.GlobalWorkerOptions.workerSrc = `https://unpkg.com/pdfjs-dist@${pdfjs.version}/build/pdf.worker.min.mjs`;
+          }
+        }
+
+        const loadingTask = pdfjs.getDocument({
+          data: new Uint8Array(bytes),
+          useSystemFonts: true,
+        });
+
+        const doc = await loadingTask.promise;
+        if (isCancelled) return;
+
+        setResult({ key: requestKey, status: "ok", doc, numPages: doc.numPages });
+      } catch (err: unknown) {
+        if (controller.signal.aborted || isCancelled) return;
+        setResult({
+          key: requestKey,
+          status: "error",
+          httpStatus: err instanceof HttpError ? err.status : "unknown",
+        });
+      }
+    }
+
+    loadPdf();
+
+    return () => {
+      isCancelled = true;
+      controller.abort();
+    };
+  }, [documentId, versionId, attempt, requestKey]);
+
+  const current = result?.key === requestKey ? result : null;
+  const pdfDoc = current?.status === "ok" ? current.doc : null;
+  const numPages = current?.status === "ok" ? current.numPages : 1;
+  const errorStatus = current?.status === "error" ? current.httpStatus : null;
+
+  // Render current page to canvas
+  useEffect(() => {
+    if (!pdfDoc || !canvasRef.current) return;
+    let isCancelled = false;
+
+    async function renderPage() {
+      if (!pdfDoc || !canvasRef.current) return;
+      if (renderTaskRef.current) {
+        try {
+          renderTaskRef.current.cancel();
+        } catch {
+          // ignore cancel error
+        }
+      }
+
+      setRendering(true);
+      try {
+        const page = await pdfDoc.getPage(currentPage);
+        if (isCancelled || !canvasRef.current) return;
+
+        const viewport = page.getViewport({ scale });
+        const canvas = canvasRef.current;
+        const ctx = canvas.getContext("2d");
+        if (!ctx) return;
+
+        canvas.width = viewport.width;
+        canvas.height = viewport.height;
+
+        const renderContext = {
+          canvasContext: ctx,
+          viewport,
+        };
+
+        const task = page.render(renderContext);
+        renderTaskRef.current = task;
+        await task.promise;
+
+        if (!isCancelled) {
+          setRendering(false);
+          // Scroll highlight into view if this is the target page
+          if (currentPage === pageStart && highlightRef.current && containerRef.current) {
+            const container = containerRef.current;
+            const hl = highlightRef.current;
+            const cRect = container.getBoundingClientRect();
+            const hRect = hl.getBoundingClientRect();
+            container.scrollTop += hRect.top - cRect.top - cRect.height / 3;
+          }
+        }
+      } catch (err: any) {
+        if (err?.name !== "RenderingCancelledException" && !isCancelled) {
+          setRendering(false);
+        }
+      }
+    }
+
+    renderPage();
+
+    return () => {
+      isCancelled = true;
+      if (renderTaskRef.current) {
+        try {
+          renderTaskRef.current.cancel();
+        } catch {
+          // ignore
+        }
+      }
+    };
+  }, [pdfDoc, currentPage, scale, pageStart]);
+
+  if (!current) {
+    return (
+      <StateBox icon="progress_activity" spin>
+        {t("citations.pdfLoading", "Đang tải tài liệu PDF…")}
+      </StateBox>
+    );
+  }
+
+  if (errorStatus != null) {
+    return (
+      <StateBox icon="error" tone="error">
+        <span>{t("citations.pdfError", "Không thể tải trang PDF")}</span>
+        <button
+          type="button"
+          onClick={() => setAttempt((n) => n + 1)}
+          className="mt-2 px-3 py-1.5 rounded-lg border border-outline-variant/30 bg-surface-container-lowest hover:bg-surface-container-high text-primary font-label-md text-xs font-semibold transition-colors inline-flex items-center gap-1.5"
+        >
+          <span className="material-symbols-outlined text-[16px]">refresh</span>
+          <span>{t("citations.retry", "Thử lại")}</span>
+        </button>
+      </StateBox>
+    );
+  }
+
+  const normalizedBbox =
+    currentPage === pageStart && Array.isArray(bbox) && bbox.length >= 4
+      ? [bbox[0] ?? 0, bbox[1] ?? 0, bbox[2] ?? 0, bbox[3] ?? 0] as const
+      : null;
+  const hasBbox = normalizedBbox != null && normalizedBbox.some((v) => v > 0);
+
+  return (
+    <div className="rounded-xl border border-outline-variant/30 bg-surface-container-lowest overflow-hidden flex flex-col">
+      {/* PDF Toolbar */}
+      <div className="px-3 py-2 bg-surface-container-low border-b border-outline-variant/20 flex items-center justify-between gap-2 flex-wrap text-xs text-on-surface-variant">
+        <div className="flex items-center gap-2">
+          <span className="material-symbols-outlined text-[18px] text-red-500">picture_as_pdf</span>
+          <span className="font-label-md font-semibold text-on-surface">
+            {t("citations.pageTitle", { page: currentPage, total: numPages, defaultValue: `Trang ${currentPage} / ${numPages}` })}
+          </span>
+          {currentPage !== pageStart && (
+            <button
+              type="button"
+              onClick={() => setCurrentPage(pageStart)}
+              className="ml-2 px-2 py-0.5 rounded bg-primary/10 text-primary text-[11px] font-semibold hover:bg-primary/20 transition-colors inline-flex items-center gap-1"
+              title={t("citations.jumpToCitedPage", "Về trang được trích dẫn")}
+            >
+              <span className="material-symbols-outlined text-[14px]">my_location</span>
+              <span>{t("citations.jumpToPage", { page: pageStart, defaultValue: `Đến trang ${pageStart}` })}</span>
+            </button>
+          )}
+        </div>
+
+        {/* Controls */}
+        <div className="flex items-center gap-2">
+          {/* Navigation */}
+          <div className="flex items-center gap-1 bg-surface-container-high rounded-lg p-0.5 border border-outline-variant/30">
+            <button
+              type="button"
+              disabled={currentPage <= 1 || rendering}
+              onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
+              className="p-1 rounded text-on-surface-variant hover:text-on-surface disabled:opacity-30 transition-colors"
+              title={t("citations.prevPage", "Trang trước")}
+            >
+              <span className="material-symbols-outlined text-[18px]">navigate_before</span>
+            </button>
+            <span className="px-2 font-code-sm text-[11px] font-medium text-on-surface">
+              {currentPage} / {numPages}
+            </span>
+            <button
+              type="button"
+              disabled={currentPage >= numPages || rendering}
+              onClick={() => setCurrentPage((p) => Math.min(numPages, p + 1))}
+              className="p-1 rounded text-on-surface-variant hover:text-on-surface disabled:opacity-30 transition-colors"
+              title={t("citations.nextPage", "Trang sau")}
+            >
+              <span className="material-symbols-outlined text-[18px]">navigate_next</span>
+            </button>
+          </div>
+
+          {/* Zoom */}
+          <div className="flex items-center gap-1 bg-surface-container-high rounded-lg p-0.5 border border-outline-variant/30">
+            <button
+              type="button"
+              disabled={scale <= 0.8 || rendering}
+              onClick={() => setScale((s) => Math.max(0.8, Number((s - 0.2).toFixed(1))))}
+              className="p-1 rounded text-on-surface-variant hover:text-on-surface disabled:opacity-30 transition-colors"
+              title={t("citations.zoomOut", "Thu nhỏ")}
+            >
+              <span className="material-symbols-outlined text-[16px]">zoom_out</span>
+            </button>
+            <span className="px-1.5 font-code-sm text-[11px] font-medium text-on-surface">
+              {Math.round(scale * 100)}%
+            </span>
+            <button
+              type="button"
+              disabled={scale >= 2.5 || rendering}
+              onClick={() => setScale((s) => Math.min(2.5, Number((s + 0.2).toFixed(1))))}
+              className="p-1 rounded text-on-surface-variant hover:text-on-surface disabled:opacity-30 transition-colors"
+              title={t("citations.zoomIn", "Phóng to")}
+            >
+              <span className="material-symbols-outlined text-[16px]">zoom_in</span>
+            </button>
+          </div>
+        </div>
+      </div>
+
+      {/* PDF Canvas Viewport */}
+      <div
+        ref={containerRef}
+        className="relative max-h-[60vh] overflow-auto p-4 flex justify-center bg-surface-container-low/50"
+      >
+        <div className="relative inline-block shadow-md rounded bg-white overflow-hidden border border-outline-variant/30">
+          <canvas ref={canvasRef} className="block max-w-none" />
+          {hasBbox && normalizedBbox && (
+            <div
+              ref={highlightRef}
+              className="absolute pointer-events-none rounded bg-primary/20 border-2 border-primary ring-2 ring-primary/30 transition-all duration-300"
+              style={{
+                left: `${normalizedBbox[0] * 100}%`,
+                top: `${normalizedBbox[1] * 100}%`,
+                width: `${Math.max(0.01, normalizedBbox[2] - normalizedBbox[0]) * 100}%`,
+                height: `${Math.max(0.01, normalizedBbox[3] - normalizedBbox[1]) * 100}%`,
+              }}
+            >
+              <span className="absolute -top-3 left-0 px-1 py-0.2 rounded bg-primary text-on-primary text-[9px] font-bold uppercase tracking-wider shadow-xs">
+                {t("citations.highlighted", "Đoạn trích")}
+              </span>
+            </div>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}

@@ -129,6 +129,49 @@ export interface ChatMessageItem {
   confidence?: number | null;
   stage_timings_ms?: Record<string, number> | null;
   created_at: string;
+  /**
+   * Client-only: candidate sources received via the SSE `sources` event while
+   * the answer is still streaming. Replaced by `citations` on `done`.
+   */
+  pending_sources?: Citation[] | null;
+}
+
+// ---- Sheet grid preview (GET /documents/{id}/versions/{ver}/sheet-grid) ----
+
+/** 1-based inclusive cell rectangle. */
+export interface CellRect {
+  row_start: number;
+  col_start: number;
+  row_end: number;
+  col_end: number;
+}
+
+export interface SheetGridColumn {
+  index: number;
+  letter: string;
+  width: number | null;
+}
+
+export interface SheetGridCell {
+  col: number;
+  value: string;
+}
+
+export interface SheetGridRow {
+  index: number;
+  cells: SheetGridCell[];
+}
+
+export interface SheetGrid {
+  sheet: string;
+  range: string | null;
+  window: CellRect;
+  columns: SheetGridColumn[];
+  rows: SheetGridRow[];
+  merges: CellRect[];
+  highlight: CellRect | null;
+  header_row: number | null;
+  truncated: boolean;
 }
 
 export interface ConversationDetail extends ConversationItem {

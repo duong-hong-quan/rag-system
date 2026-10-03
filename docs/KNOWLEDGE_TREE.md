@@ -316,6 +316,7 @@ Auto-generated — do not edit by hand.
 │   │       │   │   └── rubric.py
 │   │       │   ├── __init__.py
 │   │       │   ├── ablations.py
+│   │       │   ├── citation_eval.py
 │   │       │   ├── dataset_builder.py
 │   │       │   ├── harness.py
 │   │       │   ├── ragas_eval.py
@@ -371,7 +372,8 @@ Auto-generated — do not edit by hand.
 │   │       │   │   ├── formatter.py
 │   │       │   │   ├── locator.py
 │   │       │   │   ├── mapper.py
-│   │       │   │   └── schemas.py
+│   │       │   │   ├── schemas.py
+│   │       │   │   └── sheet_grid.py
 │   │       │   ├── conversations/
 │   │       │   │   ├── __init__.py
 │   │       │   │   ├── models.py
@@ -533,8 +535,10 @@ Auto-generated — do not edit by hand.
 │   │       ├── test_intent_classifier.py
 │   │       ├── test_notifications.py
 │   │       ├── test_openproject_sync.py
+│   │       ├── test_pdf_docx_structure.py
 │   │       ├── test_project_permissions.py
 │   │       ├── test_prompt_rewriter.py
+│   │       ├── test_sheet_grid.py
 │   │       ├── test_xlsx_layout.py
 │   │       └── test_xlsx_parser.py
 │   ├── .env.example
@@ -636,6 +640,8 @@ Auto-generated — do not edit by hand.
 │   │   │   │   │   ├── CitationMarker.tsx
 │   │   │   │   │   ├── CitationPanel.tsx
 │   │   │   │   │   ├── CitationPreviewModal.tsx
+│   │   │   │   │   ├── PdfPreview.tsx
+│   │   │   │   │   ├── SheetPreview.tsx
 │   │   │   │   │   ├── SnippetMarkdown.tsx
 │   │   │   │   │   └── SnippetTable.tsx
 │   │   │   │   ├── markers.ts
