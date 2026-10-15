@@ -21,6 +21,20 @@ function columnLetter(index: number): string {
   return out;
 }
 
+function cleanHeader(raw: string | undefined, idx: number): string {
+  if (!raw) return columnLetter(idx + 1);
+  const trimmed = raw.trim();
+  if (!trimmed) return columnLetter(idx + 1);
+  const match = /^(?:cột|column)\s*(\d+)$/i.exec(trimmed);
+  if (match && match[1]) {
+    return columnLetter(parseInt(match[1], 10));
+  }
+  if (/^(?:cột|column)$/i.test(trimmed)) {
+    return columnLetter(idx + 1);
+  }
+  return trimmed;
+}
+
 /** Formats cell values intelligently (status badges, dates, IDs, empty placeholders). */
 function renderCellValue(val: string | undefined): ReactNode {
   if (val == null || val.trim().length === 0) {
@@ -98,6 +112,7 @@ function renderCellValue(val: string | undefined): ReactNode {
  *    sticky header & sticky row-number column, and horizontal scrolling.
  * 2. Record Card View: Responsive key-value layout that completely eliminates horizontal scrolling
  *    on narrow PC sidebars and mobile screens.
+ * 3. Smart 2-Column Mapping View: For lookup/status tables, eliminates synthetic headers completely.
  */
 export function SnippetTable({ table, compact = false }: SnippetTableProps) {
   const { t } = useTranslation();
@@ -106,11 +121,18 @@ export function SnippetTable({ table, compact = false }: SnippetTableProps) {
   const hasRowNumbers = Array.isArray(table.row_numbers) && table.row_numbers.length > 0;
   const hasHeaders = table.headers.some((h) => h.trim().length > 0);
 
+  // Filter out rows that are entirely empty or whitespace
+  const validRows = useMemo(() => {
+    return table.rows.filter((row) =>
+      row.some((cell) => cell && cell.trim().length > 0 && cell.trim() !== "-")
+    );
+  }, [table.rows]);
+
   // For tables with many columns (>4), offer toggle between table and record card view
   const canToggleView = columnCount >= 3;
   const [viewMode, setViewMode] = useState<"table" | "cards">("table");
 
-  if (columnCount === 0) {
+  if (columnCount === 0 || validRows.length === 0) {
     return (
       <p className="font-body-sm text-xs text-on-surface-variant">{t("citations.emptyTable", "Empty table")}</p>
     );
@@ -123,6 +145,7 @@ export function SnippetTable({ table, compact = false }: SnippetTableProps) {
     return (
       trimmed === columnLetter(idx + 1) ||
       /^cột\s*\d+$/i.test(trimmed) ||
+      /^column\s*\d+$/i.test(trimmed) ||
       /^[A-Z]{1,3}$/i.test(trimmed)
     );
   };
@@ -130,11 +153,8 @@ export function SnippetTable({ table, compact = false }: SnippetTableProps) {
   const allHeadersGenericOrEmpty =
     table.headers.length === 0 || table.headers.every((h, i) => isGenericOrEmptyHeader(h, i));
 
-  if (table.rows.length === 0 && allHeadersGenericOrEmpty) {
-    return (
-      <p className="font-body-sm text-xs text-on-surface-variant">{t("citations.emptyTable", "Empty table")}</p>
-    );
-  }
+  // 2-column tables with generic or absent headers are definition/mapping tables (e.g. Status -> Meaning)
+  const isTwoColumnMapping = columnCount === 2 && allHeadersGenericOrEmpty;
 
   const cellPad = compact ? "py-1.5 px-2.5" : "py-2 px-3";
 
@@ -204,10 +224,27 @@ export function SnippetTable({ table, compact = false }: SnippetTableProps) {
         </div>
       )}
 
-      {/* Mode A: Record Card View (Ideal for narrow sidebar and mobile screens) */}
-      {viewMode === "cards" ? (
+      {/* Mode A: Smart Key-Value Mapping View for 2-column lookup/status tables */}
+      {isTwoColumnMapping ? (
+        <div className="rounded-lg border border-outline-variant/30 bg-surface-container-lowest p-2 space-y-1.5 overflow-hidden">
+          {validRows.map((row, rIdx) => (
+            <div
+              key={rIdx}
+              className="flex items-start justify-between gap-3 p-1.5 rounded-md hover:bg-surface-container-high/40 transition-colors text-xs border-b border-surface-container-high/40 last:border-b-0"
+            >
+              <span className="font-semibold text-primary px-2 py-0.5 rounded bg-primary/10 border border-primary/20 shrink-0 font-mono text-[11px]">
+                {renderCellValue(row[0])}
+              </span>
+              <span className="text-on-surface text-right font-medium leading-relaxed">
+                {renderCellValue(row[1])}
+              </span>
+            </div>
+          ))}
+        </div>
+      ) : viewMode === "cards" ? (
+        /* Mode B: Record Card View (Ideal for narrow sidebar and mobile screens) */
         <div className={`space-y-2.5 overflow-y-auto ${compact ? "max-h-64" : "max-h-[60vh]"} pr-0.5`}>
-          {table.rows.map((row, rIdx) => {
+          {validRows.map((row, rIdx) => {
             const rowNumber = table.row_numbers?.[rIdx];
             const primaryCols = columns.filter((i) => isPrimaryColumn(i) && (row[i] ?? "").trim());
             const metaCols = columns.filter((i) => !isPrimaryColumn(i) && (row[i] ?? "").trim());
@@ -226,7 +263,9 @@ export function SnippetTable({ table, compact = false }: SnippetTableProps) {
                       </span>
                     )}
                     <span className="font-label-sm font-semibold text-on-surface text-[11px]">
-                      {table.headers[0] && row[0] ? `${table.headers[0]}: ${row[0]}` : `Bản ghi #${rIdx + 1}`}
+                      {table.headers[0] && row[0]
+                        ? `${cleanHeader(table.headers[0], 0)}: ${row[0]}`
+                        : `Bản ghi #${rIdx + 1}`}
                     </span>
                   </div>
                 </div>
@@ -234,7 +273,7 @@ export function SnippetTable({ table, compact = false }: SnippetTableProps) {
                 {/* Primary Content (Questions, Answers, Descriptions) */}
                 <div className="space-y-1.5">
                   {(primaryCols.length > 0 ? primaryCols : columns.slice(0, 2)).map((i) => {
-                    const header = table.headers[i];
+                    const header = cleanHeader(table.headers[i], i);
                     const val = row[i];
                     if (!val?.trim()) return null;
                     return (
@@ -256,7 +295,7 @@ export function SnippetTable({ table, compact = false }: SnippetTableProps) {
                 {metaCols.length > 0 && (
                   <div className="grid grid-cols-2 sm:grid-cols-3 gap-1.5 pt-1 border-t border-surface-container-high/40 text-[11px]">
                     {metaCols.map((i) => {
-                      const header = table.headers[i]?.trim() || columnLetter(i + 1);
+                      const header = cleanHeader(table.headers[i], i);
                       const val = row[i];
                       return (
                         <div key={i} className="flex flex-col bg-surface-container-low/40 rounded px-1.5 py-1">
@@ -276,7 +315,7 @@ export function SnippetTable({ table, compact = false }: SnippetTableProps) {
           })}
         </div>
       ) : (
-        /* Mode B: Spreadsheet Table View (Guaranteed no letter-dropping, smooth scroll) */
+        /* Mode C: Spreadsheet Table View (Guaranteed no letter-dropping, smooth scroll) */
         <div
           className={`overflow-x-auto overflow-y-auto rounded-lg border border-outline-variant/30 bg-surface-container-lowest ${
             compact ? "max-h-56" : "max-h-[60vh]"
@@ -298,14 +337,14 @@ export function SnippetTable({ table, compact = false }: SnippetTableProps) {
                       key={i}
                       className={`${cellPad} font-semibold text-on-surface whitespace-nowrap min-w-[5.5rem] sm:min-w-[7rem] max-w-[20rem] align-top text-xs border-r border-outline-variant/15 last:border-r-0`}
                     >
-                      {table.headers[i]?.trim() || columnLetter(i + 1)}
+                      {cleanHeader(table.headers[i], i)}
                     </th>
                   ))}
                 </tr>
               </thead>
             )}
             <tbody className="text-xs divide-y divide-outline-variant/20 text-on-surface">
-              {table.rows.map((row, rIdx) => (
+              {validRows.map((row, rIdx) => (
                 <tr key={rIdx} className="hover:bg-surface-container-high/40 transition-colors">
                   {hasRowNumbers && (
                     <td
