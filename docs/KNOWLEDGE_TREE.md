@@ -407,6 +407,9 @@ Auto-generated — do not edit by hand.
 │   │       │   │   │   ├── fixed_window.py
 │   │       │   │   │   ├── hierarchical_semantic.py
 │   │       │   │   │   └── structure_aware.py
+│   │       │   │   ├── converters/
+│   │       │   │   │   ├── __init__.py
+│   │       │   │   │   └── excel_to_pdf.py
 │   │       │   │   ├── metadata/
 │   │       │   │   │   ├── __init__.py
 │   │       │   │   │   ├── access_tags.py
@@ -527,6 +530,7 @@ Auto-generated — do not edit by hand.
 │   │       ├── test_access_filter.py
 │   │       ├── test_auth.py
 │   │       ├── test_citation_mapper.py
+│   │       ├── test_excel_to_pdf.py
 │   │       ├── test_fixed_window_chunker.py
 │   │       ├── test_fusion.py
 │   │       ├── test_gemini_provider.py
@@ -764,6 +768,7 @@ Auto-generated — do not edit by hand.
 │   └── docker-compose.yml
 ├── scripts/
 │   ├── gen_knowledge_tree.py
+│   ├── reindex_from_minio.py
 │   └── verify-all.sh
 ├── services/
 │   └── openproject_sync/

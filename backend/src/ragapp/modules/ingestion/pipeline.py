@@ -15,6 +15,7 @@ from ragapp.modules.ingestion.chunking.structure_aware import (
     StructureAwareChunker,
     attach_text_locators,
 )
+from ragapp.modules.ingestion.converters.excel_to_pdf import convert_xlsx_to_pdf
 from ragapp.modules.ingestion.ir import Block
 from ragapp.modules.ingestion.jobs import JobStage
 from ragapp.modules.ingestion.metadata.access_tags import validate_access_tag
@@ -104,8 +105,23 @@ class IngestionPipeline:
             )
 
         source_format = detect_format(filename)
-        parser = get_parser(source_format)
-        parsed = await asyncio.to_thread(parser.parse, file_bytes)
+        pdf_bytes: bytes | None = None
+        if source_format == "xlsx":
+            if progress_callback:
+                progress_callback(
+                    20,
+                    JobStage.PARSING,
+                    f"Đang chuẩn hóa bảng tính '{filename}' sang tài liệu PDF chuẩn...",
+                    0,
+                    0,
+                )
+            pdf_bytes = await asyncio.to_thread(convert_xlsx_to_pdf, file_bytes)
+            parser = get_parser("pdf")
+            parsed = await asyncio.to_thread(parser.parse, pdf_bytes)
+        else:
+            parser = get_parser(source_format)
+            parsed = await asyncio.to_thread(parser.parse, file_bytes)
+
         metadata = extract_metadata(parsed, fallback_title=filename)
         if metadata.title and metadata.title != filename and document.title == filename:
             document.title = metadata.title
@@ -117,6 +133,11 @@ class IngestionPipeline:
         await asyncio.to_thread(
             get_storage().upload, storage_key, file_bytes, _guess_content_type(filename)
         )
+        if pdf_bytes is not None:
+            pdf_storage_key = f"{storage_key}.pdf"
+            await asyncio.to_thread(
+                get_storage().upload, pdf_storage_key, pdf_bytes, "application/pdf"
+            )
 
         version = await self._versions.add(
             DocumentVersion(
@@ -144,7 +165,8 @@ class IngestionPipeline:
                 50, JobStage.CHUNKING, "Đang phân đoạn ngữ nghĩa văn bản...", 0, 0
             )
 
-        text_chunks = self._build_chunks(parsed.text, parsed.blocks, source_format, str(document.id))
+        chunk_format = "pdf" if source_format == "xlsx" else source_format
+        text_chunks = self._build_chunks(parsed.text, parsed.blocks, chunk_format, str(document.id))
         total_chunks = len(text_chunks)
 
         if text_chunks:
@@ -231,4 +253,167 @@ class IngestionPipeline:
             )
 
         return version
+
+    async def reindex_version(
+        self,
+        version: DocumentVersion,
+        progress_callback: ProgressCallback | None = None,
+    ) -> int:
+        """Pulls original file bytes from MinIO/S3 and re-parses, re-chunks,
+        re-embeds, and atomically updates the vector store."""
+        storage = get_storage()
+        if progress_callback:
+            progress_callback(
+                10,
+                JobStage.STORAGE,
+                f"Đang tải tệp '{version.original_filename}' từ MinIO S3...",
+                0,
+                0,
+            )
+
+        try:
+            body, _ = await asyncio.to_thread(storage.get_object, version.storage_key)
+            file_bytes = await asyncio.to_thread(body.read)
+        except Exception as exc:
+            raise RuntimeError(
+                f"Không thể tải tệp từ MinIO S3 (key: '{version.storage_key}'): {exc}"
+            ) from exc
+
+        if progress_callback:
+            progress_callback(
+                25,
+                JobStage.PARSING,
+                f"Đang phân tích lại cấu trúc chuẩn cho '{version.original_filename}'...",
+                0,
+                0,
+            )
+
+        source_format = version.source_format or detect_format(version.original_filename)
+        if source_format == "xlsx":
+            if progress_callback:
+                progress_callback(
+                    25,
+                    JobStage.PARSING,
+                    f"Đang chuẩn hóa bảng tính '{version.original_filename}' sang định dạng PDF...",
+                    0,
+                    0,
+                )
+            pdf_bytes = await asyncio.to_thread(convert_xlsx_to_pdf, file_bytes)
+            pdf_storage_key = f"{version.storage_key}.pdf"
+            await asyncio.to_thread(
+                storage.upload, pdf_storage_key, pdf_bytes, "application/pdf"
+            )
+            parser = get_parser("pdf")
+            parsed = await asyncio.to_thread(parser.parse, pdf_bytes)
+            chunk_format = "pdf"
+        else:
+            parser = get_parser(source_format)
+            parsed = await asyncio.to_thread(parser.parse, file_bytes)
+            chunk_format = source_format
+
+        # Upload any newly extracted media/images to storage
+        if parsed.media_files:
+            for media_name, media_bytes, media_type in parsed.media_files:
+                media_key = f"media/{version.document_id}/{media_name}"
+                await asyncio.to_thread(storage.upload, media_key, media_bytes, media_type)
+
+        if progress_callback:
+            progress_callback(
+                45,
+                JobStage.CHUNKING,
+                "Đang phân đoạn ngữ nghĩa cấu trúc bảng và văn bản...",
+                0,
+                0,
+            )
+
+        text_chunks = self._build_chunks(
+            parsed.text, parsed.blocks, chunk_format, str(version.document_id)
+        )
+        total_chunks = len(text_chunks)
+
+        if total_chunks > 0:
+            if progress_callback:
+                progress_callback(
+                    55,
+                    JobStage.EMBEDDING,
+                    f"Đang tạo vector embeddings mới cho {total_chunks} đoạn...",
+                    0,
+                    total_chunks,
+                )
+
+            batch_size = 32
+            all_embeddings = []
+            for i in range(0, total_chunks, batch_size):
+                batch_texts = [c.text for c in text_chunks[i : i + batch_size]]
+                batch_embeds = await asyncio.to_thread(
+                    self._embedder.embed_documents, batch_texts
+                )
+                all_embeddings.extend(batch_embeds)
+                done = len(all_embeddings)
+                pct = 55 + int((done / total_chunks) * 30)
+                if progress_callback:
+                    progress_callback(
+                        pct,
+                        JobStage.EMBEDDING,
+                        f"Đang sinh vector embeddings ({done}/{total_chunks} đoạn)...",
+                        done,
+                        total_chunks,
+                    )
+
+            if progress_callback:
+                progress_callback(
+                    88,
+                    JobStage.INDEXING,
+                    f"Xóa vector cũ và lưu {total_chunks} đoạn vector mới vào pgvector...",
+                    total_chunks,
+                    total_chunks,
+                )
+
+            # 1. Delete all old chunks for this document version
+            await self._chunks.delete_by_version(version.id)
+
+            # 2. Add new clean chunks
+            await self._chunks.add_many(
+                [
+                    Chunk(
+                        document_version_id=version.id,
+                        chunk_index=text_chunk.index,
+                        text=text_chunk.text,
+                        access_tag=version.access_tag,
+                        embedding=embedding,
+                        chunk_metadata=text_chunk.metadata,
+                    )
+                    for text_chunk, embedding in zip(text_chunks, all_embeddings, strict=True)
+                ]
+            )
+        else:
+            await self._chunks.delete_by_version(version.id)
+
+        await self._session.commit()
+
+        if progress_callback:
+            progress_callback(
+                100,
+                JobStage.COMPLETED,
+                f"Đã nạp lại thành công {total_chunks} đoạn vector chuẩn từ MinIO!",
+                total_chunks,
+                total_chunks,
+            )
+
+        return total_chunks
+
+    async def reindex_document(
+        self,
+        document_id: uuid.UUID,
+        progress_callback: ProgressCallback | None = None,
+    ) -> int:
+        """Reindexes all versions of a document from MinIO."""
+        doc = await self._documents.get_with_versions(document_id)
+        if doc is None:
+            raise ValueError(f"Document {document_id} not found")
+
+        total = 0
+        for version in doc.versions:
+            total += await self.reindex_version(version, progress_callback=progress_callback)
+        return total
 

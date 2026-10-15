@@ -58,7 +58,7 @@ export function PdfPreview({
 
     async function loadPdf() {
       try {
-        const bytes = await getVersionFileBytes(documentId, versionId, controller.signal);
+        const bytes = await getVersionFileBytes(documentId, versionId, controller.signal, "pdf");
         if (isCancelled) return;
 
         const pdfjs = await import("pdfjs-dist");

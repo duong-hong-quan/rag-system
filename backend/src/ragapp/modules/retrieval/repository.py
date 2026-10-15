@@ -1,7 +1,8 @@
 import re
+import uuid
 from dataclasses import dataclass
 
-from sqlalchemy import Row, func, select
+from sqlalchemy import Row, delete, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from ragapp.modules.ingestion.models import Document, DocumentVersion
@@ -47,6 +48,13 @@ class ChunkRepository:
     async def add_many(self, chunks: list[Chunk]) -> None:
         self._session.add_all(chunks)
         await self._session.flush()
+
+    async def delete_by_version(self, version_id: uuid.UUID) -> int:
+        """Deletes all chunks belonging to a document version."""
+        stmt = delete(Chunk).where(Chunk.document_version_id == version_id)
+        result = await self._session.execute(stmt)
+        await self._session.flush()
+        return result.rowcount or 0
 
     async def fetch_allowed(
         self, access_filter: AccessFilter, limit: int = 500

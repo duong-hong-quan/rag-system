@@ -7,6 +7,13 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
     PIP_DEFAULT_TIMEOUT=1000 \
     PIP_RETRIES=10
 
+# Install system unicode fonts for PDF generation
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    fonts-dejavu-core \
+    fonts-liberation \
+    fonts-noto-cjk \
+    && rm -rf /var/lib/apt/lists/*
+
 # Install CPU-only PyTorch first to prevent downloading 2GB+ CUDA wheels
 RUN pip install --default-timeout=1000 --retries 10 torch --index-url https://download.pytorch.org/whl/cpu
 

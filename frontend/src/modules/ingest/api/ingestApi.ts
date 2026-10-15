@@ -54,4 +54,30 @@ export async function cancelIngestJob(jobId: string): Promise<{ status: string; 
   return response.json();
 }
 
+export async function reindexDocument(documentId: string): Promise<IngestAcceptedResponse> {
+  const response = await fetch(`${API_BASE_URL}/documents/${documentId}/reindex`, {
+    method: "POST",
+  });
+  if (!response.ok) {
+    const errorData = await response.json().catch(() => ({}));
+    throw new Error(errorData.detail || `Reindex failed: ${response.status}`);
+  }
+  return response.json();
+}
+
+export async function reindexAllDocuments(projectId?: string): Promise<IngestAcceptedResponse[]> {
+  const url = projectId
+    ? `${API_BASE_URL}/documents/reindex-all?project_id=${encodeURIComponent(projectId)}`
+    : `${API_BASE_URL}/documents/reindex-all`;
+  const response = await fetch(url, {
+    method: "POST",
+  });
+  if (!response.ok) {
+    const errorData = await response.json().catch(() => ({}));
+    throw new Error(errorData.detail || `Reindex all failed: ${response.status}`);
+  }
+  return response.json();
+}
+
+
 

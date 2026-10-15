@@ -11,9 +11,12 @@ export async function getVersionUrl(
   documentId: string,
   versionId: string,
   disposition: FileDisposition,
+  format?: "original" | "pdf",
 ): Promise<FileUrl> {
+  const query = new URLSearchParams({ disposition });
+  if (format) query.set("format", format);
   const response = await fetch(
-    `${API_BASE_URL}/documents/${documentId}/versions/${versionId}/url?disposition=${disposition}`,
+    `${API_BASE_URL}/documents/${documentId}/versions/${versionId}/url?${query.toString()}`,
   );
   if (!response.ok) throw new Error(`Get file URL failed: ${response.status}`);
   return response.json();
@@ -81,9 +84,12 @@ export async function getVersionFileBytes(
   documentId: string,
   versionId: string,
   signal?: AbortSignal,
+  format?: "original" | "pdf",
 ): Promise<ArrayBuffer> {
+  const query = new URLSearchParams({ disposition: "inline" });
+  if (format) query.set("format", format);
   const response = await fetch(
-    `${API_BASE_URL}/documents/${encodeURIComponent(documentId)}/versions/${encodeURIComponent(versionId)}/file?disposition=inline`,
+    `${API_BASE_URL}/documents/${encodeURIComponent(documentId)}/versions/${encodeURIComponent(versionId)}/file?${query.toString()}`,
     { headers: authHeaders(), signal },
   );
   if (!response.ok) throw new HttpError(`Get file failed: ${response.status}`, response.status);
