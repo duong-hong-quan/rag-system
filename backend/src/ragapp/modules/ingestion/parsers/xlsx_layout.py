@@ -232,7 +232,7 @@ class SheetLayoutAnalyzer:
         `strict` (used inside a table) additionally requires header styling or a
         key-column name so ordinary body rows never split the table."""
         cells, _lead = cls._header_cells(row)
-        if len(cells) < 3:
+        if len(cells) < 2:
             return False
         if any("\n" in c.text or len(c.text) > _MAX_HEADER_CELL_LEN for c in cells):
             return False
@@ -254,6 +254,8 @@ class SheetLayoutAnalyzer:
         strong = keyword or styled * 2 >= len(cells)
         if strict:
             return aligned and strong
+        if len(cells) == 2:
+            return aligned and (strong or numeric == 0)
         return aligned and (strong or len(cells) >= 4)
 
     # ------------------------------------------------------------------ main

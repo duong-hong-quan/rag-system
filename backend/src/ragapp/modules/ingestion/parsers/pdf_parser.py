@@ -39,7 +39,26 @@ class _Line:
 
     @property
     def text(self) -> str:
-        return " ".join(f.text.strip() for f in sorted(self.frags, key=lambda f: f.x) if f.text.strip())
+        sorted_frags = sorted(self.frags, key=lambda f: f.x)
+        if not sorted_frags:
+            return ""
+        out: list[str] = []
+        prev_f: _Fragment | None = None
+        for f in sorted_frags:
+            frag_raw = f.text
+            if not frag_raw:
+                continue
+            if prev_f is not None:
+                prev_text = prev_f.text.rstrip()
+                # Estimate where previous fragment ended
+                prev_end_x = prev_f.x + len(prev_text) * prev_f.size * _CHAR_WIDTH
+                gap = f.x - prev_end_x
+                threshold = 0.28 * min(prev_f.size, f.size)
+                if gap >= threshold or frag_raw.startswith(" ") or prev_f.text.endswith(" "):
+                    out.append(" ")
+            out.append(frag_raw.strip())
+            prev_f = f
+        return "".join(out).strip()
 
     @property
     def x0(self) -> float:

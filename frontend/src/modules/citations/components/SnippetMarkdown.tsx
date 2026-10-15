@@ -23,6 +23,71 @@ function stripHtml(raw: string): string {
     .trim();
 }
 
+function columnLetter(index: number): string {
+  let n = index;
+  let out = "";
+  while (n > 0) {
+    const rem = (n - 1) % 26;
+    out = String.fromCharCode(65 + rem) + out;
+    n = Math.floor((n - 1) / 26);
+  }
+  return out;
+}
+
+/** Collapses spaced-out character strings like "D o a n h  t h u" or "V ấ n  đ ề" into "Doanh thu" / "Vấn đề". */
+function fixCharacterSpacedText(text: string): string {
+  return text
+    .split("\n")
+    .map((line) => {
+      if (!/[a-zA-ZÀ-ỹ0-9]\s+[a-zA-ZÀ-ỹ0-9]\s+[a-zA-ZÀ-ỹ0-9]/.test(line)) {
+        return line;
+      }
+      const chunks = line.split(/\s{2,}/);
+      if (chunks.length > 1) {
+        return chunks
+          .map((chunk) => {
+            const trimmed = chunk.trim();
+            if (/^([a-zA-ZÀ-ỹ0-9]\s+)+[a-zA-ZÀ-ỹ0-9]$/.test(trimmed)) {
+              return trimmed.replace(/\s+/g, "");
+            }
+            return chunk;
+          })
+          .join(" ");
+      }
+      return line.replace(/\b([a-zA-ZÀ-ỹ0-9])\s+(?=[a-zA-ZÀ-ỹ0-9]\b)/g, "$1");
+    })
+    .join("\n");
+}
+
+/** Replaces fake "Cột N" / "Column N" headers in markdown table strings with true Excel column letters,
+ *  and removes completely empty rows. */
+function sanitizeMarkdownTables(raw: string): string {
+  const lines = raw.split("\n");
+  const result: string[] = [];
+
+  for (const line of lines) {
+    const trimmed = line.trim();
+    if (trimmed.startsWith("|") && trimmed.endsWith("|")) {
+      const cells = trimmed.split("|").slice(1, -1).map((c) => c.trim());
+      // Skip completely blank rows
+      if (cells.length > 0 && cells.every((c) => !c || c === "-")) {
+        continue;
+      }
+      // Replace Cột N / Column N with real Excel column letter (e.g. Cột 2 -> B, Cột 3 -> C)
+      if (/\|\s*(?:cột|column)\s*\d+\s*\|/i.test(trimmed)) {
+        const replacedLine = trimmed.replace(
+          /(?:cột|column)\s*(\d+)/gi,
+          (_, num) => columnLetter(parseInt(num, 10))
+        );
+        result.push(replacedLine);
+        continue;
+      }
+    }
+    result.push(line);
+  }
+  return result.join("\n");
+}
+
 /** Inserts a GFM separator row after the first pipe-delimited line if missing,
  *  so ReactMarkdown renders it as a proper table instead of plain text. */
 function insertTableSeparators(raw: string): string {
@@ -157,11 +222,16 @@ export function SnippetMarkdown({ snippet, size = "compact" }: SnippetMarkdownPr
               {children}
             </tr>
           ),
-          th: ({ children }) => (
-            <th className="bg-surface-container-low px-3 py-1.5 text-left font-semibold border-b border-outline-variant/30 text-on-surface whitespace-nowrap min-w-[5.5rem] sm:min-w-[7rem] max-w-[20rem]">
-              {children}
-            </th>
-          ),
+          th: ({ children }) => {
+            const textStr = String(children || "").trim();
+            const match = /^(?:cột|column)\s*(\d+)$/i.exec(textStr);
+            const displayHeader = match && match[1] ? columnLetter(parseInt(match[1], 10)) : children;
+            return (
+              <th className="bg-surface-container-low px-3 py-1.5 text-left font-semibold border-b border-outline-variant/30 text-on-surface whitespace-nowrap min-w-[5.5rem] sm:min-w-[7rem] max-w-[20rem]">
+                {displayHeader}
+              </th>
+            );
+          },
           td: ({ children }) => (
             <td className="px-3 py-1.5 border-b border-outline-variant/20 whitespace-pre-wrap min-w-[6.5rem] max-w-[22rem] align-top">
               {highlightTickets(children)}
@@ -169,7 +239,7 @@ export function SnippetMarkdown({ snippet, size = "compact" }: SnippetMarkdownPr
           ),
         }}
       >
-        {insertTableSeparators(stripHtml(snippet))}
+        {insertTableSeparators(sanitizeMarkdownTables(fixCharacterSpacedText(stripHtml(snippet))))}
       </ReactMarkdown>
     </div>
   );
