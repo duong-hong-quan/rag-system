@@ -115,6 +115,7 @@ export function CitationPreviewModal({ citation: c, onClose }: CitationPreviewMo
           pageStart={c.locator.page_start}
           pageEnd={c.locator.page_end}
           bbox={c.locator.bbox}
+          snippet={c.snippet}
         />
       );
     }

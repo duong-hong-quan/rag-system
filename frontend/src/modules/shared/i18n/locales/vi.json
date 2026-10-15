@@ -672,6 +672,8 @@
     "passageId": "ID: {{id}}…",
     "rowNumber": "Dòng",
     "emptyTable": "Bảng trống",
+    "emptyTableFallback": "Bảng không có dữ liệu",
+    "columnLetterHint": "Cột {{letter}} (theo tọa độ Excel)",
     "openOriginal": "Mở tài liệu gốc",
     "openOriginalFailed": "Không thể mở tài liệu gốc",
     "sheetLoading": "Đang tải trang tính…",

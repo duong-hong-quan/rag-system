@@ -10,6 +10,17 @@ interface SnippetTableProps {
   compact?: boolean;
 }
 
+function columnLetter(index: number): string {
+  let n = index;
+  let out = "";
+  while (n > 0) {
+    const rem = (n - 1) % 26;
+    out = String.fromCharCode(65 + rem) + out;
+    n = Math.floor((n - 1) / 26);
+  }
+  return out;
+}
+
 /** Formats cell values intelligently (status badges, dates, IDs, empty placeholders). */
 function renderCellValue(val: string | undefined): ReactNode {
   if (val == null || val.trim().length === 0) {
@@ -100,6 +111,26 @@ export function SnippetTable({ table, compact = false }: SnippetTableProps) {
   const [viewMode, setViewMode] = useState<"table" | "cards">("table");
 
   if (columnCount === 0) {
+    return (
+      <p className="font-body-sm text-xs text-on-surface-variant">{t("citations.emptyTable", "Empty table")}</p>
+    );
+  }
+
+  const isGenericOrEmptyHeader = (h: string | undefined, idx: number) => {
+    if (!h) return true;
+    const trimmed = h.trim();
+    if (!trimmed) return true;
+    return (
+      trimmed === columnLetter(idx + 1) ||
+      /^cột\s*\d+$/i.test(trimmed) ||
+      /^[A-Z]{1,3}$/i.test(trimmed)
+    );
+  };
+
+  const allHeadersGenericOrEmpty =
+    table.headers.length === 0 || table.headers.every((h, i) => isGenericOrEmptyHeader(h, i));
+
+  if (table.rows.length === 0 && allHeadersGenericOrEmpty) {
     return (
       <p className="font-body-sm text-xs text-on-surface-variant">{t("citations.emptyTable", "Empty table")}</p>
     );
@@ -225,7 +256,7 @@ export function SnippetTable({ table, compact = false }: SnippetTableProps) {
                 {metaCols.length > 0 && (
                   <div className="grid grid-cols-2 sm:grid-cols-3 gap-1.5 pt-1 border-t border-surface-container-high/40 text-[11px]">
                     {metaCols.map((i) => {
-                      const header = table.headers[i] || `Cột ${i + 1}`;
+                      const header = table.headers[i]?.trim() || columnLetter(i + 1);
                       const val = row[i];
                       return (
                         <div key={i} className="flex flex-col bg-surface-container-low/40 rounded px-1.5 py-1">
@@ -267,7 +298,7 @@ export function SnippetTable({ table, compact = false }: SnippetTableProps) {
                       key={i}
                       className={`${cellPad} font-semibold text-on-surface whitespace-nowrap min-w-[5.5rem] sm:min-w-[7rem] max-w-[20rem] align-top text-xs border-r border-outline-variant/15 last:border-r-0`}
                     >
-                      {table.headers[i] ?? ""}
+                      {table.headers[i]?.trim() || columnLetter(i + 1)}
                     </th>
                   ))}
                 </tr>
