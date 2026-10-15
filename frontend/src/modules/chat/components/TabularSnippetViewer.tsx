@@ -19,6 +19,17 @@ interface ParsedTableData {
   trailingText?: string;
 }
 
+function columnLetter(index: number): string {
+  let n = index;
+  let out = "";
+  while (n > 0) {
+    const rem = (n - 1) % 26;
+    out = String.fromCharCode(65 + rem) + out;
+    n = Math.floor((n - 1) / 26);
+  }
+  return out;
+}
+
 // Cleans raw CKEditor HTML table tags into structured rows if present
 function parseHtmlTable(html: string): { headers: string[]; rows: string[][] } | null {
   if (typeof window === "undefined") return null;
@@ -287,7 +298,8 @@ export function parseTabularData(snippet: string): ParsedTableData | null {
   // 3. Prune empty columns across all rows (and headers if generic/empty)
   if (rows.length > 0) {
     const colCount = Math.max(headers.length, ...rows.map((r) => r.length));
-    const isGenericHeader = (h: string) => /^cột\s*\d+$/i.test(h.trim()) || !h.trim() || h.trim() === "-";
+    const isGenericHeader = (h: string) =>
+      /^cột\s*\d+$/i.test(h.trim()) || /^[A-Z]{1,3}$/i.test(h.trim()) || !h.trim() || h.trim() === "-";
     const activeIndices: number[] = [];
 
     for (let c = 0; c < colCount; c++) {
@@ -305,21 +317,16 @@ export function parseTabularData(snippet: string): ParsedTableData | null {
 
     if (activeIndices.length > 0 && activeIndices.length < colCount) {
       headers = activeIndices.map(
-        (c, idx) => headers[c] || (idx === 0 ? "STT / Mã" : idx === 1 ? "Nội dung / Mô tả" : `Cột ${idx + 1}`)
+        (c, idx) => headers[c]?.trim() || columnLetter(idx + 1)
       );
       rows = rows.map((r) => activeIndices.map((c) => r[c] || ""));
     }
   }
 
-  // If headers still empty or generic, assign clean friendly headers
+  // If headers still empty or generic, assign Excel column letters
   if (headers.length === 0) {
     const colCount = rows[0]?.length || maxCols;
-    headers = Array.from({ length: colCount }, (_, i) => {
-      if (i === 0) return "STT / Mã";
-      if (i === 1) return "Nội dung / Mô tả";
-      if (i === 2) return "Ghi chú";
-      return `Cột ${i + 1}`;
-    });
+    headers = Array.from({ length: colCount }, (_, i) => columnLetter(i + 1));
   }
 
   return {
@@ -474,15 +481,7 @@ export function TabularSnippetViewer({
     return {
       sheetName,
       leadText: "",
-      headers: Array.from({ length: maxCols }, (_, i) => {
-        if (i === 0) return "STT / Chức năng";
-        if (i === 1) return "Kịch bản / Mô tả";
-        if (i === 2) return "Thao tác / Điều kiện";
-        if (i === 3) return "Kết quả mong đợi";
-        if (i === 4) return "Ngày / Ghi chú";
-        if (i === 5) return "Trạng thái";
-        return `Cột ${i + 1}`;
-      }),
+      headers: Array.from({ length: maxCols }, (_, i) => columnLetter(i + 1)),
       rows: normalized,
       trailingText: "",
     };
@@ -639,7 +638,7 @@ export function TabularSnippetViewer({
                         i === 0 ? "w-28 min-w-[70px]" : "min-w-[160px]"
                       }`}
                     >
-                      {h || `Cột ${i + 1}`}
+                      {h || columnLetter(i + 1)}
                     </th>
                   ))}
                 </tr>
@@ -690,7 +689,7 @@ export function TabularSnippetViewer({
                   return (
                     <div key={cIdx} className={cIdx >= 1 ? "sm:col-span-2" : ""}>
                       <span className="text-[11px] font-semibold text-on-surface-variant block uppercase tracking-wider">
-                        {h}:
+                        {h || columnLetter(cIdx + 1)}:
                       </span>
                       <div className="mt-0.5 text-on-surface leading-relaxed [overflow-wrap:anywhere]">
                         {renderFormattedCell(val)}

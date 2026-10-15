@@ -11,6 +11,7 @@ interface PdfPreviewProps {
   pageStart: number;
   pageEnd?: number | null;
   bbox?: number[] | null;
+  snippet?: string | null;
 }
 
 type PdfDocProxy = any;
@@ -25,6 +26,7 @@ export function PdfPreview({
   pageStart,
   pageEnd: _pageEnd,
   bbox,
+  snippet,
 }: PdfPreviewProps) {
   const { t } = useTranslation();
   const [attempt, setAttempt] = useState(0);
@@ -33,6 +35,9 @@ export function PdfPreview({
   const [prevPageStart, setPrevPageStart] = useState(pageStart);
   const [scale, setScale] = useState<number>(1.2);
   const [rendering, setRendering] = useState(false);
+  const [textHighlights, setTextHighlights] = useState<
+    Array<{ left: number; top: number; width: number; height: number }>
+  >([]);
 
   if (pageStart !== prevPageStart) {
     setPrevPageStart(pageStart);
@@ -118,6 +123,7 @@ export function PdfPreview({
       }
 
       setRendering(true);
+      setTextHighlights([]);
       try {
         const page = await pdfDoc.getPage(currentPage);
         if (isCancelled || !canvasRef.current) return;
@@ -141,13 +147,81 @@ export function PdfPreview({
 
         if (!isCancelled) {
           setRendering(false);
+
+          const highlights: typeof textHighlights = [];
+
+          // Text-layer highlighting (only on the target page)
+          if (currentPage === pageStart && snippet && canvasRef.current) {
+            try {
+              const textContent = await page.getTextContent();
+              if (!isCancelled) {
+                // Normalize snippet for fuzzy matching
+                const normalizedSnippet = snippet
+                  .replace(/[^\p{L}\p{N}\s]/gu, " ")
+                  .replace(/\s+/g, " ")
+                  .trim()
+                  .toLowerCase();
+                let searchTerms = normalizedSnippet
+                  .slice(0, 200)
+                  .split(/\s+/)
+                  .filter((w) => w.length > 3);
+
+                if (searchTerms.length === 0) {
+                  searchTerms = normalizedSnippet
+                    .slice(0, 200)
+                    .split(/\s+/)
+                    .filter((w) => w.length > 1);
+                }
+
+                if (searchTerms.length > 0) {
+                  for (const item of textContent.items as any[]) {
+                    if (!item.str?.trim() || !item.transform) continue;
+                    const itemText = item.str.toLowerCase();
+                    // Check if this text item contains any significant word from the snippet
+                    const isMatch = searchTerms.some((term) => itemText.includes(term));
+                    if (isMatch) {
+                      const tx = viewport.convertToViewportPoint(item.transform[4], item.transform[5]);
+                      const fontHeight = Math.abs(item.transform[3]) * scale;
+                      const width = item.width * scale;
+                      if (
+                        Number.isFinite(tx[0]) &&
+                        Number.isFinite(tx[1]) &&
+                        Number.isFinite(width) &&
+                        Number.isFinite(fontHeight) &&
+                        width > 0 &&
+                        fontHeight > 0
+                      ) {
+                        highlights.push({
+                          left: tx[0],
+                          top: tx[1] - fontHeight,
+                          width: width,
+                          height: fontHeight * 1.2,
+                        });
+                      }
+                    }
+                  }
+                }
+                setTextHighlights(highlights);
+              }
+            } catch {
+              // Ignore text extraction errors
+            }
+          } else {
+            setTextHighlights([]);
+          }
+
           // Scroll highlight into view if this is the target page
-          if (currentPage === pageStart && highlightRef.current && containerRef.current) {
+          if (currentPage === pageStart && containerRef.current) {
             const container = containerRef.current;
-            const hl = highlightRef.current;
-            const cRect = container.getBoundingClientRect();
-            const hRect = hl.getBoundingClientRect();
-            container.scrollTop += hRect.top - cRect.top - cRect.height / 3;
+            if (highlightRef.current) {
+              const hl = highlightRef.current;
+              const cRect = container.getBoundingClientRect();
+              const hRect = hl.getBoundingClientRect();
+              container.scrollTop += hRect.top - cRect.top - cRect.height / 3;
+            } else if (highlights.length > 0 && highlights[0]) {
+              const firstHl = highlights[0];
+              container.scrollTop = Math.max(0, firstHl.top + 16 - container.clientHeight / 3);
+            }
           }
         }
       } catch (err: any) {
@@ -161,6 +235,7 @@ export function PdfPreview({
 
     return () => {
       isCancelled = true;
+      setTextHighlights([]);
       if (renderTaskRef.current) {
         try {
           renderTaskRef.current.cancel();
@@ -169,7 +244,7 @@ export function PdfPreview({
         }
       }
     };
-  }, [pdfDoc, currentPage, scale, pageStart]);
+  }, [pdfDoc, currentPage, scale, pageStart, snippet]);
 
   if (!current) {
     return (
@@ -300,6 +375,19 @@ export function PdfPreview({
               </span>
             </div>
           )}
+          {textHighlights.length > 0 &&
+            textHighlights.map((hl, i) => (
+              <div
+                key={i}
+                className="absolute pointer-events-none rounded-sm bg-amber-300/35 mix-blend-multiply"
+                style={{
+                  left: `${hl.left}px`,
+                  top: `${hl.top}px`,
+                  width: `${hl.width}px`,
+                  height: `${hl.height}px`,
+                }}
+              />
+            ))}
         </div>
       </div>
     </div>

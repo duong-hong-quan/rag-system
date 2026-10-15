@@ -23,6 +23,61 @@ function stripHtml(raw: string): string {
     .trim();
 }
 
+/** Inserts a GFM separator row after the first pipe-delimited line if missing,
+ *  so ReactMarkdown renders it as a proper table instead of plain text. */
+function insertTableSeparators(raw: string): string {
+  const lines = raw.split("\n");
+  const result: string[] = [];
+  let i = 0;
+  let inTable = false;
+  while (i < lines.length) {
+    const line = lines[i];
+    if (line === undefined) {
+      i++;
+      continue;
+    }
+    const trimmed = line.trim();
+    // Check if this line is a pipe-delimited row with 2+ columns
+    const pipeCount = (trimmed.match(/\|/g) || []).length;
+    const isSeparator = /^\|?(\s*:?-+:?\s*\|)+\s*$/.test(trimmed);
+    const isTableRow = pipeCount >= 2 && !isSeparator;
+
+    if (!isTableRow && !isSeparator) {
+      inTable = false;
+    } else if (isSeparator) {
+      inTable = true;
+    }
+
+    if (!inTable && isTableRow && i + 1 < lines.length) {
+      const nextLine = lines[i + 1]?.trim() || "";
+      const nextIsSeparator = /^\|?(\s*:?-+:?\s*\|)+\s*$/.test(nextLine);
+      const nextIsTableRow = (nextLine.match(/\|/g) || []).length >= 2;
+
+      // If next line is also a table row but there's no separator between them,
+      // this first line is likely a header - insert separator
+      if (!nextIsSeparator && nextIsTableRow) {
+        // Count columns from the current line
+        const cols = trimmed.split("|").filter((_, idx, arr) => {
+          // Skip empty first/last from leading/trailing pipes
+          if (idx === 0 && trimmed.startsWith("|")) return false;
+          if (idx === arr.length - 1 && trimmed.endsWith("|")) return false;
+          return true;
+        });
+        const colCount = Math.max(cols.length, 2);
+        result.push(line);
+        result.push("| " + Array(colCount).fill("---").join(" | ") + " |");
+        inTable = true;
+        i++;
+        continue;
+      }
+    }
+    result.push(line);
+    i++;
+  }
+  return result.join("\n");
+}
+
+
 /** Highlights ticket numbers (#31444) so they stand out in excerpts. */
 function highlightTickets(node: ReactNode): ReactNode {
   if (typeof node === "string") {
@@ -114,7 +169,7 @@ export function SnippetMarkdown({ snippet, size = "compact" }: SnippetMarkdownPr
           ),
         }}
       >
-        {stripHtml(snippet)}
+        {insertTableSeparators(stripHtml(snippet))}
       </ReactMarkdown>
     </div>
   );

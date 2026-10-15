@@ -8,6 +8,7 @@ from typing import Any
 import openpyxl
 
 from ragapp.ingestion.parsers.base import ParsedDocument
+from ragapp.modules.citations.locator import column_letter
 
 
 def _clean_cell_value(val: Any) -> str:
@@ -340,6 +341,7 @@ class XlsxParser:
                 # Convert row_cells to table
                 rows_data: list[list[str]] = []
                 sorted_r = sorted(row_cells.keys())
+                min_c = 1
                 if sorted_r:
                     min_c = min(min(row_cells[r].keys()) for r in sorted_r)
                     max_c = max(max(row_cells[r].keys()) for r in sorted_r)
@@ -378,7 +380,7 @@ class XlsxParser:
                         num_cols = max(num_cols, 1)
 
                         padded_header = [
-                            h if h else f"Cột {j + 1}"
+                            h if h else column_letter(min_c + j)
                             for j, h in enumerate(header + [""] * (num_cols - len(header)))
                         ]
                         lines.append("| " + " | ".join(padded_header) + " |")

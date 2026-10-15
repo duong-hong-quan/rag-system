@@ -672,6 +672,8 @@
     "passageId": "ID: {{id}}…",
     "rowNumber": "Row",
     "emptyTable": "Empty table",
+    "emptyTableFallback": "Table contains no data",
+    "columnLetterHint": "Column {{letter}} (Excel coordinate)",
     "openOriginal": "Open original document",
     "openOriginalFailed": "Could not open the original document",
     "sheetLoading": "Loading worksheet…",
