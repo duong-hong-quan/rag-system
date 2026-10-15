@@ -11,6 +11,8 @@ import {
   getIngestStatus,
   listProjectIngestJobs,
   cancelIngestJob,
+  reindexDocument,
+  reindexAllDocuments,
 } from "@/modules/ingest/api/ingestApi";
 import {
   listVersions,
@@ -389,6 +391,53 @@ export default function DocumentsPage({ defaultTab = "repository" }: DocumentsPa
             const updated = await listVersions(docId);
             setDocVersions(updated);
           }
+        } catch (err: any) {
+          message.error(`${err.message}`);
+        }
+      },
+    });
+  };
+
+  // Reindex document from MinIO
+  const handleReindexDocument = (docId: string, docName: string) => {
+    Modal.confirm({
+      title: t("documents.confirm_reindex_title", "Đánh chỉ mục lại từ MinIO (Reindex)"),
+      content: t(
+        "documents.confirm_reindex_content",
+        "Hệ thống sẽ tải tệp gốc từ MinIO S3, phân tích lại cấu trúc bảng chuẩn và sinh lại vector embeddings. Bạn có muốn tiếp tục?",
+        { name: docName }
+      ),
+      okText: t("documents.confirm_reindex_ok", "Bắt đầu Reindex"),
+      cancelText: t("documents.modal_btn_cancel", "Hủy"),
+      async onOk() {
+        try {
+          await reindexDocument(docId);
+          message.success(t("documents.toast_reindex_started", "Đã gửi yêu cầu đánh chỉ mục lại từ MinIO"));
+          setActiveTab("upload");
+          await loadProjectJobs();
+        } catch (err: any) {
+          message.error(`${err.message}`);
+        }
+      },
+    });
+  };
+
+  // Reindex all documents from MinIO
+  const handleReindexAll = () => {
+    Modal.confirm({
+      title: t("documents.confirm_reindex_all_title", "Đánh chỉ mục lại TOÀN BỘ tài liệu"),
+      content: t(
+        "documents.confirm_reindex_all_content",
+        "Hệ thống sẽ tải lại toàn bộ tệp gốc từ MinIO S3 trong dự án này, làm sạch cấu trúc dữ liệu và sinh lại vector embeddings. Quá trình này sẽ chạy dưới nền."
+      ),
+      okText: t("documents.confirm_reindex_all_ok", "Reindex toàn bộ"),
+      cancelText: t("documents.modal_btn_cancel", "Hủy"),
+      async onOk() {
+        try {
+          await reindexAllDocuments(activeProjectId || undefined);
+          message.success(t("documents.toast_reindex_all_started", "Đã khởi động tiến trình Reindex toàn bộ từ MinIO"));
+          setActiveTab("upload");
+          await loadProjectJobs();
         } catch (err: any) {
           message.error(`${err.message}`);
         }
@@ -811,6 +860,17 @@ export default function DocumentsPage({ defaultTab = "repository" }: DocumentsPa
                     {t("documents.docs_count_ratio", { shown: filteredDocs.length, total: docs.length })}
                   </span>
 
+                  {docs.length > 0 && (
+                    <button
+                      onClick={handleReindexAll}
+                      className="px-2.5 py-1.5 rounded-lg bg-surface-container-high hover:bg-surface-container-highest text-on-surface text-xs font-medium flex items-center gap-1.5 border border-outline-variant/30 transition-colors"
+                      title={t("documents.reindex_all_title", "Đánh chỉ mục lại toàn bộ tài liệu từ MinIO S3")}
+                    >
+                      <span className="material-symbols-outlined text-[16px] text-amber-600 dark:text-amber-400">sync</span>
+                      <span className="hidden sm:inline">{t("documents.reindex_all_btn", "Reindex từ MinIO")}</span>
+                    </button>
+                  )}
+
                   <div className="flex items-center p-0.5 bg-surface-container-high rounded-lg border border-outline-variant/30">
                     <button
                       onClick={() => setViewMode("table")}
@@ -979,6 +1039,18 @@ export default function DocumentsPage({ defaultTab = "repository" }: DocumentsPa
                                       </button>
                                     </Tooltip>
 
+                                    <Tooltip title={t("documents.tooltip_reindex_doc", "Đánh chỉ mục lại từ MinIO (Reindex)")}>
+                                      <button
+                                        onClick={(e) => {
+                                          e.stopPropagation();
+                                          handleReindexDocument(item.id, item.name);
+                                        }}
+                                        className="p-1.5 rounded-lg hover:bg-surface-container-high text-amber-600 dark:text-amber-400 transition-colors"
+                                      >
+                                        <span className="material-symbols-outlined text-[18px]">sync</span>
+                                      </button>
+                                    </Tooltip>
+
                                     <Tooltip title={t("documents.tooltip_delete_doc")}>
                                       <button
                                         onClick={(e) => {
@@ -1074,6 +1146,16 @@ export default function DocumentsPage({ defaultTab = "repository" }: DocumentsPa
                                   title={t("documents.tooltip_upload_version")}
                                 >
                                   <span className="material-symbols-outlined text-[18px]">upgrade</span>
+                                </button>
+                                <button
+                                  onClick={(e) => {
+                                    e.stopPropagation();
+                                    handleReindexDocument(item.id, item.name);
+                                  }}
+                                  className="p-1 text-outline hover:text-amber-600 dark:hover:text-amber-400"
+                                  title={t("documents.tooltip_reindex_doc", "Đánh chỉ mục lại từ MinIO (Reindex)")}
+                                >
+                                  <span className="material-symbols-outlined text-[18px]">sync</span>
                                 </button>
                                 <button
                                   onClick={(e) => {

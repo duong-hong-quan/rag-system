@@ -6,6 +6,7 @@ from typing import Annotated, Any
 
 from fastapi import APIRouter, BackgroundTasks, Form, HTTPException, Query, UploadFile
 from fastapi.responses import StreamingResponse
+from sqlalchemy import select
 
 from ragapp.api.deps import DbSession
 from ragapp.core.config import get_settings
@@ -13,8 +14,10 @@ from ragapp.core.db import session_scope
 from ragapp.embedding.sbert_embedder import get_embedder
 from ragapp.modules.citations.sheet_grid import SheetGridOut, build_sheet_grid, workbook_cache
 from ragapp.modules.ingestion.chunking.fixed_window import FixedWindowChunker
+from ragapp.modules.ingestion.converters.excel_to_pdf import convert_xlsx_to_pdf
 from ragapp.modules.ingestion.jobs import (
     JobStage,
+    JobStatus,
     cancel_job,
     create_job,
     get_job,
@@ -24,6 +27,7 @@ from ragapp.modules.ingestion.jobs import (
     mark_running,
     update_job_progress,
 )
+from ragapp.modules.ingestion.models import Document
 from ragapp.modules.ingestion.pipeline import IngestionPipeline
 from ragapp.modules.ingestion.repository import DocumentRepository, DocumentVersionRepository
 from ragapp.modules.ingestion.schemas import (
@@ -69,14 +73,41 @@ async def download_version_file(
     version_id: uuid.UUID,
     session: DbSession,
     disposition: Annotated[FileDisposition, Query()] = "attachment",
+    target_format: Annotated[str | None, Query(alias="format")] = None,
 ) -> StreamingResponse:
-    """Streams original file directly from storage through the API gateway.
+    """Streams original file or converted PDF directly from storage through the API gateway.
     This guarantees 100% reliability regardless of host IP, localhost vs domain, or SSL."""
     version = await DocumentVersionRepository(session).get(version_id)
     if version is None or version.document_id != document_id:
         raise HTTPException(status_code=404, detail="Unknown document_id/version_id")
 
     storage = get_storage()
+
+    # Serve converted PDF for xlsx when format=pdf is requested
+    if target_format == "pdf" and version.source_format == "xlsx":
+        pdf_key = f"{version.storage_key}.pdf"
+        try:
+            body, _ = await asyncio.to_thread(storage.get_object, pdf_key)
+        except Exception:
+            # Not yet converted/cached, convert on the fly and save to MinIO
+            orig_body, _ = await asyncio.to_thread(storage.get_object, version.storage_key)
+            xlsx_bytes = bytes(orig_body.read())
+            pdf_bytes = await asyncio.to_thread(convert_xlsx_to_pdf, xlsx_bytes)
+            await asyncio.to_thread(storage.upload, pdf_key, pdf_bytes, "application/pdf")
+            body, _ = await asyncio.to_thread(storage.get_object, pdf_key)
+
+        base_name = version.original_filename.rsplit(".", 1)[0]
+        pdf_filename = f"{base_name}.pdf"
+        quoted_filename = urllib.parse.quote(pdf_filename)
+        headers = {
+            "Content-Disposition": f'{disposition}; filename="{pdf_filename}"; filename*=UTF-8\'\'{quoted_filename}',
+        }
+        return StreamingResponse(
+            body.iter_chunks(chunk_size=65536),
+            media_type="application/pdf",
+            headers=headers,
+        )
+
     try:
         body, content_type = await asyncio.to_thread(storage.get_object, version.storage_key)
     except Exception as exc:
@@ -104,20 +135,27 @@ async def get_version_file_url(
     version_id: uuid.UUID,
     session: DbSession,
     disposition: Annotated[FileDisposition, Query()] = "attachment",
+    target_format: Annotated[str | None, Query(alias="format")] = None,
 ) -> FileUrlOut:
     """Presigned URL or direct gateway URL for viewing (`inline`) or downloading (`attachment`) one
-    version's original file."""
+    version's original file or converted PDF."""
     version = await DocumentVersionRepository(session).get(version_id)
     if version is None or version.document_id != document_id:
         raise HTTPException(status_code=404, detail="Unknown document_id/version_id")
 
     settings = get_settings()
     public_url = (settings.s3_public_endpoint_url or "").strip().rstrip("/")
+    format_param = f"&format={target_format}" if target_format else ""
 
     # If S3 public endpoint is configured with a real external domain/bucket, generate presigned URL.
     # If not configured, or pointing to localhost/127.0.0.1, use API gateway streaming URL
     # so client browsers are never redirected to localhost:3002 on remote connections.
-    if public_url and "localhost" not in public_url and "127.0.0.1" not in public_url:
+    if (
+        public_url
+        and "localhost" not in public_url
+        and "127.0.0.1" not in public_url
+        and target_format != "pdf"
+    ):
         url = get_storage().presigned_url(
             version.storage_key,
             version.original_filename,
@@ -125,7 +163,7 @@ async def get_version_file_url(
             expires_in=settings.s3_presigned_url_expires_seconds,
         )
     else:
-        url = f"/api/documents/{document_id}/versions/{version_id}/file?disposition={disposition}"
+        url = f"/api/documents/{document_id}/versions/{version_id}/file?disposition={disposition}{format_param}"
 
     return FileUrlOut(url=url, expires_in_seconds=settings.s3_presigned_url_expires_seconds)
 
@@ -247,6 +285,101 @@ async def delete_document_version(
 
     await session.commit()
     return {"status": "success", "message": f"Version {version_id} deleted successfully"}
+
+
+async def _run_reindex_job(job_id: str, document_id: uuid.UUID) -> None:
+    mark_running(job_id, "Bắt đầu nạp lại dữ liệu chuẩn từ MinIO S3...")
+
+    def on_progress(
+        pct: int,
+        stage: JobStage | str,
+        msg: str,
+        chunks_done: int = 0,
+        total_chunks: int = 0,
+    ) -> None:
+        update_job_progress(
+            job_id=job_id,
+            progress=pct,
+            stage=stage,
+            message=msg,
+            chunks_processed=chunks_done,
+            total_chunks=total_chunks,
+        )
+
+    try:
+        async with session_scope() as session:
+            pipeline = IngestionPipeline(session, FixedWindowChunker(), get_embedder())
+            total = await pipeline.reindex_document(document_id, progress_callback=on_progress)
+            mark_done(job_id, str(document_id), None)
+            update_job_progress(
+                job_id=job_id,
+                progress=100,
+                stage=JobStage.COMPLETED,
+                message=f"Đã nạp lại thành công {total} đoạn vector chuẩn từ MinIO!",
+                chunks_processed=total,
+                total_chunks=total,
+            )
+    except Exception as exc:
+        mark_failed(job_id, f"Lỗi nạp lại dữ liệu từ MinIO: {exc}")
+
+
+@documents_router.post(
+    "/{document_id}/reindex",
+    response_model=IngestAcceptedResponse,
+    status_code=202,
+)
+async def reindex_document_endpoint(
+    document_id: uuid.UUID,
+    background_tasks: BackgroundTasks,
+    session: DbSession,
+) -> IngestAcceptedResponse:
+    """Reindexes all versions of a document by pulling original bytes from MinIO/S3."""
+    doc_repo = DocumentRepository(session)
+    doc = await doc_repo.get_with_versions(document_id)
+    if doc is None:
+        raise HTTPException(status_code=404, detail="Document not found")
+
+    job = create_job()
+    job.filename = doc.title
+    job.project_id = str(doc.project_id)
+    job.document_id = str(doc.id)
+
+    background_tasks.add_task(
+        _run_reindex_job,
+        job.job_id,
+        doc.id,
+    )
+    return IngestAcceptedResponse(job_id=job.job_id, status=JobStatus.PENDING)
+
+
+@documents_router.post(
+    "/reindex-all",
+    response_model=list[IngestAcceptedResponse],
+    status_code=202,
+)
+async def reindex_all_documents_endpoint(
+    background_tasks: BackgroundTasks,
+    session: DbSession,
+    project_id: uuid.UUID | None = Query(default=None),
+) -> list[IngestAcceptedResponse]:
+    """Reindexes all documents in a project (or all documents across the system) from MinIO."""
+    doc_repo = DocumentRepository(session)
+    if project_id is not None:
+        docs = await doc_repo.list_by_project(project_id)
+    else:
+        result = await session.execute(select(Document))
+        docs = list(result.scalars().all())
+
+    responses: list[IngestAcceptedResponse] = []
+    for doc in docs:
+        job = create_job()
+        job.filename = doc.title
+        job.project_id = str(doc.project_id)
+        job.document_id = str(doc.id)
+        background_tasks.add_task(_run_reindex_job, job.job_id, doc.id)
+        responses.append(IngestAcceptedResponse(job_id=job.job_id, status=JobStatus.PENDING))
+
+    return responses
 
 
 

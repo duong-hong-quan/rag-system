@@ -4,7 +4,6 @@ import { useEffect, useState } from "react";
 import { message } from "antd";
 import { useTranslation } from "react-i18next";
 import { getVersionUrl } from "@/modules/projects/api/documentApi";
-import { TabularSnippetViewer } from "@/modules/chat/components/TabularSnippetViewer";
 import { citationTitle, type NormalizedCitation } from "@/modules/citations/normalizeCitation";
 import { describeCitation } from "@/modules/citations/registry";
 import { CitationBadges, CitationBreadcrumb } from "@/modules/citations/components/CitationBadges";
@@ -73,19 +72,6 @@ export function CitationPreviewModal({ citation: c, onClose }: CitationPreviewMo
     }
     if (c.snippet_table) {
       return <SnippetTable table={c.snippet_table} />;
-    }
-    if (c.locator.kind === "sheet") {
-      // Legacy fallback: v1 sheet citations only carry a markdown snippet.
-      return (
-        <div className="rounded-xl border border-outline-variant/30 overflow-hidden bg-surface-container-lowest">
-          <TabularSnippetViewer
-            snippet={c.snippet}
-            fileName={c.document.file_name ?? c.document.title ?? undefined}
-            sheetName={c.locator.sheet}
-            compact={false}
-          />
-        </div>
-      );
     }
     return (
       <div className="p-4 rounded-xl bg-surface-container-lowest border-l-4 border-amber-400 border border-outline-variant/30 overflow-x-auto">
