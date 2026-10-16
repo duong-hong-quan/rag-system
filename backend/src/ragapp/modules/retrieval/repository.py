@@ -1,6 +1,7 @@
 import re
 import uuid
 from dataclasses import dataclass
+from typing import Any
 
 from sqlalchemy import Row, delete, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -41,11 +42,26 @@ def _hit(row: Row, score: float) -> ChunkHit:
     )
 
 
+def _sanitize_null_bytes(val: Any) -> Any:
+    if isinstance(val, str):
+        return val.replace("\x00", "")
+    if isinstance(val, dict):
+        return {_sanitize_null_bytes(k): _sanitize_null_bytes(v) for k, v in val.items()}
+    if isinstance(val, list):
+        return [_sanitize_null_bytes(v) for v in val]
+    return val
+
+
 class ChunkRepository:
     def __init__(self, session: AsyncSession) -> None:
         self._session = session
 
     async def add_many(self, chunks: list[Chunk]) -> None:
+        for chunk in chunks:
+            if chunk.text:
+                chunk.text = chunk.text.replace("\x00", "")
+            if chunk.chunk_metadata:
+                chunk.chunk_metadata = _sanitize_null_bytes(chunk.chunk_metadata)
         self._session.add_all(chunks)
         await self._session.flush()
 

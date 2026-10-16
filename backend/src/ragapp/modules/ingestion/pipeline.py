@@ -35,13 +35,27 @@ def _guess_content_type(filename: str) -> str:
     return content_type or "application/octet-stream"
 
 
+def _sanitize_null_bytes(val: Any) -> Any:
+    if isinstance(val, str):
+        return val.replace("\x00", "")
+    if isinstance(val, dict):
+        return {_sanitize_null_bytes(k): _sanitize_null_bytes(v) for k, v in val.items()}
+    if isinstance(val, list):
+        return [_sanitize_null_bytes(v) for v in val]
+    return val
+
+
 def _resolve_placeholders(chunk: TextChunk, document_id: str) -> TextChunk:
     """Substitutes the logical document id into media URLs and NFC-normalises,
-    in both the chunk text and its structured metadata."""
-    text = unicodedata.normalize("NFC", chunk.text.replace("__DOCUMENT_ID__", document_id))
-    meta_json = json.dumps(chunk.metadata, ensure_ascii=False).replace("__DOCUMENT_ID__", document_id)
+    in both the chunk text and its structured metadata, stripping null bytes for PostgreSQL."""
+    text = unicodedata.normalize("NFC", chunk.text.replace("__DOCUMENT_ID__", document_id)).replace("\x00", "")
+    meta_json = (
+        json.dumps(chunk.metadata, ensure_ascii=False)
+        .replace("__DOCUMENT_ID__", document_id)
+        .replace("\x00", "")
+    )
     metadata = json.loads(unicodedata.normalize("NFC", meta_json))
-    return TextChunk(index=chunk.index, text=text, metadata=metadata)
+    return TextChunk(index=chunk.index, text=text, metadata=_sanitize_null_bytes(metadata))
 
 
 class IngestionPipeline:

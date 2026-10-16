@@ -120,8 +120,8 @@ def _format_cell_value(val: Any) -> str:
                 return val.strftime("%Y-%m-%d %H:%M:%S")
             return val.strftime("%Y-%m-%d")
         except Exception:
-            return str(val).strip()
-    return str(val).strip()
+            return str(val).replace("\x00", "").strip()
+    return str(val).replace("\x00", "").strip()
 
 
 def _extract_worksheet_table(ws: Worksheet) -> list[list[str]]:

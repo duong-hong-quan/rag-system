@@ -73,7 +73,10 @@ def _collect_fragments(page: PageObject) -> list[_Fragment]:
     frags: list[_Fragment] = []
 
     def visitor(text: str, cm: list[float], tm: list[float], _font: object, font_size: float) -> None:
-        if not text or not text.strip():
+        if not text:
+            return
+        text = text.replace("\x00", " ")
+        if not text.strip():
             return
         # Text-space origin mapped through the text matrix and the CTM.
         x = tm[4] * cm[0] + tm[5] * cm[2] + cm[4]
@@ -81,8 +84,9 @@ def _collect_fragments(page: PageObject) -> list[_Fragment]:
         scale = abs(tm[3] * cm[3]) or abs(tm[0] * cm[0]) or 1.0
         size = max(float(font_size) * scale, 1.0)
         for offset, part in enumerate(text.split("\n")):
-            if part.strip():
-                frags.append(_Fragment(x=x, y=y - offset * size * 1.2, text=part, size=size))
+            part_clean = part.replace("\x00", " ").strip()
+            if part_clean:
+                frags.append(_Fragment(x=x, y=y - offset * size * 1.2, text=part_clean, size=size))
 
     try:
         page.extract_text(visitor_text=visitor)
@@ -136,7 +140,7 @@ class PdfParser:
         sizes: list[float] = []
 
         for page_idx, page in enumerate(reader.pages, start=1):
-            page_text = (page.extract_text() or "").strip()
+            page_text = (page.extract_text() or "").replace("\x00", " ").strip()
             if page_text:
                 pages_content.append(f"[Page {page_idx}]\n{page_text}")
             paragraphs = _group_paragraphs(_group_lines(_collect_fragments(page)))
