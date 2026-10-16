@@ -134,3 +134,22 @@ def test_convert_xlsx_to_pdf_data_types():
     assert "42" in full_text
     assert "TRUE" in full_text
 
+
+def test_chunk_null_byte_sanitization():
+    """Verifies that null bytes in text or metadata are stripped to prevent PostgreSQL UTF8 errors."""
+    from ragapp.modules.ingestion.chunking.base import TextChunk
+    from ragapp.modules.ingestion.pipeline import _resolve_placeholders
+
+    chunk = TextChunk(
+        index=0,
+        text="Chức năng\x00\x00 quản trị \x00 an toàn",
+        metadata={"section_path": ["Trang\x00 1"], "title": "Test\x00"},
+    )
+    resolved = _resolve_placeholders(chunk, "doc-123")
+    assert "\x00" not in resolved.text
+    assert resolved.text == "Chức năng quản trị  an toàn"
+    assert "\x00" not in str(resolved.metadata)
+    assert resolved.metadata["section_path"] == ["Trang 1"]
+    assert resolved.metadata["title"] == "Test"
+
+
