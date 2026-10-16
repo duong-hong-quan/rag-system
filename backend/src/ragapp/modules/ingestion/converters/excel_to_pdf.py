@@ -78,18 +78,28 @@ def convert_xlsx_to_pdf_libreoffice(xlsx_bytes: bytes) -> bytes | None:
             f.write(xlsx_bytes)
 
         try:
+            env = os.environ.copy()
+            # Set isolated HOME and user installation dir to prevent LibreOffice permission/lock conflicts
+            env["HOME"] = tmp_dir
             cmd = [
                 bin_name,
                 "--headless",
+                "--nologo",
+                "--nofirststartwizard",
+                f"-env:UserInstallation=file://{tmp_dir}/libreoffice_profile",
                 "--convert-to",
                 "pdf",
                 "--outdir",
                 tmp_dir,
                 input_file,
             ]
-            result = subprocess.run(cmd, capture_output=True, timeout=60, check=False)
+            result = subprocess.run(cmd, env=env, capture_output=True, timeout=90, check=False)
             if result.returncode != 0:
-                logger.warning("libreoffice_conversion_failed", code=result.returncode, stderr=result.stderr.decode(errors="ignore"))
+                logger.warning(
+                    "libreoffice_conversion_failed",
+                    code=result.returncode,
+                    stderr=result.stderr.decode(errors="ignore"),
+                )
                 return None
 
             output_file = os.path.join(tmp_dir, "input.pdf")
@@ -175,10 +185,12 @@ def _extract_worksheet_table(ws: Worksheet) -> list[list[str]]:
     if not any(col_has_data):
         return []
 
-    first_col = next(i for i, has in enumerate(col_has_data) if has)
-    last_col = len(col_has_data) - 1 - next(i for i, has in enumerate(reversed(col_has_data)) if has)
+    # Identify non-empty columns across all rows (stripping internal empty ghost columns)
+    non_empty_col_indices = [idx for idx, has in enumerate(col_has_data) if has]
+    if not non_empty_col_indices:
+        return []
 
-    cleaned_rows = [row[first_col : last_col + 1] for row in padded_rows]
+    cleaned_rows = [[row[idx] for idx in non_empty_col_indices] for row in padded_rows]
     return cleaned_rows
 
 
