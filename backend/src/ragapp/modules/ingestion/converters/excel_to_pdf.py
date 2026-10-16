@@ -105,29 +105,45 @@ def convert_xlsx_to_pdf_libreoffice(xlsx_bytes: bytes) -> bytes | None:
 def _format_cell_value(val: Any) -> str:
     if val is None:
         return ""
+    if isinstance(val, bool):
+        return "TRUE" if val else "FALSE"
+    if isinstance(val, int):
+        return str(val)
     if isinstance(val, float):
         # Format floats cleanly without unnecessary trailing decimals
         if val.is_integer():
             return str(int(val))
         return f"{val:.4f}".rstrip("0").rstrip(".")
+    if hasattr(val, "strftime"):
+        try:
+            if hasattr(val, "hour") and (val.hour or val.minute or val.second):
+                return val.strftime("%Y-%m-%d %H:%M:%S")
+            return val.strftime("%Y-%m-%d")
+        except Exception:
+            return str(val).strip()
     return str(val).strip()
 
 
 def _extract_worksheet_table(ws: Worksheet) -> list[list[str]]:
-    """Extracts non-empty rows and columns from an openpyxl Worksheet."""
-    max_row = ws.max_row or 0
-    max_col = ws.max_column or 0
-    if max_row == 0 or max_col == 0:
+    """Extracts non-empty rows and columns from an openpyxl Worksheet.
+
+    Uses iter_rows(values_only=True) to avoid relying on ws.max_row/max_column
+    which can be None in various workbooks.
+    """
+    raw_rows: list[list[str]] = []
+    try:
+        for row in ws.iter_rows(values_only=True):
+            raw_rows.append([_format_cell_value(val) for val in row])
+    except Exception as exc:
+        logger.warning(
+            "failed_iterating_worksheet_rows",
+            sheet=getattr(ws, "title", "unknown"),
+            error=str(exc),
+        )
         return []
 
-    # Read all raw cells
-    raw_rows: list[list[str]] = []
-    for r in range(1, max_row + 1):
-        row_vals = [_format_cell_value(ws.cell(row=r, column=c).value) for c in range(1, max_col + 1)]
-        raw_rows.append(row_vals)
-
     # Trim trailing completely empty rows
-    while raw_rows and not any(raw_rows[-1]):
+    while raw_rows and not any(cell for cell in raw_rows[-1]):
         raw_rows.pop()
 
     if not raw_rows:
@@ -135,17 +151,23 @@ def _extract_worksheet_table(ws: Worksheet) -> list[list[str]]:
 
     # Trim leading completely empty rows
     first_non_empty_idx = 0
-    while first_non_empty_idx < len(raw_rows) and not any(raw_rows[first_non_empty_idx]):
+    while first_non_empty_idx < len(raw_rows) and not any(cell for cell in raw_rows[first_non_empty_idx]):
         first_non_empty_idx += 1
     raw_rows = raw_rows[first_non_empty_idx:]
 
     if not raw_rows:
         return []
 
+    # Normalize column lengths
+    max_len = max(len(r) for r in raw_rows)
+    if max_len == 0:
+        return []
+
+    padded_rows = [r + [""] * (max_len - len(r)) for r in raw_rows]
+
     # Identify non-empty columns
-    num_cols = len(raw_rows[0])
-    col_has_data = [False] * num_cols
-    for row in raw_rows:
+    col_has_data = [False] * max_len
+    for row in padded_rows:
         for c_idx, cell in enumerate(row):
             if cell:
                 col_has_data[c_idx] = True
@@ -153,11 +175,10 @@ def _extract_worksheet_table(ws: Worksheet) -> list[list[str]]:
     if not any(col_has_data):
         return []
 
-    # Filter columns to only those with data or bounded between data columns
     first_col = next(i for i, has in enumerate(col_has_data) if has)
     last_col = len(col_has_data) - 1 - next(i for i, has in enumerate(reversed(col_has_data)) if has)
 
-    cleaned_rows = [row[first_col : last_col + 1] for row in raw_rows]
+    cleaned_rows = [row[first_col : last_col + 1] for row in padded_rows]
     return cleaned_rows
 
 
@@ -165,35 +186,33 @@ def convert_xlsx_to_pdf_reportlab(xlsx_bytes: bytes) -> bytes:
     """Renders Excel workbook to PDF using ReportLab with table grids and text wrapping."""
     font_name, bold_font_name = _init_unicode_fonts()
 
-    wb = openpyxl.load_workbook(io.BytesIO(xlsx_bytes), data_only=True, read_only=True)
+    wb = openpyxl.load_workbook(io.BytesIO(xlsx_bytes), data_only=True)
     visible_sheets = [ws for ws in wb.worksheets if ws.sheet_state != "hidden"]
     if not visible_sheets:
         visible_sheets = wb.worksheets
 
-    # Determine maximum number of columns across sheets to choose page dimensions
-    max_cols = 1
     extracted_sheets: list[tuple[str, list[list[str]]]] = []
     for ws in visible_sheets:
         rows = _extract_worksheet_table(ws)
         if rows:
-            max_cols = max(max_cols, len(rows[0]))
             extracted_sheets.append((ws.title, rows))
 
     if not extracted_sheets:
-        # Create a single placeholder page if workbook is entirely empty
-        extracted_sheets.append(("Sheet1", [["(Empty spreadsheet)"]]))
+        first_title = visible_sheets[0].title if visible_sheets else "Sheet1"
+        extracted_sheets.append((first_title, [["(Trang tính trống / Empty spreadsheet)"]]))
+
+    # Determine maximum number of columns across sheets to choose page dimensions
+    max_cols = max(len(rows[0]) for _, rows in extracted_sheets)
 
     # Select page geometry based on column density
     if max_cols > 12:
         page_size = landscape(A3)
-        page_width, page_height = page_size
     elif max_cols > 6:
         page_size = landscape(A4)
-        page_width, page_height = page_size
     else:
         page_size = A4
-        page_width, page_height = page_size
 
+    page_width, _ = page_size
     left_margin = 24
     right_margin = 24
     top_margin = 24
@@ -249,34 +268,52 @@ def convert_xlsx_to_pdf_reportlab(xlsx_bytes: bytes) -> bytes:
         story.append(Spacer(1, 4))
 
         if not rows:
-            story.append(Paragraph("(No data in this sheet)", cell_style))
+            story.append(
+                Paragraph(
+                    "(Không có dữ liệu trong trang tính này / No data in this sheet)", cell_style
+                )
+            )
             continue
 
-        num_cols = len(rows[0])
+        # Cap row count to prevent memory explosion if massive spreadsheet
+        max_rows_limit = 1000
+        render_rows = rows
+        truncated_count = 0
+        if len(rows) > max_rows_limit:
+            render_rows = rows[:max_rows_limit]
+            truncated_count = len(rows) - max_rows_limit
+
+        num_cols = len(render_rows[0])
         # Compute column widths roughly proportional to max cell string length
         col_max_lens = [3] * num_cols
-        for row in rows[:50]:  # Sample first 50 rows
+        for row in render_rows[:50]:  # Sample first 50 rows
             for c_i, cell in enumerate(row):
                 col_max_lens[c_i] = max(col_max_lens[c_i], min(len(cell), 40))
 
         total_len = sum(col_max_lens)
         col_widths = [(col_l / total_len) * usable_width for col_l in col_max_lens]
         # Minimum column width to avoid severe squeeze
-        min_width = 30.0
+        min_width = max(24.0, min(40.0, usable_width / (num_cols * 1.2)))
         col_widths = [max(min_width, w) for w in col_widths]
         scale = usable_width / sum(col_widths)
         col_widths = [w * scale for w in col_widths]
 
         # Build table flowable
         table_data = []
-        for r_i, row in enumerate(rows):
+        for r_i, row in enumerate(render_rows):
             row_cells = []
             is_header = r_i == 0
             curr_style = header_style if is_header else cell_style
             for cell_val in row:
                 escaped = html.escape(cell_val).replace("\n", "<br/>")
-                row_cells.append(Paragraph(escaped, curr_style))
+                row_cells.append(Paragraph(escaped or "&nbsp;", curr_style))
             table_data.append(row_cells)
+
+        if truncated_count > 0:
+            notice_cells = [
+                Paragraph(f"<i>... và {truncated_count} hàng khác đã được rút gọn</i>", cell_style)
+            ] + [Paragraph("", cell_style)] * (num_cols - 1)
+            table_data.append(notice_cells)
 
         t = Table(table_data, colWidths=col_widths, repeatRows=1)
         t.setStyle(

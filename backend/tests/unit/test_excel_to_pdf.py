@@ -86,3 +86,51 @@ def test_convert_xlsx_to_pdf_empty_sheet():
     xlsx_bytes = _make_workbook_bytes(data)
     pdf_bytes = convert_xlsx_to_pdf(xlsx_bytes)
     assert pdf_bytes.startswith(b"%PDF-")
+
+
+def test_convert_xlsx_to_pdf_multi_sheet_first_empty():
+    """Verifies that if sheet 1 is empty, data on subsequent sheets is still extracted and rendered."""
+    data = {
+        "Trang Bìa Rỗng": [],
+        "Thông số Kỹ thuật": [
+            ["Mã linh kiện", "Mô tả", "Trạng thái"],
+            ["MCU-01", "Bộ vi xử lý ARM Cortex-M4", "Hoạt động"],
+            ["PWR-02", "Mạch nguồn xung 5V/2A", "Sẵn sàng"],
+        ],
+    }
+    xlsx_bytes = _make_workbook_bytes(data)
+    pdf_bytes = convert_xlsx_to_pdf(xlsx_bytes)
+
+    assert pdf_bytes.startswith(b"%PDF-")
+    parser = PdfParser()
+    doc_ir = parser.parse(pdf_bytes)
+
+    full_text = " ".join(b.text for b in doc_ir.blocks)
+    assert "Thông số Kỹ thuật" in full_text or "MCU-01" in full_text
+    assert "ARM Cortex-M4" in full_text
+
+
+def test_convert_xlsx_to_pdf_data_types():
+    """Verifies proper string formatting of dates, booleans, and floats."""
+    import datetime
+
+    data = {
+        "Data Types": [
+            ["Tên", "Ngày", "Số lượng", "Kích hoạt"],
+            ["Test A", datetime.date(2026, 10, 16), 42.0, True],
+            ["Test B", datetime.date(2026, 10, 17), 10.55, False],
+        ]
+    }
+    xlsx_bytes = _make_workbook_bytes(data)
+    pdf_bytes = convert_xlsx_to_pdf(xlsx_bytes)
+
+    assert pdf_bytes.startswith(b"%PDF-")
+    parser = PdfParser()
+    doc_ir = parser.parse(pdf_bytes)
+
+    full_text = " ".join(b.text for b in doc_ir.blocks)
+    assert "Test A" in full_text
+    assert "2026-10-16" in full_text
+    assert "42" in full_text
+    assert "TRUE" in full_text
+

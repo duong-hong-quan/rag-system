@@ -324,38 +324,6 @@ export function CitationPanel({
             </div>
           </div>
 
-          {/* Excel to PDF Relationship Banner */}
-          {activeIsExcel && (
-            <div className="px-3 py-1.5 bg-emerald-50 dark:bg-emerald-950/30 border-b border-emerald-200/50 dark:border-emerald-800/40 flex items-center justify-between gap-2 text-[11px] text-emerald-900 dark:text-emerald-200 shrink-0">
-              <div className="flex items-center gap-1.5 min-w-0">
-                <span className="material-symbols-outlined text-[15px] text-emerald-600 dark:text-emerald-400 shrink-0">
-                  table_chart
-                </span>
-                <span className="font-semibold text-emerald-800 dark:text-emerald-300 shrink-0">
-                  {t("citations.excelOrigin", "Excel (.xlsx)")}
-                </span>
-                <span className="material-symbols-outlined text-[12px] text-emerald-500 shrink-0">
-                  arrow_forward
-                </span>
-                <span className="truncate">
-                  {t(
-                    "citations.excelPdfRelationNotice",
-                    "Được đối soát qua bản chuyển đổi PDF chuẩn hóa",
-                  )}
-                </span>
-              </div>
-              <button
-                type="button"
-                onClick={() => handleDownloadOriginal(activeCitation)}
-                className="inline-flex items-center gap-0.5 text-emerald-900 dark:text-emerald-100 font-bold hover:underline shrink-0 cursor-pointer"
-                title={t("citations.downloadOriginalExcel", "Tải về tệp Excel gốc (.xlsx)")}
-              >
-                <span className="material-symbols-outlined text-[13px]">file_download</span>
-                <span>{t("citations.downloadExcelAction", "Tải .xlsx")}</span>
-              </button>
-            </div>
-          )}
-
           {/* Embedded PDF Canvas Viewer */}
           <div className="flex-1 min-h-0 flex flex-col overflow-hidden relative">
             {canPreviewAsPdf(activeCitation) && (
