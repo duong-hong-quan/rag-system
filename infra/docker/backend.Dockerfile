@@ -7,9 +7,10 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
     PIP_DEFAULT_TIMEOUT=1000 \
     PIP_RETRIES=10
 
-# Install system unicode fonts and curl for fast healthcheck
+# Install system unicode fonts, curl for fast healthcheck, and headless LibreOffice Calc
 RUN apt-get update && apt-get install -y --no-install-recommends \
     curl \
+    libreoffice-calc \
     fonts-dejavu-core \
     fonts-liberation \
     fonts-noto-cjk \
