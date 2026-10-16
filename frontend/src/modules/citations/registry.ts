@@ -7,7 +7,7 @@ import type {
   SectionLocator,
   SheetLocator,
 } from "@/modules/shared/types/api";
-import type { NormalizedCitation } from "@/modules/citations/normalizeCitation";
+import { isExcelCitation, type NormalizedCitation } from "@/modules/citations/normalizeCitation";
 
 /**
  * Renders a citation purely from `locator.kind`. Adding a new document format
@@ -81,6 +81,36 @@ export function describeCitation(
   c: NormalizedCitation,
   t: TFunction,
 ): { icon: string; label: string; sublabel: string | null } {
+  if (isExcelCitation(c)) {
+    if (c.locator.kind === "page") {
+      const pageText =
+        c.locator.page_end != null && c.locator.page_end !== c.locator.page_start
+          ? t("citations.pageRange", {
+              start: c.locator.page_start,
+              end: c.locator.page_end,
+              defaultValue: `pp. ${c.locator.page_start}–${c.locator.page_end}`,
+            })
+          : t("citations.page", {
+              page: c.locator.page_start,
+              defaultValue: `p. ${c.locator.page_start}`,
+            });
+      return {
+        icon: "table_chart",
+        label: `${t("citations.excelOrigin", "Excel (.xlsx)")} ➔ ${pageText}`,
+        sublabel: t("citations.excelPdfSublabel", "Bản chuẩn hóa PDF"),
+      };
+    }
+    if (c.locator.kind === "sheet") {
+      return {
+        icon: "table_chart",
+        label: c.locator.range
+          ? `${c.locator.sheet} · ${c.locator.range}`
+          : t("citations.sheet", { sheet: c.locator.sheet, defaultValue: `Sheet ${c.locator.sheet}` }),
+        sublabel: t("citations.excelPdfSublabel", "Bản chuẩn hóa PDF"),
+      };
+    }
+  }
+
   const renderer = citationRenderers[c.locator.kind] as CitationRenderer;
   return {
     icon: renderer.icon,

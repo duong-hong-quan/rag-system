@@ -43,6 +43,25 @@ function isPaginated(doc: CitationDocument): boolean {
   );
 }
 
+/** Determines if a citation originates from an Excel workbook (.xlsx / .xls). */
+export function isExcelCitation(c: Citation | NormalizedCitation | null | undefined): boolean {
+  if (!c) return false;
+  const doc = "document" in c && c.document ? c.document : deriveDocument(c);
+  const fmt = (doc.source_format ?? "").toLowerCase();
+  const fnExt = fileExtension(doc.file_name);
+  const titleExt = fileExtension(doc.title);
+  const isXlsxExt =
+    fmt === "xlsx" ||
+    fmt === "xls" ||
+    fnExt === "xlsx" ||
+    fnExt === "xls" ||
+    titleExt === "xlsx" ||
+    titleExt === "xls";
+  const hasSheetKind = Boolean(c.locator && c.locator.kind === "sheet");
+  const hasSheetName = Boolean(c.sheet_name);
+  return isXlsxExt || hasSheetKind || hasSheetName;
+}
+
 /**
  * Derives a locator for legacy (v1) citations from flat metadata only.
  * A page locator is produced ONLY for paginated (PDF) documents — DOCX/MD

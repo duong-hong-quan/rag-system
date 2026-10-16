@@ -716,6 +716,20 @@
     "hideExcerpt": "Collapse text",
     "showExcerpt": "Show text excerpt",
     "sourcePill": "Source #{{marker}}",
-    "viewingPage": "Page {{page}}"
+    "viewingPage": "Page {{page}}",
+    "excelOrigin": "Excel (.xlsx)",
+    "excelPdfPageLabel": "Excel (.xlsx) ➔ Page {{page}}",
+    "excelPdfSublabel": "Standardized PDF",
+    "excelConvertedPdfBadge": "Excel ➔ PDF",
+    "excelConvertedPdfHint": "Excel spreadsheet standardized to PDF for visual citation verification",
+    "excelPdfRelationNotice": "Excel spreadsheet (.xlsx) verified through standardized PDF conversion",
+    "excelPdfModalTitle": "Source document is an Excel spreadsheet (.xlsx)",
+    "excelPdfModalNotice": "Prioritizing standardized PDF preview for visual citation verification. You can download the original Excel file to inspect formulas and raw data.",
+    "downloadOriginalExcel": "Download original Excel file (.xlsx)",
+    "downloadExcelShort": "Download Excel",
+    "downloadExcelAction": "Download .xlsx",
+    "openConvertedPdfTab": "Open standardized PDF in new tab",
+    "tabExcelPdf": "Standardized PDF (Excel)",
+    "downloadFailed": "Could not download file"
   }
 }

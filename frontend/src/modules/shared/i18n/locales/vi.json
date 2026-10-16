@@ -716,6 +716,20 @@
     "hideExcerpt": "Thu gọn đoạn trích",
     "showExcerpt": "Xem đoạn trích văn bản",
     "sourcePill": "Nguồn #{{marker}}",
-    "viewingPage": "Trang {{page}}"
+    "viewingPage": "Trang {{page}}",
+    "excelOrigin": "Bảng tính Excel (.xlsx)",
+    "excelPdfPageLabel": "Excel (.xlsx) ➔ Trang {{page}}",
+    "excelPdfSublabel": "Bản chuẩn hóa PDF",
+    "excelConvertedPdfBadge": "Excel ➔ PDF",
+    "excelConvertedPdfHint": "Bảng tính Excel đã được chuẩn hóa sang PDF để phục vụ trích dẫn trực quan",
+    "excelPdfRelationNotice": "Bảng tính Excel (.xlsx) được đối soát qua bản chuyển đổi PDF chuẩn hóa",
+    "excelPdfModalTitle": "Tài liệu nguồn là bảng tính Excel (.xlsx)",
+    "excelPdfModalNotice": "Hệ thống ưu tiên hiển thị bản chuyển đổi PDF chuẩn hóa để đối soát trực quan trang và vị trí trích dẫn. Bạn có thể tải về tệp Excel gốc để chỉnh sửa hoặc kiểm tra dữ liệu.",
+    "downloadOriginalExcel": "Tải về tệp Excel gốc (.xlsx)",
+    "downloadExcelShort": "Tải Excel",
+    "downloadExcelAction": "Tải .xlsx",
+    "openConvertedPdfTab": "Mở bản PDF chuẩn hóa trong tab mới",
+    "tabExcelPdf": "Bản chuẩn hóa PDF (Excel)",
+    "downloadFailed": "Không thể tải xuống tệp"
   }
 }
