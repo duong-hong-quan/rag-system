@@ -706,6 +706,16 @@
     "zoomIn": "Phóng to",
     "highlighted": "Đoạn trích",
     "tabExcerpt": "Đoạn trích",
-    "tabOriginal": "Tài liệu gốc"
+    "tabOriginal": "Tài liệu gốc",
+    "viewLivePdf": "Bản xem trước trực quan (PDF)",
+    "viewList": "Danh sách trích dẫn",
+    "fitWidth": "Khớp chiều rộng",
+    "openInModal": "Phóng to toàn màn hình",
+    "openOriginalTab": "Mở tệp gốc trong tab mới",
+    "textExcerpt": "Đoạn trích văn bản",
+    "hideExcerpt": "Thu gọn đoạn trích",
+    "showExcerpt": "Xem đoạn trích văn bản",
+    "sourcePill": "Nguồn #{{marker}}",
+    "viewingPage": "Trang {{page}}"
   }
 }

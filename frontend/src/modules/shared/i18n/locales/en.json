@@ -706,6 +706,16 @@
     "zoomIn": "Zoom in",
     "highlighted": "Excerpt",
     "tabExcerpt": "Excerpt",
-    "tabOriginal": "Original document"
+    "tabOriginal": "Original document",
+    "viewLivePdf": "Visual PDF Preview",
+    "viewList": "Sources List",
+    "fitWidth": "Fit to width",
+    "openInModal": "Open in full modal",
+    "openOriginalTab": "Open original file in new tab",
+    "textExcerpt": "Text excerpt",
+    "hideExcerpt": "Collapse text",
+    "showExcerpt": "Show text excerpt",
+    "sourcePill": "Source #{{marker}}",
+    "viewingPage": "Page {{page}}"
   }
 }
