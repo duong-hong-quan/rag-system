@@ -730,6 +730,22 @@
     "downloadExcelAction": "Tải .xlsx",
     "openConvertedPdfTab": "Mở bản PDF chuẩn hóa trong tab mới",
     "tabExcelPdf": "Bản chuẩn hóa PDF (Excel)",
-    "downloadFailed": "Không thể tải xuống tệp"
+    "downloadFailed": "Không thể tải xuống tệp",
+    "downloadOriginalPdf": "Tải về tệp PDF gốc",
+    "exportBundle": "Xuất gói đối soát & tài liệu nguồn",
+    "exportBundleShort": "Gói đối soát",
+    "exportBundleTitle": "Gói Báo Cáo Đối Soát & Tài Liệu Nguồn",
+    "exportBundleSubtitle": "Tổng hợp trích dẫn chứng cứ và các tệp tài liệu gốc liên quan",
+    "exportMetricsCitations": "Đoạn trích dẫn",
+    "exportMetricsDocs": "Tài liệu nguồn",
+    "exportMetricsAudit": "Kiểm toán",
+    "exportAnswerSummary": "Nội dung câu trả lời",
+    "exportSourceList": "Danh mục tài liệu nguồn đính kèm",
+    "exportDownloadAllSources": "Tải tất cả tệp nguồn",
+    "exportReferencedMarkers": "Trích dẫn {{markers}} · Trang {{pages}}",
+    "exportCopyReport": "Sao chép báo cáo Markdown",
+    "exportDownloadReport": "Tải báo cáo .md",
+    "exportDownloadedAll": "Đang bắt đầu tải xuống các tệp nguồn...",
+    "exportReportCopied": "Đã sao chép báo cáo đối soát Markdown vào bộ nhớ tạm!"
   }
 }

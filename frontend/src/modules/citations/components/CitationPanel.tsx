@@ -49,6 +49,7 @@ export function CitationPanel({
   // Default to visual PDF preview if PDF/page citations exist, otherwise list
   const [viewMode, setViewMode] = useState<"visual" | "list">(hasAnyPdf ? "visual" : "list");
   const [prevMessageId, setPrevMessageId] = useState(messageId);
+  const [prevActiveMarker, setPrevActiveMarker] = useState(activeMarker);
   const [showExcerptDrawer, setShowExcerptDrawer] = useState(false);
   const [openingOriginal, setOpeningOriginal] = useState(false);
 
@@ -56,6 +57,14 @@ export function CitationPanel({
   if (messageId !== prevMessageId) {
     setPrevMessageId(messageId);
     if (hasAnyPdf && viewMode !== "visual") {
+      setViewMode("visual");
+    }
+  }
+
+  // If activeMarker changes (e.g. user clicked [1] or [2] deep-link in chat), ensure visual mode is active
+  if (activeMarker !== prevActiveMarker) {
+    setPrevActiveMarker(activeMarker);
+    if (activeMarker != null && hasAnyPdf && viewMode !== "visual") {
       setViewMode("visual");
     }
   }

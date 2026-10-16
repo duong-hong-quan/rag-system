@@ -400,7 +400,7 @@ export function PdfPreview({
           {hasBbox && normalizedBbox && (
             <div
               ref={highlightRef}
-              className="absolute pointer-events-none rounded bg-primary/20 border-2 border-primary ring-2 ring-primary/30 transition-all duration-300"
+              className="absolute pointer-events-none rounded bg-amber-400/25 border-2 border-amber-500 ring-4 ring-amber-400/40 transition-all duration-300 shadow-md animate-pulse"
               style={{
                 left: `${normalizedBbox[0] * 100}%`,
                 top: `${normalizedBbox[1] * 100}%`,
@@ -408,8 +408,9 @@ export function PdfPreview({
                 height: `${Math.max(0.01, normalizedBbox[3] - normalizedBbox[1]) * 100}%`,
               }}
             >
-              <span className="absolute -top-3 left-0 px-1 py-0.2 rounded bg-primary text-on-primary text-[9px] font-bold uppercase tracking-wider shadow-xs">
-                {t("citations.highlighted", "Đoạn trích")}
+              <span className="absolute -top-3 left-0 px-1.5 py-0.2 rounded bg-amber-500 text-amber-950 font-mono text-[9px] font-black uppercase tracking-wider shadow-xs flex items-center gap-0.5">
+                <span className="material-symbols-outlined text-[11px]">verified</span>
+                <span>{t("citations.highlighted", "Đoạn trích")}</span>
               </span>
             </div>
           )}
@@ -417,7 +418,7 @@ export function PdfPreview({
             textHighlights.map((hl, i) => (
               <div
                 key={i}
-                className="absolute pointer-events-none rounded-sm bg-amber-300/35 mix-blend-multiply"
+                className="absolute pointer-events-none rounded-sm bg-amber-300/45 mix-blend-multiply border-b border-amber-500/50"
                 style={{
                   left: `${hl.left}px`,
                   top: `${hl.top}px`,
