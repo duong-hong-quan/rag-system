@@ -162,11 +162,32 @@ function highlightTickets(node: ReactNode): ReactNode {
   return node;
 }
 
+/** Removes redundant page markers and deduplicates consecutive duplicate lines */
+function cleanSnippetText(raw: string): string {
+  // Strip redundant leading [Page X] if at start of snippet
+  let cleaned = raw.replace(/^\[Page\s+\d+\]\s*\n*/i, "");
+  // Fix spaced-out characters
+  cleaned = fixCharacterSpacedText(cleaned);
+  // Deduplicate consecutive duplicate lines
+  const lines = cleaned.split("\n");
+  const deduped: string[] = [];
+  for (let i = 0; i < lines.length; i++) {
+    const cur = lines[i]?.trim();
+    const prev = deduped.length > 0 ? deduped[deduped.length - 1]?.trim() : null;
+    if (cur && prev && cur === prev) {
+      continue;
+    }
+    deduped.push(lines[i] ?? "");
+  }
+  return deduped.join("\n");
+}
+
 /** Markdown rendering of a free-text citation snippet (no layout heuristics). */
 export function SnippetMarkdown({ snippet, size = "compact" }: SnippetMarkdownProps) {
   const { t } = useTranslation();
   const compact = size === "compact";
   const text = compact ? "text-xs" : "text-sm";
+  const cleaned = cleanSnippetText(insertTableSeparators(sanitizeMarkdownTables(stripHtml(snippet || ""))));
 
   return (
     <div
@@ -239,7 +260,7 @@ export function SnippetMarkdown({ snippet, size = "compact" }: SnippetMarkdownPr
           ),
         }}
       >
-        {insertTableSeparators(sanitizeMarkdownTables(fixCharacterSpacedText(stripHtml(snippet))))}
+        {cleaned}
       </ReactMarkdown>
     </div>
   );

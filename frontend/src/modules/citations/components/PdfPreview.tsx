@@ -12,6 +12,10 @@ interface PdfPreviewProps {
   pageEnd?: number | null;
   bbox?: number[] | null;
   snippet?: string | null;
+  initialScale?: number;
+  maxViewportHeight?: string;
+  className?: string;
+  onOpenModal?: () => void;
 }
 
 type PdfDocProxy = any;
@@ -27,13 +31,17 @@ export function PdfPreview({
   pageEnd: _pageEnd,
   bbox,
   snippet,
+  initialScale,
+  maxViewportHeight,
+  className = "",
+  onOpenModal,
 }: PdfPreviewProps) {
   const { t } = useTranslation();
   const [attempt, setAttempt] = useState(0);
   const [result, setResult] = useState<PdfLoadResult | null>(null);
   const [currentPage, setCurrentPage] = useState<number>(Math.max(1, pageStart || 1));
   const [prevPageStart, setPrevPageStart] = useState(pageStart);
-  const [scale, setScale] = useState<number>(1.2);
+  const [scale, setScale] = useState<number>(initialScale ?? 1.2);
   const [rendering, setRendering] = useState(false);
   const [textHighlights, setTextHighlights] = useState<
     Array<{ left: number; top: number; width: number; height: number }>
@@ -48,6 +56,17 @@ export function PdfPreview({
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const renderTaskRef = useRef<any>(null);
   const highlightRef = useRef<HTMLDivElement>(null);
+
+  const fitToWidth = () => {
+    if (containerRef.current && canvasRef.current && scale > 0) {
+      const containerWidth = containerRef.current.clientWidth - 40;
+      const unscaledWidth = canvasRef.current.width / scale;
+      if (unscaledWidth > 0 && containerWidth > 0) {
+        const target = Math.max(0.4, Math.min(2.5, Number((containerWidth / unscaledWidth).toFixed(2))));
+        setScale(target);
+      }
+    }
+  };
 
   const requestKey = `${documentId}|${versionId}|${attempt}`;
 
@@ -277,7 +296,7 @@ export function PdfPreview({
   const hasBbox = normalizedBbox != null && normalizedBbox.some((v) => v > 0);
 
   return (
-    <div className="rounded-xl border border-outline-variant/30 bg-surface-container-lowest overflow-hidden flex flex-col">
+    <div className={`rounded-xl border border-outline-variant/30 bg-surface-container-lowest overflow-hidden flex flex-col ${className}`}>
       {/* PDF Toolbar */}
       <div className="px-3 py-2 bg-surface-container-low border-b border-outline-variant/20 flex items-center justify-between gap-2 flex-wrap text-xs text-on-surface-variant">
         <div className="flex items-center gap-2">
@@ -289,7 +308,7 @@ export function PdfPreview({
             <button
               type="button"
               onClick={() => setCurrentPage(pageStart)}
-              className="ml-2 px-2 py-0.5 rounded bg-primary/10 text-primary text-[11px] font-semibold hover:bg-primary/20 transition-colors inline-flex items-center gap-1"
+              className="ml-2 px-2 py-0.5 rounded bg-primary/10 text-primary text-[11px] font-semibold hover:bg-primary/20 transition-colors inline-flex items-center gap-1 cursor-pointer"
               title={t("citations.jumpToCitedPage", "Về trang được trích dẫn")}
             >
               <span className="material-symbols-outlined text-[14px]">my_location</span>
@@ -306,7 +325,7 @@ export function PdfPreview({
               type="button"
               disabled={currentPage <= 1 || rendering}
               onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
-              className="p-1 rounded text-on-surface-variant hover:text-on-surface disabled:opacity-30 transition-colors"
+              className="p-1 rounded text-on-surface-variant hover:text-on-surface disabled:opacity-30 transition-colors cursor-pointer"
               title={t("citations.prevPage", "Trang trước")}
             >
               <span className="material-symbols-outlined text-[18px]">navigate_before</span>
@@ -318,7 +337,7 @@ export function PdfPreview({
               type="button"
               disabled={currentPage >= numPages || rendering}
               onClick={() => setCurrentPage((p) => Math.min(numPages, p + 1))}
-              className="p-1 rounded text-on-surface-variant hover:text-on-surface disabled:opacity-30 transition-colors"
+              className="p-1 rounded text-on-surface-variant hover:text-on-surface disabled:opacity-30 transition-colors cursor-pointer"
               title={t("citations.nextPage", "Trang sau")}
             >
               <span className="material-symbols-outlined text-[18px]">navigate_next</span>
@@ -329,9 +348,9 @@ export function PdfPreview({
           <div className="flex items-center gap-1 bg-surface-container-high rounded-lg p-0.5 border border-outline-variant/30">
             <button
               type="button"
-              disabled={scale <= 0.8 || rendering}
-              onClick={() => setScale((s) => Math.max(0.8, Number((s - 0.2).toFixed(1))))}
-              className="p-1 rounded text-on-surface-variant hover:text-on-surface disabled:opacity-30 transition-colors"
+              disabled={scale <= 0.4 || rendering}
+              onClick={() => setScale((s) => Math.max(0.4, Number((s - 0.15).toFixed(2))))}
+              className="p-1 rounded text-on-surface-variant hover:text-on-surface disabled:opacity-30 transition-colors cursor-pointer"
               title={t("citations.zoomOut", "Thu nhỏ")}
             >
               <span className="material-symbols-outlined text-[16px]">zoom_out</span>
@@ -342,20 +361,39 @@ export function PdfPreview({
             <button
               type="button"
               disabled={scale >= 2.5 || rendering}
-              onClick={() => setScale((s) => Math.min(2.5, Number((s + 0.2).toFixed(1))))}
-              className="p-1 rounded text-on-surface-variant hover:text-on-surface disabled:opacity-30 transition-colors"
+              onClick={() => setScale((s) => Math.min(2.5, Number((s + 0.15).toFixed(2))))}
+              className="p-1 rounded text-on-surface-variant hover:text-on-surface disabled:opacity-30 transition-colors cursor-pointer"
               title={t("citations.zoomIn", "Phóng to")}
             >
               <span className="material-symbols-outlined text-[16px]">zoom_in</span>
             </button>
+            <button
+              type="button"
+              onClick={fitToWidth}
+              className="p-1 rounded text-on-surface-variant hover:text-on-surface transition-colors cursor-pointer"
+              title={t("citations.fitWidth", "Khớp chiều rộng")}
+            >
+              <span className="material-symbols-outlined text-[16px]">fit_screen</span>
+            </button>
           </div>
+
+          {onOpenModal && (
+            <button
+              type="button"
+              onClick={onOpenModal}
+              className="p-1 rounded bg-surface-container-high border border-outline-variant/30 text-on-surface-variant hover:text-primary transition-colors cursor-pointer"
+              title={t("citations.openInModal", "Phóng to toàn màn hình")}
+            >
+              <span className="material-symbols-outlined text-[16px]">open_in_full</span>
+            </button>
+          )}
         </div>
       </div>
 
       {/* PDF Canvas Viewport */}
       <div
         ref={containerRef}
-        className="relative max-h-[60vh] overflow-auto p-4 flex justify-center bg-surface-container-low/50"
+        className={`relative ${maxViewportHeight || "max-h-[60vh]"} overflow-auto p-3 sm:p-4 flex justify-center bg-surface-container-low/50`}
       >
         <div className="relative inline-block shadow-md rounded bg-white overflow-hidden border border-outline-variant/30">
           <canvas ref={canvasRef} className="block max-w-none" />

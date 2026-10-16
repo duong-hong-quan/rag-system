@@ -13,10 +13,11 @@ interface CitationCardProps {
   selected: boolean;
   onSelect: (marker: number) => void;
   onOpenDetail: (citation: NormalizedCitation) => void;
+  onViewPdf?: (citation: NormalizedCitation) => void;
 }
 
 /** The single citation card used by the inspector; all labels come from the registry. */
-export function CitationCard({ citation: c, domId, selected, onSelect, onOpenDetail }: CitationCardProps) {
+export function CitationCard({ citation: c, domId, selected, onSelect, onOpenDetail, onViewPdf }: CitationCardProps) {
   const { t } = useTranslation();
   const { icon, label, sublabel } = describeCitation(c, t);
   const title = citationTitle(c) ?? t("citations.untitledDocument", "Untitled document");
@@ -78,17 +79,32 @@ export function CitationCard({ citation: c, domId, selected, onSelect, onOpenDet
         <div className="flex flex-wrap items-center gap-1.5">
           <CitationBadges citation={c} />
         </div>
-        <button
-          type="button"
-          onClick={(e) => {
-            e.stopPropagation();
-            onOpenDetail(c);
-          }}
-          className="font-code-sm text-[11px] text-primary hover:underline flex items-center gap-0.5 font-medium shrink-0"
-        >
-          <span>{t("playground.view_chunk_detail", "Xem chi tiết")}</span>
-          <span className="material-symbols-outlined text-[13px]">open_in_new</span>
-        </button>
+        <div className="flex items-center gap-2 shrink-0">
+          {c.locator.kind === "page" && onViewPdf && (
+            <button
+              type="button"
+              onClick={(e) => {
+                e.stopPropagation();
+                onViewPdf(c);
+              }}
+              className="font-code-sm text-[11px] text-amber-900 dark:text-amber-200 bg-amber-300/80 hover:bg-amber-300 dark:bg-amber-600/30 dark:hover:bg-amber-600/50 px-2 py-0.5 rounded border border-amber-400 font-semibold flex items-center gap-1 transition-colors cursor-pointer"
+            >
+              <span className="material-symbols-outlined text-[13px]">picture_as_pdf</span>
+              <span>{t("citations.viewLivePdf", "Bản xem trước trực quan (PDF)")}</span>
+            </button>
+          )}
+          <button
+            type="button"
+            onClick={(e) => {
+              e.stopPropagation();
+              onOpenDetail(c);
+            }}
+            className="font-code-sm text-[11px] text-primary hover:underline flex items-center gap-0.5 font-medium shrink-0 cursor-pointer"
+          >
+            <span>{t("playground.view_chunk_detail", "Xem chi tiết")}</span>
+            <span className="material-symbols-outlined text-[13px]">open_in_new</span>
+          </button>
+        </div>
       </div>
     </div>
   );

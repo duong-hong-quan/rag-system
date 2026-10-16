@@ -1,9 +1,14 @@
 "use client";
 
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
+import { message } from "antd";
 import { useTranslation } from "react-i18next";
 import type { NormalizedCitation } from "@/modules/citations/normalizeCitation";
+import { citationTitle } from "@/modules/citations/normalizeCitation";
 import { CitationCard } from "@/modules/citations/components/CitationCard";
+import { PdfPreview } from "@/modules/citations/components/PdfPreview";
+import { SnippetMarkdown } from "@/modules/citations/components/SnippetMarkdown";
+import { getVersionUrl } from "@/modules/projects/api/documentApi";
 
 interface CitationPanelProps {
   /** Assistant message whose citations are displayed. */
@@ -20,7 +25,7 @@ export function citationCardDomId(messageId: string | null, marker: number): str
   return `citation-card-${messageId ?? "none"}-${marker}`;
 }
 
-/** Retrieval inspector: header, citation list of ONE message, footer. */
+/** Retrieval inspector: header, dual-mode (visual PDF preview or sources list), footer. */
 export function CitationPanel({
   messageId,
   citations,
@@ -31,68 +36,293 @@ export function CitationPanel({
 }: CitationPanelProps) {
   const { t } = useTranslation();
 
-  // Bring the selected card into view whenever the selection changes.
+  const hasAnyPdf = citations.some(
+    (c) => c.locator.kind === "page" && Boolean(c.document.document_id && c.document.version_id),
+  );
+
+  // Default to visual PDF preview if PDF/page citations exist, otherwise list
+  const [viewMode, setViewMode] = useState<"visual" | "list">(hasAnyPdf ? "visual" : "list");
+  const [prevMessageId, setPrevMessageId] = useState(messageId);
+  const [showExcerptDrawer, setShowExcerptDrawer] = useState(false);
+  const [openingOriginal, setOpeningOriginal] = useState(false);
+
+  // If active message changes, re-initialize viewMode based on PDF presence
+  if (messageId !== prevMessageId) {
+    setPrevMessageId(messageId);
+    if (hasAnyPdf && viewMode !== "visual") {
+      setViewMode("visual");
+    }
+  }
+
+  // Bring the selected card into view whenever the selection changes in list mode
   useEffect(() => {
-    if (activeMarker == null) return;
+    if (activeMarker == null || viewMode !== "list") return;
     const el = document.getElementById(citationCardDomId(messageId, activeMarker));
     el?.scrollIntoView({ behavior: "smooth", block: "center" });
-  }, [messageId, activeMarker]);
+  }, [messageId, activeMarker, viewMode]);
+
+  // Find active citation or default to first
+  const activeCitation =
+    (activeMarker != null ? citations.find((c) => c.marker_index === activeMarker) : null) ??
+    citations[0];
+
+  const activeHasPdf = Boolean(
+    activeCitation?.document.document_id &&
+      activeCitation?.document.version_id &&
+      activeCitation?.locator.kind === "page",
+  );
+
+  const handleOpenOriginal = async (c: NormalizedCitation) => {
+    if (!c.document.document_id || !c.document.version_id) return;
+    setOpeningOriginal(true);
+    try {
+      const { url } = await getVersionUrl(
+        c.document.document_id,
+        c.document.version_id,
+        "inline",
+        "pdf",
+      );
+      if (url) window.open(url, "_blank", "noopener,noreferrer");
+    } catch {
+      message.error(t("citations.openOriginalFailed", "Không thể mở tài liệu gốc"));
+    } finally {
+      setOpeningOriginal(false);
+    }
+  };
+
+  const copyExcerpt = (text: string) => {
+    navigator.clipboard.writeText(text);
+    message.success(t("common.copied", "Đã sao chép!"));
+  };
 
   return (
-    <>
-      <div className="px-space-md py-3 bg-surface-container-low border-b border-surface-container-high shrink-0">
+    <div className="flex-1 flex flex-col h-full overflow-hidden bg-surface">
+      {/* Panel Top Header */}
+      <div className="px-space-md py-2.5 bg-surface-container-low border-b border-surface-container-high shrink-0">
         <div className="flex items-center justify-between gap-2">
-          <div className="flex items-center gap-2.5 min-w-0">
-            <div className="w-8 h-8 rounded-lg bg-primary/10 text-primary flex items-center justify-center shrink-0 shadow-xs">
-              <span className="material-symbols-outlined text-[18px]">
+          <div className="flex items-center gap-2 min-w-0">
+            <div className="w-7 h-7 rounded-lg bg-primary/10 text-primary flex items-center justify-center shrink-0 shadow-2xs">
+              <span className="material-symbols-outlined text-[17px]">
                 {isCandidateSources ? "hourglass_top" : "library_books"}
               </span>
             </div>
             <div className="min-w-0">
-              <h2 className="font-headline-sm text-sm font-bold text-on-surface truncate">
+              <h2 className="font-headline-sm text-xs sm:text-sm font-bold text-on-surface truncate">
                 {isCandidateSources
                   ? t("playground.candidate_sources_title", "Nguồn tài liệu ứng viên")
                   : t("playground.inspector_title", "Nguồn tài liệu trích xuất")}
               </h2>
-              <p className="font-body-sm text-[11px] text-on-surface-variant truncate">
-                {isCandidateSources
-                  ? t("playground.candidate_sources_subtitle", "Đang đối chiếu tài liệu ứng viên...")
-                  : citations.length > 0
-                    ? t("playground.inspector_subtitle", { count: citations.length })
-                    : t("playground.citations_empty_title", "Chưa có trích dẫn nào")}
-              </p>
             </div>
           </div>
-          {isCandidateSources ? (
-            <div className="px-2.5 py-1 rounded-full bg-amber-500/10 text-amber-600 dark:text-amber-400 border border-amber-500/20 font-label-sm text-[11px] font-semibold flex items-center gap-1 shrink-0 animate-pulse">
-              <span className="material-symbols-outlined text-[15px]">sync</span>
-              <span>{t("playground.candidate_sources_badge", "Đang stream")}</span>
-            </div>
-          ) : (
-            <div className="px-2.5 py-1 rounded-full bg-primary/10 text-primary border border-primary/20 font-label-sm text-[11px] font-semibold flex items-center gap-1 shrink-0">
-              <span className="material-symbols-outlined text-[15px]">verified</span>
-              <span>{t("playground.verified_badge", "Đã đối chiếu")}</span>
+
+          {/* View Mode Toggle (Visual PDF vs List) */}
+          {citations.length > 0 && (
+            <div className="flex items-center p-0.5 rounded-lg bg-surface-container-high border border-outline-variant/30 shrink-0">
+              <button
+                type="button"
+                onClick={() => setViewMode("visual")}
+                className={`flex items-center gap-1 px-2 py-1 rounded-md text-[11px] font-semibold transition-all cursor-pointer ${
+                  viewMode === "visual"
+                    ? "bg-surface-container-lowest text-primary shadow-2xs"
+                    : "text-on-surface-variant hover:text-on-surface"
+                }`}
+                title={t("citations.viewLivePdf", "Bản xem trước trực quan (PDF)")}
+              >
+                <span className="material-symbols-outlined text-[14px]">picture_as_pdf</span>
+                <span className="hidden sm:inline">{t("citations.viewLivePdf", "Bản xem trước trực quan (PDF)")}</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setViewMode("list")}
+                className={`flex items-center gap-1 px-2 py-1 rounded-md text-[11px] font-semibold transition-all cursor-pointer ${
+                  viewMode === "list"
+                    ? "bg-surface-container-lowest text-primary shadow-2xs"
+                    : "text-on-surface-variant hover:text-on-surface"
+                }`}
+                title={t("citations.viewList", "Danh sách trích dẫn")}
+              >
+                <span className="material-symbols-outlined text-[14px]">format_list_bulleted</span>
+                <span className="hidden sm:inline">
+                  {t("citations.viewList", "Danh sách trích dẫn")} ({citations.length})
+                </span>
+              </button>
             </div>
           )}
         </div>
       </div>
 
-      <div className="flex-1 overflow-y-auto p-space-md space-y-3.5 bg-surface">
-        {citations.length === 0 ? (
-          <div className="h-full flex flex-col items-center justify-center text-center p-6 space-y-2 text-on-surface-variant">
-            <span className="material-symbols-outlined text-3xl text-outline">fact_check</span>
-            <p className="text-xs font-semibold text-on-surface">
-              {t("playground.citations_empty_title", "Chưa có trích dẫn nào")}
-            </p>
-            <p className="text-[11px] leading-relaxed max-w-xs">
-              {t(
-                "playground.citations_empty_desc",
-                "Khi trợ lý AI đối soát các đoạn văn bản trong cơ sở tri thức để giải đáp câu hỏi, các đoạn trích nguồn sẽ tự động xuất hiện tại đây kèm điểm số phù hợp.",
-              )}
-            </p>
+      {/* Main Content Area */}
+      {citations.length === 0 ? (
+        <div className="flex-1 flex flex-col items-center justify-center text-center p-6 space-y-2 text-on-surface-variant">
+          <span className="material-symbols-outlined text-3xl text-outline">fact_check</span>
+          <p className="text-xs font-semibold text-on-surface">
+            {t("playground.citations_empty_title", "Chưa có trích dẫn nào")}
+          </p>
+          <p className="text-[11px] leading-relaxed max-w-xs">
+            {t(
+              "playground.citations_empty_desc",
+              "Khi trợ lý AI đối soát các đoạn văn bản trong cơ sở tri thức để giải đáp câu hỏi, các đoạn trích nguồn sẽ tự động xuất hiện tại đây kèm điểm số phù hợp.",
+            )}
+          </p>
+        </div>
+      ) : viewMode === "visual" && activeCitation && activeHasPdf ? (
+        /* Visual PDF Preview Mode */
+        <div className="flex-1 flex flex-col min-h-0 overflow-hidden bg-surface-container-lowest">
+          {/* Multiple Citation Switcher Pills */}
+          {citations.length > 1 && (
+            <div className="px-3 py-1.5 bg-surface-container-low/70 border-b border-outline-variant/20 flex items-center gap-1.5 overflow-x-auto shrink-0 scrollbar-none">
+              <span className="text-[10px] font-bold text-on-surface-variant uppercase tracking-wider shrink-0 mr-0.5">
+                {t("citations.switch_source", "Nguồn:")}
+              </span>
+              {citations.map((c) => {
+                const isSelected = activeCitation.marker_index === c.marker_index;
+                const pageNum = c.locator.kind === "page" ? c.locator.page_start : null;
+                return (
+                  <button
+                    key={`${c.passage_id}-${c.marker_index}`}
+                    type="button"
+                    onClick={() => onSelect(c.marker_index)}
+                    className={`flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-semibold transition-all shrink-0 cursor-pointer ${
+                      isSelected
+                        ? "bg-amber-300 text-amber-950 border border-amber-400 shadow-2xs"
+                        : "bg-surface-container-high text-on-surface-variant hover:bg-surface-container-highest border border-outline-variant/30"
+                    }`}
+                  >
+                    <span className="font-mono">[{c.marker_index}]</span>
+                    {pageNum != null && (
+                      <span className="text-[10px] opacity-85">
+                        {t("citations.page_short", { defaultValue: `Tr.${pageNum}` })}
+                      </span>
+                    )}
+                  </button>
+                );
+              })}
+            </div>
+          )}
+
+          {/* Active Citation Quick Info Bar */}
+          <div className="px-3 py-2 bg-surface-container-lowest border-b border-outline-variant/20 flex items-center justify-between gap-2 shrink-0">
+            <div className="flex items-center gap-2 min-w-0">
+              <span className="px-1.5 py-0.2 rounded bg-amber-300 text-amber-950 border border-amber-400 font-mono text-[11px] font-bold shadow-2xs shrink-0">
+                [{activeCitation.marker_index}]
+              </span>
+              <div className="min-w-0">
+                <p
+                  className="font-label-md text-xs font-bold text-on-surface truncate"
+                  title={citationTitle(activeCitation) ?? ""}
+                >
+                  {citationTitle(activeCitation)}
+                </p>
+                <div className="flex items-center gap-1.5 text-[10px] text-on-surface-variant font-code-sm truncate">
+                  {activeCitation.locator.kind === "page" && (
+                    <span>
+                      {t("citations.viewingPage", {
+                        page: activeCitation.locator.page_start,
+                        defaultValue: `Trang ${activeCitation.locator.page_start}`,
+                      })}
+                    </span>
+                  )}
+                  {activeCitation.access_tag && (
+                    <>
+                      <span>·</span>
+                      <span className="px-1.5 py-0.1 rounded-full bg-primary/10 text-primary border border-primary/20 font-semibold">
+                        {activeCitation.access_tag}
+                      </span>
+                    </>
+                  )}
+                  {typeof activeCitation.score === "number" && activeCitation.score > 0 && (
+                    <>
+                      <span>·</span>
+                      <span className="text-emerald-700 dark:text-emerald-400 font-medium">
+                        {t("citations.score", { score: Math.round(activeCitation.score * 100) })}
+                      </span>
+                    </>
+                  )}
+                </div>
+              </div>
+            </div>
+
+            {/* Quick Actions */}
+            <div className="flex items-center gap-1 shrink-0">
+              <button
+                type="button"
+                onClick={() => handleOpenOriginal(activeCitation)}
+                disabled={openingOriginal}
+                className="p-1.5 rounded-lg bg-surface-container-low hover:bg-surface-container-high text-on-surface-variant hover:text-primary transition-colors border border-outline-variant/30 cursor-pointer"
+                title={t("citations.openOriginalTab", "Mở tệp gốc trong tab mới")}
+              >
+                <span className="material-symbols-outlined text-[15px]">open_in_new</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => onOpenDetail(activeCitation)}
+                className="p-1.5 rounded-lg bg-surface-container-low hover:bg-surface-container-high text-on-surface-variant hover:text-primary transition-colors border border-outline-variant/30 cursor-pointer"
+                title={t("citations.openInModal", "Phóng to toàn màn hình")}
+              >
+                <span className="material-symbols-outlined text-[15px]">open_in_full</span>
+              </button>
+            </div>
           </div>
-        ) : (
-          citations.map((c) => (
+
+          {/* Embedded PDF Canvas Viewer */}
+          <div className="flex-1 min-h-0 flex flex-col overflow-hidden relative">
+            {activeCitation.locator.kind === "page" && (
+              <PdfPreview
+                documentId={activeCitation.document.document_id!}
+                versionId={activeCitation.document.version_id!}
+                pageStart={activeCitation.locator.page_start}
+                pageEnd={activeCitation.locator.page_end}
+                bbox={activeCitation.locator.bbox}
+                snippet={activeCitation.snippet}
+                initialScale={0.85}
+                maxViewportHeight="h-full flex-1 max-h-none"
+                className="h-full border-0 rounded-none shadow-none"
+                onOpenModal={() => onOpenDetail(activeCitation)}
+              />
+            )}
+          </div>
+
+          {/* Collapsible Text Snippet Drawer */}
+          <div className="border-t border-outline-variant/20 bg-surface-container-low shrink-0">
+            <div
+              onClick={() => setShowExcerptDrawer((prev) => !prev)}
+              className="px-3 py-1.5 flex items-center justify-between gap-2 cursor-pointer hover:bg-surface-container-high transition-colors"
+            >
+              <div className="flex items-center gap-1.5 text-xs text-on-surface font-semibold">
+                <span className="material-symbols-outlined text-[16px] text-amber-600 dark:text-amber-400">
+                  description
+                </span>
+                <span>{t("citations.textExcerpt", "Đoạn trích văn bản")}</span>
+              </div>
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    copyExcerpt(activeCitation.snippet);
+                  }}
+                  className="p-1 rounded text-on-surface-variant hover:text-primary transition-colors"
+                  title={t("common.copy", "Sao chép")}
+                >
+                  <span className="material-symbols-outlined text-[14px]">content_copy</span>
+                </button>
+                <span className="material-symbols-outlined text-[16px] text-on-surface-variant transition-transform">
+                  {showExcerptDrawer ? "expand_more" : "expand_less"}
+                </span>
+              </div>
+            </div>
+
+            {showExcerptDrawer && (
+              <div className="p-3 max-h-48 overflow-y-auto bg-surface-container-lowest border-t border-outline-variant/20 text-xs text-on-surface">
+                <SnippetMarkdown snippet={activeCitation.snippet} size="compact" />
+              </div>
+            )}
+          </div>
+        </div>
+      ) : (
+        /* Sources List Mode */
+        <div className="flex-1 overflow-y-auto p-space-md space-y-3.5 bg-surface">
+          {citations.map((c) => (
             <CitationCard
               key={`${c.passage_id}-${c.marker_index}`}
               citation={c}
@@ -100,26 +330,31 @@ export function CitationPanel({
               selected={activeMarker === c.marker_index}
               onSelect={onSelect}
               onOpenDetail={onOpenDetail}
+              onViewPdf={(target) => {
+                onSelect(target.marker_index);
+                setViewMode("visual");
+              }}
             />
-          ))
-        )}
-      </div>
+          ))}
+        </div>
+      )}
 
-      <div className="p-3 bg-surface-container-low border-t border-surface-container-high/60 flex items-center justify-between font-code-sm text-[11px] text-on-surface-variant">
+      {/* Panel Bottom Status Bar */}
+      <div className="p-2.5 bg-surface-container-low border-t border-surface-container-high/60 flex items-center justify-between font-code-sm text-[11px] text-on-surface-variant shrink-0">
         <span className="flex items-center gap-1.5">
           <span className="material-symbols-outlined text-primary text-[15px]">
             {isCandidateSources ? "sync" : "verified"}
           </span>
-          <span>
+          <span className="truncate">
             {isCandidateSources
               ? t("playground.candidate_source_status", "Đang đối chiếu nguồn ứng viên...")
               : t("playground.citation_source_status", "Nguồn trích dẫn xác thực")}
           </span>
         </span>
-        <span className="text-primary font-semibold font-mono">
+        <span className="text-primary font-semibold font-mono shrink-0">
           {citations.length} {t("playground.sources_count", "nguồn")}
         </span>
       </div>
-    </>
+    </div>
   );
 }
