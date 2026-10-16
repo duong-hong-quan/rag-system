@@ -1,7 +1,7 @@
 "use client";
 
 import { useTranslation } from "react-i18next";
-import type { NormalizedCitation } from "@/modules/citations/normalizeCitation";
+import { isExcelCitation, type NormalizedCitation } from "@/modules/citations/normalizeCitation";
 
 /** Score badge (hidden when the backend sent no score) + quality flag badges. */
 export function CitationBadges({ citation }: { citation: NormalizedCitation }) {
@@ -9,6 +9,18 @@ export function CitationBadges({ citation }: { citation: NormalizedCitation }) {
   const { score, flags } = citation;
   return (
     <>
+      {isExcelCitation(citation) && (
+        <span
+          className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-100 dark:bg-emerald-950/60 text-emerald-800 dark:text-emerald-300 border border-emerald-300/60 dark:border-emerald-800 font-label-sm text-[10px] font-semibold whitespace-nowrap"
+          title={t(
+            "citations.excelConvertedPdfHint",
+            "Bảng tính Excel đã được chuẩn hóa sang PDF để phục vụ trích dẫn trực quan",
+          )}
+        >
+          <span className="material-symbols-outlined text-[13px]">transform</span>
+          <span>{t("citations.excelConvertedPdfBadge", "Excel ➔ PDF")}</span>
+        </span>
+      )}
       {score != null && (
         <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-primary/10 text-primary border border-primary/20 font-label-sm text-[10px] font-semibold whitespace-nowrap">
           <span className="material-symbols-outlined text-[13px]">verified</span>

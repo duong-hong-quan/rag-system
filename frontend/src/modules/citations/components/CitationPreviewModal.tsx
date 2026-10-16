@@ -4,12 +4,15 @@ import { useEffect, useState } from "react";
 import { message } from "antd";
 import { useTranslation } from "react-i18next";
 import { getVersionUrl } from "@/modules/projects/api/documentApi";
-import { citationTitle, type NormalizedCitation } from "@/modules/citations/normalizeCitation";
+import {
+  citationTitle,
+  isExcelCitation,
+  type NormalizedCitation,
+} from "@/modules/citations/normalizeCitation";
 import { describeCitation } from "@/modules/citations/registry";
 import { CitationBadges, CitationBreadcrumb } from "@/modules/citations/components/CitationBadges";
 import { SnippetMarkdown } from "@/modules/citations/components/SnippetMarkdown";
 import { SnippetTable, tableToTsv } from "@/modules/citations/components/SnippetTable";
-import { SheetPreview } from "@/modules/citations/components/SheetPreview";
 import { PdfPreview } from "@/modules/citations/components/PdfPreview";
 
 interface CitationPreviewModalProps {
@@ -23,16 +26,20 @@ interface CitationPreviewModalProps {
  */
 export function CitationPreviewModal({ citation: c, onClose }: CitationPreviewModalProps) {
   const { t } = useTranslation();
-  const [activeTab, setActiveTab] = useState<"excerpt" | "original">("excerpt");
+  const isExcel = isExcelCitation(c);
+  const { document_id: documentId, version_id: versionId } = c.document;
+  const canOpenOriginal = Boolean(documentId && versionId);
+  const hasOriginalPreview = Boolean(
+    documentId && versionId && (c.locator.kind === "page" || isExcel || c.locator.kind === "sheet"),
+  );
+
+  const [activeTab, setActiveTab] = useState<"excerpt" | "original">(
+    hasOriginalPreview ? "original" : "excerpt",
+  );
   const [viewMode, setViewMode] = useState<"markdown" | "raw">("markdown");
   const [opening, setOpening] = useState(false);
   const { icon, label, sublabel } = describeCitation(c, t);
   const title = citationTitle(c) ?? t("citations.detailTitle", "Citation detail");
-  const { document_id: documentId, version_id: versionId } = c.document;
-  const canOpenOriginal = Boolean(documentId && versionId);
-  const hasOriginalPreview = Boolean(
-    documentId && versionId && (c.locator.kind === "sheet" || c.locator.kind === "page"),
-  );
   const snippetTable = c.snippet_table;
 
   useEffect(() => {
@@ -48,12 +55,28 @@ export function CitationPreviewModal({ citation: c, onClose }: CitationPreviewMo
     message.success(successMsg);
   };
 
+  const handleDownloadExcel = async () => {
+    if (!documentId || !versionId) return;
+    try {
+      const { url } = await getVersionUrl(documentId, versionId, "attachment", "original");
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = c.document.file_name || "document.xlsx";
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+    } catch {
+      message.error(t("citations.downloadFailed", "Không thể tải xuống tệp"));
+    }
+  };
+
   // Reuses the same signed-URL helper as the /documents page.
   const openOriginal = async () => {
     if (!documentId || !versionId) return;
     setOpening(true);
     try {
-      const { url } = await getVersionUrl(documentId, versionId, "inline");
+      const format = isExcel ? "pdf" : undefined;
+      const { url } = await getVersionUrl(documentId, versionId, "inline", format);
       if (url) window.open(url, "_blank", "noopener,noreferrer");
     } catch {
       message.error(t("citations.openOriginalFailed", "Could not open the original document"));
@@ -82,30 +105,53 @@ export function CitationPreviewModal({ citation: c, onClose }: CitationPreviewMo
 
   const renderOriginal = () => {
     if (!documentId || !versionId) return null;
-    if (c.locator.kind === "sheet") {
-      return (
-        <SheetPreview
-          documentId={documentId}
-          versionId={versionId}
-          sheet={c.locator.sheet}
-          range={c.locator.range}
-          headerRange={c.locator.header_range}
-        />
-      );
-    }
-    if (c.locator.kind === "page") {
-      return (
-        <PdfPreview
-          documentId={documentId}
-          versionId={versionId}
-          pageStart={c.locator.page_start}
-          pageEnd={c.locator.page_end}
-          bbox={c.locator.bbox}
-          snippet={c.snippet}
-        />
-      );
-    }
-    return null;
+    const pageStart = c.locator.kind === "page" ? c.locator.page_start : 1;
+    const pageEnd = c.locator.kind === "page" ? c.locator.page_end : null;
+    const bbox = c.locator.kind === "page" ? c.locator.bbox : null;
+
+    return (
+      <div className="flex flex-col h-full space-y-3">
+        {isExcel && (
+          <div className="px-3.5 py-2.5 rounded-xl bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200/60 dark:border-emerald-800/40 flex items-center justify-between gap-3 text-xs text-emerald-900 dark:text-emerald-200 shrink-0">
+            <div className="flex items-center gap-2 min-w-0">
+              <span className="material-symbols-outlined text-[20px] text-emerald-600 dark:text-emerald-400 shrink-0">
+                table_chart
+              </span>
+              <div className="min-w-0">
+                <p className="font-semibold text-emerald-900 dark:text-emerald-100">
+                  {t("citations.excelPdfModalTitle", "Tài liệu nguồn là bảng tính Excel (.xlsx)")}
+                </p>
+                <p className="text-[11px] text-emerald-700 dark:text-emerald-300">
+                  {t(
+                    "citations.excelPdfModalNotice",
+                    "Hệ thống ưu tiên hiển thị bản chuyển đổi PDF chuẩn hóa để đối soát trực quan trang và vị trí trích dẫn. Bạn có thể tải về tệp Excel gốc để chỉnh sửa hoặc kiểm tra dữ liệu.",
+                  )}
+                </p>
+              </div>
+            </div>
+            <button
+              type="button"
+              onClick={handleDownloadExcel}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-emerald-700 hover:bg-emerald-800 text-white font-semibold text-xs transition-colors shrink-0 shadow-2xs cursor-pointer"
+              title={t("citations.downloadOriginalExcel", "Tải về tệp Excel gốc (.xlsx)")}
+            >
+              <span className="material-symbols-outlined text-[15px]">file_download</span>
+              <span>{t("citations.downloadExcelShort", "Tải Excel")}</span>
+            </button>
+          </div>
+        )}
+        <div className="flex-1 min-h-0">
+          <PdfPreview
+            documentId={documentId}
+            versionId={versionId}
+            pageStart={pageStart}
+            pageEnd={pageEnd}
+            bbox={bbox}
+            snippet={c.snippet}
+          />
+        </div>
+      </div>
+    );
   };
 
   return (
@@ -223,9 +269,13 @@ export function CitationPreviewModal({ citation: c, onClose }: CitationPreviewMo
               }`}
             >
               <span className="material-symbols-outlined text-[16px]">
-                {c.locator.kind === "sheet" ? "table_view" : "picture_as_pdf"}
+                {isExcel ? "table_chart" : "picture_as_pdf"}
               </span>
-              <span>{t("citations.tabOriginal", "Tài liệu gốc")}</span>
+              <span>
+                {isExcel
+                  ? t("citations.tabExcelPdf", "Bản chuẩn hóa PDF (Excel)")
+                  : t("citations.tabOriginal", "Tài liệu gốc (PDF)")}
+              </span>
             </button>
           </div>
         )}
@@ -256,15 +306,34 @@ export function CitationPreviewModal({ citation: c, onClose }: CitationPreviewMo
         <div className="p-3 bg-surface-container-low border-t border-surface-container-high flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2">
             {canOpenOriginal && (
-              <button
-                type="button"
-                onClick={openOriginal}
-                disabled={opening}
-                className="px-3.5 py-1.5 rounded-lg border border-outline-variant/30 bg-surface-container-lowest hover:bg-surface-container-high text-primary font-label-md text-xs font-semibold transition-colors flex items-center gap-1.5 disabled:opacity-50"
-              >
-                <span className="material-symbols-outlined text-[16px]">{opening ? "progress_activity" : "description"}</span>
-                <span>{t("citations.openOriginal", "Open original document")}</span>
-              </button>
+              <>
+                {isExcel && (
+                  <button
+                    type="button"
+                    onClick={handleDownloadExcel}
+                    className="px-3.5 py-1.5 rounded-lg border border-emerald-300/60 bg-emerald-50 dark:bg-emerald-950/40 hover:bg-emerald-100 text-emerald-800 dark:text-emerald-300 font-label-md text-xs font-semibold transition-colors flex items-center gap-1.5 cursor-pointer"
+                    title={t("citations.downloadOriginalExcel", "Tải về tệp Excel gốc (.xlsx)")}
+                  >
+                    <span className="material-symbols-outlined text-[16px]">file_download</span>
+                    <span>{t("citations.downloadExcelShort", "Tải Excel gốc")}</span>
+                  </button>
+                )}
+                <button
+                  type="button"
+                  onClick={openOriginal}
+                  disabled={opening}
+                  className="px-3.5 py-1.5 rounded-lg border border-outline-variant/30 bg-surface-container-lowest hover:bg-surface-container-high text-primary font-label-md text-xs font-semibold transition-colors flex items-center gap-1.5 disabled:opacity-50 cursor-pointer"
+                >
+                  <span className="material-symbols-outlined text-[16px]">
+                    {opening ? "progress_activity" : isExcel ? "picture_as_pdf" : "open_in_new"}
+                  </span>
+                  <span>
+                    {isExcel
+                      ? t("citations.openConvertedPdfTab", "Mở bản PDF chuẩn hóa")
+                      : t("citations.openOriginal", "Mở tài liệu gốc")}
+                  </span>
+                </button>
+              </>
             )}
             {snippetTable && (
               <button

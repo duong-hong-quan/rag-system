@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import { message } from "antd";
 import { useTranslation } from "react-i18next";
 import type { NormalizedCitation } from "@/modules/citations/normalizeCitation";
-import { citationTitle } from "@/modules/citations/normalizeCitation";
+import { citationTitle, isExcelCitation } from "@/modules/citations/normalizeCitation";
 import { CitationCard } from "@/modules/citations/components/CitationCard";
 import { PdfPreview } from "@/modules/citations/components/PdfPreview";
 import { SnippetMarkdown } from "@/modules/citations/components/SnippetMarkdown";
@@ -36,9 +36,15 @@ export function CitationPanel({
 }: CitationPanelProps) {
   const { t } = useTranslation();
 
-  const hasAnyPdf = citations.some(
-    (c) => c.locator.kind === "page" && Boolean(c.document.document_id && c.document.version_id),
-  );
+  const canPreviewAsPdf = (c: NormalizedCitation | null | undefined): boolean =>
+    Boolean(
+      c &&
+        c.document.document_id &&
+        c.document.version_id &&
+        (c.locator.kind === "page" || isExcelCitation(c)),
+    );
+
+  const hasAnyPdf = citations.some(canPreviewAsPdf);
 
   // Default to visual PDF preview if PDF/page citations exist, otherwise list
   const [viewMode, setViewMode] = useState<"visual" | "list">(hasAnyPdf ? "visual" : "list");
@@ -66,11 +72,8 @@ export function CitationPanel({
     (activeMarker != null ? citations.find((c) => c.marker_index === activeMarker) : null) ??
     citations[0];
 
-  const activeHasPdf = Boolean(
-    activeCitation?.document.document_id &&
-      activeCitation?.document.version_id &&
-      activeCitation?.locator.kind === "page",
-  );
+  const activeHasPdf = canPreviewAsPdf(activeCitation);
+  const activeIsExcel = isExcelCitation(activeCitation);
 
   const handleOpenOriginal = async (c: NormalizedCitation) => {
     if (!c.document.document_id || !c.document.version_id) return;
@@ -87,6 +90,26 @@ export function CitationPanel({
       message.error(t("citations.openOriginalFailed", "Không thể mở tài liệu gốc"));
     } finally {
       setOpeningOriginal(false);
+    }
+  };
+
+  const handleDownloadOriginal = async (c: NormalizedCitation) => {
+    if (!c.document.document_id || !c.document.version_id) return;
+    try {
+      const { url } = await getVersionUrl(
+        c.document.document_id,
+        c.document.version_id,
+        "attachment",
+        "original",
+      );
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = c.document.file_name || "document.xlsx";
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+    } catch {
+      message.error(t("citations.downloadFailed", "Không thể tải xuống tệp"));
     }
   };
 
@@ -176,7 +199,8 @@ export function CitationPanel({
               </span>
               {citations.map((c) => {
                 const isSelected = activeCitation.marker_index === c.marker_index;
-                const pageNum = c.locator.kind === "page" ? c.locator.page_start : null;
+                const isXls = isExcelCitation(c);
+                const pageNum = c.locator.kind === "page" ? c.locator.page_start : 1;
                 return (
                   <button
                     key={`${c.passage_id}-${c.marker_index}`}
@@ -189,11 +213,14 @@ export function CitationPanel({
                     }`}
                   >
                     <span className="font-mono">[{c.marker_index}]</span>
-                    {pageNum != null && (
-                      <span className="text-[10px] opacity-85">
-                        {t("citations.page_short", { defaultValue: `Tr.${pageNum}` })}
+                    {isXls && (
+                      <span className="text-[10px] px-1 rounded bg-emerald-100 dark:bg-emerald-950/70 text-emerald-800 dark:text-emerald-300 font-bold border border-emerald-300/60">
+                        Excel
                       </span>
                     )}
+                    <span className="text-[10px] opacity-85">
+                      {t("citations.page_short", { defaultValue: `Tr.${pageNum}` })}
+                    </span>
                   </button>
                 );
               })}
@@ -214,13 +241,22 @@ export function CitationPanel({
                   {citationTitle(activeCitation)}
                 </p>
                 <div className="flex items-center gap-1.5 text-[10px] text-on-surface-variant font-code-sm truncate">
-                  {activeCitation.locator.kind === "page" && (
-                    <span>
-                      {t("citations.viewingPage", {
-                        page: activeCitation.locator.page_start,
-                        defaultValue: `Trang ${activeCitation.locator.page_start}`,
+                  {activeIsExcel ? (
+                    <span className="px-1.5 py-0.2 rounded bg-emerald-100 dark:bg-emerald-950/60 text-emerald-800 dark:text-emerald-300 font-semibold border border-emerald-300/50">
+                      {t("citations.excelOrigin", "Excel (.xlsx)")} ➔ {t("citations.viewingPage", {
+                        page: activeCitation.locator.kind === "page" ? activeCitation.locator.page_start : 1,
+                        defaultValue: `Trang ${activeCitation.locator.kind === "page" ? activeCitation.locator.page_start : 1}`,
                       })}
                     </span>
+                  ) : (
+                    activeCitation.locator.kind === "page" && (
+                      <span>
+                        {t("citations.viewingPage", {
+                          page: activeCitation.locator.page_start,
+                          defaultValue: `Trang ${activeCitation.locator.page_start}`,
+                        })}
+                      </span>
+                    )
                   )}
                   {activeCitation.access_tag && (
                     <>
@@ -244,12 +280,27 @@ export function CitationPanel({
 
             {/* Quick Actions */}
             <div className="flex items-center gap-1 shrink-0">
+              {activeIsExcel && (
+                <button
+                  type="button"
+                  onClick={() => handleDownloadOriginal(activeCitation)}
+                  className="px-2 py-1 rounded-lg bg-emerald-100/80 hover:bg-emerald-200 dark:bg-emerald-950/50 dark:hover:bg-emerald-900/60 text-emerald-800 dark:text-emerald-300 transition-colors border border-emerald-300/60 cursor-pointer flex items-center gap-1 text-[11px] font-semibold"
+                  title={t("citations.downloadOriginalExcel", "Tải về tệp Excel gốc (.xlsx)")}
+                >
+                  <span className="material-symbols-outlined text-[15px]">file_download</span>
+                  <span className="hidden sm:inline">{t("citations.downloadExcelShort", "Tải Excel")}</span>
+                </button>
+              )}
               <button
                 type="button"
                 onClick={() => handleOpenOriginal(activeCitation)}
                 disabled={openingOriginal}
                 className="p-1.5 rounded-lg bg-surface-container-low hover:bg-surface-container-high text-on-surface-variant hover:text-primary transition-colors border border-outline-variant/30 cursor-pointer"
-                title={t("citations.openOriginalTab", "Mở tệp gốc trong tab mới")}
+                title={
+                  activeIsExcel
+                    ? t("citations.openConvertedPdfTab", "Mở bản PDF chuẩn hóa trong tab mới")
+                    : t("citations.openOriginalTab", "Mở tệp gốc trong tab mới")
+                }
               >
                 <span className="material-symbols-outlined text-[15px]">open_in_new</span>
               </button>
@@ -264,15 +315,53 @@ export function CitationPanel({
             </div>
           </div>
 
+          {/* Excel to PDF Relationship Banner */}
+          {activeIsExcel && (
+            <div className="px-3 py-1.5 bg-emerald-50 dark:bg-emerald-950/30 border-b border-emerald-200/50 dark:border-emerald-800/40 flex items-center justify-between gap-2 text-[11px] text-emerald-900 dark:text-emerald-200 shrink-0">
+              <div className="flex items-center gap-1.5 min-w-0">
+                <span className="material-symbols-outlined text-[15px] text-emerald-600 dark:text-emerald-400 shrink-0">
+                  table_chart
+                </span>
+                <span className="font-semibold text-emerald-800 dark:text-emerald-300 shrink-0">
+                  {t("citations.excelOrigin", "Excel (.xlsx)")}
+                </span>
+                <span className="material-symbols-outlined text-[12px] text-emerald-500 shrink-0">
+                  arrow_forward
+                </span>
+                <span className="truncate">
+                  {t(
+                    "citations.excelPdfRelationNotice",
+                    "Được đối soát qua bản chuyển đổi PDF chuẩn hóa",
+                  )}
+                </span>
+              </div>
+              <button
+                type="button"
+                onClick={() => handleDownloadOriginal(activeCitation)}
+                className="inline-flex items-center gap-0.5 text-emerald-900 dark:text-emerald-100 font-bold hover:underline shrink-0 cursor-pointer"
+                title={t("citations.downloadOriginalExcel", "Tải về tệp Excel gốc (.xlsx)")}
+              >
+                <span className="material-symbols-outlined text-[13px]">file_download</span>
+                <span>{t("citations.downloadExcelAction", "Tải .xlsx")}</span>
+              </button>
+            </div>
+          )}
+
           {/* Embedded PDF Canvas Viewer */}
           <div className="flex-1 min-h-0 flex flex-col overflow-hidden relative">
-            {activeCitation.locator.kind === "page" && (
+            {canPreviewAsPdf(activeCitation) && (
               <PdfPreview
                 documentId={activeCitation.document.document_id!}
                 versionId={activeCitation.document.version_id!}
-                pageStart={activeCitation.locator.page_start}
-                pageEnd={activeCitation.locator.page_end}
-                bbox={activeCitation.locator.bbox}
+                pageStart={
+                  activeCitation.locator.kind === "page" ? activeCitation.locator.page_start : 1
+                }
+                pageEnd={
+                  activeCitation.locator.kind === "page" ? activeCitation.locator.page_end : null
+                }
+                bbox={
+                  activeCitation.locator.kind === "page" ? activeCitation.locator.bbox : null
+                }
                 snippet={activeCitation.snippet}
                 initialScale={0.85}
                 maxViewportHeight="h-full flex-1 max-h-none"

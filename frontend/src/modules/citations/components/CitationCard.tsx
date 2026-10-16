@@ -1,11 +1,16 @@
 "use client";
 
 import { useTranslation } from "react-i18next";
-import { citationTitle, type NormalizedCitation } from "@/modules/citations/normalizeCitation";
+import {
+  citationTitle,
+  isExcelCitation,
+  type NormalizedCitation,
+} from "@/modules/citations/normalizeCitation";
 import { describeCitation } from "@/modules/citations/registry";
 import { CitationBadges, CitationBreadcrumb } from "@/modules/citations/components/CitationBadges";
 import { SnippetMarkdown } from "@/modules/citations/components/SnippetMarkdown";
 import { SnippetTable } from "@/modules/citations/components/SnippetTable";
+import { getVersionUrl } from "@/modules/projects/api/documentApi";
 
 interface CitationCardProps {
   citation: NormalizedCitation;
@@ -21,6 +26,7 @@ export function CitationCard({ citation: c, domId, selected, onSelect, onOpenDet
   const { t } = useTranslation();
   const { icon, label, sublabel } = describeCitation(c, t);
   const title = citationTitle(c) ?? t("citations.untitledDocument", "Untitled document");
+  const isExcel = isExcelCitation(c);
 
   return (
     <div
@@ -80,7 +86,36 @@ export function CitationCard({ citation: c, domId, selected, onSelect, onOpenDet
           <CitationBadges citation={c} />
         </div>
         <div className="flex items-center gap-2 shrink-0">
-          {c.locator.kind === "page" && onViewPdf && (
+          {isExcel && c.document.document_id && c.document.version_id && (
+            <button
+              type="button"
+              onClick={async (e) => {
+                e.stopPropagation();
+                try {
+                  const { url } = await getVersionUrl(
+                    c.document.document_id!,
+                    c.document.version_id!,
+                    "attachment",
+                    "original",
+                  );
+                  const a = document.createElement("a");
+                  a.href = url;
+                  a.download = c.document.file_name || "document.xlsx";
+                  document.body.appendChild(a);
+                  a.click();
+                  document.body.removeChild(a);
+                } catch {
+                  // Fallback
+                }
+              }}
+              className="font-code-sm text-[11px] text-emerald-800 dark:text-emerald-300 bg-emerald-100/80 hover:bg-emerald-200 dark:bg-emerald-950/50 dark:hover:bg-emerald-900/60 px-2 py-0.5 rounded border border-emerald-300/60 font-semibold flex items-center gap-1 transition-colors cursor-pointer"
+              title={t("citations.downloadOriginalExcel", "Tải về tệp Excel gốc (.xlsx)")}
+            >
+              <span className="material-symbols-outlined text-[13px]">file_download</span>
+              <span>{t("citations.downloadExcelShort", "Tải Excel")}</span>
+            </button>
+          )}
+          {(c.locator.kind === "page" || isExcel) && onViewPdf && (
             <button
               type="button"
               onClick={(e) => {
