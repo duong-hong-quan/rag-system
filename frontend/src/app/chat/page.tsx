@@ -13,12 +13,14 @@ import type { ConversationItem } from "@/modules/shared/types/api";
 import { prepareAnswerMarkdown, parseCitationHref } from "@/modules/citations/markers";
 import {
   citationTitle,
+  isExcelCitation,
   normalizeCitations,
   type NormalizedCitation,
 } from "@/modules/citations/normalizeCitation";
 import { CitationMarker } from "@/modules/citations/components/CitationMarker";
 import { CitationPanel } from "@/modules/citations/components/CitationPanel";
 import { CitationPreviewModal } from "@/modules/citations/components/CitationPreviewModal";
+import { ExportBundleModal } from "@/modules/citations/components/ExportBundleModal";
 
 import { useProjects } from "@/modules/projects/hooks/useProjects";
 
@@ -50,6 +52,7 @@ export default function ChatPlaygroundPage() {
     selectCitation,
   } = useConversations();
   const { loading, currentStage, sendQuery, stopQuery } = useChatQuery();
+  const [exportBundleMsg, setExportBundleMsg] = useState<(typeof messages)[number] | null>(null);
 
   const chatBottomRef = useRef<HTMLDivElement>(null);
 
@@ -541,11 +544,26 @@ export default function ChatPlaygroundPage() {
                                     a: ({ href, children }) => {
                                       const marker = parseCitationHref(href);
                                       if (marker != null) {
+                                        const normList = normalizeCitations(msg.citations);
+                                        const targetCit = normList.find((c) => c.marker_index === marker);
+                                        const docTitle = targetCit ? citationTitle(targetCit) : null;
+                                        const pageNum =
+                                          targetCit && targetCit.locator.kind === "page"
+                                            ? targetCit.locator.page_start
+                                            : 1;
+                                        const isXls = targetCit ? isExcelCitation(targetCit) : false;
+
                                         return (
                                           <CitationMarker
                                             marker={marker}
-                                            selected={activeCitation?.messageId === msg.id && activeCitation.marker === marker}
+                                            selected={
+                                              activeCitation?.messageId === msg.id &&
+                                              activeCitation.marker === marker
+                                            }
                                             onSelect={(m) => handleSelectCitation(msg.id, m, true)}
+                                            documentTitle={docTitle}
+                                            pageNumber={pageNum}
+                                            isExcel={isXls}
                                           />
                                         );
                                       }
@@ -641,11 +659,22 @@ export default function ChatPlaygroundPage() {
                               </button>
                               <button
                                 onClick={() => copyToClipboard(msg.content, msg.id || `${idx}`)}
-                                className="flex items-center gap-1 hover:text-primary transition-colors text-xs font-medium"
+                                className="flex items-center gap-1 hover:text-primary transition-colors text-xs font-medium cursor-pointer"
                               >
                                 <span className="material-symbols-outlined text-[16px]">content_copy</span>
                                 <span>{copiedId === (msg.id || `${idx}`) ? t("playground.copied_short", "Đã chép") : t("playground.copy", "Sao chép")}</span>
                               </button>
+                              {msg.citations && msg.citations.length > 0 && (
+                                <button
+                                  type="button"
+                                  onClick={() => setExportBundleMsg(msg)}
+                                  className="flex items-center gap-1 text-emerald-700 dark:text-emerald-400 hover:text-emerald-800 dark:hover:text-emerald-300 transition-colors text-xs font-semibold cursor-pointer"
+                                  title={t("citations.exportBundle", "Xuất gói đối soát & tài liệu nguồn")}
+                                >
+                                  <span className="material-symbols-outlined text-[16px]">inventory_2</span>
+                                  <span>{t("citations.exportBundleShort", "Gói đối soát")}</span>
+                                </button>
+                              )}
                               <span className="ml-auto font-body-sm text-[11px] text-on-surface-variant flex items-center gap-1">
                                 <span className="material-symbols-outlined text-[15px] text-primary">shield</span>
                                 <span>{t("playground.data_protection_short", "Bảo vệ dữ liệu")}</span>
@@ -742,6 +771,13 @@ export default function ChatPlaygroundPage() {
 
       {modalCitation && (
         <CitationPreviewModal key={modalCitation.passage_id} citation={modalCitation} onClose={closeModal} />
+      )}
+      {exportBundleMsg && (
+        <ExportBundleModal
+          messageContent={exportBundleMsg.content}
+          citations={normalizeCitations(exportBundleMsg.citations)}
+          onClose={() => setExportBundleMsg(null)}
+        />
       )}
         </div>
       </div>

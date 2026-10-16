@@ -730,6 +730,22 @@
     "downloadExcelAction": "Download .xlsx",
     "openConvertedPdfTab": "Open standardized PDF in new tab",
     "tabExcelPdf": "Standardized PDF (Excel)",
-    "downloadFailed": "Could not download file"
+    "downloadFailed": "Could not download file",
+    "downloadOriginalPdf": "Download original PDF file",
+    "exportBundle": "Export verification bundle & source files",
+    "exportBundleShort": "Export bundle",
+    "exportBundleTitle": "Verification Report & Sources Bundle",
+    "exportBundleSubtitle": "Summary of evidence citations and associated original source files",
+    "exportMetricsCitations": "Citations",
+    "exportMetricsDocs": "Source documents",
+    "exportMetricsAudit": "Audit",
+    "exportAnswerSummary": "Response content",
+    "exportSourceList": "Attached source documents",
+    "exportDownloadAllSources": "Download all sources",
+    "exportReferencedMarkers": "Citations {{markers}} · Page {{pages}}",
+    "exportCopyReport": "Copy Markdown Report",
+    "exportDownloadReport": "Download .md Report",
+    "exportDownloadedAll": "Started downloading all source files...",
+    "exportReportCopied": "Copied Markdown audit report to clipboard!"
   }
 }

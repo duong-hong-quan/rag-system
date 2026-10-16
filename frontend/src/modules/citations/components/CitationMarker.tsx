@@ -6,11 +6,26 @@ interface CitationMarkerProps {
   marker: number;
   selected: boolean;
   onSelect: (marker: number) => void;
+  documentTitle?: string | null;
+  pageNumber?: number | null;
+  isExcel?: boolean;
 }
 
-/** Inline `[n]` button rendered inside assistant answers. */
-export function CitationMarker({ marker, selected, onSelect }: CitationMarkerProps) {
+/** Interactive deep-linking `[n]` button rendered inside assistant answers. */
+export function CitationMarker({
+  marker,
+  selected,
+  onSelect,
+  documentTitle,
+  pageNumber,
+  isExcel,
+}: CitationMarkerProps) {
   const { t } = useTranslation();
+
+  const tooltip = documentTitle
+    ? `[${marker}] ${documentTitle}${pageNumber ? ` · ${t("citations.page_short", { defaultValue: `Tr.${pageNumber}` })}` : ""}${isExcel ? " (Excel ➔ PDF)" : ""}`
+    : t("citations.markerTooltip", { marker, defaultValue: `Xem tài liệu trích dẫn [${marker}]` });
+
   return (
     <button
       type="button"
@@ -19,12 +34,12 @@ export function CitationMarker({ marker, selected, onSelect }: CitationMarkerPro
         e.stopPropagation();
         onSelect(marker);
       }}
-      className={`inline-flex items-center justify-center font-mono text-[11px] px-1.5 py-0.2 mx-0.5 rounded transition-all cursor-pointer shadow-2xs ${
+      className={`inline-flex items-center justify-center font-mono text-[11px] px-1.5 py-0.2 mx-0.5 rounded transition-all cursor-pointer shadow-2xs select-none ${
         selected
-          ? "bg-amber-400 text-amber-950 ring-2 ring-amber-500 scale-105 shadow-xs font-black"
-          : "bg-amber-200 hover:bg-amber-300 text-amber-950 border border-amber-400/90 font-bold"
+          ? "bg-amber-400 text-amber-950 ring-2 ring-amber-500 ring-offset-1 scale-110 shadow-md font-black animate-pulse"
+          : "bg-amber-200/90 hover:bg-amber-300 text-amber-950 border border-amber-400/90 font-bold hover:scale-105"
       }`}
-      title={t("citations.markerTooltip", { marker, defaultValue: "View cited source [{{marker}}]" })}
+      title={tooltip}
       aria-pressed={selected}
     >
       [{marker}]
