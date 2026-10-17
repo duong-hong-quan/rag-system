@@ -37,6 +37,8 @@ function LoginContent() {
   const googleBtnContainerRef = useRef<HTMLDivElement>(null);
   const redirectUrl = searchParams.get("redirect") || "/";
 
+  const handleCredentialResponseRef = useRef<(res: any) => void>(() => {});
+
   // Redirect if already authenticated
   useEffect(() => {
     if (isAuthenticated) {
@@ -73,7 +75,9 @@ function LoginContent() {
         if (msg.includes("phê duyệt") || msg.includes("chờ Super Admin")) {
           setPendingApproval({ message: msg });
         } else {
-          const domainsStr = authConfig?.allowed_domains?.map((d) => `@${d}`).join(", ") || "@tgl-sol.com, @tgl-sol.net";
+          const domainsStr =
+            authConfig?.allowed_domains?.map((d) => `@${d}`).join(", ") ||
+            "@tgl-sol.com, @tgl-sol.net";
           setErrorMsg(
             msg ||
               t(
@@ -87,8 +91,12 @@ function LoginContent() {
         setLoading(false);
       }
     },
-    [dispatch, redirectUrl, router, t, authConfig?.allowed_domains]
+    [dispatch, redirectUrl, router, t, authConfig]
   );
+
+  useEffect(() => {
+    handleCredentialResponseRef.current = handleCredentialResponse;
+  }, [handleCredentialResponse]);
 
   // Handle Local Super Admin Login
   const handleAdminLoginSubmit = async (e: React.FormEvent) => {
@@ -121,75 +129,87 @@ function LoginContent() {
     }
   };
 
-  // Fetch auth config and initialize Google Identity Services
+  // Fetch auth config once on mount
   useEffect(() => {
-    const initGoogleAuthWithId = (clientId: string) => {
-      if (typeof window === "undefined" || !clientId) return;
-
-      const runInit = () => {
-        if (window.google?.accounts?.id) {
-          window.google.accounts.id.initialize({
-            client_id: clientId,
-            callback: handleCredentialResponse,
-            auto_select: false,
-          });
-
-          if (googleBtnContainerRef.current) {
-            googleBtnContainerRef.current.innerHTML = "";
-            window.google.accounts.id.renderButton(
-              googleBtnContainerRef.current,
-              {
-                type: "standard",
-                theme: "outline",
-                size: "large",
-                shape: "rectangular",
-                width: 380,
-                text: "signin_with",
-                locale: i18n.language || "vi",
-              }
-            );
-          }
-        }
-      };
-
-      if (window.google?.accounts?.id) {
-        runInit();
-      } else {
-        const existingScript = document.querySelector('script[src="https://accounts.google.com/gsi/client"]');
-        if (!existingScript) {
-          const script = document.createElement("script");
-          script.src = "https://accounts.google.com/gsi/client";
-          script.async = true;
-          script.defer = true;
-          script.onload = runInit;
-          document.body.appendChild(script);
-        }
-      }
-    };
-
+    let isMounted = true;
     getAuthConfig()
       .then((cfg) => {
+        if (!isMounted) return;
         setAuthConfig(cfg);
         dispatch(setSystemConfig(cfg));
         if (cfg.app_title) {
           document.title = `${cfg.app_title} | Studio Enterprise`;
         }
-        const clientId =
-          cfg.google_client_id ||
-          process.env.NEXT_PUBLIC_GOOGLE_CLIENT_ID ||
-          "";
-        if (clientId) {
-          initGoogleAuthWithId(clientId);
-        }
       })
       .catch((err) => {
-        console.warn("Failed to load auth config from backend, trying env fallback:", err);
-        const fallbackClientId = process.env.NEXT_PUBLIC_GOOGLE_CLIENT_ID || "";
-        if (fallbackClientId) {
-          initGoogleAuthWithId(fallbackClientId);
-        }
+        console.warn("Failed to load auth config from backend:", err);
       });
-  }, [handleCredentialResponse, i18n.language, dispatch]);
+
+    return () => {
+      isMounted = false;
+    };
+  }, [dispatch]);
+
+  const googleClientId =
+    authConfig?.google_client_id ||
+    process.env.NEXT_PUBLIC_GOOGLE_CLIENT_ID ||
+    "";
+
+  // Initialize Google Identity Services
+  useEffect(() => {
+    if (
+      typeof window === "undefined" ||
+      !googleClientId ||
+      loginMode !== "google" ||
+      pendingApproval
+    ) {
+      return;
+    }
+
+    const runInit = () => {
+      if (window.google?.accounts?.id) {
+        window.google.accounts.id.initialize({
+          client_id: googleClientId,
+          callback: (res: any) => handleCredentialResponseRef.current(res),
+          auto_select: false,
+        });
+
+        if (googleBtnContainerRef.current) {
+          googleBtnContainerRef.current.innerHTML = "";
+          window.google.accounts.id.renderButton(
+            googleBtnContainerRef.current,
+            {
+              type: "standard",
+              theme: "outline",
+              size: "large",
+              shape: "rectangular",
+              width: 380,
+              text: "signin_with",
+              locale: i18n.language || "vi",
+            }
+          );
+        }
+      }
+    };
+
+    if (window.google?.accounts?.id) {
+      runInit();
+    } else {
+      const existingScript = document.querySelector(
+        'script[src="https://accounts.google.com/gsi/client"]'
+      );
+      if (!existingScript) {
+        const script = document.createElement("script");
+        script.src = "https://accounts.google.com/gsi/client";
+        script.async = true;
+        script.defer = true;
+        script.onload = runInit;
+        document.body.appendChild(script);
+      } else {
+        existingScript.addEventListener("load", runInit);
+      }
+    }
+  }, [googleClientId, loginMode, pendingApproval, i18n.language]);
 
   const handleManualLoginClick = () => {
     if (window.google?.accounts?.id) {
