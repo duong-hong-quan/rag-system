@@ -1,8 +1,17 @@
 import uuid
 
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, Depends, HTTPException
+from sqlalchemy import select
 
 from ragapp.api.deps import DbSession
+from ragapp.core.rbac import (
+    ADMIN_ROLES,
+    ROLE_OWNER,
+    check_project_membership,
+    is_global_admin,
+)
+from ragapp.modules.auth.schemas import UserProfile
+from ragapp.modules.auth.security import get_current_user, get_optional_user
 from ragapp.modules.identity_project.models import Project, ProjectMember
 from ragapp.modules.identity_project.repository import ProjectMemberRepository, ProjectRepository
 from ragapp.modules.identity_project.schemas import (
@@ -27,6 +36,7 @@ def _to_project_out(project: Project) -> ProjectOut:
         id=str(project.id),
         name=project.name,
         description=project.description,
+        created_by_email=project.created_by_email,
         created_at=project.created_at,
     )
 
@@ -47,18 +57,60 @@ def _to_member_out(m: ProjectMember) -> ProjectMemberOut:
 
 
 @router.post("", response_model=ProjectOut, status_code=201)
-async def create_project(request: ProjectCreateRequest, session: DbSession) -> ProjectOut:
+async def create_project(
+    request: ProjectCreateRequest,
+    session: DbSession,
+    current_user: UserProfile = Depends(get_current_user),
+) -> ProjectOut:
     repo = ProjectRepository(session)
     if await repo.get_by_name(request.name) is not None:
         raise HTTPException(status_code=409, detail=f"Project '{request.name}' already exists")
-    project = await repo.add(Project(name=request.name, description=request.description))
+
+    creator_email = current_user.email.strip().lower()
+    project = await repo.add(
+        Project(
+            name=request.name,
+            description=request.description,
+            created_by_email=creator_email,
+        )
+    )
+
+    # Automatically grant the creator Owner role in the new project
+    member_repo = ProjectMemberRepository(session)
+    await member_repo.add(
+        ProjectMember(
+            project_id=project.id,
+            name=current_user.name,
+            email=creator_email,
+            role=ROLE_OWNER,
+            department=current_user.department,
+            tags=["Owner", "Admin", "confidential", "internal", "public"],
+            status="active",
+        )
+    )
     await session.commit()
     return _to_project_out(project)
 
 
 @router.get("", response_model=list[ProjectOut])
-async def list_projects(session: DbSession) -> list[ProjectOut]:
-    projects = await ProjectRepository(session).list_all()
+async def list_projects(
+    session: DbSession,
+    current_user: UserProfile | None = Depends(get_optional_user),
+) -> list[ProjectOut]:
+    project_repo = ProjectRepository(session)
+    if current_user is None or is_global_admin(current_user):
+        projects = await project_repo.list_all()
+        return [_to_project_out(p) for p in projects]
+
+    user_email = current_user.email.strip().lower()
+    member_repo = ProjectMemberRepository(session)
+    member_project_ids = await member_repo.list_project_ids_for_email(user_email)
+
+    created_stmt = select(Project.id).where(Project.created_by_email == user_email)
+    created_ids = list((await session.execute(created_stmt)).scalars().all())
+
+    allowed_ids = list(set(member_project_ids + created_ids))
+    projects = await project_repo.list_by_ids(allowed_ids)
     return [_to_project_out(p) for p in projects]
 
 
@@ -201,17 +253,21 @@ async def list_project_members(
 
 @router.post("/{project_id}/members", response_model=ProjectMemberOut, status_code=201)
 async def create_project_member(
-    project_id: uuid.UUID, request: ProjectMemberCreate, session: DbSession
+    project_id: uuid.UUID,
+    request: ProjectMemberCreate,
+    session: DbSession,
+    current_user: UserProfile = Depends(get_current_user),
 ) -> ProjectMemberOut:
-    if await ProjectRepository(session).get(project_id) is None:
-        raise HTTPException(status_code=404, detail="Unknown project_id")
+    await check_project_membership(
+        project_id, current_user, session, allowed_roles=ADMIN_ROLES
+    )
 
     repo = ProjectMemberRepository(session)
     member = await repo.add(
         ProjectMember(
             project_id=project_id,
             name=request.name,
-            email=request.email,
+            email=request.email.strip().lower(),
             role=request.role,
             department=request.department,
             tags=request.tags,
@@ -245,14 +301,24 @@ async def update_project_member(
     member_id: uuid.UUID,
     request: ProjectMemberCreate,
     session: DbSession,
+    current_user: UserProfile = Depends(get_current_user),
 ) -> ProjectMemberOut:
-    if await ProjectRepository(session).get(project_id) is None:
-        raise HTTPException(status_code=404, detail="Unknown project_id")
+    await check_project_membership(
+        project_id, current_user, session, allowed_roles=ADMIN_ROLES
+    )
 
     repo = ProjectMemberRepository(session)
     member = await repo.get(member_id)
     if member is None or member.project_id != project_id:
         raise HTTPException(status_code=404, detail="Unknown member_id")
+
+    if member.role == ROLE_OWNER and not is_global_admin(current_user):
+        caller_member = await repo.get_by_project_and_email(project_id, current_user.email)
+        if not caller_member or caller_member.role != ROLE_OWNER:
+            raise HTTPException(
+                status_code=403,
+                detail="Chỉ Chủ sở hữu (Owner) mới có quyền chỉnh sửa tài khoản Owner của dự án.",
+            )
 
     clean_name, dept = parse_member_name_and_department(request.name, default_dept=request.department)
     member.name = clean_name
@@ -267,16 +333,17 @@ async def update_project_member(
 
 @router.post("/{project_id}/members/sync", response_model=list[ProjectMemberOut])
 async def sync_project_members_from_openproject(
-    project_id: uuid.UUID, session: DbSession
+    project_id: uuid.UUID,
+    session: DbSession,
+    current_user: UserProfile = Depends(get_current_user),
 ) -> list[ProjectMemberOut]:
     """Manually triggers authentic member synchronization directly from OpenProject for the project."""
-    from sqlalchemy import select
+    await check_project_membership(
+        project_id, current_user, session, allowed_roles=ADMIN_ROLES
+    )
 
     from ragapp.modules.openproject_sync.models import OpenProjectConfig
     from ragapp.modules.openproject_sync.sync_service import OpenProjectSyncService
-
-    if await ProjectRepository(session).get(project_id) is None:
-        raise HTTPException(status_code=404, detail="Unknown project_id")
 
     stmt = select(OpenProjectConfig).where(OpenProjectConfig.project_id == project_id)
     config = (await session.execute(stmt)).scalar_one_or_none()
@@ -294,15 +361,60 @@ async def sync_project_members_from_openproject(
 
 @router.delete("/{project_id}/members/{member_id}", status_code=204)
 async def delete_project_member(
-    project_id: uuid.UUID, member_id: uuid.UUID, session: DbSession
+    project_id: uuid.UUID,
+    member_id: uuid.UUID,
+    session: DbSession,
+    current_user: UserProfile = Depends(get_current_user),
 ) -> None:
-    if await ProjectRepository(session).get(project_id) is None:
-        raise HTTPException(status_code=404, detail="Unknown project_id")
+    await check_project_membership(
+        project_id, current_user, session, allowed_roles=ADMIN_ROLES
+    )
 
     repo = ProjectMemberRepository(session)
+    member = await repo.get(member_id)
+    if member is None or member.project_id != project_id:
+        raise HTTPException(status_code=404, detail="Unknown member_id")
+
+    if member.role == ROLE_OWNER:
+        raise HTTPException(
+            status_code=403,
+            detail="Không thể xóa Chủ sở hữu (Owner) khỏi dự án.",
+        )
+
     deleted = await repo.delete(member_id)
     if not deleted:
         raise HTTPException(status_code=404, detail="Unknown member_id")
+    await session.commit()
+
+
+@router.delete("/{project_id}", status_code=204)
+async def delete_project_endpoint(
+    project_id: uuid.UUID,
+    session: DbSession,
+    current_user: UserProfile = Depends(get_current_user),
+) -> None:
+    """Deletes a project. Only Owner or Global Admin is authorized."""
+    if not is_global_admin(current_user):
+        member = await ProjectMemberRepository(session).get_by_project_and_email(
+            project_id, current_user.email
+        )
+        project = await ProjectRepository(session).get(project_id)
+        if not project:
+            raise HTTPException(status_code=404, detail="Unknown project_id")
+        user_email = current_user.email.strip().lower()
+        is_owner = (member and member.role == ROLE_OWNER) or (
+            project.created_by_email and project.created_by_email.strip().lower() == user_email
+        )
+        if not is_owner:
+            raise HTTPException(
+                status_code=403,
+                detail="Chỉ Chủ sở hữu (Owner) hoặc Quản trị viên hệ thống mới có quyền xóa dự án.",
+            )
+
+    repo = ProjectRepository(session)
+    deleted = await repo.delete(project_id)
+    if not deleted:
+        raise HTTPException(status_code=404, detail="Unknown project_id")
     await session.commit()
 
 

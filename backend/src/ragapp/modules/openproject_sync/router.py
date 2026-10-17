@@ -6,12 +6,15 @@ from pathlib import Path
 from typing import Annotated
 
 import httpx
-from fastapi import APIRouter, File, Form, HTTPException, UploadFile, status
+from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile, status
 from sqlalchemy import select
 
 from ragapp.api.deps import DbSession
 from ragapp.core.config import get_settings
 from ragapp.core.db import session_scope
+from ragapp.core.rbac import ADMIN_ROLES, check_project_membership
+from ragapp.modules.auth.schemas import UserProfile
+from ragapp.modules.auth.security import get_optional_user
 from ragapp.modules.identity_project.repository import ProjectRepository
 from ragapp.modules.openproject_sync.jobs import (
     create_sync_job,
@@ -118,8 +121,17 @@ async def save_openproject_config(
     project_id: uuid.UUID,
     request: OpenProjectConfigCreate,
     session: DbSession,
+    current_user: UserProfile | None = Depends(get_optional_user),
 ) -> OpenProjectConfigOut:
     """Creates or updates OpenProject connection settings for a given project."""
+    if current_user is not None:
+        await check_project_membership(
+            project_id=project_id,
+            user=current_user,
+            session=session,
+            allowed_roles=ADMIN_ROLES,
+        )
+
     project = await ProjectRepository(session).get(project_id)
     if project is None:
         raise HTTPException(status_code=404, detail="Unknown project_id")
@@ -395,8 +407,18 @@ async def _run_sync_task(job_id: str, project_id: uuid.UUID) -> None:
 @router.post("/sync/{project_id}", response_model=SyncJobResponse, status_code=status.HTTP_202_ACCEPTED)
 async def trigger_manual_sync(
     project_id: uuid.UUID,
+    session: DbSession,
+    current_user: UserProfile | None = Depends(get_optional_user),
 ) -> SyncJobResponse:
     """Dispatches OpenProject synchronization job in the background and returns immediately."""
+    if current_user is not None:
+        await check_project_membership(
+            project_id=project_id,
+            user=current_user,
+            session=session,
+            allowed_roles=ADMIN_ROLES,
+        )
+
     job = create_sync_job(str(project_id))
     asyncio.create_task(_run_sync_task(job.job_id, project_id))
 

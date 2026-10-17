@@ -304,6 +304,7 @@ Auto-generated — do not edit by hand.
 │   │       │   ├── config.py
 │   │       │   ├── db.py
 │   │       │   ├── logging.py
+│   │       │   ├── rbac.py
 │   │       │   └── security.py
 │   │       ├── embedding/
 │   │       │   ├── __init__.py
@@ -696,6 +697,7 @@ Auto-generated — do not edit by hand.
 │   │   │   │   │   ├── ProjectModal.tsx
 │   │   │   │   │   └── ProjectSelector.tsx
 │   │   │   │   ├── hooks/
+│   │   │   │   │   ├── useProjectRole.ts
 │   │   │   │   │   └── useProjects.ts
 │   │   │   │   └── store/
 │   │   │   │       └── projectSlice.ts

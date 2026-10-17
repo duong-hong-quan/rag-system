@@ -11,6 +11,7 @@ import {
   deleteProjectMember,
   type ProjectMember,
 } from "@/modules/members/api/membersApi";
+import { useProjectRole } from "@/modules/projects/hooks/useProjectRole";
 import { useTranslation } from "react-i18next";
 import { Modal, message } from "antd";
 
@@ -19,6 +20,7 @@ export default function MembersPage() {
   const { activeProjectId, activeProject } = useProjects();
   const [activeTab, setActiveTab] = useState<"members" | "tags" | "logs">("members");
   const [members, setMembers] = useState<ProjectMember[]>([]);
+  const { canManageMembers, isOwner, user } = useProjectRole(members);
   const [loading, setLoading] = useState(true);
   const [searchQuery, setSearchQuery] = useState("");
   const [filterTag, setFilterTag] = useState("all");
@@ -101,7 +103,7 @@ export default function MembersPage() {
   };
 
   const handleRevokeMember = (memberId: string, memberName: string) => {
-    if (!activeProjectId) return;
+    if (!activeProjectId || !canManageMembers) return;
     Modal.confirm({
       title: t("common.confirm", { defaultValue: "Xác nhận xóa" }),
       content: t("members.confirm_revoke", { name: memberName }),
@@ -209,33 +211,35 @@ export default function MembersPage() {
                 </p>
               </div>
 
-              <div className="flex items-center gap-2 self-start lg:self-center shrink-0 flex-wrap">
-                <button
-                  onClick={handleSyncFromOpenProject}
-                  disabled={isSyncing}
-                  className="h-9 px-3.5 rounded-lg bg-surface-container-high hover:bg-surface-variant text-on-surface font-label-md text-xs font-medium transition-colors flex items-center gap-1.5 shadow-xs border border-outline-variant/30 disabled:opacity-60"
-                  title={t("members.btn_sync_openproject")}
-                >
-                  <span className={`material-symbols-outlined text-[16px] ${isSyncing ? "animate-spin text-primary" : "text-primary"}`}>
-                    {isSyncing ? "sync" : "cloud_sync"}
-                  </span>
-                  <span>{isSyncing ? t("members.syncing") : t("members.btn_sync_openproject")}</span>
-                </button>
-                <button
-                  onClick={() => setIsCreateTagModalOpen(true)}
-                  className="h-9 px-3.5 rounded-lg bg-surface-container-high hover:bg-surface-variant text-on-surface font-label-md text-xs font-medium transition-colors flex items-center gap-1.5 shadow-xs border border-outline-variant/30"
-                >
-                  <span className="material-symbols-outlined text-[16px]">label</span>
-                  <span>{t("members.btn_create_tag")}</span>
-                </button>
-                <button
-                  onClick={() => setIsAddMemberModalOpen(true)}
-                  className="h-9 px-3.5 rounded-lg bg-primary hover:bg-primary-container text-on-primary font-label-md text-xs font-semibold transition-colors flex items-center gap-1.5 shadow-xs"
-                >
-                  <span className="material-symbols-outlined text-[16px]">person_add</span>
-                  <span>{t("members.btn_add_member")}</span>
-                </button>
-              </div>
+              {canManageMembers && (
+                <div className="flex items-center gap-2 self-start lg:self-center shrink-0 flex-wrap">
+                  <button
+                    onClick={handleSyncFromOpenProject}
+                    disabled={isSyncing}
+                    className="h-9 px-3.5 rounded-lg bg-surface-container-high hover:bg-surface-variant text-on-surface font-label-md text-xs font-medium transition-colors flex items-center gap-1.5 shadow-xs border border-outline-variant/30 disabled:opacity-60"
+                    title={t("members.btn_sync_openproject")}
+                  >
+                    <span className={`material-symbols-outlined text-[16px] ${isSyncing ? "animate-spin text-primary" : "text-primary"}`}>
+                      {isSyncing ? "sync" : "cloud_sync"}
+                    </span>
+                    <span>{isSyncing ? t("members.syncing") : t("members.btn_sync_openproject")}</span>
+                  </button>
+                  <button
+                    onClick={() => setIsCreateTagModalOpen(true)}
+                    className="h-9 px-3.5 rounded-lg bg-surface-container-high hover:bg-surface-variant text-on-surface font-label-md text-xs font-medium transition-colors flex items-center gap-1.5 shadow-xs border border-outline-variant/30"
+                  >
+                    <span className="material-symbols-outlined text-[16px]">label</span>
+                    <span>{t("members.btn_create_tag")}</span>
+                  </button>
+                  <button
+                    onClick={() => setIsAddMemberModalOpen(true)}
+                    className="h-9 px-3.5 rounded-lg bg-primary hover:bg-primary-container text-on-primary font-label-md text-xs font-semibold transition-colors flex items-center gap-1.5 shadow-xs"
+                  >
+                    <span className="material-symbols-outlined text-[16px]">person_add</span>
+                    <span>{t("members.btn_add_member")}</span>
+                  </button>
+                </div>
+              )}
             </div>
 
             {/* Navigation Tabs */}
@@ -453,22 +457,29 @@ export default function MembersPage() {
                           </td>
 
                           <td className="py-3 px-4 text-right">
-                            <div className="inline-flex items-center gap-1">
-                              <button
-                                onClick={() => handleOpenEdit(m)}
-                                className="p-1.5 rounded hover:bg-surface-container-high text-primary"
-                                title={t("members.action_edit")}
-                              >
-                                <span className="material-symbols-outlined text-[18px]">edit</span>
-                              </button>
-                              <button
-                                onClick={() => handleRevokeMember(m.id, m.name)}
-                                className="p-1.5 rounded hover:bg-surface-container-high text-error"
-                                title={t("members.action_revoke")}
-                              >
-                                <span className="material-symbols-outlined text-[18px]">person_remove</span>
-                              </button>
-                            </div>
+                            {canManageMembers ? (
+                              <div className="inline-flex items-center gap-1">
+                                <button
+                                  onClick={() => handleOpenEdit(m)}
+                                  disabled={m.role === "Owner" && !isOwner}
+                                  className="p-1.5 rounded hover:bg-surface-container-high text-primary disabled:opacity-30 disabled:cursor-not-allowed"
+                                  title={t("members.action_edit")}
+                                >
+                                  <span className="material-symbols-outlined text-[18px]">edit</span>
+                                </button>
+                                {m.role !== "Owner" && (
+                                  <button
+                                    onClick={() => handleRevokeMember(m.id, m.name)}
+                                    className="p-1.5 rounded hover:bg-surface-container-high text-error"
+                                    title={t("members.action_revoke")}
+                                  >
+                                    <span className="material-symbols-outlined text-[18px]">person_remove</span>
+                                  </button>
+                                )}
+                              </div>
+                            ) : (
+                              <span className="text-on-surface-variant/40 text-[11px]">-</span>
+                            )}
                           </td>
                         </tr>
                       );
@@ -503,22 +514,27 @@ export default function MembersPage() {
                               <div className="text-[11px] text-on-surface-variant font-code-sm truncate">{m.email}</div>
                             </div>
                           </div>
-                          <div className="flex items-center gap-1 shrink-0">
-                            <button
-                              onClick={() => handleOpenEdit(m)}
-                              className="p-1.5 rounded-lg hover:bg-surface-container-high text-primary shrink-0"
-                              title={t("members.action_edit")}
-                            >
-                              <span className="material-symbols-outlined text-[18px]">edit</span>
-                            </button>
-                            <button
-                              onClick={() => handleRevokeMember(m.id, m.name)}
-                              className="p-1.5 rounded-lg hover:bg-surface-container-high text-error shrink-0"
-                              title={t("members.action_revoke")}
-                            >
-                              <span className="material-symbols-outlined text-[18px]">person_remove</span>
-                            </button>
-                          </div>
+                          {canManageMembers && (
+                            <div className="flex items-center gap-1 shrink-0">
+                              <button
+                                onClick={() => handleOpenEdit(m)}
+                                disabled={m.role === "Owner" && !isOwner}
+                                className="p-1.5 rounded-lg hover:bg-surface-container-high text-primary shrink-0 disabled:opacity-30 disabled:cursor-not-allowed"
+                                title={t("members.action_edit")}
+                              >
+                                <span className="material-symbols-outlined text-[18px]">edit</span>
+                              </button>
+                              {m.role !== "Owner" && (
+                                <button
+                                  onClick={() => handleRevokeMember(m.id, m.name)}
+                                  className="p-1.5 rounded-lg hover:bg-surface-container-high text-error shrink-0"
+                                  title={t("members.action_revoke")}
+                                >
+                                  <span className="material-symbols-outlined text-[18px]">person_remove</span>
+                                </button>
+                              )}
+                            </div>
+                          )}
                         </div>
 
                         <div className="grid grid-cols-2 gap-2 text-[11px] bg-surface-container-low/60 p-2 rounded-lg">

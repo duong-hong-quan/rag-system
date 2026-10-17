@@ -26,6 +26,22 @@ class ProjectRepository:
         result = await self._session.execute(select(Project).order_by(Project.created_at.desc()))
         return list(result.scalars().all())
 
+    async def list_by_ids(self, project_ids: list[uuid.UUID]) -> list[Project]:
+        if not project_ids:
+            return []
+        result = await self._session.execute(
+            select(Project).where(Project.id.in_(project_ids)).order_by(Project.created_at.desc())
+        )
+        return list(result.scalars().all())
+
+    async def delete(self, project_id: uuid.UUID) -> bool:
+        project = await self.get(project_id)
+        if project is None:
+            return False
+        await self._session.delete(project)
+        await self._session.flush()
+        return True
+
 
 class ProjectMemberRepository:
     def __init__(self, session: AsyncSession) -> None:

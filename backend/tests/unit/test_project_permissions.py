@@ -4,7 +4,16 @@ from unittest.mock import AsyncMock, patch
 import pytest
 from fastapi import HTTPException
 
+from ragapp.core.rbac import (
+    ADMIN_ROLES,
+    ROLE_ADMIN,
+    ROLE_DEVELOPER,
+    ROLE_OWNER,
+    check_project_membership,
+    is_global_admin,
+)
 from ragapp.core.security import CallerIdentity, verify_project_access
+from ragapp.modules.auth.schemas import UserProfile
 from ragapp.modules.identity_project.models import Project, ProjectMember
 
 
@@ -72,3 +81,130 @@ async def test_authorized_member_allowed_and_tags_merged():
         assert "public" in effective_tags
         assert "Tier-2" in effective_tags
         assert "Billing-Internal" in effective_tags
+
+
+def test_is_global_admin():
+    admin_user = UserProfile(
+        id="1", email="user@tgl-sol.com", name="Admin", role="Admin", domain="tgl-sol.com"
+    )
+    assert is_global_admin(admin_user) is True
+
+    specific_admin = UserProfile(
+        id="2", email="admin@tgl-sol.com", name="Lead", role="Member", domain="tgl-sol.com"
+    )
+    assert is_global_admin(specific_admin) is True
+
+    regular_user = UserProfile(
+        id="3", email="john@tgl-sol.com", name="John", role="Member", domain="tgl-sol.com"
+    )
+    assert is_global_admin(regular_user) is False
+
+
+@pytest.mark.asyncio
+async def test_rbac_global_admin_bypasses():
+    mock_session = AsyncMock()
+    project_id = uuid.uuid4()
+    admin_user = UserProfile(
+        id="1", email="admin@tgl-sol.com", name="Admin", role="Admin", domain="tgl-sol.com"
+    )
+    res = await check_project_membership(project_id, admin_user, mock_session, allowed_roles=ADMIN_ROLES)
+    assert res is None
+
+
+@pytest.mark.asyncio
+async def test_rbac_project_not_found():
+    mock_session = AsyncMock()
+    project_id = uuid.uuid4()
+    user = UserProfile(
+        id="2", email="user@tgl-sol.com", name="User", role="Member", domain="tgl-sol.com"
+    )
+    with patch("ragapp.modules.identity_project.repository.ProjectRepository.get", return_value=None):
+        with pytest.raises(HTTPException) as exc:
+            await check_project_membership(project_id, user, mock_session)
+        assert exc.value.status_code == 404
+
+
+@pytest.mark.asyncio
+async def test_rbac_unauthorized_member():
+    mock_session = AsyncMock()
+    project_id = uuid.uuid4()
+    project = Project(id=project_id, name="Test Project", created_by_email="other@tgl-sol.com")
+    user = UserProfile(
+        id="2", email="user@tgl-sol.com", name="User", role="Member", domain="tgl-sol.com"
+    )
+    with patch("ragapp.modules.identity_project.repository.ProjectRepository.get", return_value=project), \
+         patch("ragapp.modules.identity_project.repository.ProjectMemberRepository.get_by_project_and_email", return_value=None):
+        with pytest.raises(HTTPException) as exc:
+            await check_project_membership(project_id, user, mock_session)
+        assert exc.value.status_code == 403
+
+
+@pytest.mark.asyncio
+async def test_rbac_insufficient_role():
+    mock_session = AsyncMock()
+    project_id = uuid.uuid4()
+    project = Project(id=project_id, name="Test Project")
+    user = UserProfile(
+        id="2", email="dev@tgl-sol.com", name="Dev", role="Member", domain="tgl-sol.com"
+    )
+    member = ProjectMember(
+        id=uuid.uuid4(),
+        project_id=project_id,
+        name="Dev",
+        email="dev@tgl-sol.com",
+        role=ROLE_DEVELOPER,
+        status="active",
+    )
+    with patch("ragapp.modules.identity_project.repository.ProjectRepository.get", return_value=project), \
+         patch("ragapp.modules.identity_project.repository.ProjectMemberRepository.get_by_project_and_email", return_value=member):
+        with pytest.raises(HTTPException) as exc:
+            await check_project_membership(project_id, user, mock_session, allowed_roles=ADMIN_ROLES)
+        assert exc.value.status_code == 403
+
+
+@pytest.mark.asyncio
+async def test_rbac_allowed_role():
+    mock_session = AsyncMock()
+    project_id = uuid.uuid4()
+    project = Project(id=project_id, name="Test Project")
+    user = UserProfile(
+        id="2", email="lead@tgl-sol.com", name="Lead", role="Member", domain="tgl-sol.com"
+    )
+    member = ProjectMember(
+        id=uuid.uuid4(),
+        project_id=project_id,
+        name="Lead",
+        email="lead@tgl-sol.com",
+        role=ROLE_ADMIN,
+        status="active",
+    )
+    with patch("ragapp.modules.identity_project.repository.ProjectRepository.get", return_value=project), \
+         patch("ragapp.modules.identity_project.repository.ProjectMemberRepository.get_by_project_and_email", return_value=member):
+        res = await check_project_membership(project_id, user, mock_session, allowed_roles=ADMIN_ROLES)
+        assert res is not None
+        assert res.role == ROLE_ADMIN
+
+
+@pytest.mark.asyncio
+async def test_rbac_creator_auto_owner():
+    mock_session = AsyncMock()
+    project_id = uuid.uuid4()
+    user = UserProfile(
+        id="2", email="creator@tgl-sol.com", name="Creator", role="Member", domain="tgl-sol.com"
+    )
+    project = Project(id=project_id, name="Test Project", created_by_email="creator@tgl-sol.com")
+    new_member = ProjectMember(
+        id=uuid.uuid4(),
+        project_id=project_id,
+        name="Creator",
+        email="creator@tgl-sol.com",
+        role=ROLE_OWNER,
+        status="active",
+    )
+    with patch("ragapp.modules.identity_project.repository.ProjectRepository.get", return_value=project), \
+         patch("ragapp.modules.identity_project.repository.ProjectMemberRepository.get_by_project_and_email", return_value=None), \
+         patch("ragapp.modules.identity_project.repository.ProjectMemberRepository.add", return_value=new_member):
+        res = await check_project_membership(project_id, user, mock_session, allowed_roles=ADMIN_ROLES)
+        assert res is not None
+        assert res.role == ROLE_OWNER
+
