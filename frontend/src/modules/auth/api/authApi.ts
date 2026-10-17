@@ -13,6 +13,10 @@ import { API_BASE_URL } from "@/modules/shared/api/config";
 function getAuthHeader(): Record<string, string> {
   if (typeof window === "undefined") return {};
   try {
+    const token = localStorage.getItem("tgl_rag_token");
+    if (token) {
+      return { Authorization: `Bearer ${token}` };
+    }
     const raw = localStorage.getItem("rag_auth");
     if (raw) {
       const parsed = JSON.parse(raw);
