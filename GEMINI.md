@@ -27,7 +27,12 @@ Or execute the checks for the modified domains:
    cd backend && ./.venv/bin/mypy src
    ```
    *Requirement*: `Success: no issues found` (0 errors).
-3. **Pytest Unit Test Suite**:
+3. **Alembic Migrations Dry-Run**:
+   ```bash
+   cd backend && ./.venv/bin/alembic upgrade head --sql
+   ```
+   *Requirement*: Status code `0` (clean static SQL generation without parameter or syntax errors).
+4. **Pytest Unit Test Suite**:
    ```bash
    cd backend && ./.venv/bin/pytest tests/unit/
    ```

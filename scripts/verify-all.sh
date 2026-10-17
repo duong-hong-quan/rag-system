@@ -105,10 +105,12 @@ if [ "${CHECK_BACKEND}" -eq 1 ]; then
         RUFF_BIN="${BACKEND_DIR}/.venv/bin/ruff"
         MYPY_BIN="${BACKEND_DIR}/.venv/bin/mypy"
         PYTEST_BIN="${BACKEND_DIR}/.venv/bin/pytest"
+        ALEMBIC_BIN="${BACKEND_DIR}/.venv/bin/alembic"
     else
         RUFF_BIN="ruff"
         MYPY_BIN="mypy"
         PYTEST_BIN="pytest"
+        ALEMBIC_BIN="alembic"
     fi
 
     cd "${BACKEND_DIR}"
@@ -127,6 +129,14 @@ if [ "${CHECK_BACKEND}" -eq 1 ]; then
         FAILED=1
     else
         echo "  ✓ Mypy passed."
+    fi
+
+    echo "  - Running Alembic migration check (dry-run static SQL)..."
+    if ! "${ALEMBIC_BIN}" upgrade head --sql >/dev/null 2>&1; then
+        echo "❌ Alembic migration dry-run check failed! Please verify migration scripts."
+        FAILED=1
+    else
+        echo "  ✓ Alembic migration dry-run passed."
     fi
 
     echo "  - Running Pytest unit tests..."
