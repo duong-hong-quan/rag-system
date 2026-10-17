@@ -46,7 +46,7 @@ jobs:
         env:
           POSTGRES_DB: ragapp_ci
           POSTGRES_USER: ragapp
-          POSTGRES_PASSWORD: ragapp-secret
+          POSTGRES_PASSWORD: ragapp
         ports:
           - 5432:5432
         options: >-
@@ -90,7 +90,8 @@ jobs:
       - name: Test live Alembic migrations against PostgreSQL
         working-directory: backend
         env:
-          DATABASE_URL: postgresql+asyncpg://ragapp:ragapp-secret@localhost:5432/ragapp_ci
+          RAGAPP_DATABASE_URL: postgresql+asyncpg://ragapp:ragapp@localhost:5432/ragapp_ci
+          DATABASE_URL: postgresql+asyncpg://ragapp:ragapp@localhost:5432/ragapp_ci
         run: |
           alembic upgrade head
           alembic downgrade -1
