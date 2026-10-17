@@ -59,6 +59,16 @@ class S3Storage:
         except Exception:
             pass
 
+    def object_exists(self, key: str) -> bool:
+        """Checks if an object exists in the S3 bucket without fetching its body."""
+        try:
+            self._client.head_object(Bucket=self._bucket, Key=key)
+            return True
+        except ClientError:
+            return False
+        except Exception:
+            return False
+
     def get_object(self, key: str) -> tuple[Any, str | None]:
         """Fetches object body stream and Content-Type directly from storage."""
         resp = self._client.get_object(Bucket=self._bucket, Key=key)

@@ -1,5 +1,4 @@
-"""Synchronization service for OpenProject tickets."""
-
+import asyncio
 import hashlib
 import uuid
 from datetime import UTC, datetime
@@ -12,6 +11,7 @@ from ragapp.embedding.sbert_embedder import get_embedder
 from ragapp.modules.identity_project.models import ProjectMember
 from ragapp.modules.identity_project.repository import ProjectMemberRepository
 from ragapp.modules.ingestion.chunking.fixed_window import FixedWindowChunker
+from ragapp.modules.ingestion.models import DocumentVersion
 from ragapp.modules.ingestion.pipeline import IngestionPipeline
 from ragapp.modules.openproject_sync.formatter import (
     format_project_summary_to_markdown,
@@ -23,6 +23,7 @@ from ragapp.modules.openproject_sync.openproject_client import (
     parse_member_name_and_department,
     sanitize_to_ascii_email,
 )
+from ragapp.storage.s3_storage import get_storage
 
 
 class OpenProjectSyncService:
@@ -84,13 +85,45 @@ class OpenProjectSyncService:
             filename = f"openproject_ticket_{wp_id}.md"
 
             if record is not None:
-                # Idempotency check: if content_hash has not changed, skip
-                if record.content_hash == content_hash:
+                # Check if physical file exists in storage
+                file_in_storage = False
+                v_obj: DocumentVersion | None = None
+                if record.latest_version_id:
+                    v_stmt = select(DocumentVersion).where(
+                        DocumentVersion.id == record.latest_version_id
+                    )
+                    v_res = await self._session.execute(v_stmt)
+                    v_obj = v_res.scalar_one_or_none()
+                    if v_obj and v_obj.storage_key:
+                        file_in_storage = await asyncio.to_thread(
+                            get_storage().object_exists, v_obj.storage_key
+                        )
+
+                # Idempotency check: if content_hash has not changed AND file exists in S3, skip
+                if record.content_hash == content_hash and file_in_storage:
                     if progress_callback:
                         pct = 25 + int((idx + 1) / max(total_wp, 1) * 55)
                         progress_callback(
                             pct,
                             f"Kiểm tra ticket #{wp_id} ({idx + 1}/{total_wp}): không đổi.",
+                            tickets_processed,
+                            tickets_updated,
+                            total_wp,
+                        )
+                    continue
+
+                # If content_hash matched but file is missing in S3 -> self-heal physical file
+                if record.content_hash == content_hash and not file_in_storage and v_obj and v_obj.storage_key:
+                    await asyncio.to_thread(
+                        get_storage().upload, v_obj.storage_key, file_bytes, "text/markdown"
+                    )
+                    await pipeline.reindex_version(v_obj)
+                    tickets_updated += 1
+                    if progress_callback:
+                        pct = 25 + int((idx + 1) / max(total_wp, 1) * 55)
+                        progress_callback(
+                            pct,
+                            f"Khôi phục tệp ticket #{wp_id} vào MinIO và đánh chỉ mục lại ({idx + 1}/{total_wp})...",
                             tickets_processed,
                             tickets_updated,
                             total_wp,
@@ -160,17 +193,44 @@ class OpenProjectSyncService:
             summary_record = result.scalar_one_or_none()
 
             if summary_record is not None:
-                if summary_record.content_hash != summary_hash:
-                    version = await pipeline.ingest(
-                        project_id=project_id,
-                        filename=summary_filename,
-                        file_bytes=summary_bytes,
-                        access_tag="internal",
-                        document_id=summary_record.document_id,
+                summary_in_storage = False
+                s_version: DocumentVersion | None = None
+                if summary_record.latest_version_id:
+                    s_stmt = select(DocumentVersion).where(
+                        DocumentVersion.id == summary_record.latest_version_id
                     )
-                    summary_record.latest_version_id = version.id
-                    summary_record.content_hash = summary_hash
-                    summary_record.synced_at = datetime.now(UTC)
+                    s_res = await self._session.execute(s_stmt)
+                    s_version = s_res.scalar_one_or_none()
+                    if s_version and s_version.storage_key:
+                        summary_in_storage = await asyncio.to_thread(
+                            get_storage().object_exists, s_version.storage_key
+                        )
+
+                if summary_record.content_hash != summary_hash or not summary_in_storage:
+                    if (
+                        summary_record.content_hash == summary_hash
+                        and not summary_in_storage
+                        and s_version
+                        and s_version.storage_key
+                    ):
+                        await asyncio.to_thread(
+                            get_storage().upload,
+                            s_version.storage_key,
+                            summary_bytes,
+                            "text/markdown",
+                        )
+                        await pipeline.reindex_version(s_version)
+                    else:
+                        version = await pipeline.ingest(
+                            project_id=project_id,
+                            filename=summary_filename,
+                            file_bytes=summary_bytes,
+                            access_tag="internal",
+                            document_id=summary_record.document_id,
+                        )
+                        summary_record.latest_version_id = version.id
+                        summary_record.content_hash = summary_hash
+                        summary_record.synced_at = datetime.now(UTC)
             else:
                 version = await pipeline.ingest(
                     project_id=project_id,

@@ -302,6 +302,48 @@ class OpenProjectClient:
                     f"Vui lòng kiểm tra WireGuard VPN hoặc kết nối mạng nội bộ."
                 ) from exc
 
+    async def fetch_single_work_package(
+        self, work_package_id: int
+    ) -> dict[str, Any] | None:
+        """Fetches a single work package by its ID along with its comments."""
+        if self.api_key == "mock" or self.base_url.startswith("mock"):
+            mock_wps = self._generate_mock_work_packages("default")
+            for wp in mock_wps:
+                if wp.get("id") == work_package_id:
+                    return wp
+            return {
+                "id": work_package_id,
+                "subject": f"Ticket #{work_package_id}",
+                "type": "Task",
+                "status": "In Progress",
+                "priority": "Normal",
+                "assignee": "Lewis",
+                "author": "OpenProject",
+                "created_at": "",
+                "updated_at": "",
+                "description": f"Content for OpenProject Work Package #{work_package_id}",
+                "comments": [],
+            }
+
+        url = f"{self.base_url}/api/v3/work_packages/{work_package_id}"
+        async with httpx.AsyncClient(timeout=25.0, verify=False, follow_redirects=True) as client:
+            try:
+                response = await client.get(url, auth=self.auth, headers=self.headers)
+                if response.status_code != 200:
+                    logger.warning(
+                        "OpenProject returned status %s for work package %s",
+                        response.status_code,
+                        work_package_id,
+                    )
+                    return None
+                elem = response.json()
+                parsed = self._parse_work_package_hal(elem)
+                parsed["comments"] = await self._fetch_work_package_activities(client, work_package_id)
+                return parsed
+            except Exception as exc:
+                logger.warning("Failed to fetch work package %s: %s", work_package_id, exc)
+                return None
+
     async def _fetch_work_package_activities(
         self,
         client: httpx.AsyncClient,
