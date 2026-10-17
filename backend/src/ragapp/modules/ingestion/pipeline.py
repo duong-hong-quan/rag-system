@@ -289,9 +289,13 @@ class IngestionPipeline:
             body, _ = await asyncio.to_thread(storage.get_object, version.storage_key)
             file_bytes = await asyncio.to_thread(body.read)
         except Exception as exc:
-            raise RuntimeError(
-                f"Không thể tải tệp từ MinIO S3 (key: '{version.storage_key}'): {exc}"
-            ) from exc
+            recovered_bytes = await self._try_recover_missing_version_file(version)
+            if recovered_bytes is not None:
+                file_bytes = recovered_bytes
+            else:
+                raise RuntimeError(
+                    f"Không thể tải tệp từ MinIO S3 (key: '{version.storage_key}'): {exc}"
+                ) from exc
 
         if progress_callback:
             progress_callback(
@@ -430,4 +434,91 @@ class IngestionPipeline:
         for version in doc.versions:
             total += await self.reindex_version(version, progress_callback=progress_callback)
         return total
+
+    async def _try_recover_missing_version_file(
+        self, version: DocumentVersion
+    ) -> bytes | None:
+        """Attempts to recover missing file bytes from upstream integrations (e.g. OpenProject)."""
+        try:
+            from sqlalchemy import select
+
+            from ragapp.modules.openproject_sync.formatter import (
+                format_project_summary_to_markdown,
+                format_work_package_to_markdown,
+            )
+            from ragapp.modules.openproject_sync.models import (
+                OpenProjectConfig,
+                OpenProjectSyncRecord,
+            )
+            from ragapp.modules.openproject_sync.openproject_client import OpenProjectClient
+
+            doc = await self._documents.get(version.document_id)
+            if not doc:
+                return None
+
+            # Case 1: Individual OpenProject Ticket
+            stmt = select(OpenProjectSyncRecord).where(
+                OpenProjectSyncRecord.document_id == version.document_id
+            )
+            res = await self._session.execute(stmt)
+            record = res.scalar_one_or_none()
+
+            cfg_stmt = select(OpenProjectConfig).where(
+                OpenProjectConfig.project_id == doc.project_id,
+                OpenProjectConfig.is_active.is_(True),
+            )
+            cfg_res = await self._session.execute(cfg_stmt)
+            config = cfg_res.scalar_one_or_none()
+            if not config:
+                return None
+
+            client = OpenProjectClient(config.base_url, config.api_key)
+
+            if record and record.work_package_id > 0:
+                wp = await client.fetch_single_work_package(record.work_package_id)
+                if not wp:
+                    all_wps = await client.fetch_work_packages(config.openproject_project_identifier)
+                    for item in all_wps:
+                        if item.get("id") == record.work_package_id:
+                            wp = item
+                            break
+                if not wp:
+                    return None
+
+                comments = wp.get("comments") or []
+                if wp.get("markdown_content"):
+                    markdown_content = wp["markdown_content"]
+                else:
+                    markdown_content = format_work_package_to_markdown(wp, comments)
+
+                recovered_bytes = markdown_content.encode("utf-8")
+                storage = get_storage()
+                await asyncio.to_thread(
+                    storage.upload, version.storage_key, recovered_bytes, "text/markdown"
+                )
+                return recovered_bytes
+
+            # Case 2: Master Project Summary
+            if (
+                version.original_filename.startswith("openproject_project_summary_")
+                or (record and record.work_package_id == 0)
+            ):
+                all_wps = await client.fetch_work_packages(config.openproject_project_identifier)
+                if not all_wps:
+                    return None
+
+                summary_md = format_project_summary_to_markdown(
+                    all_wps, config.openproject_project_identifier
+                )
+                recovered_bytes = summary_md.encode("utf-8")
+                storage = get_storage()
+                await asyncio.to_thread(
+                    storage.upload, version.storage_key, recovered_bytes, "text/markdown"
+                )
+                return recovered_bytes
+
+        except Exception:
+            return None
+
+        return None
 
