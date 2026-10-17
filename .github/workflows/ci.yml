@@ -98,7 +98,9 @@ jobs:
           alembic upgrade head
 
       - name: Validate Docker Compose configuration
-        run: docker compose -f infra/docker-compose.yml config > /dev/null
+        run: |
+          cp .env.example .env 2>/dev/null || touch .env
+          docker compose -f infra/docker-compose.yml config > /dev/null
 
       - name: Run unit & integration tests
         working-directory: backend
