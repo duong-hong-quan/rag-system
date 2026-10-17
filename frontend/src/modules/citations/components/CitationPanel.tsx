@@ -340,7 +340,6 @@ export function CitationPanel({
                   activeCitation.locator.kind === "page" ? activeCitation.locator.bbox : null
                 }
                 snippet={activeCitation.snippet}
-                initialScale={0.85}
                 maxViewportHeight="h-full flex-1 max-h-none"
                 className="h-full border-0 rounded-none shadow-none"
                 onOpenModal={() => onOpenDetail(activeCitation)}
