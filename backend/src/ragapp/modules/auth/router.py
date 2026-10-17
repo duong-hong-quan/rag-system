@@ -10,7 +10,11 @@ from fastapi import APIRouter, Depends, HTTPException, status
 from ragapp.api.deps import DbSession
 from ragapp.core.config import get_settings
 from ragapp.modules.auth.models import User
-from ragapp.modules.auth.repository import AuditLogRepository, UserRepository
+from ragapp.modules.auth.repository import (
+    AuditLogRepository,
+    SystemSettingRepository,
+    UserRepository,
+)
 from ragapp.modules.auth.schemas import (
     AuthConfigResponse,
     AuthResponse,
@@ -34,13 +38,33 @@ GOOGLE_TOKENINFO_URL = "https://oauth2.googleapis.com/tokeninfo"
 
 
 @router.get("/config", response_model=AuthConfigResponse)
-async def get_auth_config() -> AuthConfigResponse:
-    """Return public SSO configuration for Frontend Google Sign-In setup."""
+async def get_auth_config(session: DbSession) -> AuthConfigResponse:
+    """Return public SSO and dynamic branding configuration for Frontend."""
     settings = get_settings()
-    return AuthConfigResponse(
-        google_client_id=settings.google_client_id,
-        allowed_domains=settings.auth_allowed_domains,
-    )
+    try:
+        setting_repo = SystemSettingRepository(session)
+        sys_setting = await setting_repo.get_settings()
+
+        return AuthConfigResponse(
+            google_client_id=settings.google_client_id,
+            allowed_domains=sys_setting.allowed_domains,
+            app_title=sys_setting.app_title,
+            app_subtitle=sys_setting.app_subtitle,
+            logo_url=sys_setting.logo_url,
+            logo_icon_url=sys_setting.logo_icon_url,
+            support_email=sys_setting.support_email,
+        )
+    except Exception as e:
+        logger.warning("Failed to query dynamic settings from DB (%s); returning fallback config", e)
+        return AuthConfigResponse(
+            google_client_id=settings.google_client_id,
+            allowed_domains=settings.auth_allowed_domains,
+            app_title="TGL Solutions RAG Pro",
+            app_subtitle="RAG Studio Enterprise - Hệ thống tri thức dự án thông minh",
+            logo_url="/logo.svg",
+            logo_icon_url="/logo-icon.svg",
+            support_email="superadmin@tgl-sol.com",
+        )
 
 
 @router.post("/google", response_model=AuthResponse)
@@ -110,15 +134,23 @@ async def login_with_google(request: GoogleAuthRequest, session: DbSession) -> A
                 detail="Google Client ID không khớp với cấu hình hệ thống",
             )
 
-    # 3. Enforce organizational domain restriction (@tgl-sol.com, @tgl-sol.net)
-    if not is_allowed_domain(email, settings.auth_allowed_domains):
-        allowed_list = ", ".join(f"@{d}" for d in settings.auth_allowed_domains)
+    # 3. Enforce organizational domain restriction dynamically from database configuration
+    setting_repo = SystemSettingRepository(session)
+    try:
+        sys_setting = await setting_repo.get_settings()
+        allowed_domains = sys_setting.allowed_domains
+    except Exception as e:
+        logger.warning("Failed to query allowed domains from DB (%s); using config default", e)
+        allowed_domains = settings.auth_allowed_domains
+
+    if not is_allowed_domain(email, allowed_domains):
+        allowed_list = ", ".join(f"@{d}" for d in allowed_domains)
         logger.warning("Access denied for unauthorized domain: %s", email)
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
             detail=(
                 f"Tài khoản '{email}' không có quyền truy cập. "
-                f"Hệ thống chỉ chấp nhận tài khoản Google Workspace thuộc tổ chức: {allowed_list}"
+                f"Hệ thống chỉ chấp nhận tài khoản Google Workspace thuộc các tên miền được phép: {allowed_list}"
             ),
         )
 

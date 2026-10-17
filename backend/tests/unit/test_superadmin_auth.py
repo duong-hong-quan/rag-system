@@ -9,13 +9,16 @@ from fastapi import HTTPException
 
 from ragapp.modules.auth.admin_router import (
     approve_user,
+    get_system_settings,
     reject_user,
+    update_system_settings,
     update_user_status,
 )
-from ragapp.modules.auth.models import User
-from ragapp.modules.auth.router import login_local
+from ragapp.modules.auth.models import SystemSetting, User
+from ragapp.modules.auth.router import get_auth_config, login_local
 from ragapp.modules.auth.schemas import (
     LocalLoginRequest,
+    SystemSettingsUpdate,
     UserApproveRequest,
     UserProfile,
     UserStatusUpdateRequest,
@@ -171,3 +174,77 @@ async def test_admin_cannot_self_suspend():
             await update_user_status(admin_id, req, mock_session, admin_caller)
         assert exc.value.status_code == 400
         assert "tự khóa" in exc.value.detail
+
+
+@pytest.mark.asyncio
+async def test_system_settings_get_and_update():
+    mock_session = AsyncMock()
+    admin_caller = UserProfile(
+        id="1", email="superadmin@tgl-sol.com", name="Super", role="Super Admin", domain="tgl-sol.com"
+    )
+
+    fake_setting = SystemSetting(
+        id=1,
+        app_title="Original Title",
+        app_subtitle="Original Subtitle",
+        logo_url="/logo.svg",
+        logo_icon_url="/logo-icon.svg",
+        allowed_domains=["tgl-sol.com", "tgl-sol.net"],
+        support_email="superadmin@tgl-sol.com",
+    )
+
+    with patch("ragapp.modules.auth.repository.SystemSettingRepository.get_settings", return_value=fake_setting), \
+         patch("ragapp.modules.auth.repository.AuditLogRepository.create") as mock_audit:
+        mock_audit.return_value = None
+
+        # Test GET
+        current = await get_system_settings(mock_session, admin_caller)
+        assert current.app_title == "Original Title"
+        assert current.allowed_domains == ["tgl-sol.com", "tgl-sol.net"]
+
+        # Test PUT
+        update_req = SystemSettingsUpdate(
+            app_title="New Enterprise RAG",
+            app_subtitle="Smart Knowledge Studio",
+            logo_url="/custom-logo.svg",
+            logo_icon_url="/custom-icon.svg",
+            allowed_domains=["customcorp.com", "@partner.org"],
+            support_email="admin@customcorp.com",
+        )
+
+        with patch("ragapp.modules.auth.repository.SystemSettingRepository.update_settings") as mock_update:
+            mock_update.return_value = SystemSetting(
+                id=1,
+                app_title="New Enterprise RAG",
+                app_subtitle="Smart Knowledge Studio",
+                logo_url="/custom-logo.svg",
+                logo_icon_url="/custom-icon.svg",
+                allowed_domains=["customcorp.com", "partner.org"],
+                support_email="admin@customcorp.com",
+            )
+            res = await update_system_settings(update_req, mock_session, admin_caller)
+            assert res.app_title == "New Enterprise RAG"
+            assert res.allowed_domains == ["customcorp.com", "partner.org"]
+            assert res.support_email == "admin@customcorp.com"
+
+
+@pytest.mark.asyncio
+async def test_get_auth_config_returns_dynamic_settings():
+    mock_session = AsyncMock()
+    fake_setting = SystemSetting(
+        id=1,
+        app_title="Dynamic RAG Pro",
+        app_subtitle="Dynamic Subtitle",
+        logo_url="/dynamic-logo.svg",
+        logo_icon_url="/dynamic-icon.svg",
+        allowed_domains=["dynamic-domain.com"],
+        support_email="contact@dynamic-domain.com",
+    )
+
+    with patch("ragapp.modules.auth.repository.SystemSettingRepository.get_settings", return_value=fake_setting):
+        config_res = await get_auth_config(mock_session)
+        assert config_res.app_title == "Dynamic RAG Pro"
+        assert config_res.allowed_domains == ["dynamic-domain.com"]
+        assert config_res.logo_url == "/dynamic-logo.svg"
+        assert config_res.support_email == "contact@dynamic-domain.com"
+

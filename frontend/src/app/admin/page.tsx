@@ -4,7 +4,8 @@ import { useState, useEffect, useCallback, useMemo } from "react";
 import { useRouter } from "next/navigation";
 import { AppShell } from "@/modules/shared/components/AppShell";
 import { useTranslation } from "react-i18next";
-import { useAppSelector } from "@/modules/shared/store/store";
+import { useAppDispatch, useAppSelector } from "@/modules/shared/store/store";
+import { setSystemConfig } from "@/modules/shared/store/uiSlice";
 import {
   listAdminUsers,
   approveUser,
@@ -12,13 +13,16 @@ import {
   updateUserStatus,
   updateUserRole,
   listAuditLogs,
+  getSystemSettings,
+  updateSystemSettings,
 } from "@/modules/auth/api/authApi";
-import type { AdminUser, AuditLog } from "@/modules/auth/types";
+import type { AdminUser, AuditLog, SystemSettings } from "@/modules/auth/types";
 import { Modal, message, Tooltip } from "antd";
 
 export default function AdminPage() {
   const { t } = useTranslation();
   const router = useRouter();
+  const dispatch = useAppDispatch();
   const currentUser = useAppSelector((state) => state.auth.user);
 
   const isSuperAdmin = useMemo(() => {
@@ -31,7 +35,7 @@ export default function AdminPage() {
     );
   }, [currentUser]);
 
-  const [activeTab, setActiveTab] = useState<"users" | "matrix" | "audit">("users");
+  const [activeTab, setActiveTab] = useState<"users" | "matrix" | "audit" | "settings">("users");
   const [users, setUsers] = useState<AdminUser[]>([]);
   const [auditLogs, setAuditLogs] = useState<AuditLog[]>([]);
   const [counts, setCounts] = useState({
@@ -45,6 +49,19 @@ export default function AdminPage() {
   const [searchQuery, setSearchQuery] = useState("");
   const [statusFilter, setStatusFilter] = useState("all");
   const [roleFilter, setRoleFilter] = useState("all");
+
+  // Dynamic system settings state
+  const [settingsForm, setSettingsForm] = useState<SystemSettings>({
+    app_title: "TGL Solutions RAG Pro",
+    app_subtitle: "RAG Studio Enterprise - Hệ thống tri thức dự án thông minh",
+    logo_url: "/logo.svg",
+    logo_icon_url: "/logo-icon.svg",
+    allowed_domains: ["tgl-sol.com", "tgl-sol.net"],
+    support_email: "superadmin@tgl-sol.com",
+  });
+  const [newDomainInput, setNewDomainInput] = useState("");
+  const [loadingSettings, setLoadingSettings] = useState(false);
+  const [savingSettings, setSavingSettings] = useState(false);
 
   // Edit / Approve modal state
   const [selectedUser, setSelectedUser] = useState<AdminUser | null>(null);
@@ -84,15 +101,89 @@ export default function AdminPage() {
     }
   }, [isSuperAdmin]);
 
+  // Load system settings
+  const loadSettings = useCallback(async () => {
+    if (!isSuperAdmin) return;
+    setLoadingSettings(true);
+    try {
+      const data = await getSystemSettings();
+      setSettingsForm(data);
+    } catch (err: any) {
+      console.warn("Failed to load settings:", err);
+      message.error(err.message || t("admin.save_settings_error", "Không thể tải cấu hình hệ thống"));
+    } finally {
+      setLoadingSettings(false);
+    }
+  }, [isSuperAdmin, t]);
+
+  // Save system settings
+  const handleSaveSettings = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!settingsForm.app_title.trim()) {
+      message.warning(t("admin.validation_title_required", "Tên hệ thống không được để trống"));
+      return;
+    }
+    if (settingsForm.allowed_domains.length === 0) {
+      message.warning(t("admin.validation_domains_required", "Vui lòng nhập ít nhất 1 domain được phép"));
+      return;
+    }
+    setSavingSettings(true);
+    try {
+      const updated = await updateSystemSettings({
+        app_title: settingsForm.app_title.trim(),
+        app_subtitle: settingsForm.app_subtitle.trim(),
+        logo_url: settingsForm.logo_url.trim(),
+        logo_icon_url: settingsForm.logo_icon_url.trim(),
+        allowed_domains: settingsForm.allowed_domains,
+        support_email: settingsForm.support_email.trim(),
+      });
+      setSettingsForm(updated);
+      dispatch(setSystemConfig(updated));
+      message.success(t("admin.save_settings_success", "Cập nhật cấu hình hệ thống thành công"));
+    } catch (err: any) {
+      message.error(err.message || t("admin.save_settings_error", "Không thể lưu cấu hình hệ thống"));
+    } finally {
+      setSavingSettings(false);
+    }
+  };
+
+  const handleAddDomain = () => {
+    const d = newDomainInput.trim().toLowerCase().replace(/^@/, "");
+    if (!d) return;
+    if (settingsForm.allowed_domains.includes(d)) {
+      message.info(t("admin.domain_already_exists", "Tên miền này đã tồn tại trong danh sách"));
+      return;
+    }
+    setSettingsForm((prev) => ({
+      ...prev,
+      allowed_domains: [...prev.allowed_domains, d],
+    }));
+    setNewDomainInput("");
+  };
+
+  const handleRemoveDomain = (domToRemove: string) => {
+    if (settingsForm.allowed_domains.length <= 1) {
+      message.warning(t("admin.must_keep_one_domain", "Hệ thống yêu cầu duy trì ít nhất một tên miền"));
+      return;
+    }
+    setSettingsForm((prev) => ({
+      ...prev,
+      allowed_domains: prev.allowed_domains.filter((d) => d !== domToRemove),
+    }));
+  };
+
   useEffect(() => {
     const timer = setTimeout(() => {
       loadUsers();
       if (activeTab === "audit") {
         loadAuditLogs();
       }
+      if (activeTab === "settings") {
+        loadSettings();
+      }
     }, 0);
     return () => clearTimeout(timer);
-  }, [loadUsers, loadAuditLogs, activeTab]);
+  }, [loadUsers, loadAuditLogs, loadSettings, activeTab]);
 
   // Quick 1-click Approve
   const handleQuickApprove = async (user: AdminUser) => {
@@ -293,6 +384,18 @@ export default function AdminPage() {
               >
                 <span className="material-symbols-outlined text-[18px]">history</span>
                 <span>{t("admin.tab_audit", "Nhật ký Kiểm toán (Audit Logs)")}</span>
+              </button>
+
+              <button
+                onClick={() => setActiveTab("settings")}
+                className={`flex items-center gap-1.5 pb-2.5 px-1 font-label-md text-xs sm:text-sm font-semibold relative transition-all whitespace-nowrap ${
+                  activeTab === "settings"
+                    ? "text-primary after:content-[''] after:absolute after:bottom-0 after:left-0 after:right-0 after:h-0.5 after:bg-primary"
+                    : "text-on-surface-variant hover:text-on-surface"
+                }`}
+              >
+                <span className="material-symbols-outlined text-[18px]">tune</span>
+                <span>{t("admin.tab_settings", "Cấu hình Hệ thống")}</span>
               </button>
             </div>
           </div>
@@ -713,6 +816,262 @@ export default function AdminPage() {
                   </tbody>
                 </table>
               </div>
+            </div>
+          )}
+
+          {/* TAB 4: SYSTEM SETTINGS & BRANDING */}
+          {activeTab === "settings" && (
+            <div className="bg-surface-container-lowest rounded-xl shadow-xs border border-outline-variant/30 p-4 sm:p-6 space-y-6">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-surface-container-high/60">
+                <div>
+                  <h2 className="font-headline-sm text-base sm:text-lg font-bold text-on-surface flex items-center gap-2">
+                    <span className="material-symbols-outlined text-primary text-[22px]">tune</span>
+                    <span>{t("admin.settings_title", "Cấu hình Hệ thống & Nhận diện Thương hiệu")}</span>
+                  </h2>
+                  <p className="font-body-md text-xs sm:text-sm text-on-surface-variant mt-1">
+                    {t("admin.settings_desc", "Tùy biến tên hệ thống, logo, email liên hệ và danh sách tên miền Google Workspace được phép truy cập.")}
+                  </p>
+                </div>
+                {settingsForm.updated_at && (
+                  <span className="text-[11px] font-code-sm text-on-surface-variant bg-surface-container-low px-3 py-1 rounded-lg border border-outline-variant/30">
+                    {t("admin.last_updated", "Cập nhật lần cuối")}: {new Date(settingsForm.updated_at).toLocaleString()}
+                  </span>
+                )}
+              </div>
+
+              {loadingSettings ? (
+                <div className="py-12 text-center text-xs text-on-surface-variant flex flex-col items-center justify-center gap-2">
+                  <span className="material-symbols-outlined animate-spin text-[28px] text-primary">progress_activity</span>
+                  <span>{t("common.loading", "Đang tải...")}</span>
+                </div>
+              ) : (
+                <form onSubmit={handleSaveSettings} className="space-y-6">
+                  {/* Branding Information Section */}
+                  <div className="space-y-4">
+                    <h3 className="text-xs font-bold text-on-surface uppercase tracking-wider flex items-center gap-1.5 text-primary">
+                      <span className="material-symbols-outlined text-[16px]">palette</span>
+                      <span>{t("admin.section_brand", "Nhận diện Thương hiệu")}</span>
+                    </h3>
+
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                      {/* App Title */}
+                      <div>
+                        <label className="text-xs font-semibold text-on-surface block mb-1.5">
+                          {t("admin.field_app_title", "Tên Ứng dụng / Hệ thống")} <span className="text-error">*</span>
+                        </label>
+                        <input
+                          type="text"
+                          value={settingsForm.app_title}
+                          onChange={(e) => setSettingsForm({ ...settingsForm, app_title: e.target.value })}
+                          placeholder="TGL Solutions RAG Pro"
+                          className="w-full px-3.5 py-2.5 rounded-lg bg-surface-container-low border border-outline-variant/30 text-xs sm:text-sm text-on-surface focus:ring-1 focus:ring-primary focus:outline-none"
+                        />
+                        <p className="text-[11px] text-on-surface-variant mt-1">
+                          {t("admin.field_app_title_hint", "Hiển thị trên thanh tiêu đề, đầu trang và thẻ trình duyệt.")}
+                        </p>
+                      </div>
+
+                      {/* App Subtitle */}
+                      <div>
+                        <label className="text-xs font-semibold text-on-surface block mb-1.5">
+                          {t("admin.field_app_subtitle", "Mô tả / Khẩu hiệu")}
+                        </label>
+                        <input
+                          type="text"
+                          value={settingsForm.app_subtitle}
+                          onChange={(e) => setSettingsForm({ ...settingsForm, app_subtitle: e.target.value })}
+                          placeholder="RAG Studio Enterprise - Hệ thống tri thức dự án thông minh"
+                          className="w-full px-3.5 py-2.5 rounded-lg bg-surface-container-low border border-outline-variant/30 text-xs sm:text-sm text-on-surface focus:ring-1 focus:ring-primary focus:outline-none"
+                        />
+                        <p className="text-[11px] text-on-surface-variant mt-1">
+                          {t("admin.field_app_subtitle_hint", "Phụ đề hiển thị trên cổng đăng nhập doanh nghiệp.")}
+                        </p>
+                      </div>
+
+                      {/* Logo URL */}
+                      <div>
+                        <label className="text-xs font-semibold text-on-surface block mb-1.5">
+                          {t("admin.field_logo_url", "Đường dẫn Logo đầy đủ (Horizontal Logo)")}
+                        </label>
+                        <div className="flex gap-2 items-center">
+                          <input
+                            type="text"
+                            value={settingsForm.logo_url}
+                            onChange={(e) => setSettingsForm({ ...settingsForm, logo_url: e.target.value })}
+                            placeholder="/logo.svg"
+                            className="flex-1 px-3.5 py-2.5 rounded-lg bg-surface-container-low border border-outline-variant/30 text-xs text-on-surface font-code-sm focus:ring-1 focus:ring-primary focus:outline-none"
+                          />
+                          <div className="h-10 w-24 bg-surface-container-low rounded-lg border border-outline-variant/30 flex items-center justify-center p-1.5 shrink-0 overflow-hidden">
+                            {/* eslint-disable-next-line @next/next/no-img-element */}
+                            <img
+                              src={settingsForm.logo_url || "/logo.svg"}
+                              alt="Logo Preview"
+                              className="max-h-full max-w-full object-contain"
+                              onError={(e) => {
+                                (e.target as HTMLImageElement).src = "/logo.svg";
+                              }}
+                            />
+                          </div>
+                        </div>
+                        <p className="text-[11px] text-on-surface-variant mt-1">
+                          {t("admin.field_logo_url_hint", "Logo ngang hiển thị trên Sidebar menu.")}
+                        </p>
+                      </div>
+
+                      {/* Logo Icon URL */}
+                      <div>
+                        <label className="text-xs font-semibold text-on-surface block mb-1.5">
+                          {t("admin.field_logo_icon_url", "Đường dẫn Icon Logo (Vuông)")}
+                        </label>
+                        <div className="flex gap-2 items-center">
+                          <input
+                            type="text"
+                            value={settingsForm.logo_icon_url}
+                            onChange={(e) => setSettingsForm({ ...settingsForm, logo_icon_url: e.target.value })}
+                            placeholder="/logo-icon.svg"
+                            className="flex-1 px-3.5 py-2.5 rounded-lg bg-surface-container-low border border-outline-variant/30 text-xs text-on-surface font-code-sm focus:ring-1 focus:ring-primary focus:outline-none"
+                          />
+                          <div className="h-10 w-10 bg-surface-container-low rounded-lg border border-outline-variant/30 flex items-center justify-center p-1.5 shrink-0 overflow-hidden">
+                            {/* eslint-disable-next-line @next/next/no-img-element */}
+                            <img
+                              src={settingsForm.logo_icon_url || "/logo-icon.svg"}
+                              alt="Icon Preview"
+                              className="max-h-full max-w-full object-contain"
+                              onError={(e) => {
+                                (e.target as HTMLImageElement).src = "/logo-icon.svg";
+                              }}
+                            />
+                          </div>
+                        </div>
+                        <p className="text-[11px] text-on-surface-variant mt-1">
+                          {t("admin.field_logo_icon_hint", "Icon logo hình vuông hiển thị tại thẻ đăng nhập và favicon.")}
+                        </p>
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* Security & Access Restriction Section */}
+                  <div className="space-y-4 pt-4 border-t border-surface-container-high/60">
+                    <h3 className="text-xs font-bold text-on-surface uppercase tracking-wider flex items-center gap-1.5 text-primary">
+                      <span className="material-symbols-outlined text-[16px]">domain_verification</span>
+                      <span>{t("admin.section_access_domains", "Phân quyền Tên miền Google Workspace")}</span>
+                    </h3>
+
+                    <div>
+                      <label className="text-xs font-semibold text-on-surface block mb-1.5">
+                        {t("admin.field_allowed_domains", "Danh sách Tên miền Google Workspace được cấp phép")} <span className="text-error">*</span>
+                      </label>
+                      <p className="text-[11px] text-on-surface-variant mb-3">
+                        {t("admin.allowed_domains_hint", "Chỉ người dùng sở hữu email thuộc các domain này mới được phép đăng nhập Google.")}
+                      </p>
+
+                      {/* Dynamic Domain Badges */}
+                      <div className="flex flex-wrap gap-2 mb-3">
+                        {settingsForm.allowed_domains.map((domain) => (
+                          <div
+                            key={domain}
+                            className="inline-flex items-center gap-2 px-3 py-1.5 rounded-lg bg-surface-container-low border border-outline-variant/30 text-xs font-semibold text-on-surface shadow-2xs"
+                          >
+                            <span className="material-symbols-outlined text-[15px] text-emerald-600">verified</span>
+                            <span>@{domain}</span>
+                            <button
+                              type="button"
+                              onClick={() => handleRemoveDomain(domain)}
+                              className="text-on-surface-variant hover:text-error p-0.5 rounded transition-colors ml-1 cursor-pointer"
+                              title={t("common.delete", "Xóa")}
+                            >
+                              <span className="material-symbols-outlined text-[14px]">close</span>
+                            </button>
+                          </div>
+                        ))}
+                      </div>
+
+                      {/* Add Domain Input Form */}
+                      <div className="flex gap-2 max-w-md">
+                        <div className="relative flex-1">
+                          <span className="absolute left-3 top-2.5 text-on-surface-variant text-xs">@</span>
+                          <input
+                            type="text"
+                            value={newDomainInput}
+                            onChange={(e) => setNewDomainInput(e.target.value)}
+                            onKeyDown={(e) => {
+                              if (e.key === "Enter") {
+                                e.preventDefault();
+                                handleAddDomain();
+                              }
+                            }}
+                            placeholder={t("admin.add_domain_placeholder", "Nhập domain mới (vd: company.com)")}
+                            className="w-full pl-7 pr-3 py-2 rounded-lg bg-surface-container-low border border-outline-variant/30 text-xs text-on-surface font-code-sm focus:ring-1 focus:ring-primary focus:outline-none"
+                          />
+                        </div>
+                        <button
+                          type="button"
+                          onClick={handleAddDomain}
+                          className="px-4 py-2 rounded-lg bg-surface-container-high hover:bg-surface-variant text-on-surface font-label-md text-xs font-semibold transition-colors flex items-center gap-1 shrink-0 border border-outline-variant/30 cursor-pointer"
+                        >
+                          <span className="material-symbols-outlined text-[16px] text-primary">add</span>
+                          <span>{t("admin.btn_add_domain", "Thêm domain")}</span>
+                        </button>
+                      </div>
+                    </div>
+
+                    {/* Support Contact Email */}
+                    <div className="max-w-md pt-2">
+                      <label className="text-xs font-semibold text-on-surface block mb-1.5">
+                        {t("admin.field_support_email", "Email Liên hệ Hỗ trợ")} <span className="text-error">*</span>
+                      </label>
+                      <input
+                        type="email"
+                        value={settingsForm.support_email}
+                        onChange={(e) => setSettingsForm({ ...settingsForm, support_email: e.target.value })}
+                        placeholder="superadmin@tgl-sol.com"
+                        className="w-full px-3.5 py-2.5 rounded-lg bg-surface-container-low border border-outline-variant/30 text-xs sm:text-sm text-on-surface font-code-sm focus:ring-1 focus:ring-primary focus:outline-none"
+                      />
+                      <p className="text-[11px] text-on-surface-variant mt-1">
+                        {t("admin.field_support_email_hint", "Hiển thị cho người dùng tại màn hình chờ duyệt để liên hệ Super Admin.")}
+                      </p>
+                    </div>
+                  </div>
+
+                  {/* Actions Bar */}
+                  <div className="pt-4 border-t border-surface-container-high/60 flex items-center justify-between">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setSettingsForm({
+                          app_title: "TGL Solutions RAG Pro",
+                          app_subtitle: "RAG Studio Enterprise - Hệ thống tri thức dự án thông minh",
+                          logo_url: "/logo.svg",
+                          logo_icon_url: "/logo-icon.svg",
+                          allowed_domains: ["tgl-sol.com", "tgl-sol.net"],
+                          support_email: "superadmin@tgl-sol.com",
+                        });
+                      }}
+                      className="px-3.5 py-2 rounded-lg text-xs font-medium text-on-surface-variant hover:bg-surface-container-high transition-colors cursor-pointer"
+                    >
+                      {t("admin.btn_reset_defaults", "Khôi phục mặc định")}
+                    </button>
+
+                    <button
+                      type="submit"
+                      disabled={savingSettings}
+                      className="h-10 px-5 rounded-lg bg-primary hover:bg-primary/90 text-on-primary font-label-md text-xs sm:text-sm font-semibold transition-all shadow-xs flex items-center gap-2 disabled:opacity-50 cursor-pointer"
+                    >
+                      {savingSettings ? (
+                        <>
+                          <span className="material-symbols-outlined animate-spin text-[18px]">progress_activity</span>
+                          <span>{t("admin.saving_settings", "Đang lưu cấu hình...")}</span>
+                        </>
+                      ) : (
+                        <>
+                          <span className="material-symbols-outlined text-[18px]">save</span>
+                          <span>{t("admin.btn_save_settings", "Lưu thay đổi Cấu hình")}</span>
+                        </>
+                      )}
+                    </button>
+                  </div>
+                </form>
+              )}
             </div>
           )}
         </div>

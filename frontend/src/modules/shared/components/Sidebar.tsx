@@ -1,12 +1,12 @@
 "use client";
-import { useMemo } from "react";
+import { useEffect, useMemo } from "react";
 import Link from "next/link";
-import Image from "next/image";
 import { usePathname } from "next/navigation";
 import { useTranslation } from "react-i18next";
 
 import { useAppDispatch, useAppSelector } from "@/modules/shared/store/store";
-import { setMobileSidebarOpen } from "@/modules/shared/store/uiSlice";
+import { setMobileSidebarOpen, setSystemConfig } from "@/modules/shared/store/uiSlice";
+import { getAuthConfig } from "@/modules/auth/api/authApi";
 
 interface NavConfig {
   key: "dashboard" | "documents" | "members" | "playground" | "settings" | "admin";
@@ -55,6 +55,17 @@ export function Sidebar() {
   const dispatch = useAppDispatch();
   const mobileOpen = useAppSelector((state) => state.ui.mobileSidebarOpen);
   const user = useAppSelector((state) => state.auth.user);
+  const systemConfig = useAppSelector((state) => state.ui.systemConfig);
+
+  useEffect(() => {
+    if (!systemConfig) {
+      getAuthConfig()
+        .then((cfg) => {
+          dispatch(setSystemConfig(cfg));
+        })
+        .catch(() => {});
+    }
+  }, [dispatch, systemConfig]);
 
   const isSuperAdmin =
     user?.role === "Super Admin" ||
@@ -109,15 +120,15 @@ export function Sidebar() {
             href="/"
             onClick={handleNavClick}
             className="flex items-center gap-2 min-w-0"
-            title="TGL Solutions RAG Pro"
+            title={systemConfig?.app_title || "TGL Solutions RAG Pro"}
           >
-            <Image
-              src="/logo.svg"
-              alt="TGL Solutions"
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img
+              src={systemConfig?.logo_url || "/logo.svg"}
+              alt={systemConfig?.app_title || "Logo"}
               width={142}
               height={28}
               className="h-7 w-auto max-w-[142px] shrink-0 object-contain"
-              priority
             />
             <span className="font-code-sm text-[9px] px-1.5 py-0.5 bg-primary text-white rounded font-bold uppercase tracking-wider shrink-0 shadow-2xs">
               RAG PRO

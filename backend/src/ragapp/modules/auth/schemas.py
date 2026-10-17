@@ -36,6 +36,34 @@ class AuthResponse(BaseModel):
 class AuthConfigResponse(BaseModel):
     google_client_id: str | None
     allowed_domains: list[str]
+    app_title: str = "TGL Solutions RAG Pro"
+    app_subtitle: str = "RAG Studio Enterprise - Hệ thống tri thức dự án thông minh"
+    logo_url: str = "/logo.svg"
+    logo_icon_url: str = "/logo-icon.svg"
+    support_email: str = "superadmin@tgl-sol.com"
+
+
+class SystemSettingsOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    app_title: str
+    app_subtitle: str
+    logo_url: str
+    logo_icon_url: str
+    allowed_domains: list[str]
+    support_email: str
+    updated_at: datetime | None = None
+    updated_by: str | None = None
+
+
+class SystemSettingsUpdate(BaseModel):
+    app_title: str = Field(..., min_length=1, max_length=255, description="Application display title")
+    app_subtitle: str = Field(..., max_length=500, description="Application display subtitle")
+    logo_url: str = Field(..., min_length=1, max_length=500, description="Main logo image URL")
+    logo_icon_url: str = Field(..., min_length=1, max_length=500, description="Square icon logo URL")
+    allowed_domains: list[str] = Field(..., min_length=1, description="List of authorized Google Workspace domains")
+    support_email: str = Field(..., min_length=3, max_length=255, description="Administrator contact / support email")
+
 
 
 class UserOut(BaseModel):

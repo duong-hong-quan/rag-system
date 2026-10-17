@@ -7,10 +7,16 @@ from datetime import UTC, datetime
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 
 from ragapp.api.deps import DbSession
-from ragapp.modules.auth.repository import AuditLogRepository, UserRepository
+from ragapp.modules.auth.repository import (
+    AuditLogRepository,
+    SystemSettingRepository,
+    UserRepository,
+)
 from ragapp.modules.auth.schemas import (
     AuditLogListResponse,
     AuditLogOut,
+    SystemSettingsOut,
+    SystemSettingsUpdate,
     UserApproveRequest,
     UserListResponse,
     UserOut,
@@ -221,3 +227,67 @@ async def list_audit_logs(
         logs=[AuditLogOut.model_validate(log) for log in logs],
         total=len(logs),
     )
+
+
+@router.get("/settings", response_model=SystemSettingsOut)
+async def get_system_settings(
+    session: DbSession,
+    current_admin: UserProfile = Depends(require_super_admin),
+) -> SystemSettingsOut:
+    """Get current dynamic system settings (branding, allowed domains, support contact)."""
+    setting_repo = SystemSettingRepository(session)
+    setting = await setting_repo.get_settings()
+    return SystemSettingsOut.model_validate(setting)
+
+
+@router.put("/settings", response_model=SystemSettingsOut)
+async def update_system_settings(
+    request: SystemSettingsUpdate,
+    session: DbSession,
+    current_admin: UserProfile = Depends(require_super_admin),
+) -> SystemSettingsOut:
+    """Update dynamic system settings: title, subtitle, logo, allowed domains, and support email."""
+    # Clean allowed domains
+    cleaned_domains = [d.strip().lower().lstrip("@") for d in request.allowed_domains if d.strip()]
+    if not cleaned_domains:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Danh sách domain cho phép không được để trống",
+        )
+
+    setting_repo = SystemSettingRepository(session)
+    audit_repo = AuditLogRepository(session)
+
+    old_setting = await setting_repo.get_settings()
+    old_domains = list(old_setting.allowed_domains)
+    old_title = old_setting.app_title
+
+    updated = await setting_repo.update_settings(
+        app_title=request.app_title,
+        app_subtitle=request.app_subtitle,
+        logo_url=request.logo_url,
+        logo_icon_url=request.logo_icon_url,
+        allowed_domains=cleaned_domains,
+        support_email=request.support_email,
+        updated_by=current_admin.email,
+    )
+
+    await audit_repo.create(
+        user_email=current_admin.email,
+        action="system_settings_updated",
+        target_type="system",
+        target_id="settings",
+        details={
+            "old_title": old_title,
+            "new_title": updated.app_title,
+            "old_domains": old_domains,
+            "new_domains": updated.allowed_domains,
+            "logo_url": updated.logo_url,
+            "support_email": updated.support_email,
+        },
+    )
+    await session.commit()
+
+    logger.info("System settings updated by %s: domains=%s", current_admin.email, updated.allowed_domains)
+    return SystemSettingsOut.model_validate(updated)
+

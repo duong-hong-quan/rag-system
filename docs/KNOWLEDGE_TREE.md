@@ -270,7 +270,8 @@ Auto-generated — do not edit by hand.
 │   │   │   ├── 0009_chunks_fts_gin_index.py
 │   │   │   ├── 0010_notifications.py
 │   │   │   ├── 0011_chunk_metadata.py
-│   │   │   └── 0012_users_and_audit_logs.py
+│   │   │   ├── 0012_users_and_audit_logs.py
+│   │   │   └── 0013_system_settings.py
 │   │   ├── env.py
 │   │   └── script.py.mako
 │   ├── src/

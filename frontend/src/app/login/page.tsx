@@ -6,6 +6,7 @@ import Image from "next/image";
 import { useTranslation } from "react-i18next";
 import { useAppDispatch, useAppSelector } from "@/modules/shared/store/store";
 import { setCredentials } from "@/modules/auth/store/authSlice";
+import { setSystemConfig } from "@/modules/shared/store/uiSlice";
 import { getAuthConfig, loginLocal, loginWithGoogle } from "@/modules/auth/api/authApi";
 import type { AuthConfig } from "@/modules/auth/types";
 
@@ -72,11 +73,13 @@ function LoginContent() {
         if (msg.includes("phê duyệt") || msg.includes("chờ Super Admin")) {
           setPendingApproval({ message: msg });
         } else {
+          const domainsStr = authConfig?.allowed_domains?.map((d) => `@${d}`).join(", ") || "@tgl-sol.com, @tgl-sol.net";
           setErrorMsg(
             msg ||
               t(
-                "auth.default_error",
-                "Xác thực Google thất bại. Vui lòng đăng nhập bằng tài khoản @tgl-sol.com hoặc @tgl-sol.net."
+                "auth.default_error_dynamic",
+                "Xác thực Google thất bại. Vui lòng đăng nhập bằng tài khoản thuộc tên miền: {{domains}}",
+                { domains: domainsStr }
               )
           );
         }
@@ -84,7 +87,7 @@ function LoginContent() {
         setLoading(false);
       }
     },
-    [dispatch, redirectUrl, router, t]
+    [dispatch, redirectUrl, router, t, authConfig?.allowed_domains]
   );
 
   // Handle Local Super Admin Login
@@ -167,6 +170,10 @@ function LoginContent() {
     getAuthConfig()
       .then((cfg) => {
         setAuthConfig(cfg);
+        dispatch(setSystemConfig(cfg));
+        if (cfg.app_title) {
+          document.title = `${cfg.app_title} | Studio Enterprise`;
+        }
         const clientId =
           cfg.google_client_id ||
           process.env.NEXT_PUBLIC_GOOGLE_CLIENT_ID ||
@@ -182,7 +189,7 @@ function LoginContent() {
           initGoogleAuthWithId(fallbackClientId);
         }
       });
-  }, [handleCredentialResponse, i18n.language]);
+  }, [handleCredentialResponse, i18n.language, dispatch]);
 
   const handleManualLoginClick = () => {
     if (window.google?.accounts?.id) {
@@ -211,10 +218,11 @@ function LoginContent() {
       <div className="my-auto w-full max-w-[540px] bg-surface-container-lowest rounded-2xl border border-outline-variant/30 shadow-xl p-6 sm:p-10 text-center relative z-10">
         {/* Top Logo Container */}
         <div className="mx-auto flex flex-col items-center justify-center mb-4">
-          <div className="w-14 h-14 rounded-2xl bg-surface-container-lowest border border-outline-variant/30 shadow-xs flex items-center justify-center p-2.5">
-            <Image
-              src="/logo-icon.svg"
-              alt="TGL Solutions"
+          <div className="w-14 h-14 rounded-2xl bg-surface-container-lowest border border-outline-variant/30 shadow-xs flex items-center justify-center p-2.5 overflow-hidden">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img
+              src={authConfig?.logo_icon_url || "/logo-icon.svg"}
+              alt={authConfig?.app_title || "Logo"}
               width={40}
               height={40}
               className="w-full h-full object-contain"
@@ -224,10 +232,10 @@ function LoginContent() {
 
         {/* Brand Title and Subtitle */}
         <h1 className="text-xl sm:text-2xl font-bold text-on-surface tracking-tight">
-          {t("app.title", "TGL Solutions RAG Pro")}
+          {authConfig?.app_title || t("app.title", "TGL Solutions RAG Pro")}
         </h1>
         <p className="text-xs sm:text-sm text-on-surface-variant mt-1.5 max-w-sm mx-auto leading-relaxed">
-          {t("auth.portal_subtitle", "Cổng Xác thực Google Workspace Doanh nghiệp & Kho Tri thức Bảo mật")}
+          {authConfig?.app_subtitle || t("auth.portal_subtitle", "Cổng Xác thực Google Workspace Doanh nghiệp & Kho Tri thức Bảo mật")}
         </p>
 
         {/* Mode Switcher Tabs */}
@@ -307,7 +315,9 @@ function LoginContent() {
             <div className="p-3 rounded-xl bg-surface-container-lowest border border-outline-variant/30 text-xs space-y-1">
               <div className="flex items-center justify-between">
                 <span className="text-on-surface-variant">{t("auth.pending_contact_label", "Liên hệ Quản trị viên:")}</span>
-                <span className="font-code-sm font-semibold text-primary">superadmin@tgl-sol.com</span>
+                <span className="font-code-sm font-semibold text-primary">
+                  {authConfig?.support_email || "superadmin@tgl-sol.com"}
+                </span>
               </div>
             </div>
 
@@ -346,23 +356,25 @@ function LoginContent() {
               <p className="text-xs text-on-surface-variant mt-2 leading-relaxed">
                 {t(
                   "auth.org_desc",
-                  "Hệ thống chỉ cấp quyền truy cập cho nhân sự đăng nhập bằng tài khoản Google Workspace thuộc 2 tên miền xác thực:"
+                  "Hệ thống chỉ cấp quyền truy cập cho nhân sự đăng nhập bằng tài khoản Google Workspace thuộc các tên miền xác thực:"
                 )}
               </p>
 
               <div className="flex flex-wrap items-center gap-2 mt-3">
-                <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-surface-container-lowest border border-outline-variant/30 text-primary text-xs font-semibold shadow-2xs">
-                  <span className="material-symbols-outlined text-[15px] text-emerald-600 font-bold">
-                    check
-                  </span>
-                  <span>@tgl-sol.com</span>
-                </div>
-                <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-surface-container-lowest border border-outline-variant/30 text-primary text-xs font-semibold shadow-2xs">
-                  <span className="material-symbols-outlined text-[15px] text-emerald-600 font-bold">
-                    check
-                  </span>
-                  <span>@tgl-sol.net</span>
-                </div>
+                {(authConfig?.allowed_domains && authConfig.allowed_domains.length > 0
+                  ? authConfig.allowed_domains
+                  : ["tgl-sol.com", "tgl-sol.net"]
+                ).map((domain) => (
+                  <div
+                    key={domain}
+                    className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-surface-container-lowest border border-outline-variant/30 text-primary text-xs font-semibold shadow-2xs"
+                  >
+                    <span className="material-symbols-outlined text-[15px] text-emerald-600 font-bold">
+                      check
+                    </span>
+                    <span>@{domain}</span>
+                  </div>
+                ))}
               </div>
             </div>
 
