@@ -120,3 +120,33 @@ class AuditLogOut(BaseModel):
 class AuditLogListResponse(BaseModel):
     logs: list[AuditLogOut]
     total: int
+
+
+class SecurityRoleOut(BaseModel):
+    id: str
+    code: str
+    name: str
+    scope: str
+    is_system_reserved: bool = False
+    description: str | None = None
+
+
+class SecurityActionOut(BaseModel):
+    code: str
+    category: str
+    name: str
+    description: str | None = None
+
+
+class SecurityMatrixOut(BaseModel):
+    roles: list[SecurityRoleOut]
+    actions: list[SecurityActionOut]
+    matrix: dict[str, list[str]]
+
+
+class SecurityMatrixUpdateRequest(BaseModel):
+    matrix: dict[str, list[str]] = Field(
+        ...,
+        description="Dictionary mapping role_code to list of allowed action_codes",
+    )
+

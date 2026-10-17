@@ -48,9 +48,12 @@ async def check_project_membership(
     user: UserProfile,
     session: AsyncSession,
     allowed_roles: set[str] | None = None,
+    action: str | None = None,
 ) -> ProjectMember | None:
-    """Verifies that the user has an active membership with an allowed role in the project.
+    """Verifies that the user has an active membership and permission in the project.
 
+    Evaluates dynamic resource policies via PolicyDecisionEngine if action is provided,
+    and falls back to allowed_roles set verification.
     Global Admins bypass this check and return None.
     Raises HTTPException(404) if the project does not exist.
     Raises HTTPException(403) if unauthorized.
@@ -95,6 +98,27 @@ async def check_project_membership(
             detail=f"Tài khoản '{user_email}' chưa được cấp quyền truy cập vào dự án '{project.name}'.",
         )
 
+    # Dynamic Resource Policy Check
+    if action is not None:
+        from ragapp.core.policy_engine import PolicyDecisionEngine
+
+        allowed = await PolicyDecisionEngine.can_do(
+            user=user,
+            action=action,
+            resource_urn=f"project:{project_id}",
+            project_role=member.role,
+            session=session,
+        )
+        if not allowed:
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail=(
+                    f"Tài khoản có vai trò '{member.role}' trong dự án. "
+                    f"Thao tác '{action}' bị từ chối bởi chính sách bảo mật."
+                ),
+            )
+
+    # Static Role Set Fallback Check
     if allowed_roles is not None and member.role not in allowed_roles:
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
@@ -105,3 +129,4 @@ async def check_project_membership(
         )
 
     return member
+

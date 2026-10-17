@@ -3,6 +3,7 @@ import type {
   AuthConfig,
   AuthResponse,
   AuditLogListResponse,
+  SecurityMatrixResponse,
   SystemSettings,
   SystemSettingsUpdateRequest,
   User,
@@ -232,4 +233,38 @@ export async function updateSystemSettings(
   }
   return response.json();
 }
+
+export async function getSecurityMatrix(): Promise<SecurityMatrixResponse> {
+  const response = await fetch(`${API_BASE_URL}/admin/security/matrix`, {
+    headers: {
+      ...getAuthHeader(),
+    },
+  });
+
+  if (!response.ok) {
+    const err = await response.json().catch(() => ({ detail: "Không thể tải ma trận phân quyền" }));
+    throw new Error(err.detail || `HTTP ${response.status}`);
+  }
+  return response.json();
+}
+
+export async function updateSecurityMatrix(
+  matrix: Record<string, string[]>
+): Promise<SecurityMatrixResponse> {
+  const response = await fetch(`${API_BASE_URL}/admin/security/matrix`, {
+    method: "PUT",
+    headers: {
+      "Content-Type": "application/json",
+      ...getAuthHeader(),
+    },
+    body: JSON.stringify({ matrix }),
+  });
+
+  if (!response.ok) {
+    const err = await response.json().catch(() => ({ detail: "Không thể cập nhật ma trận phân quyền" }));
+    throw new Error(err.detail || `HTTP ${response.status}`);
+  }
+  return response.json();
+}
+
 

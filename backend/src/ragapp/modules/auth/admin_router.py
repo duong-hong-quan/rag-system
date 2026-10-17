@@ -7,6 +7,7 @@ from datetime import UTC, datetime
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 
 from ragapp.api.deps import DbSession
+from ragapp.core.policy_engine import PolicyDecisionEngine
 from ragapp.modules.auth.repository import (
     AuditLogRepository,
     SystemSettingRepository,
@@ -15,6 +16,8 @@ from ragapp.modules.auth.repository import (
 from ragapp.modules.auth.schemas import (
     AuditLogListResponse,
     AuditLogOut,
+    SecurityMatrixOut,
+    SecurityMatrixUpdateRequest,
     SystemSettingsOut,
     SystemSettingsUpdate,
     UserApproveRequest,
@@ -25,6 +28,7 @@ from ragapp.modules.auth.schemas import (
     UserStatusUpdateRequest,
 )
 from ragapp.modules.auth.security import require_super_admin
+from ragapp.modules.auth.security_repository import SecurityRepository
 from ragapp.modules.auth.seed import ensure_superadmin_seeded
 
 logger = logging.getLogger(__name__)
@@ -290,4 +294,48 @@ async def update_system_settings(
 
     logger.info("System settings updated by %s: domains=%s", current_admin.email, updated.allowed_domains)
     return SystemSettingsOut.model_validate(updated)
+
+
+@router.get("/security/matrix", response_model=SecurityMatrixOut)
+async def get_security_matrix(
+    session: DbSession,
+    current_admin: UserProfile = Depends(require_super_admin),
+) -> SecurityMatrixOut:
+    """Retrieve dynamic roles, actions, and current permission matrix."""
+    sec_repo = SecurityRepository(session)
+    data = await sec_repo.get_matrix()
+    return SecurityMatrixOut(**data)
+
+
+@router.put("/security/matrix", response_model=SecurityMatrixOut)
+async def update_security_matrix(
+    request: SecurityMatrixUpdateRequest,
+    session: DbSession,
+    current_admin: UserProfile = Depends(require_super_admin),
+) -> SecurityMatrixOut:
+    """Update dynamic permissions for roles in the security matrix."""
+    sec_repo = SecurityRepository(session)
+    audit_repo = AuditLogRepository(session)
+
+    updated_data = await sec_repo.update_matrix(
+        matrix=request.matrix,
+        updated_by=current_admin.email,
+    )
+
+    # Invalidate PDP in-memory policy cache
+    PolicyDecisionEngine.invalidate_cache()
+
+    # Record security audit log
+    await audit_repo.create(
+        user_email=current_admin.email,
+        action="security_matrix_updated",
+        target_type="system",
+        target_id="security_matrix",
+        details={"updated_roles": list(request.matrix.keys())},
+    )
+    await session.commit()
+
+    logger.info("Security matrix updated by %s for roles: %s", current_admin.email, list(request.matrix.keys()))
+    return SecurityMatrixOut(**updated_data)
+
 

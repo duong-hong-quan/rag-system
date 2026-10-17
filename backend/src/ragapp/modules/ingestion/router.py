@@ -255,6 +255,7 @@ async def delete_document(
             user=current_user,
             session=session,
             allowed_roles=ADMIN_ROLES,
+            action="document:delete",
         )
 
     storage = get_storage()
@@ -289,6 +290,7 @@ async def delete_document_version(
             user=current_user,
             session=session,
             allowed_roles=ADMIN_ROLES,
+            action="document:delete",
         )
 
     storage = get_storage()
@@ -367,6 +369,7 @@ async def reindex_document_endpoint(
             user=current_user,
             session=session,
             allowed_roles=EDITOR_ROLES,
+            action="document:reindex",
         )
 
     job = create_job()
@@ -400,6 +403,7 @@ async def reindex_all_documents_endpoint(
             user=current_user,
             session=session,
             allowed_roles=ADMIN_ROLES,
+            action="document:reindex",
         )
 
     doc_repo = DocumentRepository(session)
@@ -491,6 +495,7 @@ async def ingest_document(
                 user=current_user,
                 session=session,
                 allowed_roles=EDITOR_ROLES,
+                action="document:create",
             )
 
     file_bytes = await file.read()

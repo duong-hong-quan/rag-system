@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect, useCallback, useMemo } from "react";
+import { useState, useEffect, useCallback, useMemo, Fragment } from "react";
 import { useRouter } from "next/navigation";
 import { AppShell } from "@/modules/shared/components/AppShell";
 import { useTranslation } from "react-i18next";
@@ -15,8 +15,16 @@ import {
   listAuditLogs,
   getSystemSettings,
   updateSystemSettings,
+  getSecurityMatrix,
+  updateSecurityMatrix,
 } from "@/modules/auth/api/authApi";
-import type { AdminUser, AuditLog, SystemSettings } from "@/modules/auth/types";
+import type {
+  AdminUser,
+  AuditLog,
+  SecurityAction,
+  SecurityMatrixResponse,
+  SystemSettings,
+} from "@/modules/auth/types";
 import { Modal, message, Tooltip } from "antd";
 
 export default function AdminPage() {
@@ -62,6 +70,14 @@ export default function AdminPage() {
   const [newDomainInput, setNewDomainInput] = useState("");
   const [loadingSettings, setLoadingSettings] = useState(false);
   const [savingSettings, setSavingSettings] = useState(false);
+
+  // Dynamic security matrix state
+  const [securityMatrixData, setSecurityMatrixData] = useState<SecurityMatrixResponse | null>(null);
+  const [editedMatrix, setEditedMatrix] = useState<Record<string, string[]>>({});
+  const [loadingMatrix, setLoadingMatrix] = useState(false);
+  const [savingMatrix, setSavingMatrix] = useState(false);
+  const [matrixFilter, setMatrixFilter] = useState("");
+  const [matrixScope, setMatrixScope] = useState<"all" | "project" | "system">("all");
 
   // Edit / Approve modal state
   const [selectedUser, setSelectedUser] = useState<AdminUser | null>(null);
@@ -172,6 +188,22 @@ export default function AdminPage() {
     }));
   };
 
+  // Load dynamic security matrix
+  const loadMatrix = useCallback(async () => {
+    if (!isSuperAdmin) return;
+    setLoadingMatrix(true);
+    try {
+      const res = await getSecurityMatrix();
+      setSecurityMatrixData(res);
+      setEditedMatrix(res.matrix || {});
+    } catch (err: any) {
+      console.error("Failed to load security matrix:", err);
+      message.error(err.message || t("admin.matrix_save_error", "Không thể tải ma trận phân quyền"));
+    } finally {
+      setLoadingMatrix(false);
+    }
+  }, [isSuperAdmin, t]);
+
   useEffect(() => {
     const timer = setTimeout(() => {
       loadUsers();
@@ -181,9 +213,69 @@ export default function AdminPage() {
       if (activeTab === "settings") {
         loadSettings();
       }
+      if (activeTab === "matrix") {
+        loadMatrix();
+      }
     }, 0);
     return () => clearTimeout(timer);
-  }, [loadUsers, loadAuditLogs, loadSettings, activeTab]);
+  }, [loadUsers, loadAuditLogs, loadSettings, loadMatrix, activeTab]);
+
+  const handleTogglePermission = (roleCode: string, actionCode: string) => {
+    if (roleCode === "super_admin") return;
+    setEditedMatrix((prev) => {
+      const currentList = prev[roleCode] || [];
+      const has = currentList.includes(actionCode);
+      const updated = has
+        ? currentList.filter((a) => a !== actionCode)
+        : [...currentList, actionCode];
+      return { ...prev, [roleCode]: updated };
+    });
+  };
+
+  const hasMatrixChanges = useMemo(() => {
+    if (!securityMatrixData) return false;
+    return JSON.stringify(editedMatrix) !== JSON.stringify(securityMatrixData.matrix);
+  }, [editedMatrix, securityMatrixData]);
+
+  const groupedActions = useMemo(() => {
+    const actions = securityMatrixData?.actions || [];
+    const query = matrixFilter.trim().toLowerCase();
+    const grouped: Record<string, SecurityAction[]> = {};
+
+    for (const act of actions) {
+      if (query) {
+        const matchName = act.name.toLowerCase().includes(query);
+        const matchCode = act.code.toLowerCase().includes(query);
+        const matchDesc = act.description?.toLowerCase().includes(query);
+        if (!matchName && !matchCode && !matchDesc) continue;
+      }
+      if (!grouped[act.category]) {
+        grouped[act.category] = [];
+      }
+      grouped[act.category]?.push(act);
+    }
+    return grouped;
+  }, [securityMatrixData?.actions, matrixFilter]);
+
+  const handleSaveMatrix = async () => {
+    setSavingMatrix(true);
+    try {
+      const res = await updateSecurityMatrix(editedMatrix);
+      setSecurityMatrixData(res);
+      setEditedMatrix(res.matrix || {});
+      message.success(t("admin.matrix_saved_success", "Đã lưu ma trận phân quyền thành công"));
+    } catch (err: any) {
+      message.error(err.message || t("admin.matrix_save_error", "Không thể lưu ma trận phân quyền"));
+    } finally {
+      setSavingMatrix(false);
+    }
+  };
+
+  const handleResetMatrix = () => {
+    if (securityMatrixData) {
+      setEditedMatrix(securityMatrixData.matrix || {});
+    }
+  };
 
   // Quick 1-click Approve
   const handleQuickApprove = async (user: AdminUser) => {
@@ -671,89 +763,239 @@ export default function AdminPage() {
             </div>
           )}
 
-          {/* TAB 2: RBAC MATRIX */}
+          {/* TAB 2: DYNAMIC RESOURCE POLICY & RBAC MATRIX */}
           {activeTab === "matrix" && (
-            <div className="p-space-md sm:p-space-lg rounded-xl bg-surface-container-lowest border border-outline-variant/30 shadow-xs space-y-4">
-              <div>
-                <h3 className="text-sm font-bold text-on-surface">
-                  {t("admin.matrix_heading", "Ma trận Phân quyền Vai trò Hệ thống (System RBAC Matrix)")}
-                </h3>
-                <p className="text-xs text-on-surface-variant mt-0.5">
-                  {t("admin.matrix_desc", "Chi tiết phạm vi quyền hạn và ranh giới bảo mật áp dụng cho từng vai trò trên toàn hệ thống.")}
-                </p>
+            <div className="p-space-md sm:p-space-lg rounded-xl bg-surface-container-lowest border border-outline-variant/30 shadow-xs space-y-5 animate-fadeIn">
+              {/* Header & Controls Toolbar */}
+              <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 pb-4 border-b border-surface-container-high/60">
+                <div>
+                  <div className="flex items-center gap-2">
+                    <span className="material-symbols-outlined text-primary text-[22px]">
+                      security
+                    </span>
+                    <h3 className="text-sm font-bold text-on-surface">
+                      {t("admin.matrix_heading", "Ma trận Phân quyền & Chính sách Tài nguyên (Resource Policy & RBAC)")}
+                    </h3>
+                  </div>
+                  <p className="text-xs text-on-surface-variant mt-1 max-w-2xl leading-relaxed">
+                    {t(
+                      "admin.matrix_desc",
+                      "Bảng điều khiển phân quyền tương tác theo Chính sách Tài nguyên (PBAC). Tích chọn quyền hạn cho từng vai trò và lưu thay đổi trực tiếp vào hệ thống."
+                    )}
+                  </p>
+                </div>
+
+                {/* Top Action Buttons */}
+                <div className="flex items-center gap-2.5 self-end md:self-center shrink-0">
+                  {hasMatrixChanges && (
+                    <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold bg-amber-500/10 text-amber-700 border border-amber-500/30 animate-pulse">
+                      <span className="material-symbols-outlined text-[14px]">edit_notifications</span>
+                      <span>{t("admin.matrix_has_changes", "Có thay đổi chưa lưu")}</span>
+                    </span>
+                  )}
+                  <button
+                    type="button"
+                    onClick={handleResetMatrix}
+                    disabled={!hasMatrixChanges || savingMatrix || loadingMatrix}
+                    className="px-3 py-1.5 rounded-lg border border-outline-variant/30 hover:bg-surface-container-high text-xs font-semibold text-on-surface disabled:opacity-40 transition-colors"
+                  >
+                    {t("admin.matrix_reset_btn", "Đặt lại")}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={handleSaveMatrix}
+                    disabled={!hasMatrixChanges || savingMatrix || loadingMatrix}
+                    className="px-4 py-1.5 rounded-lg bg-primary hover:bg-primary/90 text-on-primary text-xs font-semibold shadow-xs disabled:opacity-40 transition-colors flex items-center gap-1.5"
+                  >
+                    {savingMatrix ? (
+                      <>
+                        <span className="material-symbols-outlined text-[14px] animate-spin">progress_activity</span>
+                        <span>{t("admin.matrix_saving", "Đang lưu...")}</span>
+                      </>
+                    ) : (
+                      <>
+                        <span className="material-symbols-outlined text-[16px]">save</span>
+                        <span>{t("admin.matrix_save_btn", "Lưu thay đổi phân quyền")}</span>
+                      </>
+                    )}
+                  </button>
+                </div>
               </div>
 
-              <div className="overflow-x-auto">
-                <table className="w-full text-left border-collapse font-body-sm text-xs">
-                  <thead>
-                    <tr className="bg-surface-container-low text-on-surface font-semibold border-b border-surface-container-high">
-                      <th className="py-2.5 px-4">{t("admin.capability", "Tác vụ nghiệp vụ")}</th>
-                      <th className="py-2.5 px-3 text-center">Super Admin</th>
-                      <th className="py-2.5 px-3 text-center">Project Admin</th>
-                      <th className="py-2.5 px-3 text-center">Editor / Dev</th>
-                      <th className="py-2.5 px-3 text-center">Viewer</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-surface-container-high/50 text-on-surface">
-                    <tr>
-                      <td className="py-3 px-4 font-medium">{t("admin.cap_approve_users", "Phê duyệt & Quản trị tài khoản người dùng")}</td>
-                      <td className="py-3 px-3 text-center text-emerald-600 font-bold">✓</td>
-                      <td className="py-3 px-3 text-center text-rose-500">✕</td>
-                      <td className="py-3 px-3 text-center text-rose-500">✕</td>
-                      <td className="py-3 px-3 text-center text-rose-500">✕</td>
-                    </tr>
-                    <tr>
-                      <td className="py-3 px-4 font-medium">{t("admin.cap_manage_system", "Cấu hình toàn cục & Xem nhật ký kiểm toán (Audit Logs)")}</td>
-                      <td className="py-3 px-3 text-center text-emerald-600 font-bold">✓</td>
-                      <td className="py-3 px-3 text-center text-rose-500">✕</td>
-                      <td className="py-3 px-3 text-center text-rose-500">✕</td>
-                      <td className="py-3 px-3 text-center text-rose-500">✕</td>
-                    </tr>
-                    <tr>
-                      <td className="py-3 px-4 font-medium">{t("admin.cap_view_all_projects", "Xem & Quản trị toàn bộ dự án")}</td>
-                      <td className="py-3 px-3 text-center text-emerald-600 font-bold">✓</td>
-                      <td className="py-3 px-3 text-center text-on-surface-variant font-medium">Dự án tham gia</td>
-                      <td className="py-3 px-3 text-center text-on-surface-variant font-medium">Dự án tham gia</td>
-                      <td className="py-3 px-3 text-center text-on-surface-variant font-medium">Dự án tham gia</td>
-                    </tr>
-                    <tr>
-                      <td className="py-3 px-4 font-medium">{t("admin.cap_manage_members", "Thêm, sửa, xóa thành viên dự án")}</td>
-                      <td className="py-3 px-3 text-center text-emerald-600 font-bold">✓</td>
-                      <td className="py-3 px-3 text-center text-emerald-600 font-bold">✓</td>
-                      <td className="py-3 px-3 text-center text-rose-500">✕</td>
-                      <td className="py-3 px-3 text-center text-rose-500">✕</td>
-                    </tr>
-                    <tr>
-                      <td className="py-3 px-4 font-medium">{t("admin.cap_openproject_sync", "Cấu hình & Đồng bộ OpenProject")}</td>
-                      <td className="py-3 px-3 text-center text-emerald-600 font-bold">✓</td>
-                      <td className="py-3 px-3 text-center text-emerald-600 font-bold">✓</td>
-                      <td className="py-3 px-3 text-center text-rose-500">✕</td>
-                      <td className="py-3 px-3 text-center text-rose-500">✕</td>
-                    </tr>
-                    <tr>
-                      <td className="py-3 px-4 font-medium">{t("admin.cap_upload_reindex", "Tải lên & Đánh chỉ mục lại tài liệu (Ingest & Reindex)")}</td>
-                      <td className="py-3 px-3 text-center text-emerald-600 font-bold">✓</td>
-                      <td className="py-3 px-3 text-center text-emerald-600 font-bold">✓</td>
-                      <td className="py-3 px-3 text-center text-emerald-600 font-bold">✓</td>
-                      <td className="py-3 px-3 text-center text-rose-500">✕</td>
-                    </tr>
-                    <tr>
-                      <td className="py-3 px-4 font-medium">{t("admin.cap_delete_docs", "Xóa tài liệu và phiên bản tài liệu")}</td>
-                      <td className="py-3 px-3 text-center text-emerald-600 font-bold">✓</td>
-                      <td className="py-3 px-3 text-center text-emerald-600 font-bold">✓</td>
-                      <td className="py-3 px-3 text-center text-rose-500">✕</td>
-                      <td className="py-3 px-3 text-center text-rose-500">✕</td>
-                    </tr>
-                    <tr>
-                      <td className="py-3 px-4 font-medium">{t("admin.cap_chat_rag", "Hỏi đáp RAG & Tra cứu trích dẫn")}</td>
-                      <td className="py-3 px-3 text-center text-emerald-600 font-bold">✓</td>
-                      <td className="py-3 px-3 text-center text-emerald-600 font-bold">✓</td>
-                      <td className="py-3 px-3 text-center text-emerald-600 font-bold">✓</td>
-                      <td className="py-3 px-3 text-center text-emerald-600 font-bold">✓</td>
-                    </tr>
-                  </tbody>
-                </table>
+              {/* Filters Toolbar */}
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                {/* Search Action */}
+                <div className="relative w-full sm:w-80">
+                  <span className="material-symbols-outlined absolute left-3 top-1/2 -translate-y-1/2 text-on-surface-variant text-[18px]">
+                    search
+                  </span>
+                  <input
+                    type="text"
+                    value={matrixFilter}
+                    onChange={(e) => setMatrixFilter(e.target.value)}
+                    placeholder={t("admin.matrix_filter_placeholder", "Tìm kiếm tác vụ, mã tài nguyên...")}
+                    className="w-full pl-9 pr-8 py-1.5 rounded-lg bg-surface-container-low border border-outline-variant/30 text-xs focus:ring-1 focus:ring-primary focus:outline-none"
+                  />
+                  {matrixFilter && (
+                    <button
+                      onClick={() => setMatrixFilter("")}
+                      className="absolute right-2.5 top-1/2 -translate-y-1/2 text-on-surface-variant hover:text-on-surface"
+                    >
+                      <span className="material-symbols-outlined text-[16px]">close</span>
+                    </button>
+                  )}
+                </div>
+
+                {/* Scope Filter Tabs */}
+                <div className="flex p-0.5 bg-surface-container-high rounded-lg text-xs font-medium">
+                  <button
+                    type="button"
+                    onClick={() => setMatrixScope("all")}
+                    className={`px-3 py-1 rounded-md transition-all ${
+                      matrixScope === "all"
+                        ? "bg-surface-container-lowest text-on-surface font-semibold shadow-2xs"
+                        : "text-on-surface-variant hover:text-on-surface"
+                    }`}
+                  >
+                    {t("admin.matrix_filter_all", "Tất cả vai trò")}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setMatrixScope("project")}
+                    className={`px-3 py-1 rounded-md transition-all ${
+                      matrixScope === "project"
+                        ? "bg-surface-container-lowest text-on-surface font-semibold shadow-2xs"
+                        : "text-on-surface-variant hover:text-on-surface"
+                    }`}
+                  >
+                    {t("admin.matrix_filter_project", "Vai trò Dự án")}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setMatrixScope("system")}
+                    className={`px-3 py-1 rounded-md transition-all ${
+                      matrixScope === "system"
+                        ? "bg-surface-container-lowest text-on-surface font-semibold shadow-2xs"
+                        : "text-on-surface-variant hover:text-on-surface"
+                    }`}
+                  >
+                    {t("admin.matrix_filter_system", "Vai trò Hệ thống")}
+                  </button>
+                </div>
               </div>
+
+              {/* Dynamic Grid Table */}
+              {loadingMatrix ? (
+                <div className="p-12 text-center text-xs text-on-surface-variant flex flex-col items-center justify-center gap-2">
+                  <span className="material-symbols-outlined text-[28px] animate-spin text-primary">
+                    progress_activity
+                  </span>
+                  <span>{t("common.loading", "Đang tải dữ liệu...")}</span>
+                </div>
+              ) : (
+                <div className="overflow-x-auto rounded-xl border border-outline-variant/30">
+                  <table className="w-full text-left border-collapse font-body-sm text-xs">
+                    <thead>
+                      <tr className="bg-surface-container-low text-on-surface font-semibold border-b border-surface-container-high">
+                        <th className="py-3 px-4 min-w-[260px]">{t("admin.capability", "Tác vụ nghiệp vụ")}</th>
+                        {(securityMatrixData?.roles || [])
+                          .filter((r) => matrixScope === "all" || r.scope === matrixScope)
+                          .map((r) => (
+                            <th key={r.code} className="py-3 px-3 text-center min-w-[110px]">
+                              <div className="flex flex-col items-center">
+                                <span className="font-semibold text-on-surface">{r.name}</span>
+                                <span className="text-[10px] text-on-surface-variant font-code-sm">
+                                  {r.scope === "system" ? "Hệ thống" : "Dự án"}
+                                </span>
+                              </div>
+                            </th>
+                          ))}
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-surface-container-high/40 text-on-surface">
+                      {Object.entries(groupedActions).map(([cat, actions]) => {
+                        const catIcons: Record<string, { icon: string; label: string }> = {
+                          project: { icon: "folder", label: t("admin.matrix_cat_project", "Dự án (Project Resources)") },
+                          document: { icon: "description", label: t("admin.matrix_cat_document", "Tài liệu & Ingest (Document Resources)") },
+                          member: { icon: "group", label: t("admin.matrix_cat_member", "Thành viên (Member Resources)") },
+                          rag: { icon: "forum", label: t("admin.matrix_cat_rag", "Hỏi đáp RAG (Chat & Query Resources)") },
+                          openproject: { icon: "sync_alt", label: t("admin.matrix_cat_openproject", "Tích hợp OpenProject (Integration Resources)") },
+                          system: { icon: "admin_panel_settings", label: t("admin.matrix_cat_system", "Quản trị Hệ thống (System Resources)") },
+                        };
+                        const catInfo = catIcons[cat] || { icon: "category", label: cat };
+                        const visibleRoles = (securityMatrixData?.roles || []).filter(
+                          (r) => matrixScope === "all" || r.scope === matrixScope
+                        );
+
+                        return (
+                          <Fragment key={cat}>
+                            {/* Category Banner Row */}
+                            <tr className="bg-surface-container-high/40 border-y border-surface-container-high font-semibold text-on-surface">
+                              <td
+                                colSpan={visibleRoles.length + 1}
+                                className="py-2 px-4 flex items-center gap-2 text-primary"
+                              >
+                                <span className="material-symbols-outlined text-[16px]">{catInfo.icon}</span>
+                                <span>{catInfo.label}</span>
+                              </td>
+                            </tr>
+
+                            {/* Action Rows */}
+                            {actions.map((act) => (
+                              <tr key={act.code} className="hover:bg-surface-container-low/60 transition-colors">
+                                <td className="py-2.5 px-4">
+                                  <div className="flex flex-col">
+                                    <span className="font-medium text-on-surface">{act.name}</span>
+                                    <span className="text-[10px] text-on-surface-variant font-code-sm">
+                                      {act.code}
+                                    </span>
+                                    {act.description && (
+                                      <span className="text-[10.5px] text-on-surface-variant/80 mt-0.5 line-clamp-1">
+                                        {act.description}
+                                      </span>
+                                    )}
+                                  </div>
+                                </td>
+
+                                {visibleRoles.map((role) => {
+                                  const isAllowed = (editedMatrix[role.code] || []).includes(act.code);
+                                  const isSuperAdminRole = role.code === "super_admin";
+
+                                  return (
+                                    <td key={role.code} className="py-2.5 px-3 text-center">
+                                      {isSuperAdminRole ? (
+                                        <Tooltip title={t("admin.matrix_root_access", "Toàn quyền hệ thống (Root Bypass)")}>
+                                          <span className="inline-flex items-center justify-center w-6 h-6 rounded-md bg-purple-100 text-purple-700 font-bold text-xs select-none">
+                                            ✓
+                                          </span>
+                                        </Tooltip>
+                                      ) : (
+                                        <button
+                                          type="button"
+                                          onClick={() => handleTogglePermission(role.code, act.code)}
+                                          className={`w-6 h-6 mx-auto rounded-md border flex items-center justify-center transition-all ${
+                                            isAllowed
+                                              ? "bg-primary border-primary text-on-primary shadow-2xs"
+                                              : "bg-surface-container-low border-outline-variant/50 text-transparent hover:border-primary/50"
+                                          }`}
+                                        >
+                                          <span className="material-symbols-outlined text-[16px] leading-none font-bold">
+                                            check
+                                          </span>
+                                        </button>
+                                      )}
+                                    </td>
+                                  );
+                                })}
+                              </tr>
+                            ))}
+                          </Fragment>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                </div>
+              )}
             </div>
           )}
 
