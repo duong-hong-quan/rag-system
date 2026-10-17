@@ -65,6 +65,10 @@ if [ ! -f ".env" ]; then
     exit 1
 fi
 
+APP_PORT=$(grep -E '^APP_PORT=' .env | cut -d '=' -f2 | tr -d ' "' || echo "3002")
+if [ -z "$APP_PORT" ]; then APP_PORT="3002"; fi
+HEALTH_URL="http://127.0.0.1:${APP_PORT}/api/health"
+
 # 4. Fetch latest changes from Git and detect modified services
 echo -e "\n${YELLOW}[1/5] Fetching latest changes from Git...${NC}"
 OLD_COMMIT=$(git rev-parse HEAD 2>/dev/null || echo "initial")
@@ -72,6 +76,33 @@ git fetch origin main
 git checkout main
 git pull origin main
 NEW_COMMIT=$(git rev-parse HEAD 2>/dev/null || echo "head")
+
+rollback_and_exit() {
+    local EXIT_CODE="${1:-1}"
+    echo -e "\n${RED}======================================================${NC}"
+    echo -e "${RED}       🚨 DEPLOYMENT FAILED - INITIATING ROLLBACK      ${NC}"
+    echo -e "${RED}======================================================${NC}"
+
+    if [ "$OLD_COMMIT" != "initial" ] && [ "$OLD_COMMIT" != "$NEW_COMMIT" ]; then
+        echo -e "${YELLOW}→ Rolling back repository to healthy commit ${OLD_COMMIT:0:8}...${NC}"
+        git checkout "$OLD_COMMIT" 2>/dev/null || git reset --hard "$OLD_COMMIT"
+
+        echo -e "${YELLOW}→ Rebuilding and restoring previously healthy containers...${NC}"
+        docker compose -f infra/docker-compose.yml up -d --build --remove-orphans
+
+        echo -e "${CYAN}→ Verifying restored service health...${NC}"
+        sleep 5
+        if curl -s -f -o /dev/null --connect-timeout 2 --max-time 4 "${HEALTH_URL}"; then
+            echo -e "${GREEN}✓ Successfully rolled back to ${OLD_COMMIT:0:8}. System is operational.${NC}"
+        else
+            echo -e "${RED}⚠️ Rollback executed, but health check failed. Manual inspection required.${NC}"
+        fi
+    else
+        echo -e "${YELLOW}No previous distinct commit available for rollback.${NC}"
+    fi
+
+    exit "$EXIT_CODE"
+}
 
 BUILD_BACKEND=false
 BUILD_FRONTEND=false
@@ -127,6 +158,17 @@ else
     echo -e "${GREEN}✓ No service code changes detected. Skipping container builds!${NC}"
 fi
 
+# 5b. Pre-flight check: Test and apply database migrations BEFORE updating running backend
+if [ "$BUILD_BACKEND" = true ]; then
+    echo -e "\n${YELLOW}[Pre-flight] Testing and applying database migrations...${NC}"
+    if ! docker compose -f infra/docker-compose.yml run --rm backend alembic upgrade head; then
+        echo -e "\n${RED}[CRITICAL] Database migration failed during pre-flight check!${NC}"
+        echo -e "${RED}Existing backend container is untouched. Rolling back to avoid downtime.${NC}"
+        rollback_and_exit 1
+    fi
+    echo -e "${GREEN}✓ Pre-flight database migrations applied successfully.${NC}"
+fi
+
 # 6. Start / Update services with minimal downtime
 echo -e "\n${YELLOW}[3/5] Updating running services...${NC}"
 if [ "$BUILD_BACKEND" = true ] && [ "$BUILD_FRONTEND" = false ]; then
@@ -146,11 +188,6 @@ MAX_RETRIES=24
 RETRY_COUNT=0
 HEALTHY=false
 
-APP_PORT=$(grep -E '^APP_PORT=' .env | cut -d '=' -f2 | tr -d ' "' || echo "3002")
-if [ -z "$APP_PORT" ]; then APP_PORT="3002"; fi
-
-HEALTH_URL="http://127.0.0.1:${APP_PORT}/api/health"
-
 while [ $RETRY_COUNT -lt $MAX_RETRIES ]; do
     RETRY_COUNT=$((RETRY_COUNT + 1))
     echo -n "Checking ${HEALTH_URL} (attempt ${RETRY_COUNT}/${MAX_RETRIES})... "
@@ -166,11 +203,11 @@ done
 
 if [ "$HEALTHY" = false ]; then
     echo -e "\n${RED}[ERROR] Health check failed after ${MAX_RETRIES} attempts!${NC}"
-    echo -e "${YELLOW}--- Backend container logs (tail 40) ---${NC}"
-    docker compose -f infra/docker-compose.yml logs backend --tail 40
-    echo -e "${YELLOW}--- Frontend container logs (tail 40) ---${NC}"
-    docker compose -f infra/docker-compose.yml logs frontend --tail 40
-    exit 1
+    echo -e "${YELLOW}--- Backend container logs (tail 50) ---${NC}"
+    docker compose -f infra/docker-compose.yml logs backend --tail 50
+    echo -e "${YELLOW}--- Frontend container logs (tail 50) ---${NC}"
+    docker compose -f infra/docker-compose.yml logs frontend --tail 50
+    rollback_and_exit 1
 fi
 
 # 8. Clean up dangling images while preserving layer cache

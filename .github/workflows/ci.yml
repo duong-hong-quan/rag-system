@@ -28,16 +28,32 @@ jobs:
             backend:
               - 'backend/**'
               - 'eval/**'
+              - 'infra/**'
               - '.github/workflows/ci.yml'
             frontend:
               - 'frontend/**'
+              - 'infra/**'
               - '.github/workflows/ci.yml'
 
   backend:
-    name: Backend Lint, Type Check & Test
+    name: Backend Lint, Type Check, Migration & Test
     needs: changes
     if: ${{ github.event_name == 'push' || needs.changes.outputs.backend == 'true' }}
     runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: pgvector/pgvector:pg16
+        env:
+          POSTGRES_DB: ragapp_ci
+          POSTGRES_USER: ragapp
+          POSTGRES_PASSWORD: ragapp-secret
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 5
     steps:
       - name: Checkout code
         uses: actions/checkout@v4
@@ -66,6 +82,22 @@ jobs:
       - name: Type check with Mypy
         working-directory: backend
         run: mypy src
+
+      - name: Verify Alembic migrations (offline static SQL dry-run)
+        working-directory: backend
+        run: alembic upgrade head --sql > /dev/null
+
+      - name: Test live Alembic migrations against PostgreSQL
+        working-directory: backend
+        env:
+          DATABASE_URL: postgresql+asyncpg://ragapp:ragapp-secret@localhost:5432/ragapp_ci
+        run: |
+          alembic upgrade head
+          alembic downgrade -1
+          alembic upgrade head
+
+      - name: Validate Docker Compose configuration
+        run: docker compose -f infra/docker-compose.yml config > /dev/null
 
       - name: Run unit & integration tests
         working-directory: backend
