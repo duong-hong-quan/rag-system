@@ -259,7 +259,7 @@ async def create_project_member(
     current_user: UserProfile = Depends(get_current_user),
 ) -> ProjectMemberOut:
     await check_project_membership(
-        project_id, current_user, session, allowed_roles=ADMIN_ROLES
+        project_id, current_user, session, allowed_roles=ADMIN_ROLES, action="member:invite"
     )
 
     repo = ProjectMemberRepository(session)
@@ -304,7 +304,7 @@ async def update_project_member(
     current_user: UserProfile = Depends(get_current_user),
 ) -> ProjectMemberOut:
     await check_project_membership(
-        project_id, current_user, session, allowed_roles=ADMIN_ROLES
+        project_id, current_user, session, allowed_roles=ADMIN_ROLES, action="member:update_role"
     )
 
     repo = ProjectMemberRepository(session)
@@ -339,7 +339,7 @@ async def sync_project_members_from_openproject(
 ) -> list[ProjectMemberOut]:
     """Manually triggers authentic member synchronization directly from OpenProject for the project."""
     await check_project_membership(
-        project_id, current_user, session, allowed_roles=ADMIN_ROLES
+        project_id, current_user, session, allowed_roles=ADMIN_ROLES, action="member:invite"
     )
 
     from ragapp.modules.openproject_sync.models import OpenProjectConfig
@@ -367,7 +367,7 @@ async def delete_project_member(
     current_user: UserProfile = Depends(get_current_user),
 ) -> None:
     await check_project_membership(
-        project_id, current_user, session, allowed_roles=ADMIN_ROLES
+        project_id, current_user, session, allowed_roles=ADMIN_ROLES, action="member:remove"
     )
 
     repo = ProjectMemberRepository(session)

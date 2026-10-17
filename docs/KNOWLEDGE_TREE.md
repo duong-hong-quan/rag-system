@@ -271,7 +271,8 @@ Auto-generated — do not edit by hand.
 │   │   │   ├── 0010_notifications.py
 │   │   │   ├── 0011_chunk_metadata.py
 │   │   │   ├── 0012_users_and_audit_logs.py
-│   │   │   └── 0013_system_settings.py
+│   │   │   ├── 0013_system_settings.py
+│   │   │   └── 0014_resource_policies.py
 │   │   ├── env.py
 │   │   └── script.py.mako
 │   ├── src/
@@ -306,6 +307,7 @@ Auto-generated — do not edit by hand.
 │   │       │   ├── config.py
 │   │       │   ├── db.py
 │   │       │   ├── logging.py
+│   │       │   ├── policy_engine.py
 │   │       │   ├── rbac.py
 │   │       │   └── security.py
 │   │       ├── embedding/
@@ -373,6 +375,7 @@ Auto-generated — do not edit by hand.
 │   │       │   │   ├── router.py
 │   │       │   │   ├── schemas.py
 │   │       │   │   ├── security.py
+│   │       │   │   ├── security_repository.py
 │   │       │   │   └── seed.py
 │   │       │   ├── citations/
 │   │       │   │   ├── __init__.py
@@ -547,6 +550,7 @@ Auto-generated — do not edit by hand.
 │   │       ├── test_notifications.py
 │   │       ├── test_openproject_sync.py
 │   │       ├── test_pdf_docx_structure.py
+│   │       ├── test_policy_resource.py
 │   │       ├── test_project_permissions.py
 │   │       ├── test_prompt_rewriter.py
 │   │       ├── test_sheet_grid.py

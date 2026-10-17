@@ -96,3 +96,26 @@ export interface AuditLogListResponse {
   logs: AuditLog[];
   total: number;
 }
+
+export interface SecurityRole {
+  id: string;
+  code: string;
+  name: string;
+  scope: "system" | "project" | string;
+  is_system_reserved: boolean;
+  description?: string | null;
+}
+
+export interface SecurityAction {
+  code: string;
+  category: "project" | "document" | "member" | "rag" | "openproject" | "system" | string;
+  name: string;
+  description?: string | null;
+}
+
+export interface SecurityMatrixResponse {
+  roles: SecurityRole[];
+  actions: SecurityAction[];
+  matrix: Record<string, string[]>;
+}
+

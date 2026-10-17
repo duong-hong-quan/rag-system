@@ -130,6 +130,7 @@ async def save_openproject_config(
             user=current_user,
             session=session,
             allowed_roles=ADMIN_ROLES,
+            action="openproject:config",
         )
 
     project = await ProjectRepository(session).get(project_id)
@@ -417,6 +418,7 @@ async def trigger_manual_sync(
             user=current_user,
             session=session,
             allowed_roles=ADMIN_ROLES,
+            action="openproject:sync",
         )
 
     job = create_sync_job(str(project_id))
