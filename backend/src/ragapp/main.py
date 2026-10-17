@@ -5,6 +5,7 @@ from ragapp.api.middleware.logging import RequestLoggingMiddleware
 from ragapp.api.routes import health
 from ragapp.core.config import get_settings
 from ragapp.core.logging import configure_logging
+from ragapp.modules.auth.admin_router import router as admin_router
 from ragapp.modules.auth.router import router as auth_router
 from ragapp.modules.conversations.router import router as conversations_router
 from ragapp.modules.export.router import router as export_router
@@ -42,11 +43,13 @@ def create_app() -> FastAPI:
     api_router.include_router(feedback_router)
     api_router.include_router(export_router)
     api_router.include_router(notifications_router)
+    api_router.include_router(admin_router)
     app.include_router(api_router)
 
     # Root routers for direct access & backward compatibility
     app.include_router(health.router)
     app.include_router(auth_router)
+    app.include_router(admin_router)
     app.include_router(query_router)
     app.include_router(conversations_router)
     app.include_router(projects_router)

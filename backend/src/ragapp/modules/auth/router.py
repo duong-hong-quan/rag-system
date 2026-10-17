@@ -1,23 +1,30 @@
-"""Authentication Router: Google SSO and domain-restricted sessions."""
+"""Authentication Router: Google SSO, Local Super Admin login, and sessions."""
 
 import logging
+from datetime import UTC, datetime
 from typing import Any
 
 import httpx
 from fastapi import APIRouter, Depends, HTTPException, status
 
+from ragapp.api.deps import DbSession
 from ragapp.core.config import get_settings
+from ragapp.modules.auth.models import User
+from ragapp.modules.auth.repository import AuditLogRepository, UserRepository
 from ragapp.modules.auth.schemas import (
     AuthConfigResponse,
     AuthResponse,
     GoogleAuthRequest,
+    LocalLoginRequest,
     UserProfile,
 )
 from ragapp.modules.auth.security import (
     create_access_token,
     get_current_user,
     is_allowed_domain,
+    verify_password,
 )
+from ragapp.modules.auth.seed import ensure_superadmin_seeded
 
 logger = logging.getLogger(__name__)
 
@@ -37,9 +44,12 @@ async def get_auth_config() -> AuthConfigResponse:
 
 
 @router.post("/google", response_model=AuthResponse)
-async def login_with_google(request: GoogleAuthRequest) -> AuthResponse:
-    """Verify Google OAuth2 ID Token and authenticate users with @tgl-sol.com or @tgl-sol.net."""
+async def login_with_google(request: GoogleAuthRequest, session: DbSession) -> AuthResponse:
+    """Verify Google OAuth2 ID Token, check approval status, and issue session token."""
     settings = get_settings()
+
+    # Ensure system seed exists
+    await ensure_superadmin_seeded(session)
 
     if not request.id_token:
         raise HTTPException(
@@ -75,7 +85,6 @@ async def login_with_google(request: GoogleAuthRequest) -> AuthResponse:
     email_verified = google_data.get("email_verified")
     name = google_data.get("name") or email.split("@")[0]
     picture = google_data.get("picture")
-    sub = google_data.get("sub") or email
 
     if not email:
         raise HTTPException(
@@ -83,7 +92,6 @@ async def login_with_google(request: GoogleAuthRequest) -> AuthResponse:
             detail="Không tìm thấy địa chỉ email trong thông tin Google cung cấp",
         )
 
-    # Convert string 'true'/'false' if returned as string
     if isinstance(email_verified, str):
         email_verified = email_verified.lower() == "true"
 
@@ -93,7 +101,6 @@ async def login_with_google(request: GoogleAuthRequest) -> AuthResponse:
             detail="Địa chỉ email Google chưa được xác thực (Unverified email)",
         )
 
-    # Optional audience check if client ID is configured
     if settings.google_client_id:
         aud = google_data.get("aud")
         if aud != settings.google_client_id:
@@ -103,7 +110,7 @@ async def login_with_google(request: GoogleAuthRequest) -> AuthResponse:
                 detail="Google Client ID không khớp với cấu hình hệ thống",
             )
 
-    # 3. CRITICAL: Enforce organizational domain restriction (@tgl-sol.com, @tgl-sol.net)
+    # 3. Enforce organizational domain restriction (@tgl-sol.com, @tgl-sol.net)
     if not is_allowed_domain(email, settings.auth_allowed_domains):
         allowed_list = ", ".join(f"@{d}" for d in settings.auth_allowed_domains)
         logger.warning("Access denied for unauthorized domain: %s", email)
@@ -116,33 +123,161 @@ async def login_with_google(request: GoogleAuthRequest) -> AuthResponse:
         )
 
     domain = email.split("@")[-1].lower()
+    user_repo = UserRepository(session)
+    audit_repo = AuditLogRepository(session)
+    user = await user_repo.get_by_email(email)
 
-    # Determine default role (admin for designated admin accounts, else Member)
-    role = "Admin" if (email in settings.auth_admin_emails or email.startswith("admin@")) else "Member"
+    now = datetime.now(UTC)
 
-    # 4. Create internal JWT session token
+    # 4. Check approval status in database
+    if not user:
+        # Check if pre-configured superadmin or admin
+        is_seed_admin = email in settings.auth_admin_emails or email == "admin@tgl-sol.com"
+        system_role = "Admin" if is_seed_admin else "Viewer"
+        approval_status = "approved" if is_seed_admin else "pending"
+
+        user = User(
+            email=email,
+            name=name,
+            avatar=picture,
+            auth_provider="google",
+            system_role=system_role,
+            approval_status=approval_status,
+            approved_by="system" if is_seed_admin else None,
+            approved_at=now if is_seed_admin else None,
+            department="TGL Solutions",
+            domain=domain,
+            last_login_at=now if is_seed_admin else None,
+        )
+        await user_repo.create(user)
+        await audit_repo.create(
+            user_email=email,
+            action="user_registered",
+            target_type="user",
+            target_id=str(user.id),
+            details={"provider": "google", "approval_status": approval_status},
+        )
+        await session.commit()
+
+        if approval_status == "pending":
+            logger.info("New user registered, pending Super Admin approval: %s", email)
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="Tài khoản của bạn đã được ghi nhận và đang chờ Super Admin phê duyệt.",
+            )
+    else:
+        # User already exists, check status
+        if user.approval_status == "pending":
+            logger.warning("Pending user attempted login: %s", email)
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="Tài khoản của bạn đang chờ Super Admin phê duyệt trước khi truy cập hệ thống.",
+            )
+        if user.approval_status in ("rejected", "suspended"):
+            logger.warning("Rejected/suspended user attempted login: %s", email)
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="Tài khoản của bạn đã bị từ chối hoặc tạm khóa. Vui lòng liên hệ Super Admin.",
+            )
+
+        # Approved user - update details and last login
+        user.last_login_at = now
+        if picture and user.avatar != picture:
+            user.avatar = picture
+        if name and user.name != name:
+            user.name = name
+        await user_repo.update(user)
+        await session.commit()
+
+    # 5. Issue JWT session token
     user_payload = {
-        "sub": sub,
-        "email": email,
-        "name": name,
-        "avatar": picture,
-        "role": role,
-        "department": "TGL Solutions",
-        "domain": domain,
+        "sub": str(user.id),
+        "email": user.email,
+        "name": user.name,
+        "avatar": user.avatar,
+        "role": user.system_role,
+        "department": user.department or "TGL Solutions",
+        "domain": user.domain or domain,
     }
     access_token = create_access_token(user_payload)
 
     user_profile = UserProfile(
-        id=sub,
-        email=email,
-        name=name,
-        avatar=picture,
-        role=role,
-        department="TGL Solutions",
-        domain=domain,
+        id=str(user.id),
+        email=user.email,
+        name=user.name,
+        avatar=user.avatar,
+        role=user.system_role,
+        department=user.department or "TGL Solutions",
+        domain=user.domain or domain,
     )
 
-    logger.info("User successfully logged in via Google SSO: %s (%s)", email, name)
+    logger.info("User successfully logged in via Google SSO: %s (%s, Role=%s)", email, name, user.system_role)
+    return AuthResponse(access_token=access_token, token_type="bearer", user=user_profile)
+
+
+@router.post("/login", response_model=AuthResponse)
+async def login_local(request: LocalLoginRequest, session: DbSession) -> AuthResponse:
+    """Authenticate local accounts, such as Super Admin."""
+    await ensure_superadmin_seeded(session)
+
+    user_repo = UserRepository(session)
+    audit_repo = AuditLogRepository(session)
+    identifier = request.username.strip()
+
+    user = await user_repo.get_by_username_or_email(identifier)
+    if not user or not user.password_hash or not verify_password(request.password, user.password_hash):
+        await audit_repo.create(
+            user_email=identifier,
+            action="login_failed",
+            target_type="auth",
+            details={"reason": "invalid_credentials"},
+        )
+        await session.commit()
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Tên đăng nhập hoặc mật khẩu không chính xác",
+        )
+
+    if user.approval_status != "approved":
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Tài khoản chưa được kích hoạt hoặc đã bị khóa",
+        )
+
+    now = datetime.now(UTC)
+    user.last_login_at = now
+    await user_repo.update(user)
+    await audit_repo.create(
+        user_email=user.email,
+        action="login_success",
+        target_type="auth",
+        target_id=str(user.id),
+        details={"provider": "local", "role": user.system_role},
+    )
+    await session.commit()
+
+    user_payload = {
+        "sub": str(user.id),
+        "email": user.email,
+        "name": user.name,
+        "avatar": user.avatar,
+        "role": user.system_role,
+        "department": user.department or "IT & Security",
+        "domain": user.domain or "local",
+    }
+    access_token = create_access_token(user_payload)
+
+    user_profile = UserProfile(
+        id=str(user.id),
+        email=user.email,
+        name=user.name,
+        avatar=user.avatar,
+        role=user.system_role,
+        department=user.department or "IT & Security",
+        domain=user.domain or "local",
+    )
+
+    logger.info("Local user successfully logged in: %s (%s, Role=%s)", user.username, user.email, user.system_role)
     return AuthResponse(access_token=access_token, token_type="bearer", user=user_profile)
 
 
