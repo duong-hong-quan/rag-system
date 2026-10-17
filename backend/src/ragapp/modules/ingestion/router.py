@@ -10,10 +10,10 @@ from fastapi.responses import StreamingResponse
 from ragapp.api.deps import DbSession
 from ragapp.core.config import get_settings
 from ragapp.core.db import session_scope
-from ragapp.core.rbac import ADMIN_ROLES, EDITOR_ROLES, check_project_membership
+from ragapp.core.rbac import ADMIN_ROLES, EDITOR_ROLES, check_project_membership, is_global_admin
 from ragapp.embedding.sbert_embedder import get_embedder
 from ragapp.modules.auth.schemas import UserProfile
-from ragapp.modules.auth.security import get_optional_user
+from ragapp.modules.auth.security import get_current_user
 from ragapp.modules.citations.sheet_grid import SheetGridOut, build_sheet_grid, workbook_cache
 from ragapp.modules.ingestion.chunking.fixed_window import FixedWindowChunker
 from ragapp.modules.ingestion.converters.excel_to_pdf import convert_xlsx_to_pdf
@@ -241,7 +241,7 @@ async def get_sheet_grid(
 async def delete_document(
     document_id: uuid.UUID,
     session: DbSession,
-    current_user: UserProfile | None = Depends(get_optional_user),
+    current_user: UserProfile = Depends(get_current_user),
 ) -> dict[str, str]:
     """Permanently deletes a document, all its versions, chunks, and S3 files."""
     doc_repo = DocumentRepository(session)
@@ -249,14 +249,13 @@ async def delete_document(
     if doc is None:
         raise HTTPException(status_code=404, detail="Document not found")
 
-    if current_user is not None:
-        await check_project_membership(
-            project_id=doc.project_id,
-            user=current_user,
-            session=session,
-            allowed_roles=ADMIN_ROLES,
-            action="document:delete",
-        )
+    await check_project_membership(
+        project_id=doc.project_id,
+        user=current_user,
+        session=session,
+        allowed_roles=ADMIN_ROLES,
+        action="document:delete",
+    )
 
     storage = get_storage()
     # Delete all physical files from S3
@@ -274,7 +273,7 @@ async def delete_document_version(
     document_id: uuid.UUID,
     version_id: uuid.UUID,
     session: DbSession,
-    current_user: UserProfile | None = Depends(get_optional_user),
+    current_user: UserProfile = Depends(get_current_user),
 ) -> dict[str, str]:
     """Deletes a specific version of a document. If it was the only version, deletes document."""
     version_repo = DocumentVersionRepository(session)
@@ -284,14 +283,16 @@ async def delete_document_version(
 
     doc_repo = DocumentRepository(session)
     doc = await doc_repo.get(document_id)
-    if doc and current_user is not None:
-        await check_project_membership(
-            project_id=doc.project_id,
-            user=current_user,
-            session=session,
-            allowed_roles=ADMIN_ROLES,
-            action="document:delete",
-        )
+    if doc is None:
+        raise HTTPException(status_code=404, detail="Document not found")
+
+    await check_project_membership(
+        project_id=doc.project_id,
+        user=current_user,
+        session=session,
+        allowed_roles=ADMIN_ROLES,
+        action="document:delete",
+    )
 
     storage = get_storage()
     if version.storage_key:
@@ -355,7 +356,7 @@ async def reindex_document_endpoint(
     document_id: uuid.UUID,
     background_tasks: BackgroundTasks,
     session: DbSession,
-    current_user: UserProfile | None = Depends(get_optional_user),
+    current_user: UserProfile = Depends(get_current_user),
 ) -> IngestAcceptedResponse:
     """Reindexes all versions of a document by pulling original bytes from MinIO/S3."""
     doc_repo = DocumentRepository(session)
@@ -363,14 +364,13 @@ async def reindex_document_endpoint(
     if doc is None:
         raise HTTPException(status_code=404, detail="Document not found")
 
-    if current_user is not None:
-        await check_project_membership(
-            project_id=doc.project_id,
-            user=current_user,
-            session=session,
-            allowed_roles=EDITOR_ROLES,
-            action="document:reindex",
-        )
+    await check_project_membership(
+        project_id=doc.project_id,
+        user=current_user,
+        session=session,
+        allowed_roles=EDITOR_ROLES,
+        action="document:reindex",
+    )
 
     job = create_job()
     job.filename = doc.title
@@ -394,17 +394,23 @@ async def reindex_all_documents_endpoint(
     background_tasks: BackgroundTasks,
     session: DbSession,
     project_id: uuid.UUID | None = Query(default=None),
-    current_user: UserProfile | None = Depends(get_optional_user),
+    current_user: UserProfile = Depends(get_current_user),
 ) -> list[IngestAcceptedResponse]:
     """Reindexes all documents in a project (or all documents across the system) from MinIO."""
-    if current_user is not None and project_id is not None:
+    if project_id is not None:
         await check_project_membership(
             project_id=project_id,
             user=current_user,
             session=session,
-            allowed_roles=ADMIN_ROLES,
+            allowed_roles=EDITOR_ROLES,
             action="document:reindex",
         )
+    else:
+        if not is_global_admin(current_user):
+            raise HTTPException(
+                status_code=403,
+                detail="Chỉ Quản trị viên hệ thống mới có quyền Reindex toàn bộ dự án trong hệ thống",
+            )
 
     doc_repo = DocumentRepository(session)
     if project_id is not None:
@@ -486,17 +492,16 @@ async def ingest_document(
     project_id: Annotated[uuid.UUID, Form()],
     access_tag: Annotated[str, Form()],
     document_id: Annotated[uuid.UUID | None, Form()] = None,
-    current_user: UserProfile | None = Depends(get_optional_user),
+    current_user: UserProfile = Depends(get_current_user),
 ) -> IngestAcceptedResponse:
-    if current_user is not None:
-        async with session_scope() as session:
-            await check_project_membership(
-                project_id=project_id,
-                user=current_user,
-                session=session,
-                allowed_roles=EDITOR_ROLES,
-                action="document:create",
-            )
+    async with session_scope() as session:
+        await check_project_membership(
+            project_id=project_id,
+            user=current_user,
+            session=session,
+            allowed_roles=EDITOR_ROLES,
+            action="document:create",
+        )
 
     file_bytes = await file.read()
     if not file.filename:

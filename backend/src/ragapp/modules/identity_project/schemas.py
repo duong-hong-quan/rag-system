@@ -55,3 +55,9 @@ class ProjectStatsOut(BaseModel):
     total_chunks: int
     total_members: int
 
+
+class ProjectPermissionsOut(BaseModel):
+    project_id: str
+    role: str
+    actions: list[str]
+

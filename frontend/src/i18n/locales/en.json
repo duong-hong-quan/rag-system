@@ -294,7 +294,11 @@
     "toast_no_version": "No version available to view or download.",
     "toast_job_cancelled": "Cancelled processing for '{{name}}'",
     "toast_job_cancel_failed": "Failed to cancel processing",
-    "job_cancelled_by_user": "Cancelled by user"
+    "job_cancelled_by_user": "Cancelled by user",
+    "viewer_upload_locked_title": "Viewer Read-Only Access",
+    "viewer_upload_locked_desc": "You have Viewer role in this project and cannot upload new documents. Please contact an Administrator if you need Editor permissions.",
+    "tooltip_cancel_job": "Cancel this ingest task",
+    "job_processing": "Processing..."
   },
   "playground": {
     "breadcrumb_home": "Home",
@@ -570,7 +574,9 @@
     "test_connection": "Test Connection",
     "testing_connection": "Testing...",
     "saving": "Saving...",
-    "syncing": "Syncing..."
+    "syncing": "Syncing...",
+    "readonly_notice": "You are viewing OpenProject settings in read-only mode. Only Project Administrators can modify settings or trigger synchronization.",
+    "readonly_actions_disabled": "Editing and synchronization actions are disabled for Viewer role"
   },
   "loading": {
     "title_prefix": "TGL SOLUTIONS",

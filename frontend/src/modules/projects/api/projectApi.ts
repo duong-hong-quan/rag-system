@@ -76,3 +76,22 @@ export async function getGlobalStats(): Promise<ProjectStats> {
   if (!response.ok) throw new Error(`Get global stats failed: ${response.status}`);
   return response.json();
 }
+
+export interface ProjectPermissionsResponse {
+  project_id: string;
+  role: string;
+  actions: string[];
+}
+
+export async function getMyProjectPermissions(
+  projectId: string
+): Promise<ProjectPermissionsResponse> {
+  const response = await fetch(`${API_BASE_URL}/projects/${projectId}/my-permissions`, {
+    headers: getAuthHeaders(),
+  });
+  if (!response.ok) {
+    const err = await response.json().catch(() => ({}));
+    throw new Error(err.detail || `Get permissions failed: ${response.status}`);
+  }
+  return response.json();
+}
