@@ -171,16 +171,8 @@ fi
 
 # 6. Start / Update services with minimal downtime
 echo -e "\n${YELLOW}[3/5] Updating running services...${NC}"
-if [ "$BUILD_BACKEND" = true ] && [ "$BUILD_FRONTEND" = false ]; then
-    docker compose -f infra/docker-compose.yml up -d --no-deps backend
-elif [ "$BUILD_FRONTEND" = true ] && [ "$BUILD_BACKEND" = false ]; then
-    docker compose -f infra/docker-compose.yml up -d --no-deps frontend
-    if [ "$RELOAD_NGINX" = true ]; then
-        docker compose -f infra/docker-compose.yml up -d --no-deps nginx
-    fi
-else
-    docker compose -f infra/docker-compose.yml up -d --remove-orphans
-fi
+docker compose -f infra/docker-compose.yml up -d --remove-orphans
+docker compose -f infra/docker-compose.yml restart nginx
 
 # 7. Fast Health Verification
 echo -e "\n${YELLOW}[4/5] Verifying application health...${NC}"
