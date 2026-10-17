@@ -133,7 +133,7 @@ def upgrade() -> None:
         op.execute(
             sa.text(
                 "INSERT INTO security_roles (id, code, name, scope, is_system_reserved, description) "
-                "VALUES (:id, :code, :name, :scope, :res, :desc) ON CONFLICT (code) DO NOTHING"
+                "VALUES (CAST(:id AS uuid), :code, :name, :scope, :res, :desc) ON CONFLICT (code) DO NOTHING"
             ).bindparams(id=rid, code=code, name=name, scope=scope, res=reserved, desc=desc)
         )
 
@@ -194,7 +194,7 @@ def upgrade() -> None:
         op.execute(
             sa.text(
                 "INSERT INTO security_policies (id, name, description, effect, actions, resources) "
-                "VALUES (:id, :name, :desc, 'ALLOW', :actions::jsonb, '[\"*\"]'::jsonb) "
+                "VALUES (CAST(:id AS uuid), :name, :desc, 'ALLOW', CAST(:actions AS jsonb), CAST('[\"*\"]' AS jsonb)) "
                 "ON CONFLICT (name) DO NOTHING"
             ).bindparams(
                 id=pol_id,
