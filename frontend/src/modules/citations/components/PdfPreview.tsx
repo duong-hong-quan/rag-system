@@ -13,6 +13,7 @@ interface PdfPreviewProps {
   bbox?: number[] | null;
   snippet?: string | null;
   initialScale?: number;
+  autoFitWidth?: boolean;
   maxViewportHeight?: string;
   className?: string;
   onOpenModal?: () => void;
@@ -32,6 +33,7 @@ export function PdfPreview({
   bbox,
   snippet,
   initialScale,
+  autoFitWidth = true,
   maxViewportHeight,
   className = "",
   onOpenModal,
@@ -39,34 +41,89 @@ export function PdfPreview({
   const { t } = useTranslation();
   const [attempt, setAttempt] = useState(0);
   const [result, setResult] = useState<PdfLoadResult | null>(null);
+  const citationKey = `${documentId}|${versionId}|${pageStart}`;
+  const [prevCitationKey, setPrevCitationKey] = useState(citationKey);
   const [currentPage, setCurrentPage] = useState<number>(Math.max(1, pageStart || 1));
-  const [prevPageStart, setPrevPageStart] = useState(pageStart);
-  const [scale, setScale] = useState<number>(initialScale ?? 1.2);
+  const [scale, setScale] = useState<number>(initialScale ?? 1.0);
+  const [isManuallyZoomed, setIsManuallyZoomed] = useState(false);
   const [rendering, setRendering] = useState(false);
   const [textHighlights, setTextHighlights] = useState<
     Array<{ left: number; top: number; width: number; height: number }>
   >([]);
 
-  if (pageStart !== prevPageStart) {
-    setPrevPageStart(pageStart);
+  if (citationKey !== prevCitationKey) {
+    setPrevCitationKey(citationKey);
     setCurrentPage(Math.max(1, pageStart || 1));
+    setIsManuallyZoomed(false);
   }
 
   const containerRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const renderTaskRef = useRef<any>(null);
   const highlightRef = useRef<HTMLDivElement>(null);
+  const unscaledPageSizeRef = useRef<{ width: number; height: number } | null>(null);
+
+  const calculateFitScale = (containerWidth: number, unscaledWidth: number) => {
+    if (containerWidth <= 0 || unscaledWidth <= 0) return 1.0;
+    const availableWidth = Math.max(100, containerWidth - 36);
+    const target = availableWidth / unscaledWidth;
+    return Math.max(0.3, Math.min(2.5, Number(target.toFixed(2))));
+  };
 
   const fitToWidth = () => {
-    if (containerRef.current && canvasRef.current && scale > 0) {
-      const containerWidth = containerRef.current.clientWidth - 40;
+    setIsManuallyZoomed(false);
+    if (containerRef.current && unscaledPageSizeRef.current) {
+      const target = calculateFitScale(
+        containerRef.current.clientWidth,
+        unscaledPageSizeRef.current.width,
+      );
+      setScale(target);
+    } else if (containerRef.current && canvasRef.current && scale > 0) {
+      const containerWidth = containerRef.current.clientWidth;
       const unscaledWidth = canvasRef.current.width / scale;
       if (unscaledWidth > 0 && containerWidth > 0) {
-        const target = Math.max(0.4, Math.min(2.5, Number((containerWidth / unscaledWidth).toFixed(2))));
+        const target = calculateFitScale(containerWidth, unscaledWidth);
         setScale(target);
       }
     }
   };
+
+  // Auto-fit on container resize
+  useEffect(() => {
+    if (!autoFitWidth) return;
+    const container = containerRef.current;
+    if (!container || typeof ResizeObserver === "undefined") return;
+
+    let timeoutId: ReturnType<typeof setTimeout> | null = null;
+
+    const observer = new ResizeObserver(() => {
+      if (timeoutId) clearTimeout(timeoutId);
+      timeoutId = setTimeout(() => {
+        if (!isManuallyZoomed && unscaledPageSizeRef.current && containerRef.current) {
+          const containerWidth = containerRef.current.clientWidth;
+          if (containerWidth > 100) {
+            const target = calculateFitScale(
+              containerWidth,
+              unscaledPageSizeRef.current.width,
+            );
+            setScale((prevScale) => {
+              if (Math.abs(target - prevScale) >= 0.03) {
+                return target;
+              }
+              return prevScale;
+            });
+          }
+        }
+      }, 150);
+    });
+
+    observer.observe(container);
+
+    return () => {
+      if (timeoutId) clearTimeout(timeoutId);
+      observer.disconnect();
+    };
+  }, [autoFitWidth, isManuallyZoomed]);
 
   const requestKey = `${documentId}|${versionId}|${attempt}`;
 
@@ -146,6 +203,23 @@ export function PdfPreview({
       try {
         const page = await pdfDoc.getPage(currentPage);
         if (isCancelled || !canvasRef.current) return;
+
+        const unscaledViewport = page.getViewport({ scale: 1.0 });
+        unscaledPageSizeRef.current = {
+          width: unscaledViewport.width,
+          height: unscaledViewport.height,
+        };
+
+        if (autoFitWidth && !isManuallyZoomed && containerRef.current) {
+          const containerWidth = containerRef.current.clientWidth;
+          if (containerWidth > 100 && unscaledViewport.width > 0) {
+            const fitScale = calculateFitScale(containerWidth, unscaledViewport.width);
+            if (Math.abs(fitScale - scale) >= 0.02) {
+              setScale(fitScale);
+              return;
+            }
+          }
+        }
 
         const viewport = page.getViewport({ scale });
         const canvas = canvasRef.current;
@@ -263,7 +337,7 @@ export function PdfPreview({
         }
       }
     };
-  }, [pdfDoc, currentPage, scale, pageStart, snippet]);
+  }, [pdfDoc, currentPage, scale, pageStart, snippet, autoFitWidth, isManuallyZoomed]);
 
   if (!current) {
     return (
@@ -348,20 +422,26 @@ export function PdfPreview({
           <div className="flex items-center gap-1 bg-surface-container-high rounded-lg p-0.5 border border-outline-variant/30">
             <button
               type="button"
-              disabled={scale <= 0.4 || rendering}
-              onClick={() => setScale((s) => Math.max(0.4, Number((s - 0.15).toFixed(2))))}
+              disabled={scale <= 0.3 || rendering}
+              onClick={() => {
+                setIsManuallyZoomed(true);
+                setScale((s) => Math.max(0.3, Number((s - 0.15).toFixed(2))));
+              }}
               className="p-1 rounded text-on-surface-variant hover:text-on-surface disabled:opacity-30 transition-colors cursor-pointer"
               title={t("citations.zoomOut", "Thu nhỏ")}
             >
               <span className="material-symbols-outlined text-[16px]">zoom_out</span>
             </button>
-            <span className="px-1.5 font-code-sm text-[11px] font-medium text-on-surface">
+            <span className="px-1.5 font-code-sm text-[11px] font-medium text-on-surface min-w-[40px] text-center">
               {Math.round(scale * 100)}%
             </span>
             <button
               type="button"
               disabled={scale >= 2.5 || rendering}
-              onClick={() => setScale((s) => Math.min(2.5, Number((s + 0.15).toFixed(2))))}
+              onClick={() => {
+                setIsManuallyZoomed(true);
+                setScale((s) => Math.min(2.5, Number((s + 0.15).toFixed(2))));
+              }}
               className="p-1 rounded text-on-surface-variant hover:text-on-surface disabled:opacity-30 transition-colors cursor-pointer"
               title={t("citations.zoomIn", "Phóng to")}
             >
