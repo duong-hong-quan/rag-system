@@ -1,4 +1,5 @@
 import { createSlice, type PayloadAction } from "@reduxjs/toolkit";
+import type { AuthConfig } from "@/modules/auth/types";
 
 interface UiState {
   language: "vi" | "en";
@@ -6,6 +7,7 @@ interface UiState {
   sourcesDrawerOpen: boolean;
   mobileSidebarOpen: boolean;
   isAppReady: boolean;
+  systemConfig: AuthConfig | null;
 }
 
 const initialState: UiState = {
@@ -14,6 +16,7 @@ const initialState: UiState = {
   sourcesDrawerOpen: false,
   mobileSidebarOpen: false,
   isAppReady: false,
+  systemConfig: null,
 };
 
 export const uiSlice = createSlice({
@@ -38,6 +41,9 @@ export const uiSlice = createSlice({
     setAppReady: (state, action: PayloadAction<boolean>) => {
       state.isAppReady = action.payload;
     },
+    setSystemConfig: (state, action: PayloadAction<AuthConfig>) => {
+      state.systemConfig = action.payload;
+    },
   },
 });
 
@@ -48,6 +54,7 @@ export const {
   setMobileSidebarOpen,
   toggleMobileSidebar,
   setAppReady,
+  setSystemConfig,
 } = uiSlice.actions;
 
 export default uiSlice.reducer;

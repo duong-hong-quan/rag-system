@@ -65,3 +65,30 @@ class AuditLog(Base):
     __table_args__ = (
         Index("idx_audit_logs_action_created", "action", "created_at"),
     )
+
+
+class SystemSetting(Base):
+    __tablename__ = "system_settings"
+
+    id: Mapped[int] = mapped_column(primary_key=True, default=1)
+    app_title: Mapped[str] = mapped_column(String(255), nullable=False, default="TGL Solutions RAG Pro")
+    app_subtitle: Mapped[str] = mapped_column(
+        String(500),
+        nullable=False,
+        default="RAG Studio Enterprise - Hệ thống tri thức dự án thông minh",
+    )
+    logo_url: Mapped[str] = mapped_column(String(500), nullable=False, default="/logo.svg")
+    logo_icon_url: Mapped[str] = mapped_column(String(500), nullable=False, default="/logo-icon.svg")
+    allowed_domains: Mapped[list[str]] = mapped_column(
+        JSONB,
+        nullable=False,
+        default=lambda: ["tgl-sol.com", "tgl-sol.net"],
+    )
+    support_email: Mapped[str] = mapped_column(
+        String(255), nullable=False, default="superadmin@tgl-sol.com"
+    )
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, default=utcnow, onupdate=utcnow
+    )
+    updated_by: Mapped[str | None] = mapped_column(String(255), nullable=True)
+

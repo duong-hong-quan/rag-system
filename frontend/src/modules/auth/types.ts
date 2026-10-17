@@ -23,8 +23,33 @@ export interface AuthResponse {
 }
 
 export interface AuthConfig {
-  google_client_id: string | null;
+  google_client_id?: string | null;
   allowed_domains: string[];
+  app_title?: string;
+  app_subtitle?: string;
+  logo_url?: string;
+  logo_icon_url?: string;
+  support_email?: string;
+}
+
+export interface SystemSettings {
+  app_title: string;
+  app_subtitle: string;
+  logo_url: string;
+  logo_icon_url: string;
+  allowed_domains: string[];
+  support_email: string;
+  updated_at?: string;
+  updated_by?: string | null;
+}
+
+export interface SystemSettingsUpdateRequest {
+  app_title: string;
+  app_subtitle: string;
+  logo_url: string;
+  logo_icon_url: string;
+  allowed_domains: string[];
+  support_email: string;
 }
 
 export interface AdminUser {

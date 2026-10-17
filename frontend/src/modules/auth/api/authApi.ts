@@ -3,6 +3,8 @@ import type {
   AuthConfig,
   AuthResponse,
   AuditLogListResponse,
+  SystemSettings,
+  SystemSettingsUpdateRequest,
   User,
   UserListResponse,
 } from "../types";
@@ -193,3 +195,37 @@ export async function listAuditLogs(params?: {
   }
   return response.json();
 }
+
+export async function getSystemSettings(): Promise<SystemSettings> {
+  const response = await fetch(`${API_BASE_URL}/admin/settings`, {
+    headers: {
+      ...getAuthHeader(),
+    },
+  });
+
+  if (!response.ok) {
+    const err = await response.json().catch(() => ({ detail: "Không thể tải cấu hình hệ thống" }));
+    throw new Error(err.detail || `HTTP ${response.status}`);
+  }
+  return response.json();
+}
+
+export async function updateSystemSettings(
+  data: SystemSettingsUpdateRequest
+): Promise<SystemSettings> {
+  const response = await fetch(`${API_BASE_URL}/admin/settings`, {
+    method: "PUT",
+    headers: {
+      "Content-Type": "application/json",
+      ...getAuthHeader(),
+    },
+    body: JSON.stringify(data),
+  });
+
+  if (!response.ok) {
+    const err = await response.json().catch(() => ({ detail: "Không thể cập nhật cấu hình hệ thống" }));
+    throw new Error(err.detail || `HTTP ${response.status}`);
+  }
+  return response.json();
+}
+

@@ -6,7 +6,8 @@ from typing import Any
 from sqlalchemy import func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from ragapp.modules.auth.models import AuditLog, User, utcnow
+from ragapp.core.config import get_settings
+from ragapp.modules.auth.models import AuditLog, SystemSetting, User, utcnow
 
 
 class UserRepository:
@@ -136,3 +137,50 @@ class AuditLogRepository:
         stmt = stmt.order_by(AuditLog.created_at.desc()).limit(limit)
         res = await self._session.execute(stmt)
         return list(res.scalars().all())
+
+
+class SystemSettingRepository:
+    def __init__(self, session: AsyncSession) -> None:
+        self._session = session
+
+    async def get_settings(self) -> SystemSetting:
+        stmt = select(SystemSetting).where(SystemSetting.id == 1)
+        res = await self._session.execute(stmt)
+        setting = res.scalar_one_or_none()
+        if setting is None:
+            cfg = get_settings()
+            setting = SystemSetting(
+                id=1,
+                app_title="TGL Solutions RAG Pro",
+                app_subtitle="RAG Studio Enterprise - Hệ thống tri thức dự án thông minh",
+                logo_url="/logo.svg",
+                logo_icon_url="/logo-icon.svg",
+                allowed_domains=cfg.auth_allowed_domains if cfg.auth_allowed_domains else ["tgl-sol.com", "tgl-sol.net"],
+                support_email="superadmin@tgl-sol.com",
+            )
+            self._session.add(setting)
+            await self._session.flush()
+        return setting
+
+    async def update_settings(
+        self,
+        app_title: str,
+        app_subtitle: str,
+        logo_url: str,
+        logo_icon_url: str,
+        allowed_domains: list[str],
+        support_email: str,
+        updated_by: str | None = None,
+    ) -> SystemSetting:
+        setting = await self.get_settings()
+        setting.app_title = app_title.strip()
+        setting.app_subtitle = app_subtitle.strip()
+        setting.logo_url = logo_url.strip()
+        setting.logo_icon_url = logo_icon_url.strip()
+        setting.allowed_domains = [d.strip().lower().lstrip("@") for d in allowed_domains if d.strip()]
+        setting.support_email = support_email.strip()
+        setting.updated_at = utcnow()
+        setting.updated_by = updated_by
+        await self._session.flush()
+        return setting
+
