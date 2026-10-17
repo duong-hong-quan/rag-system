@@ -12,6 +12,7 @@ class ProjectOut(BaseModel):
     id: str
     name: str
     description: str | None
+    created_by_email: str | None = None
     created_at: datetime
 
 
