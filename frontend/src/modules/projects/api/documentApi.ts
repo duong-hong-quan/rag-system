@@ -2,8 +2,10 @@ import type { DocumentVersion, FileDisposition, FileUrl, SheetGrid } from "@/mod
 import { API_BASE_URL } from "@/modules/shared/api/config";
 
 export async function listVersions(documentId: string): Promise<DocumentVersion[]> {
-  const response = await fetch(`${API_BASE_URL}/documents/${documentId}/versions`);
-  if (!response.ok) throw new Error(`List versions failed: ${response.status}`);
+  const response = await fetch(`${API_BASE_URL}/documents/${documentId}/versions`, {
+    headers: authHeaders(),
+  });
+  if (!response.ok) throw new HttpError(`List versions failed: ${response.status}`, response.status);
   return response.json();
 }
 
@@ -17,23 +19,32 @@ export async function getVersionUrl(
   if (format) query.set("format", format);
   const response = await fetch(
     `${API_BASE_URL}/documents/${documentId}/versions/${versionId}/url?${query.toString()}`,
+    { headers: authHeaders() },
   );
-  if (!response.ok) throw new Error(`Get file URL failed: ${response.status}`);
+  if (!response.ok) throw new HttpError(`Get file URL failed: ${response.status}`, response.status);
   return response.json();
 }
 
 export async function deleteDocument(documentId: string): Promise<void> {
   const response = await fetch(`${API_BASE_URL}/documents/${documentId}`, {
     method: "DELETE",
+    headers: authHeaders(),
   });
-  if (!response.ok) throw new Error(`Delete document failed: ${response.status}`);
+  if (!response.ok) {
+    const errorData = await response.json().catch(() => ({}));
+    throw new HttpError(errorData.detail || `Delete document failed: ${response.status}`, response.status);
+  }
 }
 
 export async function deleteDocumentVersion(documentId: string, versionId: string): Promise<void> {
   const response = await fetch(`${API_BASE_URL}/documents/${documentId}/versions/${versionId}`, {
     method: "DELETE",
+    headers: authHeaders(),
   });
-  if (!response.ok) throw new Error(`Delete document version failed: ${response.status}`);
+  if (!response.ok) {
+    const errorData = await response.json().catch(() => ({}));
+    throw new HttpError(errorData.detail || `Delete document version failed: ${response.status}`, response.status);
+  }
 }
 
 /** Error carrying the HTTP status so callers can map it to a localized message. */

@@ -14,7 +14,7 @@ from ragapp.core.config import get_settings
 from ragapp.core.db import session_scope
 from ragapp.core.rbac import ADMIN_ROLES, check_project_membership
 from ragapp.modules.auth.schemas import UserProfile
-from ragapp.modules.auth.security import get_optional_user
+from ragapp.modules.auth.security import get_current_user
 from ragapp.modules.identity_project.repository import ProjectRepository
 from ragapp.modules.openproject_sync.jobs import (
     create_sync_job,
@@ -121,17 +121,16 @@ async def save_openproject_config(
     project_id: uuid.UUID,
     request: OpenProjectConfigCreate,
     session: DbSession,
-    current_user: UserProfile | None = Depends(get_optional_user),
+    current_user: UserProfile = Depends(get_current_user),
 ) -> OpenProjectConfigOut:
     """Creates or updates OpenProject connection settings for a given project."""
-    if current_user is not None:
-        await check_project_membership(
-            project_id=project_id,
-            user=current_user,
-            session=session,
-            allowed_roles=ADMIN_ROLES,
-            action="openproject:config",
-        )
+    await check_project_membership(
+        project_id=project_id,
+        user=current_user,
+        session=session,
+        allowed_roles=ADMIN_ROLES,
+        action="openproject:config",
+    )
 
     project = await ProjectRepository(session).get(project_id)
     if project is None:
@@ -193,8 +192,17 @@ async def save_openproject_config(
 
 @router.get("/config/{project_id}", response_model=OpenProjectConfigOut)
 async def get_openproject_config(
-    project_id: uuid.UUID, session: DbSession
+    project_id: uuid.UUID,
+    session: DbSession,
+    current_user: UserProfile = Depends(get_current_user),
 ) -> OpenProjectConfigOut:
+    await check_project_membership(
+        project_id=project_id,
+        user=current_user,
+        session=session,
+        allowed_roles=ADMIN_ROLES,
+        action="openproject:read",
+    )
     stmt = select(OpenProjectConfig).where(OpenProjectConfig.project_id == project_id)
     result = await session.execute(stmt)
     config = result.scalar_one_or_none()
@@ -246,8 +254,16 @@ async def upload_wireguard_config(
     session: DbSession,
     project_id: Annotated[uuid.UUID, Form()],
     file: UploadFile = File(...),
+    current_user: UserProfile = Depends(get_current_user),
 ) -> WireGuardConfigResponse:
     """Uploads a WireGuard configuration (.conf) file for OpenProject private VPN sync."""
+    await check_project_membership(
+        project_id=project_id,
+        user=current_user,
+        session=session,
+        allowed_roles=ADMIN_ROLES,
+        action="openproject:config",
+    )
     content_bytes = await file.read()
     try:
         content_text = content_bytes.decode("utf-8")
@@ -306,9 +322,18 @@ async def upload_wireguard_config(
 
 @router.get("/vpn-config/{project_id}", response_model=WireGuardConfigResponse)
 async def get_wireguard_config_status(
-    project_id: uuid.UUID, session: DbSession
+    project_id: uuid.UUID,
+    session: DbSession,
+    current_user: UserProfile = Depends(get_current_user),
 ) -> WireGuardConfigResponse:
     """Checks whether a WireGuard VPN configuration exists for this project."""
+    await check_project_membership(
+        project_id=project_id,
+        user=current_user,
+        session=session,
+        allowed_roles=ADMIN_ROLES,
+        action="openproject:read",
+    )
     stmt = select(OpenProjectConfig).where(OpenProjectConfig.project_id == project_id)
     result = await session.execute(stmt)
     config = result.scalar_one_or_none()
@@ -344,9 +369,18 @@ async def get_wireguard_config_status(
 
 @router.delete("/vpn-config/{project_id}", response_model=WireGuardConfigResponse)
 async def delete_wireguard_config(
-    project_id: uuid.UUID, session: DbSession
+    project_id: uuid.UUID,
+    session: DbSession,
+    current_user: UserProfile = Depends(get_current_user),
 ) -> WireGuardConfigResponse:
     """Removes the WireGuard VPN configuration for this project."""
+    await check_project_membership(
+        project_id=project_id,
+        user=current_user,
+        session=session,
+        allowed_roles=ADMIN_ROLES,
+        action="openproject:config",
+    )
     stmt = select(OpenProjectConfig).where(OpenProjectConfig.project_id == project_id)
     result = await session.execute(stmt)
     config = result.scalar_one_or_none()
@@ -409,17 +443,16 @@ async def _run_sync_task(job_id: str, project_id: uuid.UUID) -> None:
 async def trigger_manual_sync(
     project_id: uuid.UUID,
     session: DbSession,
-    current_user: UserProfile | None = Depends(get_optional_user),
+    current_user: UserProfile = Depends(get_current_user),
 ) -> SyncJobResponse:
     """Dispatches OpenProject synchronization job in the background and returns immediately."""
-    if current_user is not None:
-        await check_project_membership(
-            project_id=project_id,
-            user=current_user,
-            session=session,
-            allowed_roles=ADMIN_ROLES,
-            action="openproject:sync",
-        )
+    await check_project_membership(
+        project_id=project_id,
+        user=current_user,
+        session=session,
+        allowed_roles=ADMIN_ROLES,
+        action="openproject:sync",
+    )
 
     job = create_sync_job(str(project_id))
     asyncio.create_task(_run_sync_task(job.job_id, project_id))

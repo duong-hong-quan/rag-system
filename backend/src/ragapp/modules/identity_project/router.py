@@ -20,6 +20,7 @@ from ragapp.modules.identity_project.schemas import (
     ProjectMemberCreate,
     ProjectMemberOut,
     ProjectOut,
+    ProjectPermissionsOut,
     ProjectStatsOut,
 )
 from ragapp.modules.ingestion.repository import DocumentRepository
@@ -416,5 +417,75 @@ async def delete_project_endpoint(
     if not deleted:
         raise HTTPException(status_code=404, detail="Unknown project_id")
     await session.commit()
+
+
+@router.get("/{project_id}/my-permissions", response_model=ProjectPermissionsOut)
+async def get_my_project_permissions(
+    project_id: uuid.UUID,
+    session: DbSession,
+    current_user: UserProfile = Depends(get_current_user),
+) -> ProjectPermissionsOut:
+    """Returns the effective permission actions for the current user in the given project."""
+    from ragapp.core.policy_engine import (
+        PolicyDecisionEngine,
+        normalize_project_role_code,
+        normalize_system_role_code,
+    )
+
+    if is_global_admin(current_user):
+        return ProjectPermissionsOut(
+            project_id=str(project_id),
+            role="super_admin" if current_user.role == "Super Admin" else "system_admin",
+            actions=["*"],
+        )
+
+    project_repo = ProjectRepository(session)
+    project = await project_repo.get(project_id)
+    if not project:
+        raise HTTPException(status_code=404, detail="Unknown project_id")
+
+    user_email = current_user.email.strip().lower()
+    member = await ProjectMemberRepository(session).get_by_project_and_email(
+        project_id, user_email
+    )
+
+    if (
+        not member
+        and project.created_by_email
+        and project.created_by_email.strip().lower() == user_email
+    ):
+        member = await ProjectMemberRepository(session).add(
+            ProjectMember(
+                project_id=project_id,
+                name=current_user.name,
+                email=user_email,
+                role=ROLE_OWNER,
+                department=current_user.department,
+                tags=["Owner", "Admin", "confidential", "internal", "public"],
+                status="active",
+            )
+        )
+        await session.commit()
+
+    if not member or member.status != "active":
+        raise HTTPException(
+            status_code=403,
+            detail=f"Tài khoản '{user_email}' chưa được cấp quyền truy cập vào dự án '{project.name}'.",
+        )
+
+    role_codes = [
+        normalize_system_role_code(current_user.role),
+        normalize_project_role_code(member.role),
+    ]
+    effective_actions: set[str] = set()
+    for rc in role_codes:
+        acts = await PolicyDecisionEngine.get_effective_actions_for_role(rc, session)
+        effective_actions.update(acts)
+
+    return ProjectPermissionsOut(
+        project_id=str(project_id),
+        role=member.role,
+        actions=sorted(effective_actions),
+    )
 
 

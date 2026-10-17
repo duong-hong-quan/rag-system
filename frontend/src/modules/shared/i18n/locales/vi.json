@@ -298,6 +298,10 @@
     "toast_delete_doc_success": "Đã xóa tài liệu \"{{name}}\" thành công.",
     "toast_delete_ver_success": "Đã xóa phiên bản v{{version}}.",
     "toast_batch_queued": "Đã đưa {{count}} tệp vào hàng đợi phân tích & lập chỉ mục RAG!",
+    "viewer_upload_locked_title": "Quyền chỉ xem (Viewer)",
+    "viewer_upload_locked_desc": "Bạn đang có quyền Viewer trong dự án này nên không thể tải lên tài liệu mới. Vui lòng liên hệ Quản trị viên nếu cần cấp quyền Editor.",
+    "tooltip_cancel_job": "Hủy tác vụ nạp này",
+    "job_processing": "Đang xử lý...",
     "toast_modal_queued": "Đã nạp file \"{{name}}\". Hệ thống đang xử lý trong nền!",
     "toast_job_completed": "Tài liệu \"{{name}}\" đã được lập chỉ mục vector thành công!",
     "toast_job_failed": "Xử lý \"{{name}}\" thất bại: {{error}}",
@@ -615,7 +619,9 @@
     "test_connection": "Kiểm tra kết nối",
     "testing_connection": "Đang kiểm tra...",
     "saving": "Đang lưu...",
-    "syncing": "Đang đồng bộ..."
+    "syncing": "Đang đồng bộ...",
+    "readonly_notice": "Bạn đang xem cấu hình OpenProject với quyền chỉ đọc. Chỉ Quản trị viên dự án mới có quyền thay đổi cấu hình hoặc kích hoạt đồng bộ.",
+    "readonly_actions_disabled": "Chức năng chỉnh sửa và đồng bộ bị khóa cho vai trò Viewer"
   },
   "loading": {
     "title_prefix": "TGL SOLUTIONS",

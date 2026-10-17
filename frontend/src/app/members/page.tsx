@@ -12,6 +12,8 @@ import {
   type ProjectMember,
 } from "@/modules/members/api/membersApi";
 import { useProjectRole } from "@/modules/projects/hooks/useProjectRole";
+import { Can } from "@/modules/shared/components/Can";
+import { useCan } from "@/modules/shared/auth/PermissionContext";
 import { useTranslation } from "react-i18next";
 import { Modal, message } from "antd";
 
@@ -20,7 +22,11 @@ export default function MembersPage() {
   const { activeProjectId, activeProject } = useProjects();
   const [activeTab, setActiveTab] = useState<"members" | "tags" | "logs">("members");
   const [members, setMembers] = useState<ProjectMember[]>([]);
-  const { canManageMembers, isOwner, user } = useProjectRole(members);
+  const roleData = useProjectRole(members);
+  const { can } = useCan();
+  const canManageMembers = can("member:invite") || can("member:update_role") || roleData.canManageMembers;
+  const isOwner = roleData.isOwner;
+  const user = roleData.user;
   const [loading, setLoading] = useState(true);
   const [searchQuery, setSearchQuery] = useState("");
   const [filterTag, setFilterTag] = useState("all");
@@ -211,7 +217,7 @@ export default function MembersPage() {
                 </p>
               </div>
 
-              {canManageMembers && (
+              <Can I={["member:invite", "member:update_role"]} match="any">
                 <div className="flex items-center gap-2 self-start lg:self-center shrink-0 flex-wrap">
                   <button
                     onClick={handleSyncFromOpenProject}
@@ -239,7 +245,7 @@ export default function MembersPage() {
                     <span>{t("members.btn_add_member")}</span>
                   </button>
                 </div>
-              )}
+              </Can>
             </div>
 
             {/* Navigation Tabs */}
@@ -457,29 +463,35 @@ export default function MembersPage() {
                           </td>
 
                           <td className="py-3 px-4 text-right">
-                            {canManageMembers ? (
+                            <Can
+                              I={["member:update_role", "member:remove"]}
+                              match="any"
+                              fallback={<span className="text-on-surface-variant/40 text-[11px]">-</span>}
+                            >
                               <div className="inline-flex items-center gap-1">
-                                <button
-                                  onClick={() => handleOpenEdit(m)}
-                                  disabled={m.role === "Owner" && !isOwner}
-                                  className="p-1.5 rounded hover:bg-surface-container-high text-primary disabled:opacity-30 disabled:cursor-not-allowed"
-                                  title={t("members.action_edit")}
-                                >
-                                  <span className="material-symbols-outlined text-[18px]">edit</span>
-                                </button>
-                                {m.role !== "Owner" && (
+                                <Can I="member:update_role">
                                   <button
-                                    onClick={() => handleRevokeMember(m.id, m.name)}
-                                    className="p-1.5 rounded hover:bg-surface-container-high text-error"
-                                    title={t("members.action_revoke")}
+                                    onClick={() => handleOpenEdit(m)}
+                                    disabled={m.role === "Owner" && !isOwner}
+                                    className="p-1.5 rounded hover:bg-surface-container-high text-primary disabled:opacity-30 disabled:cursor-not-allowed"
+                                    title={t("members.action_edit")}
                                   >
-                                    <span className="material-symbols-outlined text-[18px]">person_remove</span>
+                                    <span className="material-symbols-outlined text-[18px]">edit</span>
                                   </button>
+                                </Can>
+                                {m.role !== "Owner" && (
+                                  <Can I="member:remove">
+                                    <button
+                                      onClick={() => handleRevokeMember(m.id, m.name)}
+                                      className="p-1.5 rounded hover:bg-surface-container-high text-error"
+                                      title={t("members.action_revoke")}
+                                    >
+                                      <span className="material-symbols-outlined text-[18px]">person_remove</span>
+                                    </button>
+                                  </Can>
                                 )}
                               </div>
-                            ) : (
-                              <span className="text-on-surface-variant/40 text-[11px]">-</span>
-                            )}
+                            </Can>
                           </td>
                         </tr>
                       );
@@ -514,7 +526,7 @@ export default function MembersPage() {
                               <div className="text-[11px] text-on-surface-variant font-code-sm truncate">{m.email}</div>
                             </div>
                           </div>
-                          {canManageMembers && (
+                          <Can I="member:update_role">
                             <div className="flex items-center gap-1 shrink-0">
                               <button
                                 onClick={() => handleOpenEdit(m)}
@@ -525,16 +537,18 @@ export default function MembersPage() {
                                 <span className="material-symbols-outlined text-[18px]">edit</span>
                               </button>
                               {m.role !== "Owner" && (
-                                <button
-                                  onClick={() => handleRevokeMember(m.id, m.name)}
-                                  className="p-1.5 rounded-lg hover:bg-surface-container-high text-error shrink-0"
-                                  title={t("members.action_revoke")}
-                                >
-                                  <span className="material-symbols-outlined text-[18px]">person_remove</span>
-                                </button>
+                                <Can I="member:remove">
+                                  <button
+                                    onClick={() => handleRevokeMember(m.id, m.name)}
+                                    className="p-1.5 rounded-lg hover:bg-surface-container-high text-error shrink-0"
+                                    title={t("members.action_revoke")}
+                                  >
+                                    <span className="material-symbols-outlined text-[18px]">person_remove</span>
+                                  </button>
+                                </Can>
                               )}
                             </div>
-                          )}
+                          </Can>
                         </div>
 
                         <div className="grid grid-cols-2 gap-2 text-[11px] bg-surface-container-low/60 p-2 rounded-lg">

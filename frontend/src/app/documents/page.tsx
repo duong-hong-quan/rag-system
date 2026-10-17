@@ -22,6 +22,10 @@ import {
 } from "@/modules/projects/api/documentApi";
 import { useOpenProjectSync } from "@/modules/openproject/hooks/useOpenProjectSync";
 import { OpenProjectSyncCard } from "@/modules/openproject/components/OpenProjectSyncCard";
+import { listProjectMembers, type ProjectMember } from "@/modules/members/api/membersApi";
+import { useProjectRole } from "@/modules/projects/hooks/useProjectRole";
+import { Can } from "@/modules/shared/components/Can";
+import { useCan } from "@/modules/shared/auth/PermissionContext";
 import { JobStatusBadge } from "@/modules/ingest/components/JobStatusBadge";
 import type {
   DocumentSummary,
@@ -73,6 +77,27 @@ export default function DocumentsPage({ defaultTab = "repository" }: DocumentsPa
 
   // Active view tab: "repository" (Kho tài liệu), "upload" (Nạp & Pipeline), "openproject" (Đồng bộ)
   const [activeTab, setActiveTab] = useState<"repository" | "upload" | "openproject">(defaultTab);
+
+  // RBAC permissions for active project
+  const [members, setMembers] = useState<ProjectMember[]>([]);
+  const roleData = useProjectRole(members);
+  const { can } = useCan();
+  const canUpload = can("document:create") || roleData.canUpload;
+  const canReindex = can("document:reindex") || roleData.canReindex;
+  const canDeleteDocuments = can("document:delete") || roleData.canDeleteDocuments;
+  const canManageOpenProject = can("openproject:sync") || roleData.canManageOpenProject;
+  const isAdmin = roleData.isAdmin;
+  const isEditor = roleData.isEditor;
+
+  const fetchMembers = useCallback(async () => {
+    if (!activeProjectId) return;
+    try {
+      const data = await listProjectMembers(activeProjectId);
+      setMembers(data);
+    } catch {
+      // In case project members endpoint is inaccessible, default gracefully
+    }
+  }, [activeProjectId]);
 
   // Documents & Stats
   const [docs, setDocs] = useState<DocItem[]>([]);
@@ -232,9 +257,10 @@ export default function DocumentsPage({ defaultTab = "repository" }: DocumentsPa
     const timer = setTimeout(() => {
       loadRealDocuments();
       loadProjectJobs();
+      fetchMembers();
     }, 0);
     return () => clearTimeout(timer);
-  }, [loadRealDocuments, loadProjectJobs]);
+  }, [loadRealDocuments, loadProjectJobs, fetchMembers]);
 
   // Load versions when selected doc changes
   useEffect(() => {
@@ -657,17 +683,19 @@ export default function DocumentsPage({ defaultTab = "repository" }: DocumentsPa
                   <span className="hidden sm:inline">{t("documents.btn_refresh")}</span>
                 </button>
 
-                <button
-                  onClick={() => {
-                    setModalTargetDoc(null);
-                    setModalFile(null);
-                    setIsUploadModalOpen(true);
-                  }}
-                  className="h-9 px-3.5 rounded-lg bg-primary hover:bg-primary-container text-on-primary font-label-md text-xs font-semibold flex items-center gap-1.5 transition-colors shadow-xs"
-                >
-                  <span className="material-symbols-outlined text-[18px]">cloud_upload</span>
-                  <span>{t("documents.btn_quick_upload")}</span>
-                </button>
+                <Can I="document:create">
+                  <button
+                    onClick={() => {
+                      setModalTargetDoc(null);
+                      setModalFile(null);
+                      setIsUploadModalOpen(true);
+                    }}
+                    className="h-9 px-3.5 rounded-lg bg-primary hover:bg-primary-container text-on-primary font-label-md text-xs font-semibold flex items-center gap-1.5 transition-colors shadow-xs"
+                  >
+                    <span className="material-symbols-outlined text-[18px]">cloud_upload</span>
+                    <span>{t("documents.btn_quick_upload")}</span>
+                  </button>
+                </Can>
               </div>
             </div>
 
@@ -861,14 +889,16 @@ export default function DocumentsPage({ defaultTab = "repository" }: DocumentsPa
                   </span>
 
                   {docs.length > 0 && (
-                    <button
-                      onClick={handleReindexAll}
-                      className="px-2.5 py-1.5 rounded-lg bg-surface-container-high hover:bg-surface-container-highest text-on-surface text-xs font-medium flex items-center gap-1.5 border border-outline-variant/30 transition-colors"
-                      title={t("documents.reindex_all_title", "Đánh chỉ mục lại toàn bộ tài liệu từ MinIO S3")}
-                    >
-                      <span className="material-symbols-outlined text-[16px] text-amber-600 dark:text-amber-400">sync</span>
-                      <span className="hidden sm:inline">{t("documents.reindex_all_btn", "Reindex từ MinIO")}</span>
-                    </button>
+                    <Can I="document:reindex">
+                      <button
+                        onClick={handleReindexAll}
+                        className="px-2.5 py-1.5 rounded-lg bg-surface-container-high hover:bg-surface-container-highest text-on-surface text-xs font-medium flex items-center gap-1.5 border border-outline-variant/30 transition-colors"
+                        title={t("documents.reindex_all_title", "Đánh chỉ mục lại toàn bộ tài liệu từ MinIO S3")}
+                      >
+                        <span className="material-symbols-outlined text-[16px] text-amber-600 dark:text-amber-400">sync</span>
+                        <span className="hidden sm:inline">{t("documents.reindex_all_btn", "Reindex từ MinIO")}</span>
+                      </button>
+                    </Can>
                   )}
 
                   <div className="flex items-center p-0.5 bg-surface-container-high rounded-lg border border-outline-variant/30">
@@ -911,13 +941,15 @@ export default function DocumentsPage({ defaultTab = "repository" }: DocumentsPa
                     {t("documents.empty_repo_desc")}
                   </p>
                 </div>
-                <button
-                  onClick={() => setActiveTab("upload")}
-                  className="px-5 py-2.5 rounded-lg bg-primary hover:bg-primary-container text-on-primary font-semibold text-xs flex items-center gap-2 shadow-xs transition-colors"
-                >
-                  <span className="material-symbols-outlined text-[18px]">cloud_upload</span>
-                  <span>{t("documents.empty_repo_cta")}</span>
-                </button>
+                <Can I="document:create">
+                  <button
+                    onClick={() => setActiveTab("upload")}
+                    className="px-5 py-2.5 rounded-lg bg-primary hover:bg-primary-container text-on-primary font-semibold text-xs flex items-center gap-2 shadow-xs transition-colors"
+                  >
+                    <span className="material-symbols-outlined text-[18px]">cloud_upload</span>
+                    <span>{t("documents.empty_repo_cta")}</span>
+                  </button>
+                </Can>
               </div>
             ) : (
               <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
@@ -1025,43 +1057,49 @@ export default function DocumentsPage({ defaultTab = "repository" }: DocumentsPa
                                       </button>
                                     </Tooltip>
 
-                                    <Tooltip title={t("documents.tooltip_upload_version")}>
-                                      <button
-                                        onClick={(e) => {
-                                          e.stopPropagation();
-                                          setSelectedDoc(item);
-                                          setTargetDocId(item.id);
-                                          setActiveTab("upload");
-                                        }}
-                                        className="p-1.5 rounded-lg hover:bg-surface-container-high text-primary transition-colors"
-                                      >
-                                        <span className="material-symbols-outlined text-[18px]">upgrade</span>
-                                      </button>
-                                    </Tooltip>
+                                    <Can I="document:create">
+                                      <Tooltip title={t("documents.tooltip_upload_version")}>
+                                        <button
+                                          onClick={(e) => {
+                                            e.stopPropagation();
+                                            setSelectedDoc(item);
+                                            setTargetDocId(item.id);
+                                            setActiveTab("upload");
+                                          }}
+                                          className="p-1.5 rounded-lg hover:bg-surface-container-high text-primary transition-colors"
+                                        >
+                                          <span className="material-symbols-outlined text-[18px]">upgrade</span>
+                                        </button>
+                                      </Tooltip>
+                                    </Can>
 
-                                    <Tooltip title={t("documents.tooltip_reindex_doc", "Đánh chỉ mục lại từ MinIO (Reindex)")}>
-                                      <button
-                                        onClick={(e) => {
-                                          e.stopPropagation();
-                                          handleReindexDocument(item.id, item.name);
-                                        }}
-                                        className="p-1.5 rounded-lg hover:bg-surface-container-high text-amber-600 dark:text-amber-400 transition-colors"
-                                      >
-                                        <span className="material-symbols-outlined text-[18px]">sync</span>
-                                      </button>
-                                    </Tooltip>
+                                    <Can I="document:reindex">
+                                      <Tooltip title={t("documents.tooltip_reindex_doc", "Đánh chỉ mục lại từ MinIO (Reindex)")}>
+                                        <button
+                                          onClick={(e) => {
+                                            e.stopPropagation();
+                                            handleReindexDocument(item.id, item.name);
+                                          }}
+                                          className="p-1.5 rounded-lg hover:bg-surface-container-high text-amber-600 dark:text-amber-400 transition-colors"
+                                        >
+                                          <span className="material-symbols-outlined text-[18px]">sync</span>
+                                        </button>
+                                      </Tooltip>
+                                    </Can>
 
-                                    <Tooltip title={t("documents.tooltip_delete_doc")}>
-                                      <button
-                                        onClick={(e) => {
-                                          e.stopPropagation();
-                                          handleDeleteDocument(item.id, item.name);
-                                        }}
-                                        className="p-1.5 rounded-lg hover:bg-rose-500/10 text-outline hover:text-rose-600 dark:hover:text-rose-400 transition-colors"
-                                      >
-                                        <span className="material-symbols-outlined text-[18px]">delete</span>
-                                      </button>
-                                    </Tooltip>
+                                    <Can I="document:delete">
+                                      <Tooltip title={t("documents.tooltip_delete_doc")}>
+                                        <button
+                                          onClick={(e) => {
+                                            e.stopPropagation();
+                                            handleDeleteDocument(item.id, item.name);
+                                          }}
+                                          className="p-1.5 rounded-lg hover:bg-rose-500/10 text-outline hover:text-rose-600 dark:hover:text-rose-400 transition-colors"
+                                        >
+                                          <span className="material-symbols-outlined text-[18px]">delete</span>
+                                        </button>
+                                      </Tooltip>
+                                    </Can>
                                   </div>
                                 </td>
                               </tr>
@@ -1135,38 +1173,50 @@ export default function DocumentsPage({ defaultTab = "repository" }: DocumentsPa
                                 >
                                   <span className="material-symbols-outlined text-[18px]">visibility</span>
                                 </button>
-                                <button
-                                  onClick={(e) => {
-                                    e.stopPropagation();
-                                    setSelectedDoc(item);
-                                    setTargetDocId(item.id);
-                                    setActiveTab("upload");
-                                  }}
-                                  className="p-1 text-outline hover:text-primary"
-                                  title={t("documents.tooltip_upload_version")}
-                                >
-                                  <span className="material-symbols-outlined text-[18px]">upgrade</span>
-                                </button>
-                                <button
-                                  onClick={(e) => {
-                                    e.stopPropagation();
-                                    handleReindexDocument(item.id, item.name);
-                                  }}
-                                  className="p-1 text-outline hover:text-amber-600 dark:hover:text-amber-400"
-                                  title={t("documents.tooltip_reindex_doc", "Đánh chỉ mục lại từ MinIO (Reindex)")}
-                                >
-                                  <span className="material-symbols-outlined text-[18px]">sync</span>
-                                </button>
-                                <button
-                                  onClick={(e) => {
-                                    e.stopPropagation();
-                                    handleDeleteDocument(item.id, item.name);
-                                  }}
-                                  className="p-1 text-outline hover:text-rose-600 dark:hover:text-rose-400"
-                                  title={t("documents.tooltip_delete_doc")}
-                                >
-                                  <span className="material-symbols-outlined text-[18px]">delete</span>
-                                </button>
+                                {canUpload && (
+                                  <Can I="document:create">
+                                    <button
+                                      onClick={(e) => {
+                                        e.stopPropagation();
+                                        setSelectedDoc(item);
+                                        setTargetDocId(item.id);
+                                        setActiveTab("upload");
+                                      }}
+                                      className="p-1 text-outline hover:text-primary"
+                                      title={t("documents.tooltip_upload_version")}
+                                    >
+                                      <span className="material-symbols-outlined text-[18px]">upgrade</span>
+                                    </button>
+                                  </Can>
+                                )}
+                                {canReindex && (
+                                  <Can I="document:reindex">
+                                    <button
+                                      onClick={(e) => {
+                                        e.stopPropagation();
+                                        handleReindexDocument(item.id, item.name);
+                                      }}
+                                      className="p-1 text-outline hover:text-amber-600 dark:hover:text-amber-400"
+                                      title={t("documents.tooltip_reindex_doc", "Đánh chỉ mục lại từ MinIO (Reindex)")}
+                                    >
+                                      <span className="material-symbols-outlined text-[18px]">sync</span>
+                                    </button>
+                                  </Can>
+                                )}
+                                {canDeleteDocuments && (
+                                  <Can I="document:delete">
+                                    <button
+                                      onClick={(e) => {
+                                        e.stopPropagation();
+                                        handleDeleteDocument(item.id, item.name);
+                                      }}
+                                      className="p-1 text-outline hover:text-rose-600 dark:hover:text-rose-400"
+                                      title={t("documents.tooltip_delete_doc")}
+                                    >
+                                      <span className="material-symbols-outlined text-[18px]">delete</span>
+                                    </button>
+                                  </Can>
+                                )}
                               </div>
                             </div>
                           </div>
@@ -1269,16 +1319,18 @@ export default function DocumentsPage({ defaultTab = "repository" }: DocumentsPa
                             </span>
                             {t("documents.inspector_history_title")}
                           </span>
-                          <button
-                            onClick={() => {
-                              setTargetDocId(selectedDoc.id);
-                              setActiveTab("upload");
-                            }}
-                            className="text-[11px] font-semibold text-primary hover:underline flex items-center gap-0.5"
-                          >
-                            <span className="material-symbols-outlined text-[13px]">add</span>
-                            {t("documents.inspector_btn_add_version")}
-                          </button>
+                          <Can I="document:create">
+                            <button
+                              onClick={() => {
+                                setTargetDocId(selectedDoc.id);
+                                setActiveTab("upload");
+                              }}
+                              className="text-[11px] font-semibold text-primary hover:underline flex items-center gap-0.5"
+                            >
+                              <span className="material-symbols-outlined text-[13px]">add</span>
+                              {t("documents.inspector_btn_add_version")}
+                            </button>
+                          </Can>
                         </div>
 
                         {docVersions.length > 0 ? (
@@ -1324,18 +1376,20 @@ export default function DocumentsPage({ defaultTab = "repository" }: DocumentsPa
                                     </button>
                                   </Tooltip>
                                   {docVersions.length > 1 && (
-                                    <Tooltip title={t("documents.tooltip_delete_version")}>
-                                      <button
-                                        onClick={() =>
-                                          handleDeleteVersion(selectedDoc.id, v.id, v.version_number)
-                                        }
-                                        className="p-1 rounded text-outline hover:text-rose-600 dark:hover:text-rose-400 transition-colors"
-                                      >
-                                        <span className="material-symbols-outlined text-[16px]">
-                                          delete
-                                        </span>
-                                      </button>
-                                    </Tooltip>
+                                    <Can I="document:delete">
+                                      <Tooltip title={t("documents.tooltip_delete_version")}>
+                                        <button
+                                          onClick={() =>
+                                            handleDeleteVersion(selectedDoc.id, v.id, v.version_number)
+                                          }
+                                          className="p-1 rounded text-outline hover:text-rose-600 dark:hover:text-rose-400 transition-colors"
+                                        >
+                                          <span className="material-symbols-outlined text-[16px]">
+                                            delete
+                                          </span>
+                                        </button>
+                                      </Tooltip>
+                                    </Can>
                                   )}
                                 </div>
                               </div>
@@ -1436,7 +1490,26 @@ export default function DocumentsPage({ defaultTab = "repository" }: DocumentsPa
             {/* Ingestion Studio: Upload Form + Staging Queue */}
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
               {/* Left Column: Dropzone & Settings (Col 7) */}
-              <div className="lg:col-span-7 space-y-4 bg-surface-container-lowest p-5 rounded-xl shadow-xs border border-outline-variant/30">
+              <Can
+                I="document:create"
+                fallback={
+                  <div className="lg:col-span-7 bg-surface-container-lowest p-8 rounded-xl shadow-xs border border-outline-variant/30 text-center flex flex-col items-center justify-center gap-3">
+                    <div className="w-12 h-12 rounded-xl bg-surface-container-high text-on-surface-variant flex items-center justify-center">
+                      <span className="material-symbols-outlined text-2xl text-outline">lock</span>
+                    </div>
+                    <h3 className="text-sm font-bold text-on-surface">
+                      {t("documents.viewer_upload_locked_title", "Quyền chỉ xem (Viewer)")}
+                    </h3>
+                    <p className="text-xs text-on-surface-variant max-w-sm">
+                      {t(
+                        "documents.viewer_upload_locked_desc",
+                        "Bạn đang có quyền Viewer trong dự án này nên không thể tải lên tài liệu mới. Vui lòng liên hệ Quản trị viên nếu cần cấp quyền Editor."
+                      )}
+                    </p>
+                  </div>
+                }
+              >
+                <div className="lg:col-span-7 space-y-4 bg-surface-container-lowest p-5 rounded-xl shadow-xs border border-outline-variant/30">
                 <div className="flex items-center justify-between pb-2 border-b border-surface-container-high/60">
                   <h3 className="text-sm font-bold text-on-surface flex items-center gap-2">
                     <span className="material-symbols-outlined text-primary text-[20px]">
@@ -1629,6 +1702,7 @@ export default function DocumentsPage({ defaultTab = "repository" }: DocumentsPa
                   </div>
                 )}
               </div>
+              </Can>
 
               {/* Right Column: Live Ingestion Queue (Col 5) */}
               <div className="lg:col-span-5 bg-surface-container-lowest p-5 rounded-xl shadow-xs border border-outline-variant/30 space-y-4">
@@ -1683,14 +1757,16 @@ export default function DocumentsPage({ defaultTab = "repository" }: DocumentsPa
                           <div className="flex items-center gap-1.5 shrink-0">
                             <JobStatusBadge status={job.status} stage={job.stage} />
                             {(job.status === "pending" || job.status === "running") && (
-                              <Tooltip title="Hủy tác vụ nạp này">
-                                <button
-                                  onClick={() => handleCancelJob(job.jobId, job.filename)}
-                                  className="text-[11px] text-outline hover:text-rose-500 p-0.5 rounded transition-colors"
-                                >
-                                  <span className="material-symbols-outlined text-[15px]">cancel</span>
-                                </button>
-                              </Tooltip>
+                              <Can I="document:create">
+                                <Tooltip title={t("documents.tooltip_cancel_job", "Hủy tác vụ nạp này")}>
+                                  <button
+                                    onClick={() => handleCancelJob(job.jobId, job.filename)}
+                                    className="text-[11px] text-outline hover:text-rose-500 p-0.5 rounded transition-colors"
+                                  >
+                                    <span className="material-symbols-outlined text-[15px]">cancel</span>
+                                  </button>
+                                </Tooltip>
+                              </Can>
                             )}
                           </div>
                         </div>
@@ -1722,7 +1798,7 @@ export default function DocumentsPage({ defaultTab = "repository" }: DocumentsPa
                             {job.message ||
                               (job.status === "done"
                                 ? t("documents.job_done_desc")
-                                : "Đang xử lý...")}
+                                : t("documents.job_processing", "Đang xử lý..."))}
                           </span>
                           {job.totalChunks ? (
                             <span className="shrink-0 font-medium text-[10px] bg-surface-container-high px-1.5 py-0.5 rounded text-on-surface-variant">
@@ -1751,7 +1827,10 @@ export default function DocumentsPage({ defaultTab = "repository" }: DocumentsPa
         {/* TAB 3: OPENPROJECT SYNC */}
         {activeTab === "openproject" && (
           <div className="w-full">
-            <OpenProjectSyncCard projectId={activeProjectId || ""} />
+            <OpenProjectSyncCard
+              projectId={activeProjectId || ""}
+              readOnly={!canManageOpenProject}
+            />
           </div>
         )}
         </div>
@@ -1759,7 +1838,8 @@ export default function DocumentsPage({ defaultTab = "repository" }: DocumentsPa
 
       {/* Quick Upload Modal (Accessible from any tab via top right button) */}
       {isUploadModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-xs p-4">
+        <Can I="document:create">
+          <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-xs p-4">
           <div className="bg-surface-container-lowest rounded-xl p-6 shadow-2xl border border-outline-variant/30 w-full max-w-lg space-y-4">
             <div className="flex items-center justify-between border-b border-surface-container-high/60 pb-3">
               <div className="flex items-center gap-2">
@@ -1838,6 +1918,7 @@ export default function DocumentsPage({ defaultTab = "repository" }: DocumentsPa
             </form>
           </div>
         </div>
+        </Can>
       )}
     </AppShell>
   );

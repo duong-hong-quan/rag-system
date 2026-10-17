@@ -298,6 +298,10 @@
     "toast_delete_doc_success": "Successfully deleted document \"{{name}}\".",
     "toast_delete_ver_success": "Successfully deleted version v{{version}}.",
     "toast_batch_queued": "Queued {{count}} files for RAG parsing and indexing!",
+    "viewer_upload_locked_title": "Viewer Read-Only Access",
+    "viewer_upload_locked_desc": "You have Viewer role in this project and cannot upload new documents. Please contact an Administrator if you need Editor permissions.",
+    "tooltip_cancel_job": "Cancel this ingest task",
+    "job_processing": "Processing...",
     "toast_modal_queued": "Uploaded \"{{name}}\". System is processing in background!",
     "toast_job_completed": "Document \"{{name}}\" has been successfully vector indexed!",
     "toast_job_failed": "Processing \"{{name}}\" failed: {{error}}",
@@ -615,7 +619,9 @@
     "test_connection": "Test Connection",
     "testing_connection": "Testing...",
     "saving": "Saving...",
-    "syncing": "Syncing..."
+    "syncing": "Syncing...",
+    "readonly_notice": "You are viewing OpenProject settings in read-only mode. Only Project Administrators can modify settings or trigger synchronization.",
+    "readonly_actions_disabled": "Editing and synchronization actions are disabled for Viewer role"
   },
   "loading": {
     "title_prefix": "TGL SOLUTIONS",

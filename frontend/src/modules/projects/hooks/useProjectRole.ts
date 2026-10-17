@@ -18,7 +18,7 @@ export function useProjectRole(members: ProjectMember[] = []) {
     return members.find((m) => m.email.trim().toLowerCase() === userEmail) || null;
   }, [members, user]);
 
-  const isGlobalAdmin = user?.role === "Admin";
+  const isGlobalAdmin = user?.role === "Admin" || user?.role === "Super Admin";
 
   const isOwner = useMemo(() => {
     if (isGlobalAdmin) return true;
@@ -55,6 +55,7 @@ export function useProjectRole(members: ProjectMember[] = []) {
     canManageOpenProject: isAdmin,
     canDeleteDocuments: isAdmin,
     canUpload: isEditor,
+    canReindex: isEditor,
     canDeleteProject: isGlobalAdmin || isOwner,
   };
 }

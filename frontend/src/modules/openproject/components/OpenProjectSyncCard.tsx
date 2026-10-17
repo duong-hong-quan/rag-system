@@ -2,14 +2,20 @@
 
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
+import { useCan } from "@/modules/shared/auth/PermissionContext";
 import { useOpenProjectSync } from "../hooks/useOpenProjectSync";
 
 interface OpenProjectSyncCardProps {
   projectId: string;
+  readOnly?: boolean;
 }
 
-export function OpenProjectSyncCard({ projectId }: OpenProjectSyncCardProps) {
+export function OpenProjectSyncCard({ projectId, readOnly = false }: OpenProjectSyncCardProps) {
   const { t } = useTranslation();
+  const { can } = useCan();
+  const isSyncAllowed = can("openproject:sync");
+  const isReadOnly = readOnly || !isSyncAllowed;
+
   const {
     config,
     serviceStatus,
@@ -44,6 +50,7 @@ export function OpenProjectSyncCard({ projectId }: OpenProjectSyncCardProps) {
   }, [config]);
 
   const handleTestConnection = async () => {
+    if (isReadOnly) return;
     await testConnection({
       base_url: baseUrl.trim() || undefined,
       openproject_project_identifier: identifier.trim() || undefined,
@@ -53,6 +60,7 @@ export function OpenProjectSyncCard({ projectId }: OpenProjectSyncCardProps) {
 
   const handleSave = async (e?: React.FormEvent) => {
     if (e) e.preventDefault();
+    if (isReadOnly) return;
     await saveConfig({
       base_url: baseUrl.trim() || undefined,
       openproject_project_identifier: identifier.trim() || undefined,
@@ -182,6 +190,14 @@ export function OpenProjectSyncCard({ projectId }: OpenProjectSyncCardProps) {
         )}
       </div>
 
+      {/* Read-only Alert Banner for Viewers */}
+      {isReadOnly && (
+        <div className="flex items-center gap-2.5 p-3 rounded-xl bg-amber-500/10 border border-amber-500/20 text-amber-700 dark:text-amber-300 text-xs font-medium">
+          <span className="material-symbols-outlined text-[20px] shrink-0">lock</span>
+          <span>{t("openproject.readonly_notice", "Bạn đang xem cấu hình OpenProject với quyền chỉ đọc. Chỉ Quản trị viên dự án mới có quyền thay đổi cấu hình hoặc kích hoạt đồng bộ.")}</span>
+        </div>
+      )}
+
       {/* Main Configuration Form */}
       <form onSubmit={handleSave} className="space-y-4">
         {/* Core Field: x-api-key */}
@@ -199,12 +215,13 @@ export function OpenProjectSyncCard({ projectId }: OpenProjectSyncCardProps) {
             <input
               type={showApiKey ? "text" : "password"}
               value={apiKey}
+              disabled={isReadOnly}
               onChange={(e) => setApiKey(e.target.value)}
               placeholder={t(
                 "openproject.api_key_placeholder",
                 "Nhập OpenProject API Token (hoặc Personal Access Token)"
               )}
-              className="w-full pl-3 pr-10 py-2.5 rounded-xl bg-surface-container-low border border-outline-variant/40 text-xs font-mono text-on-surface placeholder:text-on-surface-variant/50 focus:border-primary focus:ring-1 focus:ring-primary focus:outline-none transition-all"
+              className="w-full pl-3 pr-10 py-2.5 rounded-xl bg-surface-container-low border border-outline-variant/40 text-xs font-mono text-on-surface placeholder:text-on-surface-variant/50 focus:border-primary focus:ring-1 focus:ring-primary focus:outline-none transition-all disabled:opacity-60 disabled:cursor-not-allowed"
             />
             <button
               type="button"
@@ -260,9 +277,10 @@ export function OpenProjectSyncCard({ projectId }: OpenProjectSyncCardProps) {
                   <input
                     type="text"
                     value={baseUrl}
+                    disabled={isReadOnly}
                     onChange={(e) => setBaseUrl(e.target.value)}
                     placeholder="https://community.openproject.org"
-                    className="w-full px-3 py-2 rounded-lg bg-surface-container-low border border-outline-variant/30 text-xs text-on-surface focus:ring-1 focus:ring-primary focus:outline-none"
+                    className="w-full px-3 py-2 rounded-lg bg-surface-container-low border border-outline-variant/30 text-xs text-on-surface focus:ring-1 focus:ring-primary focus:outline-none disabled:opacity-60 disabled:cursor-not-allowed"
                   />
                 </div>
 
@@ -273,9 +291,10 @@ export function OpenProjectSyncCard({ projectId }: OpenProjectSyncCardProps) {
                   <input
                     type="text"
                     value={identifier}
+                    disabled={isReadOnly}
                     onChange={(e) => setIdentifier(e.target.value)}
                     placeholder="e.g. sales-rag-project (để trống để tự lấy theo dự án)"
-                    className="w-full px-3 py-2 rounded-lg bg-surface-container-low border border-outline-variant/30 text-xs text-on-surface focus:ring-1 focus:ring-primary focus:outline-none"
+                    className="w-full px-3 py-2 rounded-lg bg-surface-container-low border border-outline-variant/30 text-xs text-on-surface focus:ring-1 focus:ring-primary focus:outline-none disabled:opacity-60 disabled:cursor-not-allowed"
                   />
                 </div>
               </div>
@@ -319,58 +338,70 @@ export function OpenProjectSyncCard({ projectId }: OpenProjectSyncCardProps) {
             )}
           </div>
 
-          <div className="flex flex-wrap items-center gap-2">
-            <button
-              type="button"
-              onClick={handleTestConnection}
-              disabled={testingConnection}
-              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-surface-container-high hover:bg-surface-container-highest text-on-surface font-label-md text-xs font-semibold transition-colors disabled:opacity-50"
-            >
-              <span
-                className={`material-symbols-outlined text-[16px] ${
-                  testingConnection ? "animate-spin" : ""
-                }`}
+          {isReadOnly ? (
+            <div className="flex items-center gap-1.5 text-xs text-on-surface-variant font-medium py-1">
+              <span className="material-symbols-outlined text-[16px]">lock</span>
+              <span>
+                {t(
+                  "openproject.readonly_actions_disabled",
+                  "Chức năng chỉnh sửa và đồng bộ bị khóa cho vai trò Viewer"
+                )}
+              </span>
+            </div>
+          ) : (
+            <div className="flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                onClick={handleTestConnection}
+                disabled={testingConnection}
+                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-surface-container-high hover:bg-surface-container-highest text-on-surface font-label-md text-xs font-semibold transition-colors disabled:opacity-50"
               >
-                {testingConnection ? "sync" : "cable"}
-              </span>
-              <span>
-                {testingConnection
-                  ? t("openproject.testing_connection", "Đang kiểm tra...")
-                  : t("openproject.test_connection", "Kiểm tra kết nối")}
-              </span>
-            </button>
+                <span
+                  className={`material-symbols-outlined text-[16px] ${
+                    testingConnection ? "animate-spin" : ""
+                  }`}
+                >
+                  {testingConnection ? "sync" : "cable"}
+                </span>
+                <span>
+                  {testingConnection
+                    ? t("openproject.testing_connection", "Đang kiểm tra...")
+                    : t("openproject.test_connection", "Kiểm tra kết nối")}
+                </span>
+              </button>
 
-            <button
-              type="submit"
-              disabled={loading}
-              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-surface-container-high hover:bg-surface-container-highest text-on-surface font-label-md text-xs font-semibold transition-colors disabled:opacity-50"
-            >
-              <span className={`material-symbols-outlined text-[16px] ${loading ? "animate-spin" : ""}`}>
-                {loading ? "sync" : "save"}
-              </span>
-              <span>
-                {loading
-                  ? t("openproject.saving", "Đang lưu...")
-                  : t("openproject.save_config", "Lưu cấu hình")}
-              </span>
-            </button>
+              <button
+                type="submit"
+                disabled={loading}
+                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-surface-container-high hover:bg-surface-container-highest text-on-surface font-label-md text-xs font-semibold transition-colors disabled:opacity-50"
+              >
+                <span className={`material-symbols-outlined text-[16px] ${loading ? "animate-spin" : ""}`}>
+                  {loading ? "sync" : "save"}
+                </span>
+                <span>
+                  {loading
+                    ? t("openproject.saving", "Đang lưu...")
+                    : t("openproject.save_config", "Lưu cấu hình")}
+                </span>
+              </button>
 
-            <button
-              type="button"
-              onClick={triggerSync}
-              disabled={syncing || !projectId}
-              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-primary hover:bg-primary-container text-on-primary font-label-md text-xs font-semibold shadow-xs transition-all disabled:opacity-50"
-            >
-              <span className={`material-symbols-outlined text-[16px] ${syncing ? "animate-spin" : ""}`}>
-                sync
-              </span>
-              <span>
-                {syncing
-                  ? t("openproject.syncing", "Đang đồng bộ...")
-                  : t("openproject.sync_now", "Đồng bộ ngay")}
-              </span>
-            </button>
-          </div>
+              <button
+                type="button"
+                onClick={triggerSync}
+                disabled={syncing || !projectId}
+                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-primary hover:bg-primary-container text-on-primary font-label-md text-xs font-semibold shadow-xs transition-all disabled:opacity-50"
+              >
+                <span className={`material-symbols-outlined text-[16px] ${syncing ? "animate-spin" : ""}`}>
+                  sync
+                </span>
+                <span>
+                  {syncing
+                    ? t("openproject.syncing", "Đang đồng bộ...")
+                    : t("openproject.sync_now", "Đồng bộ ngay")}
+                </span>
+              </button>
+            </div>
+          )}
         </div>
       </form>
     </div>

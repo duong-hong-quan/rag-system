@@ -4,6 +4,8 @@ from unittest.mock import AsyncMock, patch
 import pytest
 from fastapi import HTTPException
 
+import ragapp.modules.ingestion.models  # noqa: F401
+import ragapp.modules.retrieval.models  # noqa: F401
 from ragapp.core.rbac import (
     ADMIN_ROLES,
     ROLE_ADMIN,
@@ -207,4 +209,162 @@ async def test_rbac_creator_auto_owner():
         res = await check_project_membership(project_id, user, mock_session, allowed_roles=ADMIN_ROLES)
         assert res is not None
         assert res.role == ROLE_OWNER
+
+
+@pytest.mark.asyncio
+async def test_viewer_role_rejected_for_reindex_and_delete():
+    from unittest.mock import MagicMock
+
+    from ragapp.core.policy_engine import PolicyDecisionEngine
+    from ragapp.core.rbac import EDITOR_ROLES, ROLE_VIEWER
+
+    PolicyDecisionEngine.invalidate_cache()
+    mock_session = AsyncMock()
+    mock_result = MagicMock()
+    mock_result.all.return_value = []
+    mock_session.execute.return_value = mock_result
+
+    project_id = uuid.uuid4()
+    project = Project(id=project_id, name="Test Project")
+    user = UserProfile(
+        id="viewer-1", email="viewer@tgl-sol.com", name="Viewer User", role="Viewer", domain="tgl-sol.com"
+    )
+    viewer_member = ProjectMember(
+        id=uuid.uuid4(),
+        project_id=project_id,
+        name="Viewer User",
+        email="viewer@tgl-sol.com",
+        role=ROLE_VIEWER,
+        status="active",
+    )
+    with patch("ragapp.modules.identity_project.repository.ProjectRepository.get", return_value=project), \
+         patch("ragapp.modules.identity_project.repository.ProjectMemberRepository.get_by_project_and_email", return_value=viewer_member):
+        # Viewer must be rejected for document:reindex
+        with pytest.raises(HTTPException) as exc_reindex:
+            await check_project_membership(
+                project_id, user, mock_session, allowed_roles=EDITOR_ROLES, action="document:reindex"
+            )
+        assert exc_reindex.value.status_code == 403
+
+        # Viewer must be rejected for document:delete
+        with pytest.raises(HTTPException) as exc_delete:
+            await check_project_membership(
+                project_id, user, mock_session, allowed_roles=ADMIN_ROLES, action="document:delete"
+            )
+        assert exc_delete.value.status_code == 403
+
+        # Viewer must be rejected for openproject:sync
+        with pytest.raises(HTTPException) as exc_sync:
+            await check_project_membership(
+                project_id, user, mock_session, allowed_roles=ADMIN_ROLES, action="openproject:sync"
+            )
+        assert exc_sync.value.status_code == 403
+
+
+@pytest.mark.asyncio
+async def test_editor_role_allowed_for_reindex_rejected_for_delete():
+    from unittest.mock import MagicMock
+
+    from ragapp.core.policy_engine import PolicyDecisionEngine
+    from ragapp.core.rbac import EDITOR_ROLES, ROLE_EDITOR
+
+    PolicyDecisionEngine.invalidate_cache()
+    mock_session = AsyncMock()
+    mock_result = MagicMock()
+    mock_result.all.return_value = []
+    mock_session.execute.return_value = mock_result
+
+    project_id = uuid.uuid4()
+    project = Project(id=project_id, name="Test Project")
+    user = UserProfile(
+        id="editor-1", email="editor@tgl-sol.com", name="Editor User", role="Member", domain="tgl-sol.com"
+    )
+    editor_member = ProjectMember(
+        id=uuid.uuid4(),
+        project_id=project_id,
+        name="Editor User",
+        email="editor@tgl-sol.com",
+        role=ROLE_EDITOR,
+        status="active",
+    )
+    with patch("ragapp.modules.identity_project.repository.ProjectRepository.get", return_value=project), \
+         patch("ragapp.modules.identity_project.repository.ProjectMemberRepository.get_by_project_and_email", return_value=editor_member):
+        # Editor is allowed for document:reindex
+        member = await check_project_membership(
+            project_id, user, mock_session, allowed_roles=EDITOR_ROLES, action="document:reindex"
+        )
+        assert member is not None
+        assert member.role == ROLE_EDITOR
+
+        # Editor is rejected for document:delete
+        with pytest.raises(HTTPException) as exc_delete:
+            await check_project_membership(
+                project_id, user, mock_session, allowed_roles=ADMIN_ROLES, action="document:delete"
+            )
+        assert exc_delete.value.status_code == 403
+
+
+@pytest.mark.asyncio
+async def test_get_my_project_permissions():
+    from unittest.mock import MagicMock
+
+    from ragapp.core.policy_engine import PolicyDecisionEngine
+    from ragapp.core.rbac import ROLE_EDITOR, ROLE_VIEWER
+    from ragapp.modules.identity_project.router import get_my_project_permissions
+
+    PolicyDecisionEngine.invalidate_cache()
+    mock_session = AsyncMock()
+    mock_result = MagicMock()
+    mock_result.all.return_value = []
+    mock_session.execute.return_value = mock_result
+
+    project_id = uuid.uuid4()
+    project = Project(id=project_id, name="Permissions Project")
+
+    # 1. Super Admin
+    super_admin = UserProfile(
+        id="sa-1", email="superadmin@tgl-sol.com", name="Super Admin", role="Super Admin", domain="tgl-sol.com"
+    )
+    res_sa = await get_my_project_permissions(project_id, mock_session, super_admin)
+    assert res_sa.actions == ["*"]
+    assert res_sa.role == "super_admin"
+
+    # 2. Viewer
+    viewer_user = UserProfile(
+        id="v-1", email="viewer@tgl-sol.com", name="Viewer User", role="Member", domain="tgl-sol.com"
+    )
+    viewer_member = ProjectMember(
+        id=uuid.uuid4(),
+        project_id=project_id,
+        name="Viewer User",
+        email="viewer@tgl-sol.com",
+        role=ROLE_VIEWER,
+        status="active",
+    )
+    with patch("ragapp.modules.identity_project.repository.ProjectRepository.get", return_value=project), \
+         patch("ragapp.modules.identity_project.repository.ProjectMemberRepository.get_by_project_and_email", return_value=viewer_member):
+        res_v = await get_my_project_permissions(project_id, mock_session, viewer_user)
+        assert "document:read" in res_v.actions
+        assert "document:reindex" not in res_v.actions
+        assert "document:delete" not in res_v.actions
+
+    # 3. Editor
+    editor_user = UserProfile(
+        id="e-1", email="editor@tgl-sol.com", name="Editor User", role="Member", domain="tgl-sol.com"
+    )
+    editor_member = ProjectMember(
+        id=uuid.uuid4(),
+        project_id=project_id,
+        name="Editor User",
+        email="editor@tgl-sol.com",
+        role=ROLE_EDITOR,
+        status="active",
+    )
+    with patch("ragapp.modules.identity_project.repository.ProjectRepository.get", return_value=project), \
+         patch("ragapp.modules.identity_project.repository.ProjectMemberRepository.get_by_project_and_email", return_value=editor_member):
+        res_e = await get_my_project_permissions(project_id, mock_session, editor_user)
+        assert "document:read" in res_e.actions
+        assert "document:reindex" in res_e.actions
+        assert "document:delete" not in res_e.actions
+
 

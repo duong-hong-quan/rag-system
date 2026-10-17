@@ -294,7 +294,11 @@
     "toast_no_version": "Chưa có phiên bản khả dụng để xem/tải.",
     "toast_job_cancelled": "Đã hủy tiến trình xử lý '{{name}}'",
     "toast_job_cancel_failed": "Không thể hủy tiến trình",
-    "job_cancelled_by_user": "Đã hủy bỏ bởi người dùng"
+    "job_cancelled_by_user": "Đã hủy bỏ bởi người dùng",
+    "viewer_upload_locked_title": "Quyền chỉ xem (Viewer)",
+    "viewer_upload_locked_desc": "Bạn đang có quyền Viewer trong dự án này nên không thể tải lên tài liệu mới. Vui lòng liên hệ Quản trị viên nếu cần cấp quyền Editor.",
+    "tooltip_cancel_job": "Hủy tác vụ nạp này",
+    "job_processing": "Đang xử lý..."
   },
   "playground": {
     "breadcrumb_home": "Trang chủ",
@@ -570,7 +574,9 @@
     "test_connection": "Kiểm tra kết nối",
     "testing_connection": "Đang kiểm tra...",
     "saving": "Đang lưu...",
-    "syncing": "Đang đồng bộ..."
+    "syncing": "Đang đồng bộ...",
+    "readonly_notice": "Bạn đang xem cấu hình OpenProject với quyền chỉ đọc. Chỉ Quản trị viên dự án mới có quyền thay đổi cấu hình hoặc kích hoạt đồng bộ.",
+    "readonly_actions_disabled": "Chức năng chỉnh sửa và đồng bộ bị khóa cho vai trò Viewer"
   },
   "loading": {
     "title_prefix": "TGL SOLUTIONS",

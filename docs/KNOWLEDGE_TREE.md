@@ -718,6 +718,9 @@ Auto-generated — do not edit by hand.
 │   │   │   └── shared/
 │   │   │       ├── api/
 │   │   │       │   └── config.ts
+│   │   │       ├── auth/
+│   │   │       │   ├── PermissionContext.tsx
+│   │   │       │   └── permissions.ts
 │   │   │       ├── components/
 │   │   │       │   ├── ui/
 │   │   │       │   │   ├── Avatar.tsx
@@ -731,6 +734,7 @@ Auto-generated — do not edit by hand.
 │   │   │       │   │   └── Tooltip.tsx
 │   │   │       │   ├── AppLoadingScreen.tsx
 │   │   │       │   ├── AppShell.tsx
+│   │   │       │   ├── Can.tsx
 │   │   │       │   ├── Sidebar.tsx
 │   │   │       │   ├── ThemeToggle.tsx
 │   │   │       │   └── TopBar.tsx
