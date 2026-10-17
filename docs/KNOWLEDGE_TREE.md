@@ -269,7 +269,8 @@ Auto-generated — do not edit by hand.
 │   │   │   ├── 0008_op_sync_cascade.py
 │   │   │   ├── 0009_chunks_fts_gin_index.py
 │   │   │   ├── 0010_notifications.py
-│   │   │   └── 0011_chunk_metadata.py
+│   │   │   ├── 0011_chunk_metadata.py
+│   │   │   └── 0012_users_and_audit_logs.py
 │   │   ├── env.py
 │   │   └── script.py.mako
 │   ├── src/
@@ -365,9 +366,13 @@ Auto-generated — do not edit by hand.
 │   │       ├── modules/
 │   │       │   ├── auth/
 │   │       │   │   ├── __init__.py
+│   │       │   │   ├── admin_router.py
+│   │       │   │   ├── models.py
+│   │       │   │   ├── repository.py
 │   │       │   │   ├── router.py
 │   │       │   │   ├── schemas.py
-│   │       │   │   └── security.py
+│   │       │   │   ├── security.py
+│   │       │   │   └── seed.py
 │   │       │   ├── citations/
 │   │       │   │   ├── __init__.py
 │   │       │   │   ├── formatter.py
@@ -544,6 +549,7 @@ Auto-generated — do not edit by hand.
 │   │       ├── test_project_permissions.py
 │   │       ├── test_prompt_rewriter.py
 │   │       ├── test_sheet_grid.py
+│   │       ├── test_superadmin_auth.py
 │   │       ├── test_xlsx_layout.py
 │   │       └── test_xlsx_parser.py
 │   ├── .env.example
@@ -573,6 +579,8 @@ Auto-generated — do not edit by hand.
 │   │   └── logo.svg
 │   ├── src/
 │   │   ├── app/
+│   │   │   ├── admin/
+│   │   │   │   └── page.tsx
 │   │   │   ├── chat/
 │   │   │   │   └── page.tsx
 │   │   │   ├── documents/

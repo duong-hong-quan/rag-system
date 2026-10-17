@@ -1,0 +1,223 @@
+"""Super Admin Router for User Management, Approval Queue, RBAC, and Audit Logs."""
+
+import logging
+import uuid
+from datetime import UTC, datetime
+
+from fastapi import APIRouter, Depends, HTTPException, Query, status
+
+from ragapp.api.deps import DbSession
+from ragapp.modules.auth.repository import AuditLogRepository, UserRepository
+from ragapp.modules.auth.schemas import (
+    AuditLogListResponse,
+    AuditLogOut,
+    UserApproveRequest,
+    UserListResponse,
+    UserOut,
+    UserProfile,
+    UserRoleUpdateRequest,
+    UserStatusUpdateRequest,
+)
+from ragapp.modules.auth.security import require_super_admin
+from ragapp.modules.auth.seed import ensure_superadmin_seeded
+
+logger = logging.getLogger(__name__)
+
+router = APIRouter(prefix="/admin", tags=["admin"])
+
+
+@router.get("/users", response_model=UserListResponse)
+async def list_users(
+    session: DbSession,
+    status_filter: str = Query("all", alias="status"),
+    role: str = Query("all"),
+    search: str = Query(""),
+    limit: int = Query(100, ge=1, le=500),
+    offset: int = Query(0, ge=0),
+    current_admin: UserProfile = Depends(require_super_admin),
+) -> UserListResponse:
+    """List system users with filtering by approval status, role, and search query."""
+    await ensure_superadmin_seeded(session)
+    user_repo = UserRepository(session)
+
+    users, total = await user_repo.list_users(
+        status=status_filter if status_filter != "all" else None,
+        role=role if role != "all" else None,
+        search=search if search.strip() else None,
+        limit=limit,
+        offset=offset,
+    )
+    counts = await user_repo.count_by_status()
+
+    return UserListResponse(
+        users=[UserOut.model_validate(u) for u in users],
+        total=total,
+        counts=counts,
+    )
+
+
+@router.post("/users/{user_id}/approve", response_model=UserOut)
+async def approve_user(
+    user_id: uuid.UUID,
+    session: DbSession,
+    request: UserApproveRequest | None = None,
+    current_admin: UserProfile = Depends(require_super_admin),
+) -> UserOut:
+    """Approve a pending user and grant initial system role."""
+    user_repo = UserRepository(session)
+    audit_repo = AuditLogRepository(session)
+
+    user = await user_repo.get_by_id(user_id)
+    if not user:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Người dùng không tồn tại")
+
+    system_role = request.system_role if request and request.system_role else "Viewer"
+    department = request.department if request and request.department else user.department
+
+    user.approval_status = "approved"
+    user.approved_by = current_admin.email
+    user.approved_at = datetime.now(UTC)
+    user.system_role = system_role
+    if department:
+        user.department = department
+
+    await user_repo.update(user)
+    await audit_repo.create(
+        user_email=current_admin.email,
+        action="user_approved",
+        target_type="user",
+        target_id=str(user.id),
+        details={"approved_user": user.email, "role": system_role, "department": department},
+    )
+    await session.commit()
+
+    logger.info("User %s approved by %s as %s", user.email, current_admin.email, system_role)
+    return UserOut.model_validate(user)
+
+
+@router.post("/users/{user_id}/reject", response_model=UserOut)
+async def reject_user(
+    user_id: uuid.UUID,
+    session: DbSession,
+    current_admin: UserProfile = Depends(require_super_admin),
+) -> UserOut:
+    """Reject a pending user."""
+    user_repo = UserRepository(session)
+    audit_repo = AuditLogRepository(session)
+
+    user = await user_repo.get_by_id(user_id)
+    if not user:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Người dùng không tồn tại")
+
+    user.approval_status = "rejected"
+    user.approved_by = current_admin.email
+    user.approved_at = datetime.now(UTC)
+
+    await user_repo.update(user)
+    await audit_repo.create(
+        user_email=current_admin.email,
+        action="user_rejected",
+        target_type="user",
+        target_id=str(user.id),
+        details={"rejected_user": user.email},
+    )
+    await session.commit()
+
+    logger.info("User %s rejected by %s", user.email, current_admin.email)
+    return UserOut.model_validate(user)
+
+
+@router.put("/users/{user_id}/status", response_model=UserOut)
+async def update_user_status(
+    user_id: uuid.UUID,
+    request: UserStatusUpdateRequest,
+    session: DbSession,
+    current_admin: UserProfile = Depends(require_super_admin),
+) -> UserOut:
+    """Suspend or reactivate a user."""
+    user_repo = UserRepository(session)
+    audit_repo = AuditLogRepository(session)
+
+    user = await user_repo.get_by_id(user_id)
+    if not user:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Người dùng không tồn tại")
+
+    if user.email.lower() == current_admin.email.lower() and request.status in ("suspended", "rejected"):
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Không thể tự khóa tài khoản của chính mình",
+        )
+
+    old_status = user.approval_status
+    user.approval_status = request.status
+    if request.status == "approved" and not user.approved_at:
+        user.approved_by = current_admin.email
+        user.approved_at = datetime.now(UTC)
+
+    await user_repo.update(user)
+    await audit_repo.create(
+        user_email=current_admin.email,
+        action="user_status_changed",
+        target_type="user",
+        target_id=str(user.id),
+        details={"target_user": user.email, "old_status": old_status, "new_status": request.status},
+    )
+    await session.commit()
+
+    logger.info("User %s status changed from %s to %s by %s", user.email, old_status, request.status, current_admin.email)
+    return UserOut.model_validate(user)
+
+
+@router.put("/users/{user_id}/role", response_model=UserOut)
+async def update_user_role(
+    user_id: uuid.UUID,
+    request: UserRoleUpdateRequest,
+    session: DbSession,
+    current_admin: UserProfile = Depends(require_super_admin),
+) -> UserOut:
+    """Change a user's system role."""
+    user_repo = UserRepository(session)
+    audit_repo = AuditLogRepository(session)
+
+    user = await user_repo.get_by_id(user_id)
+    if not user:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Người dùng không tồn tại")
+
+    valid_roles = {"Super Admin", "Admin", "Member", "Viewer"}
+    if request.system_role not in valid_roles:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=f"Vai trò không hợp lệ. Các vai trò được phép: {', '.join(sorted(valid_roles))}",
+        )
+
+    old_role = user.system_role
+    user.system_role = request.system_role
+
+    await user_repo.update(user)
+    await audit_repo.create(
+        user_email=current_admin.email,
+        action="user_role_changed",
+        target_type="user",
+        target_id=str(user.id),
+        details={"target_user": user.email, "old_role": old_role, "new_role": request.system_role},
+    )
+    await session.commit()
+
+    logger.info("User %s role changed from %s to %s by %s", user.email, old_role, request.system_role, current_admin.email)
+    return UserOut.model_validate(user)
+
+
+@router.get("/audit-logs", response_model=AuditLogListResponse)
+async def list_audit_logs(
+    session: DbSession,
+    limit: int = Query(50, ge=1, le=200),
+    action: str = Query("all"),
+    current_admin: UserProfile = Depends(require_super_admin),
+) -> AuditLogListResponse:
+    """List recent security audit logs."""
+    audit_repo = AuditLogRepository(session)
+    logs = await audit_repo.list_recent(limit=limit, action=action if action != "all" else None)
+    return AuditLogListResponse(
+        logs=[AuditLogOut.model_validate(log) for log in logs],
+        total=len(logs),
+    )

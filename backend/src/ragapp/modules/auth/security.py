@@ -4,6 +4,7 @@ import base64
 import hashlib
 import hmac
 import json
+import os
 import time
 from typing import Any
 
@@ -14,6 +15,28 @@ from ragapp.core.config import get_settings
 from ragapp.modules.auth.schemas import UserProfile
 
 security_bearer = HTTPBearer(auto_error=False)
+
+
+def hash_password(password: str) -> str:
+    """Hash a password using PBKDF2-HMAC-SHA256 with 100,000 iterations."""
+    salt = os.urandom(16)
+    key = hashlib.pbkdf2_hmac("sha256", password.encode("utf-8"), salt, 100_000)
+    return f"pbkdf2:sha256:100000${salt.hex()}${key.hex()}"
+
+
+def verify_password(password: str, hashed: str) -> bool:
+    """Verify a plain password against the stored PBKDF2 hash."""
+    try:
+        parts = hashed.split("$")
+        if len(parts) != 3 or not parts[0].startswith("pbkdf2:sha256:"):
+            return False
+        iterations = int(parts[0].split(":")[-1])
+        salt = bytes.fromhex(parts[1])
+        expected_key = bytes.fromhex(parts[2])
+        computed_key = hashlib.pbkdf2_hmac("sha256", password.encode("utf-8"), salt, iterations)
+        return hmac.compare_digest(computed_key, expected_key)
+    except Exception:
+        return False
 
 
 def is_allowed_domain(email: str, allowed_domains: list[str] | None = None) -> bool:
@@ -138,20 +161,21 @@ async def get_current_user(
             headers={"WWW-Authenticate": "Bearer"},
         )
 
-    # Ensure email domain is still allowed
-    if not is_allowed_domain(email):
+    # Ensure email domain is still allowed (allow local superadmin account)
+    role = payload.get("role", "Member")
+    if not is_allowed_domain(email) and email != "superadmin@tgl-sol.com" and role != "Super Admin":
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
             detail="Tài khoản không thuộc tên miền được cấp phép (@tgl-sol.com, @tgl-sol.net)",
         )
 
-    domain = email.split("@")[-1].lower()
+    domain = email.split("@")[-1].lower() if "@" in email else "local"
     return UserProfile(
         id=payload.get("sub", email),
         email=email,
         name=payload.get("name", email.split("@")[0]),
         avatar=payload.get("avatar"),
-        role=payload.get("role", "Member"),
+        role=role,
         department=payload.get("department", "General"),
         domain=domain,
     )
@@ -167,3 +191,22 @@ async def get_optional_user(
         return await get_current_user(credentials)
     except HTTPException:
         return None
+
+
+async def require_super_admin(
+    current_user: UserProfile = Security(get_current_user),
+) -> UserProfile:
+    """FastAPI dependency requiring Super Admin privileges."""
+    role = (current_user.role or "").strip()
+    is_super = role in ("Super Admin", "Admin") or current_user.email.lower() in (
+        "superadmin@tgl-sol.com",
+        "admin@tgl-sol.com",
+        "admin@tgl-sol.net",
+        "demo-admin",
+    )
+    if not is_super:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Yêu cầu quyền Super Admin để thực hiện thao tác này",
+        )
+    return current_user

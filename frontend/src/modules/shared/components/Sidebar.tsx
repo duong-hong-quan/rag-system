@@ -1,5 +1,5 @@
 "use client";
-
+import { useMemo } from "react";
 import Link from "next/link";
 import Image from "next/image";
 import { usePathname } from "next/navigation";
@@ -9,7 +9,7 @@ import { useAppDispatch, useAppSelector } from "@/modules/shared/store/store";
 import { setMobileSidebarOpen } from "@/modules/shared/store/uiSlice";
 
 interface NavConfig {
-  key: "dashboard" | "documents" | "members" | "playground" | "settings";
+  key: "dashboard" | "documents" | "members" | "playground" | "settings" | "admin";
   href: string;
   matchPaths: string[];
   icon: string;
@@ -54,6 +54,25 @@ export function Sidebar() {
   const { t } = useTranslation();
   const dispatch = useAppDispatch();
   const mobileOpen = useAppSelector((state) => state.ui.mobileSidebarOpen);
+  const user = useAppSelector((state) => state.auth.user);
+
+  const isSuperAdmin =
+    user?.role === "Super Admin" ||
+    user?.role === "Admin" ||
+    user?.email === "superadmin@tgl-sol.com";
+
+  const navItems = useMemo(() => {
+    const items = [...NAV_CONFIGS];
+    if (isSuperAdmin) {
+      items.push({
+        key: "admin",
+        href: "/admin",
+        matchPaths: ["/admin"],
+        icon: "admin_panel_settings",
+      });
+    }
+    return items;
+  }, [isSuperAdmin]);
 
   const isCurrentActive = (item: NavConfig) => {
     if (item.href === "/") {
@@ -123,7 +142,7 @@ export function Sidebar() {
 
         {/* Navigation */}
         <nav className="flex-1 px-space-sm py-space-xs flex flex-col gap-1 overflow-y-auto">
-          {NAV_CONFIGS.map((item) => {
+          {navItems.map((item) => {
             const active = isCurrentActive(item);
             return (
               <Link

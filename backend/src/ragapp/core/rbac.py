@@ -35,7 +35,8 @@ VIEWER_ROLES: set[str] = {
 
 def is_global_admin(user: UserProfile) -> bool:
     """Checks whether the user holds global system admin privileges."""
-    return user.role == "Admin" or user.email.lower() in (
+    return user.role in ("Admin", "Super Admin") or user.email.lower() in (
+        "superadmin@tgl-sol.com",
         "admin@tgl-sol.com",
         "admin@tgl-sol.net",
         "demo-admin",

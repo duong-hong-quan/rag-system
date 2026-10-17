@@ -6,6 +6,14 @@ export interface User {
   role: string;
   department: string;
   domain: string;
+  username?: string | null;
+  auth_provider?: string;
+  system_role?: string;
+  approval_status?: "pending" | "approved" | "rejected" | "suspended" | string;
+  approved_by?: string | null;
+  approved_at?: string | null;
+  created_at?: string | null;
+  last_login_at?: string | null;
 }
 
 export interface AuthResponse {
@@ -17,4 +25,49 @@ export interface AuthResponse {
 export interface AuthConfig {
   google_client_id: string | null;
   allowed_domains: string[];
+}
+
+export interface AdminUser {
+  id: string;
+  email: string;
+  username?: string | null;
+  name: string;
+  avatar?: string | null;
+  auth_provider: string;
+  system_role: "Super Admin" | "Admin" | "Member" | "Viewer" | string;
+  approval_status: "pending" | "approved" | "rejected" | "suspended" | string;
+  approved_by?: string | null;
+  approved_at?: string | null;
+  department?: string | null;
+  domain?: string | null;
+  created_at?: string | null;
+  last_login_at?: string | null;
+}
+
+export interface UserListResponse {
+  users: AdminUser[];
+  total: number;
+  counts: {
+    total: number;
+    pending: number;
+    approved: number;
+    rejected: number;
+    suspended: number;
+  };
+}
+
+export interface AuditLog {
+  id: string;
+  user_email: string;
+  action: string;
+  target_type: string;
+  target_id?: string | null;
+  details: Record<string, any>;
+  ip_address?: string | null;
+  created_at: string;
+}
+
+export interface AuditLogListResponse {
+  logs: AuditLog[];
+  total: number;
 }

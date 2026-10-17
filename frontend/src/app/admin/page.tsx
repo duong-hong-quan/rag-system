@@ -1,0 +1,802 @@
+"use client";
+
+import { useState, useEffect, useCallback, useMemo } from "react";
+import { useRouter } from "next/navigation";
+import { AppShell } from "@/modules/shared/components/AppShell";
+import { useTranslation } from "react-i18next";
+import { useAppSelector } from "@/modules/shared/store/store";
+import {
+  listAdminUsers,
+  approveUser,
+  rejectUser,
+  updateUserStatus,
+  updateUserRole,
+  listAuditLogs,
+} from "@/modules/auth/api/authApi";
+import type { AdminUser, AuditLog } from "@/modules/auth/types";
+import { Modal, message, Tooltip } from "antd";
+
+export default function AdminPage() {
+  const { t } = useTranslation();
+  const router = useRouter();
+  const currentUser = useAppSelector((state) => state.auth.user);
+
+  const isSuperAdmin = useMemo(() => {
+    if (!currentUser) return false;
+    return (
+      currentUser.role === "Super Admin" ||
+      currentUser.role === "Admin" ||
+      currentUser.email === "superadmin@tgl-sol.com" ||
+      currentUser.email.startsWith("admin@")
+    );
+  }, [currentUser]);
+
+  const [activeTab, setActiveTab] = useState<"users" | "matrix" | "audit">("users");
+  const [users, setUsers] = useState<AdminUser[]>([]);
+  const [auditLogs, setAuditLogs] = useState<AuditLog[]>([]);
+  const [counts, setCounts] = useState({
+    total: 0,
+    pending: 0,
+    approved: 0,
+    rejected: 0,
+    suspended: 0,
+  });
+  const [loading, setLoading] = useState(true);
+  const [searchQuery, setSearchQuery] = useState("");
+  const [statusFilter, setStatusFilter] = useState("all");
+  const [roleFilter, setRoleFilter] = useState("all");
+
+  // Edit / Approve modal state
+  const [selectedUser, setSelectedUser] = useState<AdminUser | null>(null);
+  const [modalRole, setModalRole] = useState("Viewer");
+  const [modalDept, setModalDept] = useState("");
+  const [isModalOpen, setIsModalOpen] = useState(false);
+  const [isProcessing, setIsProcessing] = useState(false);
+
+  // Load users from API
+  const loadUsers = useCallback(async () => {
+    if (!isSuperAdmin) return;
+    setLoading(true);
+    try {
+      const res = await listAdminUsers({
+        status: statusFilter,
+        role: roleFilter,
+        search: searchQuery,
+      });
+      setUsers(res.users || []);
+      if (res.counts) setCounts(res.counts);
+    } catch (err: any) {
+      console.error("Failed to load admin users:", err);
+      message.error(err.message || t("admin.error_load_users", "Không thể tải danh sách người dùng"));
+    } finally {
+      setLoading(false);
+    }
+  }, [isSuperAdmin, statusFilter, roleFilter, searchQuery, t]);
+
+  // Load audit logs
+  const loadAuditLogs = useCallback(async () => {
+    if (!isSuperAdmin) return;
+    try {
+      const res = await listAuditLogs({ limit: 50 });
+      setAuditLogs(res.logs || []);
+    } catch (err: any) {
+      console.warn("Failed to load audit logs:", err);
+    }
+  }, [isSuperAdmin]);
+
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      loadUsers();
+      if (activeTab === "audit") {
+        loadAuditLogs();
+      }
+    }, 0);
+    return () => clearTimeout(timer);
+  }, [loadUsers, loadAuditLogs, activeTab]);
+
+  // Quick 1-click Approve
+  const handleQuickApprove = async (user: AdminUser) => {
+    try {
+      await approveUser(user.id, { system_role: "Viewer" });
+      message.success(t("admin.approve_success", "Đã phê duyệt tài khoản thành công với vai trò Viewer"));
+      loadUsers();
+    } catch (err: any) {
+      message.error(err.message || t("admin.approve_error", "Phê duyệt thất bại"));
+    }
+  };
+
+  // Reject User
+  const handleReject = (user: AdminUser) => {
+    Modal.confirm({
+      title: t("admin.confirm_reject_title", "Từ chối yêu cầu truy cập"),
+      content: t("admin.confirm_reject_desc", { name: user.name, email: user.email }),
+      okText: t("admin.btn_reject", "Từ chối"),
+      okType: "danger",
+      cancelText: t("common.cancel", "Hủy"),
+      onOk: async () => {
+        try {
+          await rejectUser(user.id);
+          message.success(t("admin.reject_success", "Đã từ chối tài khoản thành công"));
+          loadUsers();
+        } catch (err: any) {
+          message.error(err.message);
+        }
+      },
+    });
+  };
+
+  // Suspend / Reactivate User
+  const handleToggleStatus = async (user: AdminUser) => {
+    const newStatus = user.approval_status === "approved" ? "suspended" : "approved";
+    const confirmTitle =
+      newStatus === "suspended"
+        ? t("admin.confirm_suspend_title", "Khóa tài khoản người dùng")
+        : t("admin.confirm_activate_title", "Mở khóa tài khoản");
+
+    Modal.confirm({
+      title: confirmTitle,
+      content: t("admin.confirm_status_desc", { name: user.name, status: newStatus }),
+      okText: t("common.confirm", "Xác nhận"),
+      okType: newStatus === "suspended" ? "danger" : "primary",
+      cancelText: t("common.cancel", "Hủy"),
+      onOk: async () => {
+        try {
+          await updateUserStatus(user.id, newStatus);
+          message.success(t("admin.update_status_success", "Đã cập nhật trạng thái người dùng"));
+          loadUsers();
+        } catch (err: any) {
+          message.error(err.message);
+        }
+      },
+    });
+  };
+
+  // Open Edit / Custom Approve Modal
+  const handleOpenEdit = (user: AdminUser) => {
+    setSelectedUser(user);
+    setModalRole(user.system_role || "Viewer");
+    setModalDept(user.department || "TGL Solutions");
+    setIsModalOpen(true);
+  };
+
+  // Save Modal Form
+  const handleSaveModal = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!selectedUser) return;
+    setIsProcessing(true);
+
+    try {
+      if (selectedUser.approval_status === "pending") {
+        await approveUser(selectedUser.id, {
+          system_role: modalRole,
+          department: modalDept.trim(),
+        });
+        message.success(t("admin.approve_success", "Đã phê duyệt tài khoản thành công"));
+      } else {
+        await updateUserRole(selectedUser.id, modalRole);
+        message.success(t("admin.role_update_success", "Đã cập nhật vai trò người dùng"));
+      }
+      setIsModalOpen(false);
+      loadUsers();
+    } catch (err: any) {
+      message.error(err.message || t("common.error_occurred", "Có lỗi xảy ra"));
+    } finally {
+      setIsProcessing(false);
+    }
+  };
+
+  // Unauthorized guard screen
+  if (!isSuperAdmin) {
+    return (
+      <AppShell>
+        <div className="w-full min-h-[70vh] flex flex-col items-center justify-center p-6 text-center">
+          <div className="w-14 h-14 rounded-2xl bg-error-container text-on-error-container flex items-center justify-center mb-4">
+            <span className="material-symbols-outlined text-[32px]">shield_person</span>
+          </div>
+          <h2 className="text-lg font-bold text-on-surface">
+            {t("admin.unauthorized_title", "Quyền truy cập bị từ chối")}
+          </h2>
+          <p className="text-xs text-on-surface-variant max-w-md mt-1 mb-5">
+            {t("admin.unauthorized_desc", "Trang này chỉ dành riêng cho tài khoản Super Admin hoặc Quản trị viên hệ thống.")}
+          </p>
+          <button
+            onClick={() => router.replace("/")}
+            className="px-4 py-2 rounded-lg bg-primary text-on-primary text-xs font-semibold"
+          >
+            {t("admin.back_dashboard", "Quay lại Bảng điều khiển")}
+          </button>
+        </div>
+      </AppShell>
+    );
+  }
+
+  return (
+    <AppShell>
+      <div className="w-full p-3 sm:p-4 lg:p-6">
+        <div className="flex flex-col w-full gap-space-md">
+          {/* Header Card */}
+          <div className="flex flex-col gap-space-sm bg-surface-container-lowest p-3.5 sm:p-space-lg rounded-xl shadow-xs border border-outline-variant/30">
+            {/* Breadcrumb */}
+            <div className="flex items-center gap-space-xs font-body-sm text-xs text-on-surface-variant">
+              <span onClick={() => router.push("/")} className="hover:text-primary cursor-pointer transition-colors">
+                {t("common.home", "Trang chủ")}
+              </span>
+              <span className="text-outline-variant">/</span>
+              <span className="text-on-surface font-medium">{t("admin.nav_title", "Quản trị hệ thống")}</span>
+            </div>
+
+            <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-space-md mt-1">
+              <div>
+                <div className="flex items-center gap-2 flex-wrap">
+                  <h1 className="font-headline-lg text-lg sm:text-2xl text-on-surface font-bold tracking-tight">
+                    {t("admin.title", "Quản trị Hệ thống & Phân quyền RBAC")}
+                  </h1>
+                  <span className="px-2.5 py-0.5 rounded-lg bg-primary-fixed text-on-primary-fixed font-code-sm text-xs font-semibold uppercase tracking-wide">
+                    Super Admin Console
+                  </span>
+                </div>
+                <p className="font-body-md text-xs sm:text-sm text-on-surface-variant mt-1 leading-relaxed">
+                  {t("admin.subtitle", "Kiểm duyệt tài khoản người dùng Google Workspace, phân định vai trò truy cập và giám sát an ninh dữ liệu toàn hệ thống.")}
+                </p>
+              </div>
+
+              <div className="flex items-center gap-2 shrink-0">
+                <button
+                  onClick={loadUsers}
+                  className="h-9 px-3.5 rounded-lg bg-surface-container-high hover:bg-surface-variant text-on-surface font-label-md text-xs font-medium transition-colors flex items-center gap-1.5 shadow-xs border border-outline-variant/30"
+                  title={t("common.refresh", "Làm mới")}
+                >
+                  <span className="material-symbols-outlined text-[16px] text-primary">sync</span>
+                  <span>{t("common.refresh", "Làm mới")}</span>
+                </button>
+              </div>
+            </div>
+
+            {/* Navigation Tabs */}
+            <div className="flex items-center gap-4 sm:gap-6 border-b border-surface-container-high/60 mt-3 overflow-x-auto no-scrollbar">
+              <button
+                onClick={() => setActiveTab("users")}
+                className={`flex items-center gap-1.5 pb-2.5 px-1 font-label-md text-xs sm:text-sm font-semibold relative transition-all whitespace-nowrap ${
+                  activeTab === "users"
+                    ? "text-primary after:content-[''] after:absolute after:bottom-0 after:left-0 after:right-0 after:h-0.5 after:bg-primary"
+                    : "text-on-surface-variant hover:text-on-surface"
+                }`}
+              >
+                <span className="material-symbols-outlined text-[18px]">group</span>
+                <span>{t("admin.tab_users", "Người dùng & Phê duyệt")}</span>
+                {counts.pending > 0 && (
+                  <span className="px-1.5 py-0.2 rounded-full text-[10px] font-bold bg-amber-500 text-white ml-0.5">
+                    {counts.pending}
+                  </span>
+                )}
+              </button>
+
+              <button
+                onClick={() => setActiveTab("matrix")}
+                className={`flex items-center gap-1.5 pb-2.5 px-1 font-label-md text-xs sm:text-sm font-semibold relative transition-all whitespace-nowrap ${
+                  activeTab === "matrix"
+                    ? "text-primary after:content-[''] after:absolute after:bottom-0 after:left-0 after:right-0 after:h-0.5 after:bg-primary"
+                    : "text-on-surface-variant hover:text-on-surface"
+                }`}
+              >
+                <span className="material-symbols-outlined text-[18px]">security</span>
+                <span>{t("admin.tab_matrix", "Ma trận Phân quyền RBAC")}</span>
+              </button>
+
+              <button
+                onClick={() => setActiveTab("audit")}
+                className={`flex items-center gap-1.5 pb-2.5 px-1 font-label-md text-xs sm:text-sm font-semibold relative transition-all whitespace-nowrap ${
+                  activeTab === "audit"
+                    ? "text-primary after:content-[''] after:absolute after:bottom-0 after:left-0 after:right-0 after:h-0.5 after:bg-primary"
+                    : "text-on-surface-variant hover:text-on-surface"
+                }`}
+              >
+                <span className="material-symbols-outlined text-[18px]">history</span>
+                <span>{t("admin.tab_audit", "Nhật ký Kiểm toán (Audit Logs)")}</span>
+              </button>
+            </div>
+          </div>
+
+          {/* KPI Stat Cards */}
+          <div className="grid grid-cols-2 lg:grid-cols-4 gap-space-sm sm:gap-space-md">
+            <div className="p-3 sm:p-space-md rounded-xl bg-surface-container-lowest border border-outline-variant/30 shadow-xs flex items-center justify-between">
+              <div>
+                <span className="font-label-sm text-xs text-on-surface-variant block">{t("admin.stat_total_users", "Tổng tài khoản")}</span>
+                <span className="font-headline-md text-lg sm:text-2xl font-bold text-on-surface mt-0.5 block">{counts.total}</span>
+              </div>
+              <div className="w-10 h-10 rounded-xl bg-primary-fixed text-on-primary-fixed flex items-center justify-center">
+                <span className="material-symbols-outlined text-[20px]">group</span>
+              </div>
+            </div>
+
+            <div className="p-3 sm:p-space-md rounded-xl bg-amber-500/10 border border-amber-500/30 shadow-xs flex items-center justify-between">
+              <div>
+                <div className="flex items-center gap-1.5">
+                  <span className="font-label-sm text-xs text-amber-900 font-semibold block">{t("admin.stat_pending_approval", "Chờ duyệt")}</span>
+                  {counts.pending > 0 && (
+                    <span className="px-1.5 py-0.5 rounded-full text-[9px] font-bold bg-amber-500 text-white uppercase">
+                      Action
+                    </span>
+                  )}
+                </div>
+                <span className="font-headline-md text-lg sm:text-2xl font-bold text-amber-700 mt-0.5 block">{counts.pending}</span>
+              </div>
+              <div className="w-10 h-10 rounded-xl bg-amber-500/20 text-amber-700 flex items-center justify-center">
+                <span className="material-symbols-outlined text-[20px]">hourglass_top</span>
+              </div>
+            </div>
+
+            <div className="p-3 sm:p-space-md rounded-xl bg-surface-container-lowest border border-outline-variant/30 shadow-xs flex items-center justify-between">
+              <div>
+                <span className="font-label-sm text-xs text-on-surface-variant block">{t("admin.stat_active_users", "Đang hoạt động")}</span>
+                <span className="font-headline-md text-lg sm:text-2xl font-bold text-emerald-600 mt-0.5 block">{counts.approved}</span>
+              </div>
+              <div className="w-10 h-10 rounded-xl bg-emerald-500/10 text-emerald-600 flex items-center justify-center">
+                <span className="material-symbols-outlined text-[20px]">verified_user</span>
+              </div>
+            </div>
+
+            <div className="p-3 sm:p-space-md rounded-xl bg-surface-container-lowest border border-outline-variant/30 shadow-xs flex items-center justify-between">
+              <div>
+                <span className="font-label-sm text-xs text-on-surface-variant block">{t("admin.stat_suspended", "Khóa / Từ chối")}</span>
+                <span className="font-headline-md text-lg sm:text-2xl font-bold text-rose-600 mt-0.5 block">{counts.suspended + counts.rejected}</span>
+              </div>
+              <div className="w-10 h-10 rounded-xl bg-rose-500/10 text-rose-600 flex items-center justify-center">
+                <span className="material-symbols-outlined text-[20px]">block</span>
+              </div>
+            </div>
+          </div>
+
+          {/* TAB 1: USERS & APPROVALS */}
+          {activeTab === "users" && (
+            <div className="rounded-xl bg-surface-container-lowest border border-outline-variant/30 shadow-xs overflow-hidden">
+              {/* Filter Toolbar */}
+              <div className="p-3 sm:p-4 border-b border-surface-container-high/60 flex flex-col md:flex-row items-stretch md:items-center justify-between gap-3">
+                <div className="flex items-center gap-2 flex-1 max-w-md">
+                  <div className="relative w-full">
+                    <span className="material-symbols-outlined absolute left-3 top-1/2 -translate-y-1/2 text-on-surface-variant text-[18px]">
+                      search
+                    </span>
+                    <input
+                      value={searchQuery}
+                      onChange={(e) => setSearchQuery(e.target.value)}
+                      placeholder={t("admin.search_placeholder", "Tìm theo tên, email, phòng ban...")}
+                      className="w-full pl-9 pr-3 py-1.5 rounded-lg bg-surface-container-low border border-outline-variant/30 text-xs focus:ring-1 focus:ring-primary focus:outline-none"
+                    />
+                  </div>
+                </div>
+
+                <div className="flex items-center gap-2 flex-wrap">
+                  {/* Status filter */}
+                  <select
+                    value={statusFilter}
+                    onChange={(e) => setStatusFilter(e.target.value)}
+                    className="px-2.5 py-1.5 rounded-lg bg-surface-container-low border border-outline-variant/30 text-xs text-on-surface focus:outline-none cursor-pointer"
+                  >
+                    <option value="all">{t("admin.filter_all_status", "Tất cả trạng thái")}</option>
+                    <option value="pending">{t("admin.status_pending", "⏳ Chờ phê duyệt")}</option>
+                    <option value="approved">{t("admin.status_approved", "✓ Đang hoạt động")}</option>
+                    <option value="suspended">{t("admin.status_suspended", "✕ Đã khóa")}</option>
+                  </select>
+
+                  {/* Role filter */}
+                  <select
+                    value={roleFilter}
+                    onChange={(e) => setRoleFilter(e.target.value)}
+                    className="px-2.5 py-1.5 rounded-lg bg-surface-container-low border border-outline-variant/30 text-xs text-on-surface focus:outline-none cursor-pointer"
+                  >
+                    <option value="all">{t("admin.filter_all_roles", "Tất cả vai trò")}</option>
+                    <option value="Super Admin">Super Admin</option>
+                    <option value="Admin">Admin</option>
+                    <option value="Member">Member</option>
+                    <option value="Viewer">Viewer</option>
+                  </select>
+                </div>
+              </div>
+
+              {/* Users Table */}
+              <div className="overflow-x-auto">
+                <table className="w-full text-left border-collapse font-body-sm text-xs">
+                  <thead>
+                    <tr className="bg-surface-container-low/70 text-on-surface-variant font-label-sm text-[12px] border-b border-surface-container-high">
+                      <th className="py-2.5 px-4 font-semibold">{t("admin.col_user", "Người dùng")}</th>
+                      <th className="py-2.5 px-3 font-semibold">{t("admin.col_auth", "Xác thực")}</th>
+                      <th className="py-2.5 px-3 font-semibold">{t("admin.col_role", "Vai trò hệ thống")}</th>
+                      <th className="py-2.5 px-3 font-semibold">{t("admin.col_status", "Trạng thái")}</th>
+                      <th className="py-2.5 px-3 font-semibold">{t("admin.col_created", "Thời điểm đăng ký")}</th>
+                      <th className="py-2.5 px-4 text-right font-semibold">{t("admin.col_actions", "Thao tác")}</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-surface-container-high/50 text-on-surface">
+                    {loading ? (
+                      <tr>
+                        <td colSpan={6} className="py-8 text-center text-xs text-on-surface-variant">
+                          <span className="material-symbols-outlined animate-spin text-primary text-[24px]">progress_activity</span>
+                          <span className="block mt-1">{t("common.loading", "Đang tải dữ liệu...")}</span>
+                        </td>
+                      </tr>
+                    ) : users.length === 0 ? (
+                      <tr>
+                        <td colSpan={6} className="py-8 text-center text-xs text-on-surface-variant">
+                          {t("admin.no_users_found", "Không tìm thấy người dùng phù hợp")}
+                        </td>
+                      </tr>
+                    ) : (
+                      users.map((u) => {
+                        const isPending = u.approval_status === "pending";
+                        const isSuspended = u.approval_status === "suspended";
+                        const isSelf = u.email.toLowerCase() === currentUser?.email?.toLowerCase();
+
+                        return (
+                          <tr key={u.id} className="hover:bg-surface-container-low/50 transition-colors">
+                            <td className="py-3 px-4">
+                              <div className="flex items-center gap-2.5">
+                                <div className="w-8 h-8 rounded-full bg-primary-fixed text-on-primary-fixed font-bold flex items-center justify-center text-xs shrink-0 shadow-xs">
+                                  {u.name ? u.name[0]?.toUpperCase() : "U"}
+                                </div>
+                                <div className="flex flex-col min-w-0">
+                                  <div className="flex items-center gap-1.5">
+                                    <span className="font-semibold text-on-surface truncate">{u.name}</span>
+                                    {isSelf && (
+                                      <span className="px-1.5 py-0.2 rounded text-[9px] bg-primary/10 text-primary font-semibold">
+                                        You
+                                      </span>
+                                    )}
+                                  </div>
+                                  <span className="text-[11px] text-on-surface-variant font-code-sm truncate">{u.email}</span>
+                                </div>
+                              </div>
+                            </td>
+
+                            <td className="py-3 px-3">
+                              {u.auth_provider === "google" ? (
+                                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-surface-container-low border border-outline-variant/30 text-on-surface">
+                                  <span className="text-[12px] text-blue-500 font-bold">G</span>
+                                  <span>Google SSO</span>
+                                </span>
+                              ) : (
+                                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-primary-fixed text-on-primary-fixed">
+                                  <span className="material-symbols-outlined text-[12px]">key</span>
+                                  <span>Local Admin</span>
+                                </span>
+                              )}
+                            </td>
+
+                            <td className="py-3 px-3">
+                              <span
+                                className={`px-2.5 py-0.5 rounded-full text-[10px] font-semibold ${
+                                  u.system_role === "Super Admin"
+                                    ? "bg-purple-100 text-purple-800 border border-purple-200"
+                                    : u.system_role === "Admin"
+                                    ? "bg-primary-fixed text-on-primary-fixed"
+                                    : u.system_role === "Member"
+                                    ? "bg-tertiary-fixed text-on-tertiary-fixed"
+                                    : "bg-surface-container-high text-on-surface-variant"
+                                }`}
+                              >
+                                {u.system_role}
+                              </span>
+                            </td>
+
+                            <td className="py-3 px-3">
+                              {isPending ? (
+                                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-amber-100 text-amber-800 border border-amber-300">
+                                  <span className="material-symbols-outlined text-[12px]">hourglass_top</span>
+                                  <span>{t("admin.status_pending", "Chờ duyệt")}</span>
+                                </span>
+                              ) : isSuspended ? (
+                                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-rose-100 text-rose-800 border border-rose-300">
+                                  <span className="material-symbols-outlined text-[12px]">block</span>
+                                  <span>{t("admin.status_suspended", "Đã khóa")}</span>
+                                </span>
+                              ) : (
+                                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-emerald-100 text-emerald-800 border border-emerald-300">
+                                  <span className="material-symbols-outlined text-[12px]">check_circle</span>
+                                  <span>{t("admin.status_approved", "Đang hoạt động")}</span>
+                                </span>
+                              )}
+                            </td>
+
+                            <td className="py-3 px-3 font-code-sm text-[11px] text-on-surface-variant">
+                              {u.created_at ? new Date(u.created_at).toLocaleString() : "-"}
+                            </td>
+
+                            <td className="py-3 px-4 text-right">
+                              <div className="inline-flex items-center gap-1 justify-end">
+                                {isPending ? (
+                                  <>
+                                    <Tooltip title={t("admin.btn_quick_approve", "Duyệt nhanh (Viewer)")}>
+                                      <button
+                                        onClick={() => handleQuickApprove(u)}
+                                        className="p-1.5 rounded-lg bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-700 transition-colors"
+                                      >
+                                        <span className="material-symbols-outlined text-[18px]">check</span>
+                                      </button>
+                                    </Tooltip>
+                                    <Tooltip title={t("admin.btn_custom_approve", "Duyệt và phân vai trò cụ thể")}>
+                                      <button
+                                        onClick={() => handleOpenEdit(u)}
+                                        className="p-1.5 rounded-lg bg-primary/10 hover:bg-primary/20 text-primary transition-colors"
+                                      >
+                                        <span className="material-symbols-outlined text-[18px]">tune</span>
+                                      </button>
+                                    </Tooltip>
+                                    <Tooltip title={t("admin.btn_reject", "Từ chối")}>
+                                      <button
+                                        onClick={() => handleReject(u)}
+                                        className="p-1.5 rounded-lg bg-rose-500/10 hover:bg-rose-500/20 text-rose-700 transition-colors"
+                                      >
+                                        <span className="material-symbols-outlined text-[18px]">close</span>
+                                      </button>
+                                    </Tooltip>
+                                  </>
+                                ) : (
+                                  <>
+                                    <Tooltip title={t("admin.btn_edit_role", "Chỉnh sửa vai trò")}>
+                                      <button
+                                        onClick={() => handleOpenEdit(u)}
+                                        className="p-1.5 rounded-lg hover:bg-surface-container-high text-primary transition-colors"
+                                      >
+                                        <span className="material-symbols-outlined text-[18px]">edit</span>
+                                      </button>
+                                    </Tooltip>
+                                    {!isSelf && (
+                                      <Tooltip title={isSuspended ? t("admin.btn_activate", "Mở khóa") : t("admin.btn_suspend", "Khóa tài khoản")}>
+                                        <button
+                                          onClick={() => handleToggleStatus(u)}
+                                          className={`p-1.5 rounded-lg hover:bg-surface-container-high transition-colors ${
+                                            isSuspended ? "text-emerald-600" : "text-rose-600"
+                                          }`}
+                                        >
+                                          <span className="material-symbols-outlined text-[18px]">
+                                            {isSuspended ? "lock_open" : "lock"}
+                                          </span>
+                                        </button>
+                                      </Tooltip>
+                                    )}
+                                  </>
+                                )}
+                              </div>
+                            </td>
+                          </tr>
+                        );
+                      })
+                    )}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          )}
+
+          {/* TAB 2: RBAC MATRIX */}
+          {activeTab === "matrix" && (
+            <div className="p-space-md sm:p-space-lg rounded-xl bg-surface-container-lowest border border-outline-variant/30 shadow-xs space-y-4">
+              <div>
+                <h3 className="text-sm font-bold text-on-surface">
+                  {t("admin.matrix_heading", "Ma trận Phân quyền Vai trò Hệ thống (System RBAC Matrix)")}
+                </h3>
+                <p className="text-xs text-on-surface-variant mt-0.5">
+                  {t("admin.matrix_desc", "Chi tiết phạm vi quyền hạn và ranh giới bảo mật áp dụng cho từng vai trò trên toàn hệ thống.")}
+                </p>
+              </div>
+
+              <div className="overflow-x-auto">
+                <table className="w-full text-left border-collapse font-body-sm text-xs">
+                  <thead>
+                    <tr className="bg-surface-container-low text-on-surface font-semibold border-b border-surface-container-high">
+                      <th className="py-2.5 px-4">{t("admin.capability", "Tác vụ nghiệp vụ")}</th>
+                      <th className="py-2.5 px-3 text-center">Super Admin</th>
+                      <th className="py-2.5 px-3 text-center">Project Admin</th>
+                      <th className="py-2.5 px-3 text-center">Editor / Dev</th>
+                      <th className="py-2.5 px-3 text-center">Viewer</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-surface-container-high/50 text-on-surface">
+                    <tr>
+                      <td className="py-3 px-4 font-medium">{t("admin.cap_approve_users", "Phê duyệt & Quản trị tài khoản người dùng")}</td>
+                      <td className="py-3 px-3 text-center text-emerald-600 font-bold">✓</td>
+                      <td className="py-3 px-3 text-center text-rose-500">✕</td>
+                      <td className="py-3 px-3 text-center text-rose-500">✕</td>
+                      <td className="py-3 px-3 text-center text-rose-500">✕</td>
+                    </tr>
+                    <tr>
+                      <td className="py-3 px-4 font-medium">{t("admin.cap_manage_system", "Cấu hình toàn cục & Xem nhật ký kiểm toán (Audit Logs)")}</td>
+                      <td className="py-3 px-3 text-center text-emerald-600 font-bold">✓</td>
+                      <td className="py-3 px-3 text-center text-rose-500">✕</td>
+                      <td className="py-3 px-3 text-center text-rose-500">✕</td>
+                      <td className="py-3 px-3 text-center text-rose-500">✕</td>
+                    </tr>
+                    <tr>
+                      <td className="py-3 px-4 font-medium">{t("admin.cap_view_all_projects", "Xem & Quản trị toàn bộ dự án")}</td>
+                      <td className="py-3 px-3 text-center text-emerald-600 font-bold">✓</td>
+                      <td className="py-3 px-3 text-center text-on-surface-variant font-medium">Dự án tham gia</td>
+                      <td className="py-3 px-3 text-center text-on-surface-variant font-medium">Dự án tham gia</td>
+                      <td className="py-3 px-3 text-center text-on-surface-variant font-medium">Dự án tham gia</td>
+                    </tr>
+                    <tr>
+                      <td className="py-3 px-4 font-medium">{t("admin.cap_manage_members", "Thêm, sửa, xóa thành viên dự án")}</td>
+                      <td className="py-3 px-3 text-center text-emerald-600 font-bold">✓</td>
+                      <td className="py-3 px-3 text-center text-emerald-600 font-bold">✓</td>
+                      <td className="py-3 px-3 text-center text-rose-500">✕</td>
+                      <td className="py-3 px-3 text-center text-rose-500">✕</td>
+                    </tr>
+                    <tr>
+                      <td className="py-3 px-4 font-medium">{t("admin.cap_openproject_sync", "Cấu hình & Đồng bộ OpenProject")}</td>
+                      <td className="py-3 px-3 text-center text-emerald-600 font-bold">✓</td>
+                      <td className="py-3 px-3 text-center text-emerald-600 font-bold">✓</td>
+                      <td className="py-3 px-3 text-center text-rose-500">✕</td>
+                      <td className="py-3 px-3 text-center text-rose-500">✕</td>
+                    </tr>
+                    <tr>
+                      <td className="py-3 px-4 font-medium">{t("admin.cap_upload_reindex", "Tải lên & Đánh chỉ mục lại tài liệu (Ingest & Reindex)")}</td>
+                      <td className="py-3 px-3 text-center text-emerald-600 font-bold">✓</td>
+                      <td className="py-3 px-3 text-center text-emerald-600 font-bold">✓</td>
+                      <td className="py-3 px-3 text-center text-emerald-600 font-bold">✓</td>
+                      <td className="py-3 px-3 text-center text-rose-500">✕</td>
+                    </tr>
+                    <tr>
+                      <td className="py-3 px-4 font-medium">{t("admin.cap_delete_docs", "Xóa tài liệu và phiên bản tài liệu")}</td>
+                      <td className="py-3 px-3 text-center text-emerald-600 font-bold">✓</td>
+                      <td className="py-3 px-3 text-center text-emerald-600 font-bold">✓</td>
+                      <td className="py-3 px-3 text-center text-rose-500">✕</td>
+                      <td className="py-3 px-3 text-center text-rose-500">✕</td>
+                    </tr>
+                    <tr>
+                      <td className="py-3 px-4 font-medium">{t("admin.cap_chat_rag", "Hỏi đáp RAG & Tra cứu trích dẫn")}</td>
+                      <td className="py-3 px-3 text-center text-emerald-600 font-bold">✓</td>
+                      <td className="py-3 px-3 text-center text-emerald-600 font-bold">✓</td>
+                      <td className="py-3 px-3 text-center text-emerald-600 font-bold">✓</td>
+                      <td className="py-3 px-3 text-center text-emerald-600 font-bold">✓</td>
+                    </tr>
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          )}
+
+          {/* TAB 3: AUDIT LOGS */}
+          {activeTab === "audit" && (
+            <div className="rounded-xl bg-surface-container-lowest border border-outline-variant/30 shadow-xs overflow-hidden">
+              <div className="p-3 sm:p-4 border-b border-surface-container-high/60 flex items-center justify-between">
+                <div>
+                  <h3 className="text-sm font-bold text-on-surface">{t("admin.audit_title", "Nhật ký Kiểm toán An ninh (Audit Trail)")}</h3>
+                  <p className="text-xs text-on-surface-variant mt-0.5">
+                    {t("admin.audit_desc", "Theo dõi thời gian thực các thao tác nhạy cảm trên hệ thống.")}
+                  </p>
+                </div>
+                <button
+                  onClick={loadAuditLogs}
+                  className="p-1.5 rounded-lg bg-surface-container-high hover:bg-surface-variant text-on-surface"
+                  title={t("common.refresh", "Làm mới")}
+                >
+                  <span className="material-symbols-outlined text-[18px]">sync</span>
+                </button>
+              </div>
+
+              <div className="overflow-x-auto">
+                <table className="w-full text-left border-collapse font-body-sm text-xs">
+                  <thead>
+                    <tr className="bg-surface-container-low text-on-surface-variant font-label-sm text-[12px] border-b border-surface-container-high">
+                      <th className="py-2.5 px-4 font-semibold">{t("admin.audit_col_time", "Thời gian")}</th>
+                      <th className="py-2.5 px-3 font-semibold">{t("admin.audit_col_user", "Người thực hiện")}</th>
+                      <th className="py-2.5 px-3 font-semibold">{t("admin.audit_col_action", "Hành động")}</th>
+                      <th className="py-2.5 px-3 font-semibold">{t("admin.audit_col_target", "Đối tượng")}</th>
+                      <th className="py-2.5 px-4 font-semibold">{t("admin.audit_col_details", "Chi tiết")}</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-surface-container-high/50 text-on-surface">
+                    {auditLogs.length === 0 ? (
+                      <tr>
+                        <td colSpan={5} className="py-8 text-center text-xs text-on-surface-variant">
+                          {t("admin.no_audit_logs", "Chưa có bản ghi kiểm toán nào")}
+                        </td>
+                      </tr>
+                    ) : (
+                      auditLogs.map((log) => (
+                        <tr key={log.id} className="hover:bg-surface-container-low/50 font-code-sm">
+                          <td className="py-2.5 px-4 text-on-surface-variant whitespace-nowrap">
+                            {new Date(log.created_at).toLocaleString()}
+                          </td>
+                          <td className="py-2.5 px-3 font-semibold text-primary">{log.user_email}</td>
+                          <td className="py-2.5 px-3">
+                            <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-surface-container-high text-on-surface">
+                              {log.action}
+                            </span>
+                          </td>
+                          <td className="py-2.5 px-3 text-on-surface-variant">{log.target_type}</td>
+                          <td className="py-2.5 px-4 text-on-surface-variant text-[11px] truncate max-w-xs">
+                            {JSON.stringify(log.details)}
+                          </td>
+                        </tr>
+                      ))
+                    )}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          )}
+        </div>
+      </div>
+
+      {/* EDIT / APPROVE MODAL */}
+      {isModalOpen && selectedUser && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 backdrop-blur-xs p-4">
+          <div className="bg-surface-container-lowest rounded-2xl p-6 shadow-xl border border-outline-variant/30 w-full max-w-md space-y-4">
+            <div className="flex items-center justify-between border-b border-surface-container-high pb-3">
+              <div className="flex items-center gap-2">
+                <div className="w-8 h-8 rounded-lg bg-primary text-on-primary flex items-center justify-center">
+                  <span className="material-symbols-outlined text-[18px]">manage_accounts</span>
+                </div>
+                <div>
+                  <h3 className="font-headline-sm text-sm font-bold text-on-surface">
+                    {selectedUser.approval_status === "pending"
+                      ? t("admin.modal_approve_title", "Phê duyệt & Phân quyền Tài khoản")
+                      : t("admin.modal_edit_title", "Chỉnh sửa Vai trò Người dùng")}
+                  </h3>
+                  <span className="text-[11px] text-on-surface-variant font-code-sm">{selectedUser.email}</span>
+                </div>
+              </div>
+              <button
+                onClick={() => setIsModalOpen(false)}
+                className="p-1 rounded text-on-surface-variant hover:bg-surface-container-high"
+              >
+                <span className="material-symbols-outlined text-[18px]">close</span>
+              </button>
+            </div>
+
+            <form onSubmit={handleSaveModal} className="space-y-3.5">
+              <div>
+                <label className="text-xs font-semibold text-on-surface block mb-1">
+                  {t("admin.modal_role_label", "Vai trò hệ thống gán cho người dùng")}
+                </label>
+                <select
+                  value={modalRole}
+                  onChange={(e) => setModalRole(e.target.value)}
+                  className="w-full px-3 py-2 rounded-xl bg-surface-container-low border border-outline-variant/30 text-xs text-on-surface focus:ring-1 focus:ring-primary focus:outline-none"
+                >
+                  <option value="Viewer">Viewer (Chỉ xem tài liệu & Chat)</option>
+                  <option value="Member">Member (Được upload & reindex tài liệu)</option>
+                  <option value="Admin">Admin (Quản trị dự án & thành viên)</option>
+                  <option value="Super Admin">Super Admin (Toàn quyền quản trị hệ thống)</option>
+                </select>
+              </div>
+
+              <div>
+                <label className="text-xs font-semibold text-on-surface block mb-1">
+                  {t("admin.modal_dept_label", "Phòng ban / Đơn vị")}
+                </label>
+                <input
+                  value={modalDept}
+                  onChange={(e) => setModalDept(e.target.value)}
+                  placeholder="Cloud Solutions Department"
+                  className="w-full px-3 py-2 rounded-xl bg-surface-container-low border border-outline-variant/30 text-xs focus:ring-1 focus:ring-primary focus:outline-none"
+                />
+              </div>
+
+              <div className="flex items-center justify-end gap-2 pt-3 border-t border-surface-container-high">
+                <button
+                  type="button"
+                  onClick={() => setIsModalOpen(false)}
+                  className="px-4 py-2 rounded-lg text-xs font-semibold text-on-surface-variant hover:bg-surface-container-high"
+                >
+                  {t("common.cancel", "Hủy")}
+                </button>
+                <button
+                  type="submit"
+                  disabled={isProcessing}
+                  className="px-4 py-2 rounded-lg text-xs font-semibold bg-primary text-on-primary hover:bg-primary-container disabled:opacity-50"
+                >
+                  {isProcessing
+                    ? t("common.saving", "Đang lưu...")
+                    : selectedUser.approval_status === "pending"
+                    ? t("admin.btn_confirm_approve", "Xác nhận phê duyệt")
+                    : t("common.save", "Lưu thay đổi")}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+    </AppShell>
+  );
+}
