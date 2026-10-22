@@ -83,6 +83,8 @@ class UserOut(BaseModel):
     domain: str | None = None
     created_at: datetime | None = None
     last_login_at: datetime | None = None
+    project_count: int = 0
+    projects: list[str] = Field(default_factory=list)
 
 
 class UserListResponse(BaseModel):

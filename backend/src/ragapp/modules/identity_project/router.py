@@ -263,18 +263,41 @@ async def create_project_member(
         project_id, current_user, session, allowed_roles=ADMIN_ROLES, action="member:invite"
     )
 
+    clean_email = request.email.strip().lower()
     repo = ProjectMemberRepository(session)
     member = await repo.add(
         ProjectMember(
             project_id=project_id,
             name=request.name,
-            email=request.email.strip().lower(),
+            email=clean_email,
             role=request.role,
             department=request.department,
             tags=request.tags,
             status="active",
         )
     )
+
+    from ragapp.modules.auth.models import User, utcnow
+    from ragapp.modules.auth.repository import UserRepository
+
+    user_repo = UserRepository(session)
+    existing_user = await user_repo.get_by_email(clean_email)
+    if not existing_user and "@" in clean_email:
+        domain = clean_email.split("@")[-1]
+        sys_role = "Admin" if request.role in ("Admin", "Owner") else "Member"
+        new_user = User(
+            email=clean_email,
+            name=request.name or clean_email.split("@")[0],
+            department=request.department or "TGL Solutions",
+            auth_provider="google",
+            system_role=sys_role,
+            approval_status="approved",
+            approved_by=current_user.email if current_user else "system",
+            approved_at=utcnow(),
+            domain=domain,
+        )
+        session.add(new_user)
+
     await session.commit()
 
     try:

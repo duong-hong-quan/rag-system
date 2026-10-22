@@ -3,7 +3,7 @@
 import uuid
 from typing import Any
 
-from sqlalchemy import func, or_, select
+from sqlalchemy import case, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from ragapp.core.config import get_settings
@@ -40,6 +40,89 @@ class UserRepository:
         res = await self._session.execute(stmt)
         return res.scalar_one_or_none()
 
+    async def sync_from_project_members(self) -> int:
+        """Synchronizes distinct members from project_members into the system users table.
+        Ensures that any user added to a project (or synced from OpenProject) who can
+        access the system is visible and manageable in the Super Admin console.
+        """
+        from ragapp.modules.identity_project.models import ProjectMember
+
+        stmt = select(
+            ProjectMember.email,
+            ProjectMember.name,
+            ProjectMember.department,
+            ProjectMember.role,
+        ).where(ProjectMember.email.isnot(None), ProjectMember.email != "")
+        res = await self._session.execute(stmt)
+        members = res.all()
+
+        added_count = 0
+        for email, name, dept, role in members:
+            clean_email = email.strip().lower()
+            if not clean_email or "@" not in clean_email:
+                continue
+
+            existing_user = await self.get_by_email(clean_email)
+            if not existing_user:
+                domain = clean_email.split("@")[-1]
+                sys_role = "Admin" if role in ("Admin", "Owner") else "Member"
+                new_user = User(
+                    email=clean_email,
+                    name=name or clean_email.split("@")[0],
+                    department=dept or "TGL Solutions",
+                    auth_provider="google",
+                    system_role=sys_role,
+                    approval_status="approved",
+                    approved_by="system",
+                    approved_at=utcnow(),
+                    domain=domain,
+                )
+                self._session.add(new_user)
+                added_count += 1
+            else:
+                # Update department or name if existing user had default placeholder
+                dirty = False
+                if (
+                    (not existing_user.department or existing_user.department == "TGL Solutions")
+                    and dept
+                    and dept != "TGL Solutions"
+                ):
+                    existing_user.department = dept
+                    dirty = True
+                if (
+                    (not existing_user.name or existing_user.name == clean_email.split("@")[0])
+                    and name
+                    and name != clean_email.split("@")[0]
+                ):
+                    existing_user.name = name
+                    dirty = True
+                if dirty:
+                    await self._session.flush()
+
+        if added_count > 0:
+            await self._session.flush()
+        return added_count
+
+    async def get_user_projects_map(self) -> dict[str, list[str]]:
+        """Returns a mapping from lowercase email to list of project names they belong to."""
+        from ragapp.modules.identity_project.models import Project, ProjectMember
+
+        stmt = (
+            select(func.lower(ProjectMember.email), Project.name)
+            .join(Project, ProjectMember.project_id == Project.id)
+            .where(ProjectMember.email.isnot(None))
+        )
+        res = await self._session.execute(stmt)
+        proj_map: dict[str, list[str]] = {}
+        for email, proj_name in res.all():
+            if not email:
+                continue
+            e = email.strip().lower()
+            proj_map.setdefault(e, [])
+            if proj_name not in proj_map[e]:
+                proj_map[e].append(proj_name)
+        return proj_map
+
     async def list_users(
         self,
         status: str | None = None,
@@ -70,7 +153,7 @@ class UserRepository:
             count_stmt = count_stmt.where(filter_expr)
 
         stmt = stmt.order_by(
-            User.approval_status == "pending",  # Pending users on top
+            case((User.approval_status == "pending", 0), else_=1),
             User.created_at.desc(),
         ).limit(limit).offset(offset)
 
