@@ -153,3 +153,78 @@ def test_chunk_null_byte_sanitization():
     assert resolved.metadata["title"] == "Test"
 
 
+def test_convert_xlsx_to_pdf_gotenberg_success(monkeypatch):
+    """Verifies that Gotenberg HTTP converter returns converted PDF bytes when successful."""
+    from unittest.mock import MagicMock
+
+    import httpx
+
+    from ragapp.modules.ingestion.converters.excel_to_pdf import convert_xlsx_to_pdf_gotenberg
+
+    mock_response = MagicMock(spec=httpx.Response)
+    mock_response.status_code = 200
+    mock_response.content = b"%PDF-1.4 mock gotenberg output"
+
+    def mock_post(self, url, **kwargs):
+        assert "/forms/libreoffice/convert" in url
+        assert "files" in kwargs
+        return mock_response
+
+    monkeypatch.setattr(httpx.Client, "post", mock_post)
+    result = convert_xlsx_to_pdf_gotenberg(b"dummy_xlsx_bytes", "http://gotenberg:3000")
+    assert result == b"%PDF-1.4 mock gotenberg output"
+
+
+def test_convert_xlsx_to_pdf_gotenberg_fallback_on_error(monkeypatch):
+    """Verifies that Gotenberg returns None on connection or server error."""
+    import httpx
+
+    from ragapp.modules.ingestion.converters.excel_to_pdf import convert_xlsx_to_pdf_gotenberg
+
+    def mock_post_error(self, url, **kwargs):
+        raise httpx.ConnectError("Connection refused")
+
+    monkeypatch.setattr(httpx.Client, "post", mock_post_error)
+    result = convert_xlsx_to_pdf_gotenberg(b"dummy_xlsx_bytes", "http://gotenberg:3000")
+    assert result is None
+
+
+def test_prepare_xlsx_for_pdf_rendering():
+    """Verifies that prepare_xlsx_for_pdf_rendering applies wrap_text, auto row heights, and page setup."""
+    import io
+
+    import openpyxl
+
+    from ragapp.modules.ingestion.converters.excel_to_pdf import prepare_xlsx_for_pdf_rendering
+
+    wb = openpyxl.Workbook()
+    ws = wb.active
+    ws.title = "DataSheet"
+    ws.append(["ID", "Long Column", "Notes"])
+    ws.append([1, "Dữ liệu văn bản dài cần được wrapline tự động xuống dòng không bị mất chữ", "Ghi chú"])
+    ws.row_dimensions[1].height = 15  # Fixed height originally
+
+    in_buf = io.BytesIO()
+    wb.save(in_buf)
+
+    out_bytes = prepare_xlsx_for_pdf_rendering(in_buf.getvalue())
+    assert isinstance(out_bytes, bytes)
+    assert len(out_bytes) > 0
+
+    # Parse back the preprocessed workbook
+    res_wb = openpyxl.load_workbook(io.BytesIO(out_bytes))
+    res_ws = res_wb["DataSheet"]
+
+    # Check wrap_text is True and vertical alignment is top
+    assert res_ws["B2"].alignment.wrap_text is True
+    assert res_ws["B2"].alignment.vertical == "top"
+
+    # Check row height was reset to None for dynamic expansion
+    assert res_ws.row_dimensions[1].height is None
+
+    # Check page setup
+    assert res_ws.sheet_properties.pageSetUpPr.fitToPage is True
+    assert res_ws.page_setup.fitToWidth == 1
+
+
+

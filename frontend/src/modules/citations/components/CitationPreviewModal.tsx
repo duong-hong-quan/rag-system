@@ -108,6 +108,12 @@ export function CitationPreviewModal({ citation: c, onClose }: CitationPreviewMo
     const pageStart = c.locator.kind === "page" ? c.locator.page_start : 1;
     const pageEnd = c.locator.kind === "page" ? c.locator.page_end : null;
     const bbox = c.locator.kind === "page" ? c.locator.bbox : null;
+    const sheetName =
+      c.locator.kind === "sheet"
+        ? c.locator.sheet
+        : "sheet_name" in c && typeof c.sheet_name === "string"
+          ? c.sheet_name
+          : null;
 
     return (
       <div className="flex flex-col h-full space-y-3">
@@ -148,6 +154,7 @@ export function CitationPreviewModal({ citation: c, onClose }: CitationPreviewMo
             pageEnd={pageEnd}
             bbox={bbox}
             snippet={c.snippet}
+            sheetName={sheetName}
           />
         </div>
       </div>

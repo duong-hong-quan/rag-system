@@ -60,6 +60,9 @@ class Settings(BaseSettings):
     s3_region: str = "us-east-1"
     s3_presigned_url_expires_seconds: int = 300
 
+    # --- External document converters ---
+    gotenberg_url: str | None = None
+
     # --- LLM providers ---
     llm_provider: Literal["anthropic", "openai", "gemini", "stub"] = "stub"
     llm_model: str = "claude-sonnet-5"

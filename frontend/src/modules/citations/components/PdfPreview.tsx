@@ -12,6 +12,7 @@ interface PdfPreviewProps {
   pageEnd?: number | null;
   bbox?: number[] | null;
   snippet?: string | null;
+  sheetName?: string | null;
   initialScale?: number;
   autoFitWidth?: boolean;
   maxViewportHeight?: string;
@@ -25,6 +26,10 @@ type PdfLoadResult =
   | { key: string; status: "ok"; doc: PdfDocProxy; numPages: number }
   | { key: string; status: "error"; httpStatus: number | null | "unknown" };
 
+// Singleton in-memory document proxy cache to eliminate re-fetching/re-parsing PDF
+// across different citations of the same document version.
+const pdfDocumentCache = new Map<string, { doc: PdfDocProxy; numPages: number }>();
+
 export function PdfPreview({
   documentId,
   versionId,
@@ -32,6 +37,7 @@ export function PdfPreview({
   pageEnd: _pageEnd,
   bbox,
   snippet,
+  sheetName,
   initialScale,
   autoFitWidth = true,
   maxViewportHeight,
@@ -41,20 +47,27 @@ export function PdfPreview({
   const { t } = useTranslation();
   const [attempt, setAttempt] = useState(0);
   const [result, setResult] = useState<PdfLoadResult | null>(null);
-  const citationKey = `${documentId}|${versionId}|${pageStart}`;
+  const citationKey = `${documentId}|${versionId}|${pageStart}|${sheetName ?? ""}`;
   const [prevCitationKey, setPrevCitationKey] = useState(citationKey);
+  const [resolvedTargetPage, setResolvedTargetPage] = useState<number>(Math.max(1, pageStart || 1));
   const [currentPage, setCurrentPage] = useState<number>(Math.max(1, pageStart || 1));
   const [scale, setScale] = useState<number>(initialScale ?? 1.0);
   const [isManuallyZoomed, setIsManuallyZoomed] = useState(false);
   const [rendering, setRendering] = useState(false);
-  const [textHighlights, setTextHighlights] = useState<
-    Array<{ left: number; top: number; width: number; height: number }>
-  >([]);
+  const [unionHighlight, setUnionHighlight] = useState<{
+    left: number;
+    top: number;
+    width: number;
+    height: number;
+  } | null>(null);
 
   if (citationKey !== prevCitationKey) {
     setPrevCitationKey(citationKey);
-    setCurrentPage(Math.max(1, pageStart || 1));
+    const initialPage = Math.max(1, pageStart || 1);
+    setResolvedTargetPage(initialPage);
+    setCurrentPage(initialPage);
     setIsManuallyZoomed(false);
+    setUnionHighlight(null);
   }
 
   const containerRef = useRef<HTMLDivElement>(null);
@@ -127,24 +140,28 @@ export function PdfPreview({
 
   const requestKey = `${documentId}|${versionId}|${attempt}`;
 
-  // Load PDF document bytes
+  // Load PDF document bytes with local worker and in-memory cache
   useEffect(() => {
     const controller = new AbortController();
     let isCancelled = false;
 
     async function loadPdf() {
       try {
+        const cacheKey = `${documentId}|${versionId}`;
+        if (pdfDocumentCache.has(cacheKey)) {
+          const cached = pdfDocumentCache.get(cacheKey)!;
+          setResult({ key: requestKey, status: "ok", doc: cached.doc, numPages: cached.numPages });
+          return;
+        }
+
         const bytes = await getVersionFileBytes(documentId, versionId, controller.signal, "pdf");
         if (isCancelled) return;
 
         const pdfjs = await import("pdfjs-dist");
-        // Configure worker client-side
+        // Configure worker client-side: prefer local bundled worker to eliminate CDN network latency
         if (!pdfjs.GlobalWorkerOptions.workerSrc) {
           try {
-            pdfjs.GlobalWorkerOptions.workerSrc = new URL(
-              "pdfjs-dist/build/pdf.worker.min.mjs",
-              import.meta.url,
-            ).toString();
+            pdfjs.GlobalWorkerOptions.workerSrc = "/vendor/pdfjs/pdf.worker.min.mjs";
           } catch {
             // Worker fallback
             pdfjs.GlobalWorkerOptions.workerSrc = `https://unpkg.com/pdfjs-dist@${pdfjs.version}/build/pdf.worker.min.mjs`;
@@ -159,6 +176,7 @@ export function PdfPreview({
         const doc = await loadingTask.promise;
         if (isCancelled) return;
 
+        pdfDocumentCache.set(cacheKey, { doc, numPages: doc.numPages });
         setResult({ key: requestKey, status: "ok", doc, numPages: doc.numPages });
       } catch (err: unknown) {
         if (controller.signal.aborted || isCancelled) return;
@@ -181,6 +199,45 @@ export function PdfPreview({
   const current = result?.key === requestKey ? result : null;
   const pdfDoc = current?.status === "ok" ? current.doc : null;
   const numPages = current?.status === "ok" ? current.numPages : 1;
+
+  // Auto-detect target page from sheet name when starting page is default 1
+  useEffect(() => {
+    if (!pdfDoc || numPages <= 1 || !sheetName || pageStart > 1) return;
+
+    let isCancelled = false;
+
+    async function detectSheetPage() {
+      try {
+        const cleanSheet = sheetName!.toLowerCase().trim();
+        for (let p = 1; p <= numPages; p++) {
+          if (isCancelled) return;
+          const page = await pdfDoc.getPage(p);
+          const textContent = await page.getTextContent();
+          const pageText = (textContent.items as any[])
+            .map((it) => it.str || "")
+            .join(" ")
+            .toLowerCase();
+
+          if (pageText.includes(`sheet: ${cleanSheet}`) || pageText.includes(cleanSheet)) {
+            if (!isCancelled) {
+              setResolvedTargetPage(p);
+              setCurrentPage(p);
+              return;
+            }
+          }
+        }
+      } catch {
+        // Fallback to default page on error
+      }
+    }
+
+    detectSheetPage();
+
+    return () => {
+      isCancelled = true;
+    };
+  }, [pdfDoc, numPages, sheetName, pageStart]);
+
   const errorStatus = current?.status === "error" ? current.httpStatus : null;
 
   // Render current page to canvas
@@ -199,7 +256,7 @@ export function PdfPreview({
       }
 
       setRendering(true);
-      setTextHighlights([]);
+      setUnionHighlight(null);
       try {
         const page = await pdfDoc.getPage(currentPage);
         if (isCancelled || !canvasRef.current) return;
@@ -241,14 +298,13 @@ export function PdfPreview({
         if (!isCancelled) {
           setRendering(false);
 
-          const highlights: typeof textHighlights = [];
-
-          // Text-layer highlighting (only on the target page)
-          if (currentPage === pageStart && snippet && canvasRef.current) {
+          // Text-layer highlighting with Union Bounding Box clustering
+          const targetPage = resolvedTargetPage || Math.max(1, pageStart || 1);
+          if (currentPage === targetPage && snippet && canvasRef.current) {
             try {
               const textContent = await page.getTextContent();
               if (!isCancelled) {
-                // Normalize snippet for fuzzy matching
+                // Normalize snippet for matching
                 const normalizedSnippet = snippet
                   .replace(/[^\p{L}\p{N}\s]/gu, " ")
                   .replace(/\s+/g, " ")
@@ -267,10 +323,15 @@ export function PdfPreview({
                 }
 
                 if (searchTerms.length > 0) {
+                  let minLeft = Infinity;
+                  let minTop = Infinity;
+                  let maxRight = -Infinity;
+                  let maxBottom = -Infinity;
+                  let matchCount = 0;
+
                   for (const item of textContent.items as any[]) {
                     if (!item.str?.trim() || !item.transform) continue;
                     const itemText = item.str.toLowerCase();
-                    // Check if this text item contains any significant word from the snippet
                     const isMatch = searchTerms.some((term) => itemText.includes(term));
                     if (isMatch) {
                       const tx = viewport.convertToViewportPoint(item.transform[4], item.transform[5]);
@@ -284,36 +345,48 @@ export function PdfPreview({
                         width > 0 &&
                         fontHeight > 0
                       ) {
-                        highlights.push({
-                          left: tx[0],
-                          top: tx[1] - fontHeight,
-                          width: width,
-                          height: fontHeight * 1.2,
-                        });
+                        const left = tx[0];
+                        const top = tx[1] - fontHeight;
+                        const right = left + width;
+                        const bottom = top + fontHeight * 1.2;
+
+                        if (left < minLeft) minLeft = left;
+                        if (top < minTop) minTop = top;
+                        if (right > maxRight) maxRight = right;
+                        if (bottom > maxBottom) maxBottom = bottom;
+                        matchCount++;
                       }
                     }
                   }
+
+                  if (matchCount > 0 && Number.isFinite(minLeft) && Number.isFinite(minTop)) {
+                    const padding = 6;
+                    setUnionHighlight({
+                      left: Math.max(0, minLeft - padding),
+                      top: Math.max(0, minTop - padding),
+                      width: Math.min(viewport.width, maxRight - minLeft + padding * 2),
+                      height: Math.min(viewport.height, maxBottom - minTop + padding * 2),
+                    });
+                  } else {
+                    setUnionHighlight(null);
+                  }
                 }
-                setTextHighlights(highlights);
               }
             } catch {
               // Ignore text extraction errors
             }
           } else {
-            setTextHighlights([]);
+            setUnionHighlight(null);
           }
 
           // Scroll highlight into view if this is the target page
-          if (currentPage === pageStart && containerRef.current) {
+          if (currentPage === targetPage && containerRef.current) {
             const container = containerRef.current;
             if (highlightRef.current) {
               const hl = highlightRef.current;
               const cRect = container.getBoundingClientRect();
               const hRect = hl.getBoundingClientRect();
               container.scrollTop += hRect.top - cRect.top - cRect.height / 3;
-            } else if (highlights.length > 0 && highlights[0]) {
-              const firstHl = highlights[0];
-              container.scrollTop = Math.max(0, firstHl.top + 16 - container.clientHeight / 3);
             }
           }
         }
@@ -328,7 +401,7 @@ export function PdfPreview({
 
     return () => {
       isCancelled = true;
-      setTextHighlights([]);
+      setUnionHighlight(null);
       if (renderTaskRef.current) {
         try {
           renderTaskRef.current.cancel();
@@ -337,7 +410,7 @@ export function PdfPreview({
         }
       }
     };
-  }, [pdfDoc, currentPage, scale, pageStart, snippet, autoFitWidth, isManuallyZoomed]);
+  }, [pdfDoc, currentPage, scale, pageStart, resolvedTargetPage, snippet, autoFitWidth, isManuallyZoomed]);
 
   if (!current) {
     return (
@@ -363,8 +436,9 @@ export function PdfPreview({
     );
   }
 
+  const targetPage = resolvedTargetPage || Math.max(1, pageStart || 1);
   const normalizedBbox =
-    currentPage === pageStart && Array.isArray(bbox) && bbox.length >= 4
+    currentPage === targetPage && Array.isArray(bbox) && bbox.length >= 4
       ? [bbox[0] ?? 0, bbox[1] ?? 0, bbox[2] ?? 0, bbox[3] ?? 0] as const
       : null;
   const hasBbox = normalizedBbox != null && normalizedBbox.some((v) => v > 0);
@@ -378,15 +452,15 @@ export function PdfPreview({
           <span className="font-label-md font-semibold text-on-surface">
             {t("citations.pageTitle", { page: currentPage, total: numPages, defaultValue: `Trang ${currentPage} / ${numPages}` })}
           </span>
-          {currentPage !== pageStart && (
+          {currentPage !== targetPage && (
             <button
               type="button"
-              onClick={() => setCurrentPage(pageStart)}
+              onClick={() => setCurrentPage(targetPage)}
               className="ml-2 px-2 py-0.5 rounded bg-primary/10 text-primary text-[11px] font-semibold hover:bg-primary/20 transition-colors inline-flex items-center gap-1 cursor-pointer"
               title={t("citations.jumpToCitedPage", "Về trang được trích dẫn")}
             >
               <span className="material-symbols-outlined text-[14px]">my_location</span>
-              <span>{t("citations.jumpToPage", { page: pageStart, defaultValue: `Đến trang ${pageStart}` })}</span>
+              <span>{t("citations.jumpToPage", { page: targetPage, defaultValue: `Đến trang ${targetPage}` })}</span>
             </button>
           )}
         </div>
@@ -477,10 +551,10 @@ export function PdfPreview({
       >
         <div className="relative inline-block shadow-md rounded bg-white overflow-hidden border border-outline-variant/30">
           <canvas ref={canvasRef} className="block max-w-none" />
-          {hasBbox && normalizedBbox && (
+          {hasBbox && normalizedBbox ? (
             <div
               ref={highlightRef}
-              className="absolute pointer-events-none rounded bg-amber-400/25 border-2 border-amber-500 ring-4 ring-amber-400/40 transition-all duration-300 shadow-md animate-pulse"
+              className="absolute pointer-events-none rounded-lg bg-amber-400/25 border-2 border-amber-500 ring-4 ring-amber-400/40 transition-all duration-300 shadow-md animate-pulse"
               style={{
                 left: `${normalizedBbox[0] * 100}%`,
                 top: `${normalizedBbox[1] * 100}%`,
@@ -488,25 +562,28 @@ export function PdfPreview({
                 height: `${Math.max(0.01, normalizedBbox[3] - normalizedBbox[1]) * 100}%`,
               }}
             >
-              <span className="absolute -top-3 left-0 px-1.5 py-0.2 rounded bg-amber-500 text-amber-950 font-mono text-[9px] font-black uppercase tracking-wider shadow-xs flex items-center gap-0.5">
+              <span className="absolute -top-3 left-2 px-1.5 py-0.5 rounded bg-amber-500 text-amber-950 font-mono text-[9px] font-black uppercase tracking-wider shadow-xs flex items-center gap-0.5">
                 <span className="material-symbols-outlined text-[11px]">verified</span>
                 <span>{t("citations.highlighted", "Đoạn trích")}</span>
               </span>
             </div>
-          )}
-          {textHighlights.length > 0 &&
-            textHighlights.map((hl, i) => (
-              <div
-                key={i}
-                className="absolute pointer-events-none rounded-sm bg-amber-300/45 mix-blend-multiply border-b border-amber-500/50"
-                style={{
-                  left: `${hl.left}px`,
-                  top: `${hl.top}px`,
-                  width: `${hl.width}px`,
-                  height: `${hl.height}px`,
-                }}
-              />
-            ))}
+          ) : unionHighlight ? (
+            <div
+              ref={highlightRef}
+              className="absolute pointer-events-none rounded-lg bg-amber-400/20 border-2 border-amber-500 ring-4 ring-amber-400/30 transition-all duration-300 shadow-md animate-pulse"
+              style={{
+                left: `${unionHighlight.left}px`,
+                top: `${unionHighlight.top}px`,
+                width: `${unionHighlight.width}px`,
+                height: `${unionHighlight.height}px`,
+              }}
+            >
+              <span className="absolute -top-3 left-2 px-1.5 py-0.5 rounded bg-amber-500 text-amber-950 font-mono text-[9px] font-black uppercase tracking-wider shadow-xs flex items-center gap-0.5">
+                <span className="material-symbols-outlined text-[11px]">verified</span>
+                <span>{t("citations.highlighted", "Đoạn trích")}</span>
+              </span>
+            </div>
+          ) : null}
         </div>
       </div>
     </div>
