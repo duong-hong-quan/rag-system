@@ -349,7 +349,7 @@ export default function AdminPage() {
     setIsProcessing(true);
 
     try {
-      if (selectedUser.approval_status === "pending") {
+      if (selectedUser.approval_status === "pending" || selectedUser.approval_status === "rejected") {
         await approveUser(selectedUser.id, {
           system_role: modalRole,
           department: modalDept.trim(),
@@ -572,6 +572,7 @@ export default function AdminPage() {
                     <option value="pending">{t("admin.status_pending", "⏳ Chờ phê duyệt")}</option>
                     <option value="approved">{t("admin.status_approved", "✓ Đang hoạt động")}</option>
                     <option value="suspended">{t("admin.status_suspended", "✕ Đã khóa")}</option>
+                    <option value="rejected">{t("admin.status_rejected", "✕ Đã từ chối")}</option>
                   </select>
 
                   {/* Role filter */}
@@ -620,6 +621,7 @@ export default function AdminPage() {
                       users.map((u) => {
                         const isPending = u.approval_status === "pending";
                         const isSuspended = u.approval_status === "suspended";
+                        const isRejected = u.approval_status === "rejected";
                         const isSelf = u.email.toLowerCase() === currentUser?.email?.toLowerCase();
 
                         return (
@@ -630,12 +632,26 @@ export default function AdminPage() {
                                   {u.name ? u.name[0]?.toUpperCase() : "U"}
                                 </div>
                                 <div className="flex flex-col min-w-0">
-                                  <div className="flex items-center gap-1.5">
+                                  <div className="flex items-center gap-1.5 flex-wrap">
                                     <span className="font-semibold text-on-surface truncate">{u.name}</span>
                                     {isSelf && (
                                       <span className="px-1.5 py-0.2 rounded text-[9px] bg-primary/10 text-primary font-semibold">
                                         You
                                       </span>
+                                    )}
+                                    {u.project_count !== undefined && u.project_count > 0 && (
+                                      <Tooltip
+                                        title={
+                                          u.projects && u.projects.length > 0
+                                            ? `${t("admin.projects", "Dự án")}: ${u.projects.join(", ")}`
+                                            : `${u.project_count} ${t("admin.projects_count", "dự án")}`
+                                        }
+                                      >
+                                        <span className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded text-[10px] bg-surface-container-high text-on-surface-variant font-medium cursor-help">
+                                          <span className="material-symbols-outlined text-[12px] text-primary">folder</span>
+                                          <span>{u.project_count}</span>
+                                        </span>
+                                      </Tooltip>
                                     )}
                                   </div>
                                   <span className="text-[11px] text-on-surface-variant font-code-sm truncate">{u.email}</span>
@@ -684,6 +700,11 @@ export default function AdminPage() {
                                   <span className="material-symbols-outlined text-[12px]">block</span>
                                   <span>{t("admin.status_suspended", "Đã khóa")}</span>
                                 </span>
+                              ) : isRejected ? (
+                                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-rose-100 text-rose-800 border border-rose-300">
+                                  <span className="material-symbols-outlined text-[12px]">cancel</span>
+                                  <span>{t("admin.status_rejected", "Đã từ chối")}</span>
+                                </span>
                               ) : (
                                 <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-emerald-100 text-emerald-800 border border-emerald-300">
                                   <span className="material-symbols-outlined text-[12px]">check_circle</span>
@@ -722,6 +743,17 @@ export default function AdminPage() {
                                         className="p-1.5 rounded-lg bg-rose-500/10 hover:bg-rose-500/20 text-rose-700 transition-colors"
                                       >
                                         <span className="material-symbols-outlined text-[18px]">close</span>
+                                      </button>
+                                    </Tooltip>
+                                  </>
+                                ) : isRejected ? (
+                                  <>
+                                    <Tooltip title={t("admin.btn_reapprove", "Phê duyệt lại")}>
+                                      <button
+                                        onClick={() => handleOpenEdit(u)}
+                                        className="p-1.5 rounded-lg bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-700 transition-colors"
+                                      >
+                                        <span className="material-symbols-outlined text-[18px]">how_to_reg</span>
                                       </button>
                                     </Tooltip>
                                   </>

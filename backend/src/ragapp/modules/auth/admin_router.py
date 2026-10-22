@@ -49,6 +49,7 @@ async def list_users(
     """List system users with filtering by approval status, role, and search query."""
     await ensure_superadmin_seeded(session)
     user_repo = UserRepository(session)
+    await user_repo.sync_from_project_members()
 
     users, total = await user_repo.list_users(
         status=status_filter if status_filter != "all" else None,
@@ -58,12 +59,41 @@ async def list_users(
         offset=offset,
     )
     counts = await user_repo.count_by_status()
+    proj_map = await user_repo.get_user_projects_map()
+
+    user_outs: list[UserOut] = []
+    for u in users:
+        u_out = UserOut.model_validate(u)
+        user_projects = proj_map.get(u.email.lower(), [])
+        u_out.projects = user_projects
+        u_out.project_count = len(user_projects)
+        user_outs.append(u_out)
 
     return UserListResponse(
-        users=[UserOut.model_validate(u) for u in users],
+        users=user_outs,
         total=total,
         counts=counts,
     )
+
+
+@router.get("/users/{user_id}", response_model=UserOut)
+async def get_user_detail(
+    user_id: uuid.UUID,
+    session: DbSession,
+    current_admin: UserProfile = Depends(require_super_admin),
+) -> UserOut:
+    """Get single user details by ID, including assigned project information."""
+    user_repo = UserRepository(session)
+    user = await user_repo.get_by_id(user_id)
+    if not user:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Người dùng không tồn tại")
+
+    proj_map = await user_repo.get_user_projects_map()
+    user_projects = proj_map.get(user.email.lower(), [])
+    u_out = UserOut.model_validate(user)
+    u_out.projects = user_projects
+    u_out.project_count = len(user_projects)
+    return u_out
 
 
 @router.post("/users/{user_id}/approve", response_model=UserOut)

@@ -67,6 +67,8 @@ export interface AdminUser {
   domain?: string | null;
   created_at?: string | null;
   last_login_at?: string | null;
+  project_count?: number;
+  projects?: string[];
 }
 
 export interface UserListResponse {

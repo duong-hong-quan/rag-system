@@ -110,6 +110,20 @@ export async function listAdminUsers(params?: {
   return response.json();
 }
 
+export async function getAdminUser(userId: string): Promise<AdminUser> {
+  const response = await fetch(`${API_BASE_URL}/admin/users/${userId}`, {
+    headers: {
+      ...getAuthHeader(),
+    },
+  });
+
+  if (!response.ok) {
+    const err = await response.json().catch(() => ({ detail: "Không thể lấy thông tin người dùng" }));
+    throw new Error(err.detail || `HTTP ${response.status}`);
+  }
+  return response.json();
+}
+
 export async function approveUser(
   userId: string,
   data?: { system_role?: string; department?: string }
