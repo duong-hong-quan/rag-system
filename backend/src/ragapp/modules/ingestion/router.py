@@ -102,6 +102,8 @@ async def download_version_file(
         quoted_filename = urllib.parse.quote(pdf_filename)
         headers = {
             "Content-Disposition": f'{disposition}; filename="{pdf_filename}"; filename*=UTF-8\'\'{quoted_filename}',
+            "Cache-Control": "private, max-age=86400, immutable",
+            "ETag": f'"{version.content_hash}"',
         }
         return StreamingResponse(
             body.iter_chunks(chunk_size=65536),

@@ -16,8 +16,11 @@ import subprocess
 import tempfile
 from typing import Any
 
+import httpx
 import openpyxl
 import structlog
+from openpyxl.styles import Alignment
+from openpyxl.utils import get_column_letter
 from openpyxl.worksheet.worksheet import Worksheet
 from reportlab.lib import colors
 from reportlab.lib.pagesizes import A3, A4, landscape
@@ -349,12 +352,100 @@ def convert_xlsx_to_pdf_reportlab(xlsx_bytes: bytes) -> bytes:
     return buffer.getvalue()
 
 
+def convert_xlsx_to_pdf_gotenberg(xlsx_bytes: bytes, gotenberg_url: str) -> bytes | None:
+    """Converts XLSX bytes to PDF bytes using Gotenberg HTTP API (stateless LibreOffice container)."""
+    endpoint = f"{gotenberg_url.rstrip('/')}/forms/libreoffice/convert"
+    try:
+        with httpx.Client(timeout=60.0) as client:
+            files = {
+                "files": (
+                    "document.xlsx",
+                    xlsx_bytes,
+                    "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+                )
+            }
+            response = client.post(endpoint, files=files)
+            if response.status_code == 200 and response.content:
+                return response.content
+            logger.warning(
+                "gotenberg_conversion_failed",
+                status_code=response.status_code,
+                text=response.text[:200],
+            )
+    except Exception as exc:
+        logger.warning("gotenberg_connection_error", error=str(exc))
+    return None
+
+
+def prepare_xlsx_for_pdf_rendering(xlsx_bytes: bytes) -> bytes:
+    """Preprocesses Excel workbook before PDF conversion:
+    1. Enables text wrapping (wrap_text=True) on all non-empty cells with top vertical alignment.
+    2. Resets fixed row heights to None so LibreOffice/Calc auto-fits row height to content without clipping.
+    3. Normalizes column widths so text doesn't get clipped into narrow slivers.
+    4. Sets page layout to Landscape (if > 6 columns) and Fit-To-Width (fitToWidth=1, fitToHeight=0)
+       so all columns print cleanly across the page without horizontal truncation.
+    """
+    try:
+        wb = openpyxl.load_workbook(io.BytesIO(xlsx_bytes))
+        for sheet in wb.worksheets:
+            max_cols = sheet.max_column or 1
+            # Configure page setup to fit all columns across the page width
+            sheet.sheet_properties.pageSetUpPr.fitToPage = True
+            sheet.page_setup.fitToWidth = 1
+            sheet.page_setup.fitToHeight = 0
+            sheet.page_setup.orientation = "landscape" if max_cols > 6 else "portrait"
+            sheet.page_setup.paperSize = sheet.PAPERSIZE_A4
+
+            col_widths: dict[str, int] = {}
+            for row in sheet.iter_rows():
+                # Allow row height to expand dynamically for multi-line wrapped text
+                if row:
+                    sheet.row_dimensions[row[0].row].height = None
+                for cell in row:
+                    if cell.value is not None:
+                        orig_align = cell.alignment
+                        cell.alignment = Alignment(
+                            horizontal=orig_align.horizontal if orig_align else None,
+                            vertical="top",
+                            wrap_text=True,
+                        )
+                        val_str = str(cell.value)
+                        lines = val_str.split("\n")
+                        longest_line = max(len(ln) for ln in lines) if lines else len(val_str)
+                        col_letter = get_column_letter(cell.column)
+                        col_widths[col_letter] = max(
+                            col_widths.get(col_letter, 10), min(longest_line + 3, 50)
+                        )
+
+            for col_letter, width in col_widths.items():
+                sheet.column_dimensions[col_letter].width = max(12, width)
+
+        buffer = io.BytesIO()
+        wb.save(buffer)
+        return buffer.getvalue()
+    except Exception as exc:
+        logger.warning("prepare_xlsx_preprocessing_failed", error=str(exc))
+        return xlsx_bytes
+
+
 def convert_xlsx_to_pdf(xlsx_bytes: bytes) -> bytes:
-    """Converts XLSX bytes to PDF bytes using LibreOffice if available, or ReportLab fallback."""
-    # 1. Try LibreOffice headless
-    pdf = convert_xlsx_to_pdf_libreoffice(xlsx_bytes)
+    """Converts XLSX bytes to PDF bytes using Gotenberg microservice, LibreOffice, or ReportLab fallback."""
+    from ragapp.core.config import get_settings
+
+    # Preprocess workbook to ensure wrap_text=True, auto row heights, and clean print layout
+    prepared_bytes = prepare_xlsx_for_pdf_rendering(xlsx_bytes)
+
+    settings = get_settings()
+    # 1. Try Gotenberg microservice if configured
+    if settings.gotenberg_url:
+        pdf = convert_xlsx_to_pdf_gotenberg(prepared_bytes, settings.gotenberg_url)
+        if pdf:
+            return pdf
+
+    # 2. Try local LibreOffice headless CLI
+    pdf = convert_xlsx_to_pdf_libreoffice(prepared_bytes)
     if pdf:
         return pdf
 
-    # 2. Fall back to ReportLab
-    return convert_xlsx_to_pdf_reportlab(xlsx_bytes)
+    # 3. Fall back to pure-Python ReportLab
+    return convert_xlsx_to_pdf_reportlab(prepared_bytes)

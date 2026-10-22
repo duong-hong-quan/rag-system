@@ -43,6 +43,20 @@ services:
     networks:
       - internal-net
 
+  gotenberg:
+    image: gotenberg/gotenberg:8
+    restart: unless-stopped
+    environment:
+      - CHROMIUM_DISABLE_ROUTES=1
+      - LIBREOFFICE_AUTO_START=true
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "20m"
+        max-file: "5"
+    networks:
+      - internal-net
+
   backend:
     build:
       context: .
@@ -58,10 +72,13 @@ services:
       RAGAPP_S3_ACCESS_KEY_ID: ${MINIO_ROOT_USER:-ragapp}
       RAGAPP_S3_SECRET_ACCESS_KEY: ${MINIO_ROOT_PASSWORD:-ragapp-secret}
       RAGAPP_OPENPROJECT_SYNC_SERVICE_URL: ${RAGAPP_OPENPROJECT_SYNC_SERVICE_URL:-http://openproject-sync:8001}
+      RAGAPP_GOTENBERG_URL: ${RAGAPP_GOTENBERG_URL:-http://gotenberg:3000}
     depends_on:
       postgres:
         condition: service_healthy
       minio:
+        condition: service_started
+      gotenberg:
         condition: service_started
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/health')"]

@@ -581,6 +581,9 @@ Auto-generated — do not edit by hand.
 │   ├── e2e/
 │   │   └── query-flow.spec.ts
 │   ├── public/
+│   │   ├── vendor/
+│   │   │   └── pdfjs/
+│   │   │       └── pdf.worker.min.mjs
 │   │   ├── logo-icon.svg
 │   │   └── logo.svg
 │   ├── src/
