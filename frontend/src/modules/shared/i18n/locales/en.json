@@ -855,6 +855,7 @@
     "showExcerpt": "Show text excerpt",
     "sourcePill": "Source #{{marker}}",
     "viewingPage": "Page {{page}}",
+    "viewingSheet": "Sheet: {{sheet}}",
     "excelOrigin": "Excel (.xlsx)",
     "excelPdfPageLabel": "Excel (.xlsx) ➔ Page {{page}}",
     "excelPdfSublabel": "Standardized PDF",

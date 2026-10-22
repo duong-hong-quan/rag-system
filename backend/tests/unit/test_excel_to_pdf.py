@@ -168,6 +168,7 @@ def test_convert_xlsx_to_pdf_gotenberg_success(monkeypatch):
     def mock_post(self, url, **kwargs):
         assert "/forms/libreoffice/convert" in url
         assert "files" in kwargs
+        assert kwargs.get("data", {}).get("landscape") == "true"
         return mock_response
 
     monkeypatch.setattr(httpx.Client, "post", mock_post)
@@ -203,6 +204,7 @@ def test_prepare_xlsx_for_pdf_rendering():
     ws.append(["ID", "Long Column", "Notes"])
     ws.append([1, "Dữ liệu văn bản dài cần được wrapline tự động xuống dòng không bị mất chữ", "Ghi chú"])
     ws.row_dimensions[1].height = 15  # Fixed height originally
+    ws.print_area = "A1:C2"
 
     in_buf = io.BytesIO()
     wb.save(in_buf)
@@ -222,9 +224,11 @@ def test_prepare_xlsx_for_pdf_rendering():
     # Check row height was reset to None for dynamic expansion
     assert res_ws.row_dimensions[1].height is None
 
-    # Check page setup
+    # Check page setup (Landscape, fitToWidth, no print_area)
     assert res_ws.sheet_properties.pageSetUpPr.fitToPage is True
     assert res_ws.page_setup.fitToWidth == 1
+    assert res_ws.page_setup.orientation == "landscape"
+    assert not res_ws.print_area
 
 
 

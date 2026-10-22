@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { getVersionFileBytes, HttpError } from "@/modules/projects/api/documentApi";
 import { StateBox } from "@/modules/citations/components/SheetPreview";
@@ -47,7 +47,7 @@ export function PdfPreview({
   const { t } = useTranslation();
   const [attempt, setAttempt] = useState(0);
   const [result, setResult] = useState<PdfLoadResult | null>(null);
-  const citationKey = `${documentId}|${versionId}|${pageStart}|${sheetName ?? ""}`;
+  const citationKey = `${documentId}|${versionId}|${pageStart}|${sheetName ?? ""}|${snippet?.slice(0, 40) ?? ""}`;
   const [prevCitationKey, setPrevCitationKey] = useState(citationKey);
   const [resolvedTargetPage, setResolvedTargetPage] = useState<number>(Math.max(1, pageStart || 1));
   const [currentPage, setCurrentPage] = useState<number>(Math.max(1, pageStart || 1));
@@ -200,15 +200,40 @@ export function PdfPreview({
   const pdfDoc = current?.status === "ok" ? current.doc : null;
   const numPages = current?.status === "ok" ? current.numPages : 1;
 
-  // Auto-detect target page from sheet name when starting page is default 1
+  // Auto-detect target page when starting page is default 1 (e.g., for Excel citations)
   useEffect(() => {
-    if (!pdfDoc || numPages <= 1 || !sheetName || pageStart > 1) return;
+    if (!pdfDoc || numPages <= 1 || pageStart > 1) return;
+    if (!sheetName && !snippet) return;
 
     let isCancelled = false;
 
-    async function detectSheetPage() {
+    async function detectTargetPage() {
       try {
-        const cleanSheet = sheetName!.toLowerCase().trim();
+        const cleanSheet = sheetName ? sheetName.toLowerCase().trim() : null;
+
+        // Extract key search terms and phrase from snippet for matching across pages
+        const cleanSnippet = (snippet || "")
+          .replace(/[^\p{L}\p{N}\s]/gu, " ")
+          .replace(/\s+/g, " ")
+          .trim()
+          .toLowerCase();
+        let terms = cleanSnippet
+          .split(/\s+/)
+          .filter((w) => w.length > 3)
+          .slice(0, 15);
+
+        if (terms.length === 0) {
+          terms = cleanSnippet
+            .split(/\s+/)
+            .filter((w) => w.length > 1)
+            .slice(0, 15);
+        }
+
+        const samplePhrase = cleanSnippet.slice(0, 40).trim();
+
+        let bestPage = 1;
+        let bestScore = 0;
+
         for (let p = 1; p <= numPages; p++) {
           if (isCancelled) return;
           const page = await pdfDoc.getPage(p);
@@ -218,25 +243,45 @@ export function PdfPreview({
             .join(" ")
             .toLowerCase();
 
-          if (pageText.includes(`sheet: ${cleanSheet}`) || pageText.includes(cleanSheet)) {
-            if (!isCancelled) {
-              setResolvedTargetPage(p);
-              setCurrentPage(p);
-              return;
+          let score = 0;
+          if (cleanSheet && (pageText.includes(`sheet: ${cleanSheet}`) || pageText.includes(cleanSheet))) {
+            score += 10;
+          }
+
+          if (samplePhrase.length >= 8 && pageText.includes(samplePhrase)) {
+            score += 20;
+          }
+
+          if (terms.length > 0) {
+            const matchedTerms = terms.filter((term) => pageText.includes(term));
+            score += matchedTerms.length;
+          }
+
+          if (score > bestScore) {
+            bestScore = score;
+            bestPage = p;
+            // Early stop if very high confidence match found
+            if (score >= (cleanSheet ? 14 : 20)) {
+              break;
             }
           }
+        }
+
+        if (!isCancelled && bestScore > 0) {
+          setResolvedTargetPage(bestPage);
+          setCurrentPage((prev) => (bestPage !== prev ? bestPage : prev));
         }
       } catch {
         // Fallback to default page on error
       }
     }
 
-    detectSheetPage();
+    detectTargetPage();
 
     return () => {
       isCancelled = true;
     };
-  }, [pdfDoc, numPages, sheetName, pageStart]);
+  }, [pdfDoc, numPages, sheetName, snippet, pageStart]);
 
   const errorStatus = current?.status === "error" ? current.httpStatus : null;
 
@@ -299,8 +344,7 @@ export function PdfPreview({
           setRendering(false);
 
           // Text-layer highlighting with Union Bounding Box clustering
-          const targetPage = resolvedTargetPage || Math.max(1, pageStart || 1);
-          if (currentPage === targetPage && snippet && canvasRef.current) {
+          if (snippet && canvasRef.current) {
             try {
               const textContent = await page.getTextContent();
               if (!isCancelled) {
@@ -378,17 +422,6 @@ export function PdfPreview({
           } else {
             setUnionHighlight(null);
           }
-
-          // Scroll highlight into view if this is the target page
-          if (currentPage === targetPage && containerRef.current) {
-            const container = containerRef.current;
-            if (highlightRef.current) {
-              const hl = highlightRef.current;
-              const cRect = container.getBoundingClientRect();
-              const hRect = hl.getBoundingClientRect();
-              container.scrollTop += hRect.top - cRect.top - cRect.height / 3;
-            }
-          }
         }
       } catch (err: any) {
         if (err?.name !== "RenderingCancelledException" && !isCancelled) {
@@ -410,7 +443,31 @@ export function PdfPreview({
         }
       }
     };
-  }, [pdfDoc, currentPage, scale, pageStart, resolvedTargetPage, snippet, autoFitWidth, isManuallyZoomed]);
+  }, [pdfDoc, currentPage, scale, pageStart, snippet, autoFitWidth, isManuallyZoomed]);
+
+  const targetPage = resolvedTargetPage || Math.max(1, pageStart || 1);
+  const normalizedBbox = useMemo(() => {
+    if (currentPage === targetPage && Array.isArray(bbox) && bbox.length >= 4) {
+      return [bbox[0] ?? 0, bbox[1] ?? 0, bbox[2] ?? 0, bbox[3] ?? 0] as const;
+    }
+    return null;
+  }, [currentPage, targetPage, bbox]);
+  const hasBbox = normalizedBbox != null && normalizedBbox.some((v) => v > 0);
+
+  // Scroll highlight into view when bounding box is mounted or updated
+  useEffect(() => {
+    if (
+      (unionHighlight || (hasBbox && normalizedBbox && currentPage === (pageStart || 1))) &&
+      containerRef.current &&
+      highlightRef.current
+    ) {
+      const container = containerRef.current;
+      const hl = highlightRef.current;
+      const cRect = container.getBoundingClientRect();
+      const hRect = hl.getBoundingClientRect();
+      container.scrollTop += hRect.top - cRect.top - cRect.height / 3;
+    }
+  }, [unionHighlight, hasBbox, normalizedBbox, currentPage, pageStart]);
 
   if (!current) {
     return (
@@ -435,13 +492,6 @@ export function PdfPreview({
       </StateBox>
     );
   }
-
-  const targetPage = resolvedTargetPage || Math.max(1, pageStart || 1);
-  const normalizedBbox =
-    currentPage === targetPage && Array.isArray(bbox) && bbox.length >= 4
-      ? [bbox[0] ?? 0, bbox[1] ?? 0, bbox[2] ?? 0, bbox[3] ?? 0] as const
-      : null;
-  const hasBbox = normalizedBbox != null && normalizedBbox.some((v) => v > 0);
 
   return (
     <div className={`rounded-xl border border-outline-variant/30 bg-surface-container-lowest overflow-hidden flex flex-col ${className}`}>
@@ -551,7 +601,7 @@ export function PdfPreview({
       >
         <div className="relative inline-block shadow-md rounded bg-white overflow-hidden border border-outline-variant/30">
           <canvas ref={canvasRef} className="block max-w-none" />
-          {hasBbox && normalizedBbox ? (
+          {hasBbox && normalizedBbox && currentPage === (pageStart || 1) ? (
             <div
               ref={highlightRef}
               className="absolute pointer-events-none rounded-lg bg-amber-400/25 border-2 border-amber-500 ring-4 ring-amber-400/40 transition-all duration-300 shadow-md animate-pulse"

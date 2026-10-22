@@ -855,6 +855,7 @@
     "showExcerpt": "Xem đoạn trích văn bản",
     "sourcePill": "Nguồn #{{marker}}",
     "viewingPage": "Trang {{page}}",
+    "viewingSheet": "Trang tính: {{sheet}}",
     "excelOrigin": "Bảng tính Excel (.xlsx)",
     "excelPdfPageLabel": "Excel (.xlsx) ➔ Trang {{page}}",
     "excelPdfSublabel": "Bản chuẩn hóa PDF",
