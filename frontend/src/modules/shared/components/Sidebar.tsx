@@ -7,6 +7,8 @@ import { useTranslation } from "react-i18next";
 import { useAppDispatch, useAppSelector } from "@/modules/shared/store/store";
 import { setMobileSidebarOpen, setSystemConfig } from "@/modules/shared/store/uiSlice";
 import { getAuthConfig } from "@/modules/auth/api/authApi";
+import { useCan } from "@/modules/shared/auth/PermissionContext";
+import type { PermissionAction } from "@/modules/shared/auth/permissions";
 
 interface NavConfig {
   key: "dashboard" | "documents" | "members" | "playground" | "settings" | "admin";
@@ -14,6 +16,7 @@ interface NavConfig {
   matchPaths: string[];
   icon: string;
   badge?: string;
+  requiredActions?: PermissionAction[];
 }
 
 const NAV_CONFIGS: NavConfig[] = [
@@ -22,30 +25,35 @@ const NAV_CONFIGS: NavConfig[] = [
     href: "/",
     matchPaths: ["/", "/dashboard"],
     icon: "dashboard",
+    requiredActions: ["project:read"],
   },
   {
     key: "documents",
     href: "/documents",
     matchPaths: ["/documents", "/ingest"],
     icon: "folder_data",
+    requiredActions: ["document:read", "document:create"],
   },
   {
     key: "members",
     href: "/members",
     matchPaths: ["/members"],
     icon: "badge",
+    requiredActions: ["member:read", "member:invite", "member:update_role"],
   },
   {
     key: "playground",
     href: "/chat",
     matchPaths: ["/chat", "/playground"],
     icon: "smart_toy",
+    requiredActions: ["rag:query"],
   },
   {
     key: "settings",
     href: "/settings",
     matchPaths: ["/settings"],
     icon: "tune",
+    requiredActions: ["project:update", "openproject:config", "openproject:sync"],
   },
 ];
 
@@ -56,6 +64,7 @@ export function Sidebar() {
   const mobileOpen = useAppSelector((state) => state.ui.mobileSidebarOpen);
   const user = useAppSelector((state) => state.auth.user);
   const systemConfig = useAppSelector((state) => state.ui.systemConfig);
+  const { can, isGlobalAdmin, loading, actions } = useCan();
 
   useEffect(() => {
     if (!systemConfig) {
@@ -67,14 +76,37 @@ export function Sidebar() {
     }
   }, [dispatch, systemConfig]);
 
-  const isSuperAdmin =
-    user?.role === "Super Admin" ||
-    user?.role === "Admin" ||
-    user?.email === "superadmin@tgl-sol.com";
+  const hasAdminAccess = useMemo(() => {
+    return (
+      isGlobalAdmin ||
+      user?.role === "Super Admin" ||
+      user?.role === "Admin" ||
+      user?.email === "superadmin@tgl-sol.com" ||
+      can(
+        [
+          "system:user_manage",
+          "system:user_approve",
+          "system:audit_read",
+          "system:policy_manage",
+          "system:settings_edit",
+        ],
+        "any"
+      )
+    );
+  }, [isGlobalAdmin, user, can]);
 
   const navItems = useMemo(() => {
-    const items = [...NAV_CONFIGS];
-    if (isSuperAdmin) {
+    const items = NAV_CONFIGS.filter((item) => {
+      // Global admins have access to all modules
+      if (isGlobalAdmin) return true;
+      if (!item.requiredActions || item.requiredActions.length === 0) return true;
+      // While permissions are loading for the first time for a non-admin, keep items visible to prevent layout shift
+      if (loading && actions.length === 0) return true;
+      // Check if user has ANY of the required actions according to the active security matrix
+      return can(item.requiredActions, "any");
+    });
+
+    if (hasAdminAccess) {
       items.push({
         key: "admin",
         href: "/admin",
@@ -83,7 +115,7 @@ export function Sidebar() {
       });
     }
     return items;
-  }, [isSuperAdmin]);
+  }, [isGlobalAdmin, loading, actions, can, hasAdminAccess]);
 
   const isCurrentActive = (item: NavConfig) => {
     if (item.href === "/") {
