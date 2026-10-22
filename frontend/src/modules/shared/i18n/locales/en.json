@@ -7,7 +7,7 @@
     "dashboard": "Project Overview",
     "documents": "Document Repository & Files",
     "members": "Members & Access Tags",
-    "playground": "RAG",
+    "playground": "RAG Chat Assistant",
     "settings": "Index & Vector DB Settings",
     "admin": "System Admin",
     "tenant": "TGL Solutions RAG",
@@ -478,7 +478,7 @@
   },
   "settings": {
     "breadcrumb_home": "Home",
-    "breadcrumb_project": "Project CS-RAG-01",
+    "breadcrumb_project": "Project",
     "breadcrumb_settings": "Index & Vector DB Settings",
     "title": "Indexing, Vector DB & Data Governance Settings",
     "subtitle": "Customize chunking parameters, embedding models, reranking algorithms, and project data policies.",

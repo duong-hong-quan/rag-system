@@ -16,6 +16,7 @@ import { Can } from "@/modules/shared/components/Can";
 import { useCan } from "@/modules/shared/auth/PermissionContext";
 import { useTranslation } from "react-i18next";
 import { Modal, message } from "antd";
+import { Breadcrumb } from "@/modules/shared/components/Breadcrumb";
 
 export default function MembersPage() {
   const { t } = useTranslation();
@@ -194,13 +195,13 @@ export default function MembersPage() {
         <div className="flex flex-col w-full gap-space-md">
           {/* Header Card */}
           <div className="flex flex-col gap-space-sm bg-surface-container-lowest p-3.5 sm:p-space-lg rounded-xl shadow-xs border border-outline-variant/30">
-            <div className="flex items-center gap-space-xs font-body-sm text-xs text-on-surface-variant">
-              <span className="hover:text-primary cursor-pointer transition-colors">{t("members.breadcrumb_home")}</span>
-              <span className="text-outline-variant">/</span>
-              <span className="hover:text-primary cursor-pointer transition-colors">{t("members.breadcrumb_project")}</span>
-              <span className="text-outline-variant">/</span>
-              <span className="text-on-surface font-medium">{t("members.breadcrumb_members")}</span>
-            </div>
+            <Breadcrumb
+              items={[
+                { label: t("members.breadcrumb_home", "Trang chủ"), href: "/", icon: "home" },
+                { label: activeProject?.name || t("members.breadcrumb_project", "Dự án"), href: "/" },
+                { label: t("members.breadcrumb_members", "Thành viên & Phân quyền") },
+              ]}
+            />
 
             <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-space-md mt-1">
               <div className="flex flex-col max-w-3xl">

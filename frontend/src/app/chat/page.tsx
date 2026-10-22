@@ -23,6 +23,7 @@ import { CitationPreviewModal } from "@/modules/citations/components/CitationPre
 import { ExportBundleModal } from "@/modules/citations/components/ExportBundleModal";
 
 import { useProjects } from "@/modules/projects/hooks/useProjects";
+import { Breadcrumb } from "@/modules/shared/components/Breadcrumb";
 
 export default function ChatPlaygroundPage() {
   const { t } = useTranslation();
@@ -143,13 +144,13 @@ export default function ChatPlaygroundPage() {
           {/* Header */}
           <div className="bg-surface-container-lowest rounded-xl p-space-md shadow-xs border border-outline-variant/30 flex flex-col xl:flex-row xl:items-center justify-between gap-space-md">
             <div className="flex flex-col gap-1.5">
-              <div className="flex items-center gap-2 font-body-sm text-xs text-on-surface-variant">
-                <span>{t("playground.breadcrumb_home", "Trang chủ")}</span>
-                <span className="text-outline-variant">/</span>
-                <span>{activeProject?.name || activeProjectId || t("playground.breadcrumb_project", "Dự án")}</span>
-                <span className="text-outline-variant">/</span>
-                <span className="text-on-surface font-medium">{t("playground.breadcrumb_chat", "Trợ lý AI")}</span>
-              </div>
+              <Breadcrumb
+                items={[
+                  { label: t("common.home", "Trang chủ"), href: "/", icon: "home" },
+                  { label: activeProject?.name || t("playground.breadcrumb_project", "Dự án"), href: "/" },
+                  { label: t("playground.breadcrumb_chat", "Trợ lý AI") },
+                ]}
+              />
               <div className="flex flex-wrap items-center gap-2 sm:gap-3 pt-1">
                 <h1 className="font-headline-lg text-lg sm:text-2xl text-on-surface font-bold tracking-tight">
                   {t("playground.title", "Trợ lý AI & Tra cứu Tri thức")}
