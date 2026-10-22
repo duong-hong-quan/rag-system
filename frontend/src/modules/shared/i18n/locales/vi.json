@@ -7,7 +7,7 @@
     "dashboard": "Tổng quan dự án",
     "documents": "Kho tài liệu & Files",
     "members": "Thành viên & Quyền Tag",
-    "playground": "RAG",
+    "playground": "Trợ lý Chat RAG",
     "settings": "Cài đặt Index & Vector DB",
     "admin": "Quản trị hệ thống",
     "tenant": "TGL Solutions RAG",
@@ -398,7 +398,7 @@
     "candidate_source_status": "Đang đối chiếu nguồn ứng viên..."
   },
   "members": {
-    "breadcrumb_home": "Home",
+    "breadcrumb_home": "Trang chủ",
     "breadcrumb_project": "Dự án",
     "breadcrumb_members": "Thành viên & Phân quyền",
     "title": "Thành viên Dự án & Ma trận Access Tags",
@@ -477,8 +477,8 @@
     "status_active": "Đang hoạt động"
   },
   "settings": {
-    "breadcrumb_home": "Home",
-    "breadcrumb_project": "Dự án CS-RAG-01",
+    "breadcrumb_home": "Trang chủ",
+    "breadcrumb_project": "Dự án",
     "breadcrumb_settings": "Cài đặt Index & Vector DB",
     "title": "Cài đặt Indexing, Vector DB & Quản trị dữ liệu",
     "subtitle": "Tùy chỉnh thông số phân tách chunks, mô hình nhúng embedding, thuật toán tái xếp hạng reranker và chính sách dữ liệu dự án.",

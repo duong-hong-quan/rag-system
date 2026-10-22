@@ -2,7 +2,10 @@ import io
 
 import openpyxl
 
-from ragapp.modules.ingestion.converters.excel_to_pdf import convert_xlsx_to_pdf
+from ragapp.modules.ingestion.converters.excel_to_pdf import (
+    convert_xlsx_to_pdf,
+    prepare_xlsx_for_pdf_rendering,
+)
 from ragapp.modules.ingestion.parsers.pdf_parser import PdfParser
 
 
@@ -192,12 +195,6 @@ def test_convert_xlsx_to_pdf_gotenberg_fallback_on_error(monkeypatch):
 
 def test_prepare_xlsx_for_pdf_rendering():
     """Verifies that prepare_xlsx_for_pdf_rendering applies wrap_text, auto row heights, and page setup."""
-    import io
-
-    import openpyxl
-
-    from ragapp.modules.ingestion.converters.excel_to_pdf import prepare_xlsx_for_pdf_rendering
-
     wb = openpyxl.Workbook()
     ws = wb.active
     ws.title = "DataSheet"
@@ -224,11 +221,37 @@ def test_prepare_xlsx_for_pdf_rendering():
     # Check row height was reset to None for dynamic expansion
     assert res_ws.row_dimensions[1].height is None
 
-    # Check page setup (Landscape, fitToWidth, no print_area)
+    # Check page setup (Landscape, fitToWidth, fitToHeight is None, no print_area)
     assert res_ws.sheet_properties.pageSetUpPr.fitToPage is True
     assert res_ws.page_setup.fitToWidth == 1
+    assert res_ws.page_setup.fitToHeight is None
     assert res_ws.page_setup.orientation == "landscape"
+    assert str(res_ws.page_setup.paperSize) == str(res_ws.PAPERSIZE_A4)
+    assert res_ws.page_margins.left == 0.25
     assert not res_ws.print_area
+
+
+def test_prepare_xlsx_wide_sheet_chooses_a3():
+    """Verifies that sheets with more than 14 columns automatically use A3 landscape."""
+    wb = openpyxl.Workbook()
+    ws = wb.active
+    ws.title = "WideSpec"
+    # Create 20 columns
+    ws.append([f"Col_{i}" for i in range(1, 21)])
+    ws.append([f"Val_{i}" for i in range(1, 21)])
+
+    in_buf = io.BytesIO()
+    wb.save(in_buf)
+
+    out_bytes = prepare_xlsx_for_pdf_rendering(in_buf.getvalue())
+    res_wb = openpyxl.load_workbook(io.BytesIO(out_bytes))
+    res_ws = res_wb["WideSpec"]
+
+    assert str(res_ws.page_setup.paperSize) == str(res_ws.PAPERSIZE_A3)
+    assert res_ws.page_setup.fitToWidth == 1
+    assert res_ws.page_setup.fitToHeight is None
+    assert res_ws.page_setup.orientation == "landscape"
+
 
 
 

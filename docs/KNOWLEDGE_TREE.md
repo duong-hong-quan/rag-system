@@ -737,6 +737,7 @@ Auto-generated — do not edit by hand.
 │   │   │       │   │   └── Tooltip.tsx
 │   │   │       │   ├── AppLoadingScreen.tsx
 │   │   │       │   ├── AppShell.tsx
+│   │   │       │   ├── Breadcrumb.tsx
 │   │   │       │   ├── Can.tsx
 │   │   │       │   ├── Sidebar.tsx
 │   │   │       │   ├── ThemeToggle.tsx

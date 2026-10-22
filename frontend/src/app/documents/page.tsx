@@ -25,6 +25,7 @@ import { OpenProjectSyncCard } from "@/modules/openproject/components/OpenProjec
 import { listProjectMembers, type ProjectMember } from "@/modules/members/api/membersApi";
 import { useProjectRole } from "@/modules/projects/hooks/useProjectRole";
 import { Can } from "@/modules/shared/components/Can";
+import { Breadcrumb } from "@/modules/shared/components/Breadcrumb";
 import { useCan } from "@/modules/shared/auth/PermissionContext";
 import { JobStatusBadge } from "@/modules/ingest/components/JobStatusBadge";
 import type {
@@ -648,13 +649,14 @@ export default function DocumentsPage({ defaultTab = "repository" }: DocumentsPa
           <div className="flex flex-col gap-space-sm bg-surface-container-lowest p-3.5 sm:p-space-lg rounded-xl shadow-xs border border-outline-variant/30">
             <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
               <div className="flex flex-col gap-1">
-                <div className="flex items-center gap-space-xs font-body-sm text-xs text-on-surface-variant">
-                  <span>{t("documents.breadcrumb_home")}</span>
-                  <span className="material-symbols-outlined text-[14px]">chevron_right</span>
-                  <span>{activeProject?.name || activeProjectId || t("documents.breadcrumb_project")}</span>
-                  <span className="material-symbols-outlined text-[14px]">chevron_right</span>
-                  <span className="text-primary font-semibold">{t("documents.breadcrumb_ingest")}</span>
-                </div>
+                <Breadcrumb
+                  separator="chevron"
+                  items={[
+                    { label: t("common.home", "Trang chủ"), href: "/", icon: "home" },
+                    { label: activeProject?.name || t("documents.breadcrumb_project", "Dự án"), href: "/" },
+                    { label: t("documents.breadcrumb_ingest", "Kho tài liệu & Nạp tri thức") },
+                  ]}
+                />
                 <div className="flex items-center gap-3">
                   <h1 className="font-headline-lg text-lg sm:text-2xl text-on-surface font-bold tracking-tight">
                     {t("documents.page_title")}

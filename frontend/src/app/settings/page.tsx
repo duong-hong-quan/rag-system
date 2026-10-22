@@ -7,6 +7,7 @@ import { useProjects } from "@/modules/projects/hooks/useProjects";
 import { listProjectDocuments, getProjectStats } from "@/modules/projects/api/projectApi";
 import { OpenProjectSyncCard } from "@/modules/openproject/components/OpenProjectSyncCard";
 import { API_BASE_URL } from "@/modules/shared/api/config";
+import { Breadcrumb } from "@/modules/shared/components/Breadcrumb";
 
 export default function SettingsPage() {
   const { t } = useTranslation();
@@ -56,13 +57,13 @@ export default function SettingsPage() {
         <div className="flex flex-col w-full max-w-4xl gap-4 sm:gap-6">
           {/* Header */}
           <div className="bg-surface-container-lowest p-space-md sm:p-space-lg rounded-xl shadow-xs border border-outline-variant/30 flex flex-col gap-1">
-            <div className="flex items-center gap-space-xs font-body-sm text-xs text-on-surface-variant">
-              <span>{t("settings.breadcrumb_home", "Trang chủ")}</span>
-              <span>/</span>
-              <span>{activeProject?.name || activeProjectId || t("settings.breadcrumb_project", "Dự án")}</span>
-              <span>/</span>
-              <span className="text-on-surface font-medium">{t("settings.breadcrumb_settings", "Cài đặt")}</span>
-            </div>
+            <Breadcrumb
+              items={[
+                { label: t("settings.breadcrumb_home", "Trang chủ"), href: "/", icon: "home" },
+                { label: activeProject?.name || activeProjectId || t("settings.breadcrumb_project", "Dự án"), href: "/" },
+                { label: t("settings.breadcrumb_settings", "Cài đặt Index & Vector DB") },
+              ]}
+            />
             <h1 className="font-headline-lg text-xl sm:text-2xl text-on-surface font-bold tracking-tight mt-1">
               {t("settings.title", "Cài đặt Không gian & Cấu hình RAG")}
             </h1>

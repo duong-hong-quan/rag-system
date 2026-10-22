@@ -1,7 +1,8 @@
 "use client";
 
-import { useState, useEffect, useSyncExternalStore } from "react";
-import { useRouter } from "next/navigation";
+import { useState, useEffect, useMemo, useRef, useSyncExternalStore } from "react";
+import { usePathname, useRouter } from "next/navigation";
+import Link from "next/link";
 import { Dropdown } from "antd";
 import { useTranslation } from "react-i18next";
 import { useProjects } from "@/modules/projects/hooks/useProjects";
@@ -9,20 +10,91 @@ import { ProjectDropdown } from "@/modules/projects/components/ProjectDropdown";
 import { NotificationPopover } from "@/modules/notifications/components/NotificationPopover";
 import { getProjectStats, getGlobalStats } from "@/modules/projects/api/projectApi";
 import { useAppDispatch, useAppSelector } from "@/modules/shared/store/store";
-import { setCreateProjectModalOpen, setLanguage, toggleMobileSidebar } from "@/modules/shared/store/uiSlice";
+import { setLanguage, toggleMobileSidebar } from "@/modules/shared/store/uiSlice";
 import { logout } from "@/modules/auth/store/authSlice";
+import { Breadcrumb, type BreadcrumbItem } from "./Breadcrumb";
 
 const emptySubscribe = () => () => {};
 
 export function TopBar() {
   const { t, i18n } = useTranslation();
   const router = useRouter();
+  const pathname = usePathname();
   const dispatch = useAppDispatch();
   const { activeProjectId, activeProject } = useProjects();
   const currentLang = useAppSelector((state) => state.ui.language);
   const { user, isAuthenticated } = useAppSelector((state) => state.auth);
   const [chunkCount, setChunkCount] = useState<number | null>(null);
+  const [quickSearch, setQuickSearch] = useState("");
+  const searchInputRef = useRef<HTMLInputElement>(null);
   const mounted = useSyncExternalStore(emptySubscribe, () => true, () => false);
+
+  // Global shortcut Ctrl+K / Cmd+K
+  useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") {
+        e.preventDefault();
+        searchInputRef.current?.focus();
+      }
+    };
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, []);
+
+  const handleSearchSubmit = (e: React.KeyboardEvent<HTMLInputElement>) => {
+    if (e.key === "Enter" && quickSearch.trim()) {
+      router.push(`/documents?q=${encodeURIComponent(quickSearch.trim())}`);
+    }
+  };
+
+  const topBarBreadcrumbs = useMemo(() => {
+    const items: BreadcrumbItem[] = [
+      { label: t("common.home", "Trang chủ"), href: "/", icon: "home" },
+    ];
+
+    if (pathname === "/" || pathname === "/dashboard") {
+      items.push({
+        label: activeProject?.name || t("nav.dashboard", "Tổng quan dự án"),
+      });
+      return items;
+    }
+
+    if (activeProject) {
+      items.push({
+        label: activeProject.name,
+        href: "/",
+      });
+    }
+
+    if (pathname.startsWith("/documents") || pathname.startsWith("/ingest")) {
+      items.push({
+        label: t("nav.documents", "Kho tài liệu & Files"),
+        href: "/documents",
+      });
+    } else if (pathname.startsWith("/chat") || pathname.startsWith("/playground")) {
+      items.push({
+        label: t("nav.playground", "Trợ lý Chat RAG"),
+        href: "/chat",
+      });
+    } else if (pathname.startsWith("/members")) {
+      items.push({
+        label: t("nav.members", "Thành viên & Quyền Tag"),
+        href: "/members",
+      });
+    } else if (pathname.startsWith("/settings")) {
+      items.push({
+        label: t("nav.settings", "Cài đặt Index & Vector DB"),
+        href: "/settings",
+      });
+    } else if (pathname.startsWith("/admin")) {
+      items.push({
+        label: t("nav.admin", "Quản trị hệ thống"),
+        href: "/admin",
+      });
+    }
+
+    return items;
+  }, [pathname, activeProject, t]);
 
   useEffect(() => {
     let isMounted = true;
@@ -54,24 +126,20 @@ export function TopBar() {
 
   return (
     <header className="fixed top-0 left-0 lg:left-60 right-0 h-16 bg-surface-container-lowest z-40 px-3 sm:px-space-md lg:px-space-lg shadow-[0_1px_8px_rgba(0,0,0,0.04)] border-b border-outline-variant/30 flex items-center justify-between gap-2 sm:gap-space-md">
-      {/* Left: Hamburger menu (mobile/tablet) & Project selector & breadcrumb */}
+      {/* Left: Hamburger menu (mobile/tablet) & Project selector & dynamic breadcrumb */}
       <div className="flex items-center gap-2 sm:gap-space-md min-w-0">
         <button
           onClick={() => dispatch(toggleMobileSidebar())}
           className="p-1.5 -ml-1 rounded-lg text-on-surface-variant hover:bg-surface-container-high lg:hidden shrink-0 flex items-center justify-center transition-colors"
-          aria-label="Mở danh mục điều hướng"
+          aria-label={t("common.open_nav", "Mở danh mục điều hướng")}
         >
           <span className="material-symbols-outlined text-[24px]">menu</span>
         </button>
 
         <ProjectDropdown mounted={mounted} />
 
-        <div className="hidden xl:flex items-center gap-1.5 font-body-sm text-xs text-on-surface-variant">
-          <span className="hover:text-on-surface cursor-pointer">{t("topbar.kb_breadcrumb", "Knowledge Base")}</span>
-          <span>/</span>
-          <span className="hover:text-on-surface cursor-pointer">{t("topbar.cs_breadcrumb", "Customer Service")}</span>
-          <span>/</span>
-          <span className="text-on-surface font-medium">{t("topbar.workspace_breadcrumb", "Workspace")}</span>
+        <div className="hidden xl:flex items-center min-w-0 pl-1">
+          <Breadcrumb items={topBarBreadcrumbs} />
         </div>
       </div>
 
@@ -81,11 +149,15 @@ export function TopBar() {
         <div className="relative hidden md:flex items-center">
           <span className="material-symbols-outlined absolute left-2.5 text-outline text-[16px]">search</span>
           <input
+            ref={searchInputRef}
+            value={quickSearch}
+            onChange={(e) => setQuickSearch(e.target.value)}
+            onKeyDown={handleSearchSubmit}
             className="pl-8 pr-12 py-1.5 bg-surface-container-low rounded-lg font-body-sm text-xs text-on-surface placeholder:text-outline border border-outline-variant/20 focus:outline-none focus:ring-1 focus:ring-primary w-64 transition-all"
             placeholder={t("topbar.quick_search_placeholder", "Tìm kiếm nhanh kiến thức... (Ctrl+K)")}
             type="text"
           />
-          <span className="font-code-sm text-[10px] px-1.5 py-0.5 bg-surface-container-high text-on-surface-variant rounded absolute right-1.5 font-medium">
+          <span className="font-code-sm text-[10px] px-1.5 py-0.5 bg-surface-container-high text-on-surface-variant rounded absolute right-1.5 font-medium pointer-events-none">
             ⌘K
           </span>
         </div>
@@ -122,12 +194,13 @@ export function TopBar() {
         <NotificationPopover />
 
         {/* Documentation link */}
-        <button
-          className="p-1.5 rounded-lg text-on-surface-variant hover:bg-surface-container-high hover:text-on-surface transition-colors hidden sm:inline-flex"
+        <Link
+          href="/documents"
+          className="p-1.5 rounded-lg text-on-surface-variant hover:bg-surface-container-high hover:text-on-surface transition-colors hidden sm:inline-flex items-center justify-center"
           title={t("topbar.docs_tooltip", "Tài liệu hướng dẫn RAG Studio")}
         >
           <span className="material-symbols-outlined text-[20px]">menu_book</span>
-        </button>
+        </Link>
 
         {/* User Profile */}
         {isAuthenticated && user ? (
@@ -189,13 +262,13 @@ export function TopBar() {
             </button>
           </Dropdown>
         ) : (
-          <a
+          <Link
             href="/login"
             className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-primary text-white text-xs font-semibold hover:bg-primary-container transition-colors shadow-xs"
           >
             <span className="material-symbols-outlined text-[16px]">login</span>
             <span>{t("topbar.login", "Đăng nhập")}</span>
-          </a>
+          </Link>
         )}
       </div>
     </header>

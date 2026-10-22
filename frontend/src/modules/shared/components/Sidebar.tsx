@@ -25,8 +25,8 @@ const NAV_CONFIGS: NavConfig[] = [
   },
   {
     key: "documents",
-    href: "/ingest",
-    matchPaths: ["/ingest", "/documents"],
+    href: "/documents",
+    matchPaths: ["/documents", "/ingest"],
     icon: "folder_data",
   },
   {

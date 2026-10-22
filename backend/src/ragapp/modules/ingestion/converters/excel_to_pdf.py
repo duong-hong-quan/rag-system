@@ -384,21 +384,32 @@ def prepare_xlsx_for_pdf_rendering(xlsx_bytes: bytes) -> bytes:
     """Preprocesses Excel workbook before PDF conversion:
     1. Enables text wrapping (wrap_text=True) on all non-empty cells with top vertical alignment.
     2. Resets fixed row heights to None so LibreOffice/Calc auto-fits row height to content without clipping.
-    3. Normalizes column widths so text doesn't get clipped into narrow slivers.
-    4. Sets page layout to Landscape (orientation="landscape") and Fit-To-Width (fitToWidth=1, fitToHeight=0)
-       so all columns print cleanly across the page without horizontal truncation.
-    5. Clears legacy manual print areas and page breaks that create empty or orphaned pages.
+    3. Preserves author's custom column widths or calculates clean proportional widths for unstyled columns.
+    4. Sets page layout to Landscape (orientation="landscape") and Fit-To-Width (fitToWidth=1, fitToHeight=None).
+       Omitting fitToHeight allows LibreOffice Calc to flow rows downward across pages naturally without zero-height rejection.
+    5. Dynamically chooses A3 Landscape for wide spreadsheets (> 14 columns, such as UI unit specs) and A4 Landscape otherwise.
+    6. Sets narrow print margins (0.25 inch) for maximum horizontal printable area.
+    7. Clears legacy manual print areas and page breaks that create empty or orphaned pages.
     """
     try:
         wb = openpyxl.load_workbook(io.BytesIO(xlsx_bytes))
         for sheet in wb.worksheets:
+            max_cols = sheet.max_column or 1
+
             # Configure page setup to Landscape and fit all columns across the page width
             sheet.sheet_properties.pageSetUpPr.fitToPage = True
             sheet.page_setup.fitToWidth = 1
-            sheet.page_setup.fitToHeight = 0
+            sheet.page_setup.fitToHeight = None  # Omit from OpenXML so LibreOffice Calc allows natural vertical flow without zero-height rejection
             sheet.page_setup.scale = None
             sheet.page_setup.orientation = "landscape"
-            sheet.page_setup.paperSize = sheet.PAPERSIZE_A4
+            # Use A3 Landscape for wide spreadsheets (> 14 columns) to ensure crystal clear readability
+            sheet.page_setup.paperSize = sheet.PAPERSIZE_A3 if max_cols > 14 else sheet.PAPERSIZE_A4
+
+            # Narrow margins (0.25 inch left/right, 0.35 inch top/bottom) for maximum printable area
+            sheet.page_margins.left = 0.25
+            sheet.page_margins.right = 0.25
+            sheet.page_margins.top = 0.35
+            sheet.page_margins.bottom = 0.35
 
             # Clear legacy manual print areas and page breaks that create fragmented/empty pages
             sheet.print_area = None
@@ -425,11 +436,14 @@ def prepare_xlsx_for_pdf_rendering(xlsx_bytes: bytes) -> bytes:
                         longest_line = max(len(ln) for ln in lines) if lines else len(val_str)
                         col_letter = get_column_letter(cell.column)
                         col_widths[col_letter] = max(
-                            col_widths.get(col_letter, 10), min(longest_line + 3, 50)
+                            col_widths.get(col_letter, 8), min(longest_line + 2, 45)
                         )
 
+            # Only set column width if author didn't define a custom width
             for col_letter, width in col_widths.items():
-                sheet.column_dimensions[col_letter].width = max(12, width)
+                dim = sheet.column_dimensions.get(col_letter)
+                if dim is None or not getattr(dim, "customWidth", False):
+                    sheet.column_dimensions[col_letter].width = max(8, width)
 
         buffer = io.BytesIO()
         wb.save(buffer)
