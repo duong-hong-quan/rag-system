@@ -219,13 +219,11 @@ def convert_xlsx_to_pdf_reportlab(xlsx_bytes: bytes) -> bytes:
     # Determine maximum number of columns across sheets to choose page dimensions
     max_cols = max(len(rows[0]) for _, rows in extracted_sheets)
 
-    # Select page geometry based on column density
-    if max_cols > 12:
+    # Spreadsheets are best rendered in Landscape orientation to prevent column clipping
+    if max_cols > 14:
         page_size = landscape(A3)
-    elif max_cols > 6:
-        page_size = landscape(A4)
     else:
-        page_size = A4
+        page_size = landscape(A4)
 
     page_width, _ = page_size
     left_margin = 24
@@ -352,7 +350,9 @@ def convert_xlsx_to_pdf_reportlab(xlsx_bytes: bytes) -> bytes:
     return buffer.getvalue()
 
 
-def convert_xlsx_to_pdf_gotenberg(xlsx_bytes: bytes, gotenberg_url: str) -> bytes | None:
+def convert_xlsx_to_pdf_gotenberg(
+    xlsx_bytes: bytes, gotenberg_url: str, landscape: bool = True
+) -> bytes | None:
     """Converts XLSX bytes to PDF bytes using Gotenberg HTTP API (stateless LibreOffice container)."""
     endpoint = f"{gotenberg_url.rstrip('/')}/forms/libreoffice/convert"
     try:
@@ -364,7 +364,10 @@ def convert_xlsx_to_pdf_gotenberg(xlsx_bytes: bytes, gotenberg_url: str) -> byte
                     "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
                 )
             }
-            response = client.post(endpoint, files=files)
+            data: dict[str, str] = {}
+            if landscape:
+                data["landscape"] = "true"
+            response = client.post(endpoint, files=files, data=data)
             if response.status_code == 200 and response.content:
                 return response.content
             logger.warning(
@@ -382,19 +385,27 @@ def prepare_xlsx_for_pdf_rendering(xlsx_bytes: bytes) -> bytes:
     1. Enables text wrapping (wrap_text=True) on all non-empty cells with top vertical alignment.
     2. Resets fixed row heights to None so LibreOffice/Calc auto-fits row height to content without clipping.
     3. Normalizes column widths so text doesn't get clipped into narrow slivers.
-    4. Sets page layout to Landscape (if > 6 columns) and Fit-To-Width (fitToWidth=1, fitToHeight=0)
+    4. Sets page layout to Landscape (orientation="landscape") and Fit-To-Width (fitToWidth=1, fitToHeight=0)
        so all columns print cleanly across the page without horizontal truncation.
+    5. Clears legacy manual print areas and page breaks that create empty or orphaned pages.
     """
     try:
         wb = openpyxl.load_workbook(io.BytesIO(xlsx_bytes))
         for sheet in wb.worksheets:
-            max_cols = sheet.max_column or 1
-            # Configure page setup to fit all columns across the page width
+            # Configure page setup to Landscape and fit all columns across the page width
             sheet.sheet_properties.pageSetUpPr.fitToPage = True
             sheet.page_setup.fitToWidth = 1
             sheet.page_setup.fitToHeight = 0
-            sheet.page_setup.orientation = "landscape" if max_cols > 6 else "portrait"
+            sheet.page_setup.scale = None
+            sheet.page_setup.orientation = "landscape"
             sheet.page_setup.paperSize = sheet.PAPERSIZE_A4
+
+            # Clear legacy manual print areas and page breaks that create fragmented/empty pages
+            sheet.print_area = None
+            if hasattr(sheet, "row_breaks") and hasattr(sheet.row_breaks, "brk"):
+                sheet.row_breaks.brk = []
+            if hasattr(sheet, "col_breaks") and hasattr(sheet.col_breaks, "brk"):
+                sheet.col_breaks.brk = []
 
             col_widths: dict[str, int] = {}
             for row in sheet.iter_rows():

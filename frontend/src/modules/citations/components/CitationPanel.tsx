@@ -83,6 +83,12 @@ export function CitationPanel({
 
   const activeHasPdf = canPreviewAsPdf(activeCitation);
   const activeIsExcel = isExcelCitation(activeCitation);
+  const activeSheetName =
+    activeCitation?.locator?.kind === "sheet"
+      ? activeCitation.locator.sheet
+      : activeCitation && "sheet_name" in activeCitation && typeof (activeCitation as any).sheet_name === "string"
+        ? (activeCitation as any).sheet_name
+        : null;
 
   const handleOpenOriginal = async (c: NormalizedCitation) => {
     if (!c.document.document_id || !c.document.version_id) return;
@@ -209,7 +215,8 @@ export function CitationPanel({
               {citations.map((c) => {
                 const isSelected = activeCitation.marker_index === c.marker_index;
                 const isXls = isExcelCitation(c);
-                const pageNum = c.locator.kind === "page" ? c.locator.page_start : 1;
+                const pageNum = c.locator?.kind === "page" ? c.locator.page_start : 1;
+                const sheet = c.locator?.kind === "sheet" ? c.locator.sheet : null;
                 return (
                   <button
                     key={`${c.passage_id}-${c.marker_index}`}
@@ -222,14 +229,15 @@ export function CitationPanel({
                     }`}
                   >
                     <span className="font-mono">[{c.marker_index}]</span>
-                    {isXls && (
-                      <span className="text-[10px] px-1 rounded bg-emerald-100 dark:bg-emerald-950/70 text-emerald-800 dark:text-emerald-300 font-bold border border-emerald-300/60">
-                        Excel
+                    {isXls ? (
+                      <span className="text-[10px] px-1 rounded bg-emerald-100 dark:bg-emerald-950/70 text-emerald-800 dark:text-emerald-300 font-bold border border-emerald-300/60 max-w-[100px] truncate">
+                        {sheet || "Excel"}
+                      </span>
+                    ) : (
+                      <span className="text-[10px] opacity-85">
+                        {t("citations.page_short", { defaultValue: `Tr.${pageNum}` })}
                       </span>
                     )}
-                    <span className="text-[10px] opacity-85">
-                      {t("citations.page_short", { defaultValue: `Tr.${pageNum}` })}
-                    </span>
                   </button>
                 );
               })}
@@ -252,13 +260,18 @@ export function CitationPanel({
                 <div className="flex items-center gap-1.5 text-[10px] text-on-surface-variant font-code-sm truncate">
                   {activeIsExcel ? (
                     <span className="px-1.5 py-0.2 rounded bg-emerald-100 dark:bg-emerald-950/60 text-emerald-800 dark:text-emerald-300 font-semibold border border-emerald-300/50">
-                      {t("citations.excelOrigin", "Excel (.xlsx)")} ➔ {t("citations.viewingPage", {
-                        page: activeCitation.locator.kind === "page" ? activeCitation.locator.page_start : 1,
-                        defaultValue: `Trang ${activeCitation.locator.kind === "page" ? activeCitation.locator.page_start : 1}`,
-                      })}
+                      {t("citations.excelOrigin", "Bảng tính Excel (.xlsx)")}
+                      {activeSheetName ? (
+                        <> · {t("citations.viewingSheet", { sheet: activeSheetName, defaultValue: `Trang tính: ${activeSheetName}` })}</>
+                      ) : activeCitation.locator?.kind === "page" ? (
+                        <> · {t("citations.viewingPage", {
+                          page: activeCitation.locator.page_start,
+                          defaultValue: `Trang ${activeCitation.locator.page_start}`,
+                        })}</>
+                      ) : null}
                     </span>
                   ) : (
-                    activeCitation.locator.kind === "page" && (
+                    activeCitation.locator?.kind === "page" && (
                       <span>
                         {t("citations.viewingPage", {
                           page: activeCitation.locator.page_start,
@@ -339,6 +352,7 @@ export function CitationPanel({
                 bbox={
                   activeCitation.locator.kind === "page" ? activeCitation.locator.bbox : null
                 }
+                sheetName={activeSheetName}
                 snippet={activeCitation.snippet}
                 maxViewportHeight="h-full flex-1 max-h-none"
                 className="h-full border-0 rounded-none shadow-none"
