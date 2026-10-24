@@ -107,9 +107,9 @@ git pull origin main
 NEW_COMMIT=$(git rev-parse HEAD 2>/dev/null || echo "head")
 echo -e "${CYAN}→ Deployed Commits: ${OLD_COMMIT:0:8} → ${NEW_COMMIT:0:8}${NC}"
 
-# 6. Ensure shared base services (Postgres, Minio, Gotenberg, OpenProject Sync, Nginx) are running
+# 6. Ensure shared base services (Postgres, Minio, Gotenberg, OpenProject Sync) are running
 echo -e "\n${YELLOW}[2/6] Ensuring core foundation services are running...${NC}"
-docker compose -f "$COMPOSE_FILE" up -d postgres minio gotenberg openproject-sync nginx
+docker compose -f "$COMPOSE_FILE" up -d postgres minio gotenberg openproject-sync
 
 # 7. Pull or Build Images for Target Slot
 echo -e "\n${YELLOW}[3/6] Preparing container images for slot [${TARGET_SLOT}]...${NC}"
@@ -164,9 +164,18 @@ while [ $RETRY_COUNT -lt $MAX_RETRIES ]; do
     RETRY_COUNT=$((RETRY_COUNT + 1))
     echo -n "Checking slot [${TARGET_SLOT}] health (attempt ${RETRY_COUNT}/${MAX_RETRIES})... "
 
-    # Verify both backend and frontend via internal Docker network execution
-    BACKEND_STATUS=$(docker inspect --format='{{json .State.Health.Status}}' "backend-${TARGET_SLOT}" 2>/dev/null || echo '"unknown"')
-    FRONTEND_STATUS=$(docker inspect --format='{{json .State.Health.Status}}' "frontend-${TARGET_SLOT}" 2>/dev/null || echo '"unknown"')
+    # Verify both backend and frontend via internal Docker health status
+    TARGET_BACKEND_ID=$(docker compose -f "$COMPOSE_FILE" ps -q "backend-${TARGET_SLOT}" 2>/dev/null || true)
+    TARGET_FRONTEND_ID=$(docker compose -f "$COMPOSE_FILE" ps -q "frontend-${TARGET_SLOT}" 2>/dev/null || true)
+
+    BACKEND_STATUS='"unknown"'
+    FRONTEND_STATUS='"unknown"'
+    if [ -n "$TARGET_BACKEND_ID" ]; then
+        BACKEND_STATUS=$(docker inspect --format='{{json .State.Health.Status}}' "$TARGET_BACKEND_ID" 2>/dev/null || echo '"unknown"')
+    fi
+    if [ -n "$TARGET_FRONTEND_ID" ]; then
+        FRONTEND_STATUS=$(docker inspect --format='{{json .State.Health.Status}}' "$TARGET_FRONTEND_ID" 2>/dev/null || echo '"unknown"')
+    fi
 
     if [ "$BACKEND_STATUS" = '"healthy"' ] && [ "$FRONTEND_STATUS" = '"healthy"' ]; then
         echo -e "${GREEN}HEALTHY! (backend: ${BACKEND_STATUS}, frontend: ${FRONTEND_STATUS})${NC}"
@@ -195,19 +204,26 @@ if [ "$HEALTHY" = false ]; then
 fi
 
 # 11. Zero-Downtime Traffic Switch via Nginx Graceful Reload
-echo -e "\n${YELLOW}[6/6] Switching traffic to Slot [${TARGET_SLOT}] via Nginx Graceful Reload...${NC}"
+echo -e "\n${YELLOW}[6/6] Switching traffic to Slot [${TARGET_SLOT}]...${NC}"
 echo "server backend-${TARGET_SLOT}:8000 max_fails=3 fail_timeout=10s;" > "${TARGET_DIR}/${UPSTREAMS_DIR}/backend.conf"
 echo "server frontend-${TARGET_SLOT}:3000 max_fails=3 fail_timeout=10s;" > "${TARGET_DIR}/${UPSTREAMS_DIR}/frontend.conf"
 
-# Gracefully reload Nginx workers without dropping active sockets or streaming SSE
-if docker compose -f "$COMPOSE_FILE" exec -T nginx nginx -s reload; then
-    echo -e "${GREEN}✓ Nginx successfully reloaded! New traffic is now served by [${TARGET_SLOT}].${NC}"
+NGINX_RUNNING=$(docker compose -f "$COMPOSE_FILE" ps --services --filter "status=running" 2>/dev/null | grep -E '^nginx$' || true)
+if [ -z "$NGINX_RUNNING" ]; then
+    echo -e "${CYAN}→ First-time deployment detected: Starting Nginx gateway...${NC}"
+    docker compose -f "$COMPOSE_FILE" up -d nginx
+    echo -e "${GREEN}✓ Nginx successfully started! Serving [${TARGET_SLOT}].${NC}"
 else
-    echo -e "${RED}[ERROR] Nginx graceful reload failed! Reverting upstream configurations...${NC}"
-    echo "server backend-${ACTIVE_SLOT}:8000 max_fails=3 fail_timeout=10s;" > "${TARGET_DIR}/${UPSTREAMS_DIR}/backend.conf"
-    echo "server frontend-${ACTIVE_SLOT}:3000 max_fails=3 fail_timeout=10s;" > "${TARGET_DIR}/${UPSTREAMS_DIR}/frontend.conf"
-    docker compose -f "$COMPOSE_FILE" exec -T nginx nginx -s reload || true
-    exit 1
+    echo -e "${CYAN}→ Gracefully reloading Nginx workers...${NC}"
+    if docker compose -f "$COMPOSE_FILE" exec -T nginx nginx -s reload; then
+        echo -e "${GREEN}✓ Nginx successfully reloaded! New traffic is now served by [${TARGET_SLOT}].${NC}"
+    else
+        echo -e "${RED}[ERROR] Nginx graceful reload failed! Reverting upstream configurations...${NC}"
+        echo "server backend-${ACTIVE_SLOT}:8000 max_fails=3 fail_timeout=10s;" > "${TARGET_DIR}/${UPSTREAMS_DIR}/backend.conf"
+        echo "server frontend-${ACTIVE_SLOT}:3000 max_fails=3 fail_timeout=10s;" > "${TARGET_DIR}/${UPSTREAMS_DIR}/frontend.conf"
+        docker compose -f "$COMPOSE_FILE" exec -T nginx nginx -s reload || true
+        exit 1
+    fi
 fi
 
 # 12. Public URL Verification
