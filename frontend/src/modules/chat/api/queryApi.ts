@@ -1,5 +1,5 @@
 import type { Citation, FeedbackVerdictRequest, QueryResponse } from "@/modules/shared/types/api";
-import { API_BASE_URL } from "@/modules/shared/api/config";
+import { apiFetch } from "@/modules/shared/api/client";
 
 /** Server-sent events emitted by `POST /query/stream`. */
 export type StreamEvent =
@@ -57,14 +57,8 @@ export async function runQuery(
   if (accessTags && accessTags.length > 0) {
     headers["x-access-tags"] = accessTags.join(",");
   }
-  if (typeof window !== "undefined") {
-    const token = localStorage.getItem("tgl_rag_token");
-    if (token) {
-      headers["Authorization"] = `Bearer ${token}`;
-    }
-  }
 
-  const response = await fetch(`${API_BASE_URL}/query`, {
+  const response = await apiFetch("/query", {
     method: "POST",
     headers,
     body: JSON.stringify({ query, conversation_id: conversationId, project_id: projectId }),
@@ -98,14 +92,8 @@ export async function runQueryStream(
   if (accessTags && accessTags.length > 0) {
     headers["x-access-tags"] = accessTags.join(",");
   }
-  if (typeof window !== "undefined") {
-    const token = localStorage.getItem("tgl_rag_token");
-    if (token) {
-      headers["Authorization"] = `Bearer ${token}`;
-    }
-  }
 
-  const response = await fetch(`${API_BASE_URL}/query/stream`, {
+  const response = await apiFetch("/query/stream", {
     method: "POST",
     headers,
     signal,
@@ -156,7 +144,7 @@ export async function runQueryStream(
 }
 
 export async function submitFeedback(request: FeedbackVerdictRequest): Promise<void> {
-  await fetch(`${API_BASE_URL}/feedback`, {
+  await apiFetch("/feedback", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(request),

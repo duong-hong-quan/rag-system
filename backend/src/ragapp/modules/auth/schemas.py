@@ -31,6 +31,16 @@ class AuthResponse(BaseModel):
     access_token: str
     token_type: str = "bearer"
     user: UserProfile
+    refresh_token: str | None = None
+
+
+class RefreshTokenRequest(BaseModel):
+    refresh_token: str | None = Field(None, description="Optional plain refresh token if not sent via HttpOnly cookie")
+
+
+class MessageResponse(BaseModel):
+    message: str
+    detail: str | None = None
 
 
 class AuthConfigResponse(BaseModel):

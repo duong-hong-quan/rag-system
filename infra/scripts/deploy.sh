@@ -1,13 +1,15 @@
 #!/usr/bin/env bash
 # ==============================================================================
-# Optimized Automated Deployment Script for RAG System on VPS
+# Zero-Downtime Blue/Green Automated Deployment Script for RAG System on VPS
 # Executed either manually or by GitHub Actions CD Workflow
 # Features:
+#  - 100% Zero-Downtime Blue/Green Traffic Switching via Nginx Graceful Reload
 #  - Concurrency locking (flock) to prevent overlapping deploys
-#  - Smart selective build (only builds backend/frontend if code changed)
-#  - Docker BuildKit layer caching
-#  - Fast health verification with immediate diagnostic logs
-#  - Cache-aware image pruning
+#  - Safe Pre-flight Alembic database migrations
+#  - Robust health verification of Target Slot before switching traffic
+#  - Instant Zero-Impact Rollback if Target Slot fails health checks
+#  - Support for pre-built Registry images (GHCR) with local fallback build
+#  - Connection draining to gracefully complete active SSE and WebSocket streams
 # ==============================================================================
 
 set -euo pipefail
@@ -47,9 +49,9 @@ if [ -z "$TARGET_DIR" ]; then
     fi
 fi
 
-echo -e "${BLUE}======================================================${NC}"
-echo -e "${BLUE}       🚀 Optimized RAG System VPS Deployment          ${NC}"
-echo -e "${BLUE}======================================================${NC}"
+echo -e "${BLUE}======================================================================${NC}"
+echo -e "${BLUE}       🚀 Zero-Downtime Blue/Green RAG System VPS Deployment          ${NC}"
+echo -e "${BLUE}======================================================================${NC}"
 
 # 2. Navigate to deployment directory
 if [ ! -d "$TARGET_DIR" ]; then
@@ -69,143 +71,161 @@ APP_PORT=$(grep -E '^APP_PORT=' .env | cut -d '=' -f2 | tr -d ' "' || echo "3002
 if [ -z "$APP_PORT" ]; then APP_PORT="3002"; fi
 HEALTH_URL="http://127.0.0.1:${APP_PORT}/api/health"
 
-# 4. Fetch latest changes from Git and detect modified services
-echo -e "\n${YELLOW}[1/5] Fetching latest changes from Git...${NC}"
+COMPOSE_FILE="infra/docker-compose.yml"
+UPSTREAMS_DIR="infra/docker/upstreams"
+mkdir -p "$UPSTREAMS_DIR"
+
+# 4. Determine Active Slot and Target Slot
+BACKEND_CONF="${UPSTREAMS_DIR}/backend.conf"
+FRONTEND_CONF="${UPSTREAMS_DIR}/frontend.conf"
+
+if [ -f "$BACKEND_CONF" ] && grep -q "backend-green" "$BACKEND_CONF"; then
+    ACTIVE_SLOT="green"
+    TARGET_SLOT="blue"
+else
+    ACTIVE_SLOT="blue"
+    TARGET_SLOT="green"
+fi
+
+# Ensure initial default upstream configs exist if first time
+if [ ! -f "$BACKEND_CONF" ]; then
+    echo "server backend-blue:8000 max_fails=3 fail_timeout=10s;" > "$BACKEND_CONF"
+fi
+if [ ! -f "$FRONTEND_CONF" ]; then
+    echo "server frontend-blue:3000 max_fails=3 fail_timeout=10s;" > "$FRONTEND_CONF"
+fi
+
+echo -e "${CYAN}→ Current Active Slot  : [${ACTIVE_SLOT}]${NC}"
+echo -e "${CYAN}→ Target Deployment Slot: [${TARGET_SLOT}]${NC}"
+
+# 5. Fetch latest changes from Git
+echo -e "\n${YELLOW}[1/6] Fetching latest changes from Git...${NC}"
 OLD_COMMIT=$(git rev-parse HEAD 2>/dev/null || echo "initial")
 git fetch origin main
 git checkout main
 git pull origin main
 NEW_COMMIT=$(git rev-parse HEAD 2>/dev/null || echo "head")
+echo -e "${CYAN}→ Deployed Commits: ${OLD_COMMIT:0:8} → ${NEW_COMMIT:0:8}${NC}"
 
-rollback_and_exit() {
-    local EXIT_CODE="${1:-1}"
-    echo -e "\n${RED}======================================================${NC}"
-    echo -e "${RED}       🚨 DEPLOYMENT FAILED - INITIATING ROLLBACK      ${NC}"
-    echo -e "${RED}======================================================${NC}"
+# 6. Ensure shared base services (Postgres, Minio, Gotenberg, OpenProject Sync, Nginx) are running
+echo -e "\n${YELLOW}[2/6] Ensuring core foundation services are running...${NC}"
+docker compose -f "$COMPOSE_FILE" up -d postgres minio gotenberg openproject-sync nginx
 
-    if [ "$OLD_COMMIT" != "initial" ] && [ "$OLD_COMMIT" != "$NEW_COMMIT" ]; then
-        echo -e "${YELLOW}→ Rolling back repository to healthy commit ${OLD_COMMIT:0:8}...${NC}"
-        git checkout "$OLD_COMMIT" 2>/dev/null || git reset --hard "$OLD_COMMIT"
-
-        echo -e "${YELLOW}→ Rebuilding and restoring previously healthy containers...${NC}"
-        docker compose -f infra/docker-compose.yml up -d --build --remove-orphans
-
-        echo -e "${CYAN}→ Verifying restored service health...${NC}"
-        sleep 5
-        if curl -s -f -o /dev/null --connect-timeout 2 --max-time 4 "${HEALTH_URL}"; then
-            echo -e "${GREEN}✓ Successfully rolled back to ${OLD_COMMIT:0:8}. System is operational.${NC}"
-        else
-            echo -e "${RED}⚠️ Rollback executed, but health check failed. Manual inspection required.${NC}"
-        fi
-    else
-        echo -e "${YELLOW}No previous distinct commit available for rollback.${NC}"
-    fi
-
-    exit "$EXIT_CODE"
-}
-
-BUILD_BACKEND=false
-BUILD_FRONTEND=false
-RELOAD_NGINX=false
-
-if [ "$FORCE_REBUILD" = true ] || [ "$OLD_COMMIT" = "initial" ] || [ "$OLD_COMMIT" = "$NEW_COMMIT" ]; then
-    if [ "$FORCE_REBUILD" = true ]; then
-        echo -e "${CYAN}→ Force rebuild requested. Rebuilding all services...${NC}"
-        BUILD_BACKEND=true
-        BUILD_FRONTEND=true
-        RELOAD_NGINX=true
-    else
-        echo -e "${CYAN}→ Git is already up-to-date (${NEW_COMMIT:0:8}). Checking container statuses...${NC}"
-        # If containers aren't running, build and start
-        if ! docker compose -f infra/docker-compose.yml ps --services --filter "status=running" | grep -q "backend"; then
-            BUILD_BACKEND=true
-            BUILD_FRONTEND=true
-            RELOAD_NGINX=true
-        fi
-    fi
-else
-    CHANGED_FILES=$(git diff --name-only "$OLD_COMMIT" "$NEW_COMMIT" 2>/dev/null || true)
-    echo -e "${CYAN}→ Commits: ${OLD_COMMIT:0:8} → ${NEW_COMMIT:0:8}${NC}"
-
-    if echo "$CHANGED_FILES" | grep -qE '^(backend/|infra/docker/backend|infra/docker-compose)'; then
-        BUILD_BACKEND=true
-    fi
-    if echo "$CHANGED_FILES" | grep -qE '^(frontend/|infra/docker/frontend|infra/docker-compose)'; then
-        BUILD_FRONTEND=true
-    fi
-    if echo "$CHANGED_FILES" | grep -qE '^(infra/docker/nginx|infra/docker-compose)'; then
-        RELOAD_NGINX=true
-    fi
-fi
-
-# 5. Build only modified containers (with BuildKit enabled)
-echo -e "\n${YELLOW}[2/5] Building Docker images (BuildKit enabled)...${NC}"
+# 7. Pull or Build Images for Target Slot
+echo -e "\n${YELLOW}[3/6] Preparing container images for slot [${TARGET_SLOT}]...${NC}"
 export DOCKER_BUILDKIT=1
 export COMPOSE_DOCKER_CLI_BUILD=1
 
-SERVICES_TO_BUILD=()
-if [ "$BUILD_BACKEND" = true ]; then
-    SERVICES_TO_BUILD+=("backend")
-fi
-if [ "$BUILD_FRONTEND" = true ]; then
-    SERVICES_TO_BUILD+=("frontend")
-fi
+# Check if pre-built images from GitHub Container Registry (GHCR) are provided via env
+BACKEND_IMAGE="${BACKEND_IMAGE:-}"
+FRONTEND_IMAGE="${FRONTEND_IMAGE:-}"
+PULLED_FROM_REGISTRY=false
 
-if [ ${#SERVICES_TO_BUILD[@]} -gt 0 ]; then
-    echo -e "${CYAN}→ Building modified services: ${SERVICES_TO_BUILD[*]}${NC}"
-    docker compose -f infra/docker-compose.yml build --parallel "${SERVICES_TO_BUILD[@]}"
-else
-    echo -e "${GREEN}✓ No service code changes detected. Skipping container builds!${NC}"
-fi
-
-# 5b. Pre-flight check: Test and apply database migrations BEFORE updating running backend
-if [ "$BUILD_BACKEND" = true ]; then
-    echo -e "\n${YELLOW}[Pre-flight] Testing and applying database migrations...${NC}"
-    if ! docker compose -f infra/docker-compose.yml run --rm backend alembic upgrade head; then
-        echo -e "\n${RED}[CRITICAL] Database migration failed during pre-flight check!${NC}"
-        echo -e "${RED}Existing backend container is untouched. Rolling back to avoid downtime.${NC}"
-        rollback_and_exit 1
+if [ -n "$BACKEND_IMAGE" ] && [ -n "$FRONTEND_IMAGE" ]; then
+    echo -e "${CYAN}→ Attempting to pull pre-built images from registry: ${BACKEND_IMAGE}${NC}"
+    if docker pull "$BACKEND_IMAGE" && docker pull "$FRONTEND_IMAGE"; then
+        echo -e "${GREEN}✓ Successfully pulled pre-built images! Skipping CPU-intensive local builds.${NC}"
+        PULLED_FROM_REGISTRY=true
+    else
+        echo -e "${YELLOW}⚠️ Failed to pull remote images. Falling back to local BuildKit build...${NC}"
     fi
-    echo -e "${GREEN}✓ Pre-flight database migrations applied successfully.${NC}"
 fi
 
-# 6. Start / Update services with minimal downtime
-echo -e "\n${YELLOW}[3/5] Updating running services...${NC}"
-docker compose -f infra/docker-compose.yml up -d --remove-orphans
-docker compose -f infra/docker-compose.yml restart nginx
+if [ "$PULLED_FROM_REGISTRY" = false ]; then
+    echo -e "${CYAN}→ Building modified services locally with BuildKit parallel caching...${NC}"
+    docker compose -f "$COMPOSE_FILE" build "backend-${TARGET_SLOT}" "frontend-${TARGET_SLOT}"
+fi
 
-# 7. Fast Health Verification
-echo -e "\n${YELLOW}[4/5] Verifying application health...${NC}"
-MAX_RETRIES=24
+# 8. Pre-flight check: Run database migrations on Target Slot image before starting
+echo -e "\n${YELLOW}[Pre-flight] Testing and applying database migrations...${NC}"
+if ! docker compose -f "$COMPOSE_FILE" run --rm "backend-${TARGET_SLOT}" alembic upgrade head; then
+    echo -e "\n${RED}[CRITICAL] Database migration failed on target slot!${NC}"
+    echo -e "${RED}Active slot [${ACTIVE_SLOT}] is untouched and still serving 100% of user traffic.${NC}"
+    echo -e "${RED}No downtime incurred. Aborting deployment.${NC}"
+    exit 1
+fi
+echo -e "${GREEN}✓ Database migrations successfully validated and applied.${NC}"
+
+# 9. Start Target Slot containers
+echo -e "\n${YELLOW}[4/6] Starting Target Slot [${TARGET_SLOT}] containers...${NC}"
+docker compose -f "$COMPOSE_FILE" up -d --no-deps "backend-${TARGET_SLOT}" "frontend-${TARGET_SLOT}"
+
+# 10. Robust Healthcheck Verification for Target Slot
+echo -e "\n${YELLOW}[5/6] Verifying Target Slot [${TARGET_SLOT}] health before routing traffic...${NC}"
+MAX_RETRIES=20
 RETRY_COUNT=0
 HEALTHY=false
 
 while [ $RETRY_COUNT -lt $MAX_RETRIES ]; do
     RETRY_COUNT=$((RETRY_COUNT + 1))
-    echo -n "Checking ${HEALTH_URL} (attempt ${RETRY_COUNT}/${MAX_RETRIES})... "
-    if curl -s -f -o /dev/null --connect-timeout 2 --max-time 4 "${HEALTH_URL}"; then
-        echo -e "${GREEN}OK!${NC}"
+    echo -n "Checking slot [${TARGET_SLOT}] health (attempt ${RETRY_COUNT}/${MAX_RETRIES})... "
+
+    # Verify both backend and frontend via internal Docker network execution
+    BACKEND_STATUS=$(docker inspect --format='{{json .State.Health.Status}}' "backend-${TARGET_SLOT}" 2>/dev/null || echo '"unknown"')
+    FRONTEND_STATUS=$(docker inspect --format='{{json .State.Health.Status}}' "frontend-${TARGET_SLOT}" 2>/dev/null || echo '"unknown"')
+
+    if [ "$BACKEND_STATUS" = '"healthy"' ] && [ "$FRONTEND_STATUS" = '"healthy"' ]; then
+        echo -e "${GREEN}HEALTHY! (backend: ${BACKEND_STATUS}, frontend: ${FRONTEND_STATUS})${NC}"
         HEALTHY=true
         break
     else
-        echo -e "${YELLOW}waiting...${NC}"
-        sleep 4
+        echo -e "${YELLOW}waiting (backend: ${BACKEND_STATUS}, frontend: ${FRONTEND_STATUS})...${NC}"
+        sleep 3
     fi
 done
 
 if [ "$HEALTHY" = false ]; then
-    echo -e "\n${RED}[ERROR] Health check failed after ${MAX_RETRIES} attempts!${NC}"
-    echo -e "${YELLOW}--- Backend container logs (tail 50) ---${NC}"
-    docker compose -f infra/docker-compose.yml logs backend --tail 50
-    echo -e "${YELLOW}--- Frontend container logs (tail 50) ---${NC}"
-    docker compose -f infra/docker-compose.yml logs frontend --tail 50
-    rollback_and_exit 1
+    echo -e "\n${RED}======================================================================${NC}"
+    echo -e "${RED}       🚨 TARGET SLOT [${TARGET_SLOT}] FAILED HEALTH VERIFICATION       ${NC}"
+    echo -e "${RED}======================================================================${NC}"
+    echo -e "${YELLOW}--- Target Backend Logs (tail 50) ---${NC}"
+    docker compose -f "$COMPOSE_FILE" logs "backend-${TARGET_SLOT}" --tail 50 || true
+    echo -e "${YELLOW}--- Target Frontend Logs (tail 50) ---${NC}"
+    docker compose -f "$COMPOSE_FILE" logs "frontend-${TARGET_SLOT}" --tail 50 || true
+
+    echo -e "\n${YELLOW}→ Shutting down unhealthy target slot [${TARGET_SLOT}]...${NC}"
+    docker compose -f "$COMPOSE_FILE" stop "backend-${TARGET_SLOT}" "frontend-${TARGET_SLOT}" || true
+
+    echo -e "${GREEN}✓ Zero downtime maintained! Active slot [${ACTIVE_SLOT}] continues serving traffic.${NC}"
+    exit 1
 fi
 
-# 8. Clean up dangling images while preserving layer cache
-echo -e "\n${YELLOW}[5/5] Cleaning up unused docker resources (preserving recent cache)...${NC}"
+# 11. Zero-Downtime Traffic Switch via Nginx Graceful Reload
+echo -e "\n${YELLOW}[6/6] Switching traffic to Slot [${TARGET_SLOT}] via Nginx Graceful Reload...${NC}"
+echo "server backend-${TARGET_SLOT}:8000 max_fails=3 fail_timeout=10s;" > "${TARGET_DIR}/${UPSTREAMS_DIR}/backend.conf"
+echo "server frontend-${TARGET_SLOT}:3000 max_fails=3 fail_timeout=10s;" > "${TARGET_DIR}/${UPSTREAMS_DIR}/frontend.conf"
+
+# Gracefully reload Nginx workers without dropping active sockets or streaming SSE
+if docker compose -f "$COMPOSE_FILE" exec -T nginx nginx -s reload; then
+    echo -e "${GREEN}✓ Nginx successfully reloaded! New traffic is now served by [${TARGET_SLOT}].${NC}"
+else
+    echo -e "${RED}[ERROR] Nginx graceful reload failed! Reverting upstream configurations...${NC}"
+    echo "server backend-${ACTIVE_SLOT}:8000 max_fails=3 fail_timeout=10s;" > "${TARGET_DIR}/${UPSTREAMS_DIR}/backend.conf"
+    echo "server frontend-${ACTIVE_SLOT}:3000 max_fails=3 fail_timeout=10s;" > "${TARGET_DIR}/${UPSTREAMS_DIR}/frontend.conf"
+    docker compose -f "$COMPOSE_FILE" exec -T nginx nginx -s reload || true
+    exit 1
+fi
+
+# 12. Public URL Verification
+echo -n "Verifying public gateway at ${HEALTH_URL}... "
+sleep 2
+if curl -s -f -o /dev/null --connect-timeout 2 --max-time 4 "${HEALTH_URL}"; then
+    echo -e "${GREEN}OK! Gateway responded HTTP 200.${NC}"
+else
+    echo -e "${YELLOW}Warning: Public gateway returned non-200. Check firewall or proxy settings.${NC}"
+fi
+
+# 13. Connection Draining & Graceful Retirement of Old Slot
+echo -e "\n${CYAN}→ Allowing 15s draining window for in-flight requests on [${ACTIVE_SLOT}]...${NC}"
+sleep 15
+
+echo -e "${CYAN}→ Stopping retired slot [${ACTIVE_SLOT}] containers...${NC}"
+docker compose -f "$COMPOSE_FILE" stop "backend-${ACTIVE_SLOT}" "frontend-${ACTIVE_SLOT}" || true
+
+# 14. Prune unused images while preserving layer cache
+echo -e "\n${YELLOW}Cleaning up dangling images (preserving recent cache)...${NC}"
 docker image prune -f --filter "until=48h" || true
 
-echo -e "\n${GREEN}======================================================${NC}"
-echo -e "${GREEN}       ✓ Deployment successfully completed!          ${NC}"
-echo -e "${GREEN}======================================================${NC}"
+echo -e "\n${GREEN}======================================================================${NC}"
+echo -e "${GREEN}       🎉 ZERO-DOWNTIME DEPLOYMENT TO [${TARGET_SLOT}] COMPLETED!        ${NC}"
+echo -e "${GREEN}======================================================================${NC}"

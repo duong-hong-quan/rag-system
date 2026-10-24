@@ -1,18 +1,4 @@
-import { API_BASE_URL } from "@/modules/shared/api/config";
-
-function getAuthHeaders(includeContentType = true): Record<string, string> {
-  const headers: Record<string, string> = {};
-  if (includeContentType) {
-    headers["Content-Type"] = "application/json";
-  }
-  if (typeof window !== "undefined") {
-    const token = localStorage.getItem("tgl_rag_token");
-    if (token) {
-      headers["Authorization"] = `Bearer ${token}`;
-    }
-  }
-  return headers;
-}
+import { apiFetch } from "@/modules/shared/api/client";
 
 export interface OpenProjectConfig {
   id?: string;
@@ -86,9 +72,7 @@ export interface SyncJobStatusResponse {
 export async function getOpenProjectConfig(projectId: string): Promise<OpenProjectConfig | null> {
   if (!projectId) return null;
 
-  const response = await fetch(`${API_BASE_URL}/openproject/config/${encodeURIComponent(projectId)}`, {
-    headers: getAuthHeaders(),
-  });
+  const response = await apiFetch(`/openproject/config/${encodeURIComponent(projectId)}`);
   if (response.status === 404) {
     return null;
   }
@@ -110,9 +94,9 @@ export async function saveOpenProjectConfig(
     throw new Error("Mã dự án (project_id) không được để trống");
   }
 
-  const response = await fetch(`${API_BASE_URL}/openproject/config?project_id=${encodeURIComponent(projectId)}`, {
+  const response = await apiFetch(`/openproject/config?project_id=${encodeURIComponent(projectId)}`, {
     method: "POST",
-    headers: getAuthHeaders(true),
+    headers: { "Content-Type": "application/json" },
     body: JSON.stringify(config),
   });
 
@@ -134,9 +118,8 @@ export async function triggerOpenProjectSyncJob(projectId: string): Promise<Sync
     throw new Error("Mã dự án (project_id) không được để trống");
   }
 
-  const response = await fetch(`${API_BASE_URL}/openproject/sync/${encodeURIComponent(projectId)}`, {
+  const response = await apiFetch(`/openproject/sync/${encodeURIComponent(projectId)}`, {
     method: "POST",
-    headers: getAuthHeaders(),
   });
 
   if (!response.ok) {
@@ -152,9 +135,7 @@ export async function triggerOpenProjectSyncJob(projectId: string): Promise<Sync
  * Check the progress and status of a specific background sync job.
  */
 export async function getOpenProjectJobStatus(jobId: string): Promise<SyncJobStatusResponse> {
-  const response = await fetch(`${API_BASE_URL}/openproject/sync/jobs/${encodeURIComponent(jobId)}`, {
-    headers: getAuthHeaders(),
-  });
+  const response = await apiFetch(`/openproject/sync/jobs/${encodeURIComponent(jobId)}`);
   if (!response.ok) {
     throw new Error(`Lỗi kiểm tra tiến trình đồng bộ (${response.status})`);
   }
@@ -165,9 +146,7 @@ export async function getOpenProjectJobStatus(jobId: string): Promise<SyncJobSta
  * Query the latest sync job for a given project.
  */
 export async function getLatestProjectSyncJob(projectId: string): Promise<SyncJobStatusResponse> {
-  const response = await fetch(`${API_BASE_URL}/openproject/sync/status/${encodeURIComponent(projectId)}`, {
-    headers: getAuthHeaders(),
-  });
+  const response = await apiFetch(`/openproject/sync/status/${encodeURIComponent(projectId)}`);
   if (!response.ok) {
     throw new Error(`Lỗi kiểm tra trạng thái đồng bộ (${response.status})`);
   }
@@ -201,9 +180,8 @@ export async function uploadWireGuardConfigFile(
   formData.append("project_id", projectId);
   formData.append("file", file);
 
-  const response = await fetch(`${API_BASE_URL}/openproject/vpn-config`, {
+  const response = await apiFetch("/openproject/vpn-config", {
     method: "POST",
-    headers: getAuthHeaders(false),
     body: formData,
   });
 
@@ -220,9 +198,7 @@ export async function uploadWireGuardConfigFile(
  * Check whether WireGuard VPN configuration exists for a project.
  */
 export async function getWireGuardConfigStatus(projectId: string): Promise<WireGuardConfigResponse> {
-  const response = await fetch(`${API_BASE_URL}/openproject/vpn-config/${encodeURIComponent(projectId)}`, {
-    headers: getAuthHeaders(),
-  });
+  const response = await apiFetch(`/openproject/vpn-config/${encodeURIComponent(projectId)}`);
   if (!response.ok) {
     throw new Error(`Lỗi kiểm tra cấu hình WireGuard (${response.status})`);
   }
@@ -233,9 +209,8 @@ export async function getWireGuardConfigStatus(projectId: string): Promise<WireG
  * Remove WireGuard VPN configuration for a project.
  */
 export async function deleteWireGuardConfigFile(projectId: string): Promise<WireGuardConfigResponse> {
-  const response = await fetch(`${API_BASE_URL}/openproject/vpn-config/${encodeURIComponent(projectId)}`, {
+  const response = await apiFetch(`/openproject/vpn-config/${encodeURIComponent(projectId)}`, {
     method: "DELETE",
-    headers: getAuthHeaders(),
   });
   if (!response.ok) {
     throw new Error(`Xóa cấu hình WireGuard thất bại (${response.status})`);
@@ -257,9 +232,9 @@ export async function testOpenProjectConnection(params: {
   api_key: string;
   openproject_project_identifier?: string;
 }): Promise<OpenProjectTestConnectionResponse> {
-  const response = await fetch(`${API_BASE_URL}/openproject/test-connection`, {
+  const response = await apiFetch("/openproject/test-connection", {
     method: "POST",
-    headers: getAuthHeaders(true),
+    headers: { "Content-Type": "application/json" },
     body: JSON.stringify(params),
   });
 
@@ -277,7 +252,7 @@ export async function testOpenProjectConnection(params: {
  */
 export async function getOpenProjectServiceStatus(): Promise<OpenProjectServiceStatusResponse> {
   try {
-    const response = await fetch(`${API_BASE_URL}/openproject/service-status`);
+    const response = await apiFetch("/openproject/service-status");
     if (!response.ok) {
       return {
         is_configured: false,
@@ -296,6 +271,3 @@ export async function getOpenProjectServiceStatus(): Promise<OpenProjectServiceS
     };
   }
 }
-
-
-

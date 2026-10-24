@@ -1,4 +1,4 @@
-import { API_BASE_URL } from "@/modules/shared/api/config";
+import { apiFetch } from "@/modules/shared/api/client";
 
 export interface ProjectMember {
   id: string;
@@ -51,23 +51,8 @@ export interface AccessTagCreateInput {
   color?: string;
 }
 
-function getAuthHeaders(): Record<string, string> {
-  const headers: Record<string, string> = {
-    "Content-Type": "application/json",
-  };
-  if (typeof window !== "undefined") {
-    const token = localStorage.getItem("tgl_rag_token");
-    if (token) {
-      headers["Authorization"] = `Bearer ${token}`;
-    }
-  }
-  return headers;
-}
-
 export async function listProjectMembers(projectId: string): Promise<ProjectMember[]> {
-  const response = await fetch(`${API_BASE_URL}/projects/${projectId}/members`, {
-    headers: getAuthHeaders(),
-  });
+  const response = await apiFetch(`/projects/${projectId}/members`);
   if (!response.ok) {
     throw new Error(`Failed to list project members: ${response.status}`);
   }
@@ -78,9 +63,9 @@ export async function createProjectMember(
   projectId: string,
   data: ProjectMemberCreateInput
 ): Promise<ProjectMember> {
-  const response = await fetch(`${API_BASE_URL}/projects/${projectId}/members`, {
+  const response = await apiFetch(`/projects/${projectId}/members`, {
     method: "POST",
-    headers: getAuthHeaders(),
+    headers: { "Content-Type": "application/json" },
     body: JSON.stringify(data),
   });
   if (!response.ok) {
@@ -95,9 +80,9 @@ export async function updateProjectMember(
   memberId: string,
   data: ProjectMemberCreateInput
 ): Promise<ProjectMember> {
-  const response = await fetch(`${API_BASE_URL}/projects/${projectId}/members/${memberId}`, {
+  const response = await apiFetch(`/projects/${projectId}/members/${memberId}`, {
     method: "PUT",
-    headers: getAuthHeaders(),
+    headers: { "Content-Type": "application/json" },
     body: JSON.stringify(data),
   });
   if (!response.ok) {
@@ -108,9 +93,8 @@ export async function updateProjectMember(
 }
 
 export async function syncProjectMembers(projectId: string): Promise<ProjectMember[]> {
-  const response = await fetch(`${API_BASE_URL}/projects/${projectId}/members/sync`, {
+  const response = await apiFetch(`/projects/${projectId}/members/sync`, {
     method: "POST",
-    headers: getAuthHeaders(),
   });
   if (!response.ok) {
     const errData = await response.json().catch(() => ({}));
@@ -120,9 +104,8 @@ export async function syncProjectMembers(projectId: string): Promise<ProjectMemb
 }
 
 export async function deleteProjectMember(projectId: string, memberId: string): Promise<void> {
-  const response = await fetch(`${API_BASE_URL}/projects/${projectId}/members/${memberId}`, {
+  const response = await apiFetch(`/projects/${projectId}/members/${memberId}`, {
     method: "DELETE",
-    headers: getAuthHeaders(),
   });
   if (!response.ok) {
     const err = await response.json().catch(() => ({}));
@@ -131,9 +114,7 @@ export async function deleteProjectMember(projectId: string, memberId: string): 
 }
 
 export async function getAvailableUsers(projectId: string): Promise<AvailableUser[]> {
-  const response = await fetch(`${API_BASE_URL}/projects/${projectId}/available-users`, {
-    headers: getAuthHeaders(),
-  });
+  const response = await apiFetch(`/projects/${projectId}/available-users`);
   if (!response.ok) {
     const err = await response.json().catch(() => ({}));
     throw new Error(err.detail || `Failed to fetch available users: ${response.status}`);
@@ -142,9 +123,7 @@ export async function getAvailableUsers(projectId: string): Promise<AvailableUse
 }
 
 export async function listProjectTags(projectId: string): Promise<AccessTagItem[]> {
-  const response = await fetch(`${API_BASE_URL}/projects/${projectId}/tags`, {
-    headers: getAuthHeaders(),
-  });
+  const response = await apiFetch(`/projects/${projectId}/tags`);
   if (!response.ok) {
     const err = await response.json().catch(() => ({}));
     throw new Error(err.detail || `Failed to list project tags: ${response.status}`);
@@ -156,9 +135,9 @@ export async function createProjectTag(
   projectId: string,
   data: AccessTagCreateInput
 ): Promise<AccessTagItem> {
-  const response = await fetch(`${API_BASE_URL}/projects/${projectId}/tags`, {
+  const response = await apiFetch(`/projects/${projectId}/tags`, {
     method: "POST",
-    headers: getAuthHeaders(),
+    headers: { "Content-Type": "application/json" },
     body: JSON.stringify(data),
   });
   if (!response.ok) {
@@ -172,13 +151,11 @@ export async function deleteProjectTag(
   projectId: string,
   tagId: string
 ): Promise<void> {
-  const response = await fetch(`${API_BASE_URL}/projects/${projectId}/tags/${tagId}`, {
+  const response = await apiFetch(`/projects/${projectId}/tags/${tagId}`, {
     method: "DELETE",
-    headers: getAuthHeaders(),
   });
   if (!response.ok) {
     const err = await response.json().catch(() => ({}));
     throw new Error(err.detail || `Failed to delete access tag: ${response.status}`);
   }
 }
-

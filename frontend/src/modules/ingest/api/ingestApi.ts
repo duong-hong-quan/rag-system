@@ -1,24 +1,9 @@
 import type {
-  AccessTag,
   IngestAcceptedResponse,
   IngestJobListResponse,
   IngestJobStatusResponse,
 } from "@/modules/shared/types/api";
-import { API_BASE_URL } from "@/modules/shared/api/config";
-
-function getAuthHeaders(includeContentType = true): Record<string, string> {
-  const headers: Record<string, string> = {};
-  if (includeContentType) {
-    headers["Content-Type"] = "application/json";
-  }
-  if (typeof window !== "undefined") {
-    const token = localStorage.getItem("tgl_rag_token");
-    if (token) {
-      headers["Authorization"] = `Bearer ${token}`;
-    }
-  }
-  return headers;
-}
+import { apiFetch } from "@/modules/shared/api/client";
 
 export async function uploadDocument(
   file: File,
@@ -32,9 +17,8 @@ export async function uploadDocument(
   formData.append("access_tag", accessTag);
   if (documentId) formData.append("document_id", documentId);
 
-  const response = await fetch(`${API_BASE_URL}/ingest`, {
+  const response = await apiFetch("/ingest", {
     method: "POST",
-    headers: getAuthHeaders(false),
     body: formData,
   });
   if (!response.ok) {
@@ -45,14 +29,10 @@ export async function uploadDocument(
 }
 
 export async function getIngestStatus(jobId: string): Promise<IngestJobStatusResponse> {
-  const response = await fetch(`${API_BASE_URL}/ingest/jobs/${jobId}`, {
-    headers: getAuthHeaders(),
-  });
+  const response = await apiFetch(`/ingest/jobs/${jobId}`);
   if (!response.ok) {
     // Fallback to legacy path if needed
-    const fallbackRes = await fetch(`${API_BASE_URL}/ingest/${jobId}`, {
-      headers: getAuthHeaders(),
-    });
+    const fallbackRes = await apiFetch(`/ingest/${jobId}`);
     if (!fallbackRes.ok) throw new Error(`Status check failed: ${fallbackRes.status}`);
     return fallbackRes.json();
   }
@@ -60,20 +40,17 @@ export async function getIngestStatus(jobId: string): Promise<IngestJobStatusRes
 }
 
 export async function listProjectIngestJobs(projectId?: string): Promise<IngestJobListResponse> {
-  const url = projectId
-    ? `${API_BASE_URL}/ingest/jobs?project_id=${encodeURIComponent(projectId)}`
-    : `${API_BASE_URL}/ingest/jobs`;
-  const response = await fetch(url, {
-    headers: getAuthHeaders(),
-  });
+  const endpoint = projectId
+    ? `/ingest/jobs?project_id=${encodeURIComponent(projectId)}`
+    : `/ingest/jobs`;
+  const response = await apiFetch(endpoint);
   if (!response.ok) throw new Error(`Failed to list jobs: ${response.status}`);
   return response.json();
 }
 
 export async function cancelIngestJob(jobId: string): Promise<{ status: string; job_id: string }> {
-  const response = await fetch(`${API_BASE_URL}/ingest/jobs/${jobId}/cancel`, {
+  const response = await apiFetch(`/ingest/jobs/${jobId}/cancel`, {
     method: "POST",
-    headers: getAuthHeaders(),
   });
   if (!response.ok) {
     const errorData = await response.json().catch(() => ({}));
@@ -83,9 +60,8 @@ export async function cancelIngestJob(jobId: string): Promise<{ status: string; 
 }
 
 export async function reindexDocument(documentId: string): Promise<IngestAcceptedResponse> {
-  const response = await fetch(`${API_BASE_URL}/documents/${documentId}/reindex`, {
+  const response = await apiFetch(`/documents/${documentId}/reindex`, {
     method: "POST",
-    headers: getAuthHeaders(),
   });
   if (!response.ok) {
     const errorData = await response.json().catch(() => ({}));
@@ -95,12 +71,11 @@ export async function reindexDocument(documentId: string): Promise<IngestAccepte
 }
 
 export async function reindexAllDocuments(projectId?: string): Promise<IngestAcceptedResponse[]> {
-  const url = projectId
-    ? `${API_BASE_URL}/documents/reindex-all?project_id=${encodeURIComponent(projectId)}`
-    : `${API_BASE_URL}/documents/reindex-all`;
-  const response = await fetch(url, {
+  const endpoint = projectId
+    ? `/documents/reindex-all?project_id=${encodeURIComponent(projectId)}`
+    : `/documents/reindex-all`;
+  const response = await apiFetch(endpoint, {
     method: "POST",
-    headers: getAuthHeaders(),
   });
   if (!response.ok) {
     const errorData = await response.json().catch(() => ({}));
@@ -108,6 +83,3 @@ export async function reindexAllDocuments(projectId?: string): Promise<IngestAcc
   }
   return response.json();
 }
-
-
-

@@ -5,7 +5,8 @@ import Image from "next/image";
 import { useRouter, usePathname } from "next/navigation";
 import { useTranslation } from "react-i18next";
 import { useAppDispatch } from "@/modules/shared/store/store";
-import { initializeAuth } from "@/modules/auth/store/authSlice";
+import { initializeAuth, setCredentials } from "@/modules/auth/store/authSlice";
+import { fetchCurrentUser } from "@/modules/auth/api/authApi";
 import { setProjects, setProjectLoading } from "@/modules/projects/store/projectSlice";
 import { setAppReady } from "@/modules/shared/store/uiSlice";
 import { listProjects } from "@/modules/projects/api/projectApi";
@@ -129,18 +130,17 @@ export function AppLoadingScreen() {
     }
 
     // =========================================================================
-    // Bước 2: Khởi tạo Auth & Kiểm tra phiên đăng nhập
+    // Bước 2: Khởi tạo Auth & Kiểm tra phiên đăng nhập qua HttpOnly Cookies
     // =========================================================================
     updateStep("auth", "running", "loading.step_auth_desc_running");
     dispatch(initializeAuth());
 
-    // Đợi 1 nhịp ngắn để state hoặc storage đồng bộ
-    await new Promise((r) => setTimeout(r, 200));
-
-    const token =
-      typeof window !== "undefined" ? localStorage.getItem("tgl_rag_token") : null;
-
-    if (!token) {
+    try {
+      const currentUser = await fetchCurrentUser();
+      dispatch(setCredentials({ user: currentUser }));
+      updateStep("auth", "done", "loading.step_auth_desc_done");
+      setProgress(70);
+    } catch {
       updateStep("auth", "running", "loading.step_auth_redirecting");
       setProgress(75);
       await new Promise((r) => setTimeout(r, 350));
@@ -148,9 +148,6 @@ export function AppLoadingScreen() {
       runningRef.current = false;
       return;
     }
-
-    updateStep("auth", "done", "loading.step_auth_desc_done");
-    setProgress(70);
 
     // =========================================================================
     // Bước 3: Nạp danh mục dự án & không gian làm việc

@@ -7,7 +7,7 @@ from sqlalchemy import case, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from ragapp.core.config import get_settings
-from ragapp.modules.auth.models import AuditLog, SystemSetting, User, utcnow
+from ragapp.modules.auth.models import AuditLog, RefreshToken, SystemSetting, User, utcnow
 
 
 class UserRepository:
@@ -266,4 +266,56 @@ class SystemSettingRepository:
         setting.updated_by = updated_by
         await self._session.flush()
         return setting
+
+
+class RefreshTokenRepository:
+    def __init__(self, session: AsyncSession) -> None:
+        self._session = session
+
+    async def create(
+        self,
+        user_id: uuid.UUID,
+        token_hash: str,
+        expires_at: Any,
+        ip_address: str | None = None,
+        user_agent: str | None = None,
+    ) -> RefreshToken:
+        token = RefreshToken(
+            user_id=user_id,
+            token_hash=token_hash,
+            expires_at=expires_at,
+            is_revoked=False,
+            ip_address=ip_address,
+            user_agent=user_agent,
+        )
+        self._session.add(token)
+        await self._session.flush()
+        return token
+
+    async def get_by_hash(self, token_hash: str) -> RefreshToken | None:
+        stmt = select(RefreshToken).where(RefreshToken.token_hash == token_hash)
+        res = await self._session.execute(stmt)
+        return res.scalar_one_or_none()
+
+    async def revoke(self, token: RefreshToken, replaced_by: uuid.UUID | None = None) -> None:
+        token.is_revoked = True
+        if replaced_by is not None:
+            token.replaced_by = replaced_by
+        await self._session.flush()
+
+    async def revoke_all_for_user(self, user_id: uuid.UUID) -> int:
+        stmt = select(RefreshToken).where(
+            RefreshToken.user_id == user_id,
+            RefreshToken.is_revoked.is_(False),
+        )
+        res = await self._session.execute(stmt)
+        tokens = res.scalars().all()
+        count = 0
+        for tok in tokens:
+            tok.is_revoked = True
+            count += 1
+        if count > 0:
+            await self._session.flush()
+        return count
+
 

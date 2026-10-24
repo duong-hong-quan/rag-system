@@ -1,23 +1,10 @@
 import type { DocumentSummary, Project, ProjectCreateRequest } from "@/modules/shared/types/api";
-import { API_BASE_URL } from "@/modules/shared/api/config";
-
-function getAuthHeaders(): Record<string, string> {
-  const headers: Record<string, string> = {
-    "Content-Type": "application/json",
-  };
-  if (typeof window !== "undefined") {
-    const token = localStorage.getItem("tgl_rag_token");
-    if (token) {
-      headers["Authorization"] = `Bearer ${token}`;
-    }
-  }
-  return headers;
-}
+import { apiFetch } from "@/modules/shared/api/client";
 
 export async function createProject(request: ProjectCreateRequest): Promise<Project> {
-  const response = await fetch(`${API_BASE_URL}/projects`, {
+  const response = await apiFetch("/projects", {
     method: "POST",
-    headers: getAuthHeaders(),
+    headers: { "Content-Type": "application/json" },
     body: JSON.stringify(request),
   });
   if (!response.ok) {
@@ -28,17 +15,14 @@ export async function createProject(request: ProjectCreateRequest): Promise<Proj
 }
 
 export async function listProjects(): Promise<Project[]> {
-  const response = await fetch(`${API_BASE_URL}/projects`, {
-    headers: getAuthHeaders(),
-  });
+  const response = await apiFetch("/projects");
   if (!response.ok) throw new Error(`List projects failed: ${response.status}`);
   return response.json();
 }
 
 export async function deleteProject(projectId: string): Promise<void> {
-  const response = await fetch(`${API_BASE_URL}/projects/${projectId}`, {
+  const response = await apiFetch(`/projects/${projectId}`, {
     method: "DELETE",
-    headers: getAuthHeaders(),
   });
   if (!response.ok) {
     const err = await response.json().catch(() => ({}));
@@ -47,9 +31,7 @@ export async function deleteProject(projectId: string): Promise<void> {
 }
 
 export async function listProjectDocuments(projectId: string): Promise<DocumentSummary[]> {
-  const response = await fetch(`${API_BASE_URL}/projects/${projectId}/documents`, {
-    headers: getAuthHeaders(),
-  });
+  const response = await apiFetch(`/projects/${projectId}/documents`);
   if (!response.ok) throw new Error(`List documents failed: ${response.status}`);
   return response.json();
 }
@@ -62,17 +44,13 @@ export interface ProjectStats {
 }
 
 export async function getProjectStats(projectId: string): Promise<ProjectStats> {
-  const response = await fetch(`${API_BASE_URL}/projects/${projectId}/stats`, {
-    headers: getAuthHeaders(),
-  });
+  const response = await apiFetch(`/projects/${projectId}/stats`);
   if (!response.ok) throw new Error(`Get project stats failed: ${response.status}`);
   return response.json();
 }
 
 export async function getGlobalStats(): Promise<ProjectStats> {
-  const response = await fetch(`${API_BASE_URL}/projects/stats/summary`, {
-    headers: getAuthHeaders(),
-  });
+  const response = await apiFetch("/projects/stats/summary");
   if (!response.ok) throw new Error(`Get global stats failed: ${response.status}`);
   return response.json();
 }
@@ -86,9 +64,7 @@ export interface ProjectPermissionsResponse {
 export async function getMyProjectPermissions(
   projectId: string
 ): Promise<ProjectPermissionsResponse> {
-  const response = await fetch(`${API_BASE_URL}/projects/${projectId}/my-permissions`, {
-    headers: getAuthHeaders(),
-  });
+  const response = await apiFetch(`/projects/${projectId}/my-permissions`);
   if (!response.ok) {
     const err = await response.json().catch(() => ({}));
     throw new Error(err.detail || `Get permissions failed: ${response.status}`);

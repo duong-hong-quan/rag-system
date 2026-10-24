@@ -1,16 +1,10 @@
 import type { ConversationDetail, ConversationItem } from "@/modules/shared/types/api";
-import { API_BASE_URL } from "@/modules/shared/api/config";
+import { apiFetch } from "@/modules/shared/api/client";
 
-function getAuthHeaders(userId?: string): Record<string, string> {
+function getRequestHeaders(userId?: string): Record<string, string> {
   const headers: Record<string, string> = {
     "Content-Type": "application/json",
   };
-  if (typeof window !== "undefined") {
-    const token = localStorage.getItem("tgl_rag_token");
-    if (token) {
-      headers["Authorization"] = `Bearer ${token}`;
-    }
-  }
   const activeUser =
     userId ||
     (typeof window !== "undefined"
@@ -24,12 +18,12 @@ export async function listConversations(
   projectId?: string,
   userId?: string
 ): Promise<ConversationItem[]> {
-  const url = projectId
-    ? `${API_BASE_URL}/conversations?project_id=${encodeURIComponent(projectId)}`
-    : `${API_BASE_URL}/conversations`;
+  const endpoint = projectId
+    ? `/conversations?project_id=${encodeURIComponent(projectId)}`
+    : `/conversations`;
 
-  const response = await fetch(url, {
-    headers: getAuthHeaders(userId),
+  const response = await apiFetch(endpoint, {
+    headers: getRequestHeaders(userId),
   });
   if (!response.ok) {
     console.warn(`List conversations returned status ${response.status}`);
@@ -43,9 +37,9 @@ export async function createConversation(
   projectId?: string,
   userId?: string
 ): Promise<ConversationItem> {
-  const response = await fetch(`${API_BASE_URL}/conversations`, {
+  const response = await apiFetch("/conversations", {
     method: "POST",
-    headers: getAuthHeaders(userId),
+    headers: getRequestHeaders(userId),
     body: JSON.stringify({ title, project_id: projectId }),
   });
   if (!response.ok) throw new Error(`Create conversation failed: ${response.status}`);
@@ -56,8 +50,8 @@ export async function getConversation(
   id: string,
   userId?: string
 ): Promise<ConversationDetail | null> {
-  const response = await fetch(`${API_BASE_URL}/conversations/${id}`, {
-    headers: getAuthHeaders(userId),
+  const response = await apiFetch(`/conversations/${id}`, {
+    headers: getRequestHeaders(userId),
   });
   if (!response.ok) {
     if (response.status === 404) {
@@ -70,12 +64,11 @@ export async function getConversation(
 }
 
 export async function deleteConversation(id: string, userId?: string): Promise<void> {
-  const response = await fetch(`${API_BASE_URL}/conversations/${id}`, {
+  const response = await apiFetch(`/conversations/${id}`, {
     method: "DELETE",
-    headers: getAuthHeaders(userId),
+    headers: getRequestHeaders(userId),
   });
   if (!response.ok && response.status !== 404) {
     throw new Error(`Delete conversation failed: ${response.status}`);
   }
 }
-

@@ -1,8 +1,8 @@
 import type { DocumentVersion, FileDisposition, FileUrl, SheetGrid } from "@/modules/shared/types/api";
-import { API_BASE_URL } from "@/modules/shared/api/config";
+import { apiFetch } from "@/modules/shared/api/client";
 
 export async function listVersions(documentId: string): Promise<DocumentVersion[]> {
-  const response = await fetch(`${API_BASE_URL}/documents/${documentId}/versions`, {
+  const response = await apiFetch(`/documents/${documentId}/versions`, {
     headers: authHeaders(),
   });
   if (!response.ok) throw new HttpError(`List versions failed: ${response.status}`, response.status);
@@ -17,8 +17,8 @@ export async function getVersionUrl(
 ): Promise<FileUrl> {
   const query = new URLSearchParams({ disposition });
   if (format) query.set("format", format);
-  const response = await fetch(
-    `${API_BASE_URL}/documents/${documentId}/versions/${versionId}/url?${query.toString()}`,
+  const response = await apiFetch(
+    `/documents/${documentId}/versions/${versionId}/url?${query.toString()}`,
     { headers: authHeaders() },
   );
   if (!response.ok) throw new HttpError(`Get file URL failed: ${response.status}`, response.status);
@@ -26,7 +26,7 @@ export async function getVersionUrl(
 }
 
 export async function deleteDocument(documentId: string): Promise<void> {
-  const response = await fetch(`${API_BASE_URL}/documents/${documentId}`, {
+  const response = await apiFetch(`/documents/${documentId}`, {
     method: "DELETE",
     headers: authHeaders(),
   });
@@ -37,7 +37,7 @@ export async function deleteDocument(documentId: string): Promise<void> {
 }
 
 export async function deleteDocumentVersion(documentId: string, versionId: string): Promise<void> {
-  const response = await fetch(`${API_BASE_URL}/documents/${documentId}/versions/${versionId}`, {
+  const response = await apiFetch(`/documents/${documentId}/versions/${versionId}`, {
     method: "DELETE",
     headers: authHeaders(),
   });
@@ -60,7 +60,7 @@ export interface DocumentCatalogItem {
 }
 
 export async function getSystemDocumentsCatalog(): Promise<DocumentCatalogItem[]> {
-  const response = await fetch(`${API_BASE_URL}/projects/documents/system-catalog`, {
+  const response = await apiFetch("/projects/documents/system-catalog", {
     headers: authHeaders(),
   });
   if (!response.ok) {
@@ -74,7 +74,7 @@ export async function importDocumentsToProject(
   projectId: string,
   documentIds: string[]
 ): Promise<any[]> {
-  const response = await fetch(`${API_BASE_URL}/projects/${projectId}/documents/import`, {
+  const response = await apiFetch(`/projects/${projectId}/documents/import`, {
     method: "POST",
     headers: authHeaders(),
     body: JSON.stringify({ document_ids: documentIds }),
@@ -99,10 +99,10 @@ export class HttpError extends Error {
 }
 
 function authHeaders(): Record<string, string> {
-  const headers: Record<string, string> = {};
+  const headers: Record<string, string> = {
+    "Content-Type": "application/json",
+  };
   if (typeof window !== "undefined") {
-    const token = localStorage.getItem("tgl_rag_token");
-    if (token) headers["Authorization"] = `Bearer ${token}`;
     headers["x-user-id"] = localStorage.getItem("rag_active_user_id") || "demo-user";
   }
   return headers;
@@ -122,8 +122,8 @@ export async function getSheetGrid(
   if (range) params.set("range", range);
   if (padding != null) params.set("padding", String(padding));
   if (headerRange) params.set("header_range", headerRange);
-  const response = await fetch(
-    `${API_BASE_URL}/documents/${encodeURIComponent(documentId)}/versions/${encodeURIComponent(versionId)}/sheet-grid?${params.toString()}`,
+  const response = await apiFetch(
+    `/documents/${encodeURIComponent(documentId)}/versions/${encodeURIComponent(versionId)}/sheet-grid?${params.toString()}`,
     { headers: authHeaders(), signal },
   );
   if (!response.ok) throw new HttpError(`Sheet grid failed: ${response.status}`, response.status);
@@ -139,8 +139,8 @@ export async function getVersionFileBytes(
 ): Promise<ArrayBuffer> {
   const query = new URLSearchParams({ disposition: "inline" });
   if (format) query.set("format", format);
-  const response = await fetch(
-    `${API_BASE_URL}/documents/${encodeURIComponent(documentId)}/versions/${encodeURIComponent(versionId)}/file?${query.toString()}`,
+  const response = await apiFetch(
+    `/documents/${encodeURIComponent(documentId)}/versions/${encodeURIComponent(versionId)}/file?${query.toString()}`,
     { headers: authHeaders(), signal },
   );
   if (!response.ok) throw new HttpError(`Get file failed: ${response.status}`, response.status);
