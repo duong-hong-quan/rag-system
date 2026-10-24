@@ -124,8 +124,8 @@ services:
       context: ../services/openproject_sync
       dockerfile: Dockerfile
     restart: unless-stopped
-    ports:
-      - "${OPENPROJECT_SYNC_PORT:-8001}:8001"
+    expose:
+      - "8001"
     environment:
       PORT: 8001
     logging:
