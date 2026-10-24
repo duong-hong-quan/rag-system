@@ -19,10 +19,18 @@ import {
   getVersionUrl,
   deleteDocument,
   deleteDocumentVersion,
+  getSystemDocumentsCatalog,
+  importDocumentsToProject,
+  type DocumentCatalogItem,
 } from "@/modules/projects/api/documentApi";
 import { useOpenProjectSync } from "@/modules/openproject/hooks/useOpenProjectSync";
 import { OpenProjectSyncCard } from "@/modules/openproject/components/OpenProjectSyncCard";
-import { listProjectMembers, type ProjectMember } from "@/modules/members/api/membersApi";
+import {
+  listProjectMembers,
+  listProjectTags,
+  type ProjectMember,
+  type AccessTagItem,
+} from "@/modules/members/api/membersApi";
 import { useProjectRole } from "@/modules/projects/hooks/useProjectRole";
 import { Can } from "@/modules/shared/components/Can";
 import { Breadcrumb } from "@/modules/shared/components/Breadcrumb";
@@ -41,7 +49,7 @@ interface DocItem {
   name: string;
   category: string;
   tag: string;
-  tagType: AccessTag;
+  tagType: string;
   size: string;
   author: string;
   date: string;
@@ -115,7 +123,8 @@ export default function DocumentsPage({ defaultTab = "repository" }: DocumentsPa
 
   // Multi-file Staging for Ingest Studio
   const [stagedFiles, setStagedFiles] = useState<File[]>([]);
-  const [uploadTag, setUploadTag] = useState<AccessTag>("internal");
+  const [accessTags, setAccessTags] = useState<AccessTagItem[]>([]);
+  const [uploadTag, setUploadTag] = useState<string>("internal");
   const [targetDocId, setTargetDocId] = useState<string>("__new__");
   const [isUploadingBatch, setIsUploadingBatch] = useState(false);
   const [dragActive, setDragActive] = useState(false);
@@ -127,9 +136,17 @@ export default function DocumentsPage({ defaultTab = "repository" }: DocumentsPa
   // Quick Modal Upload (from header button)
   const [isUploadModalOpen, setIsUploadModalOpen] = useState(false);
   const [modalFile, setModalFile] = useState<File | null>(null);
-  const [modalTag, setModalTag] = useState<AccessTag>("internal");
+  const [modalTag, setModalTag] = useState<string>("internal");
   const [modalTargetDoc, setModalTargetDoc] = useState<DocItem | null>(null);
   const [modalUploading, setModalUploading] = useState(false);
+
+  // System Document Catalog Import (fetch from DB without manual re-upload)
+  const [isImportModalOpen, setIsImportModalOpen] = useState(false);
+  const [catalogDocs, setCatalogDocs] = useState<DocumentCatalogItem[]>([]);
+  const [selectedCatalogIds, setSelectedCatalogIds] = useState<string[]>([]);
+  const [loadingCatalog, setLoadingCatalog] = useState(false);
+  const [isImporting, setIsImporting] = useState(false);
+  const [catalogSearch, setCatalogSearch] = useState("");
 
   // OpenProject Sync integration hook
   const { config: opConfig } = useOpenProjectSync(activeProjectId);
@@ -143,15 +160,46 @@ export default function DocumentsPage({ defaultTab = "repository" }: DocumentsPa
     return `${parseFloat((bytes / Math.pow(k, i)).toFixed(1))} ${sizes[i]}`;
   };
 
+  const getTagColorClass = (colorOrName?: string) => {
+    const val = (colorOrName || "").toLowerCase();
+    if (
+      val.includes("error") ||
+      val.includes("billing") ||
+      val.includes("legal") ||
+      val.includes("confidential") ||
+      val.includes("rose")
+    ) {
+      return "bg-error-container text-on-error-container border border-error/20";
+    }
+    if (val.includes("warning") || val.includes("amber")) {
+      return "bg-amber-500/10 text-amber-700 dark:text-amber-400 border border-amber-500/20";
+    }
+    if (val.includes("info") || val.includes("tech") || val.includes("purple")) {
+      return "bg-purple-500/10 text-purple-700 dark:text-purple-400 border border-purple-500/20";
+    }
+    if (val.includes("success") || val.includes("green") || val.includes("public")) {
+      return "bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 border border-emerald-500/20";
+    }
+    return "bg-primary-fixed text-on-primary-fixed border border-primary/20";
+  };
+
   // Sync real documents & stats from backend
   const loadRealDocuments = useCallback(async () => {
     if (!activeProjectId) return;
     setLoading(true);
     try {
-      const [realDocs, stats]: [DocumentSummary[], any] = await Promise.all([
+      const [realDocs, stats, tags]: [DocumentSummary[], any, AccessTagItem[]] = await Promise.all([
         listProjectDocuments(activeProjectId).catch(() => []),
         getProjectStats(activeProjectId).catch(() => null),
+        listProjectTags(activeProjectId).catch(() => []),
       ]);
+
+      if (tags && tags.length > 0 && tags[0]) {
+        setAccessTags(tags);
+        const firstTag = tags[0].name;
+        setUploadTag((prev) => (tags.some((t) => t.name === prev) ? prev : firstTag));
+        setModalTag((prev) => (tags.some((t) => t.name === prev) ? prev : firstTag));
+      }
 
       if (stats?.total_chunks !== undefined) {
         setTotalChunks(stats.total_chunks);
@@ -173,23 +221,13 @@ export default function DocumentsPage({ defaultTab = "repository" }: DocumentsPa
               ? "txt"
               : "docx";
 
-          const tagType: AccessTag =
-            d.latest_access_tag === "confidential"
-              ? "confidential"
-              : d.latest_access_tag === "public"
-              ? "public"
-              : "internal";
+          const tagType: string = d.latest_access_tag || "internal";
 
           return {
             id: d.id,
             name: d.title,
             category: `v${d.latest_version_number || 1}`,
-            tag:
-              tagType === "confidential"
-                ? t("documents.access_confidential")
-                : tagType === "internal"
-                ? t("documents.access_internal")
-                : t("documents.access_public"),
+            tag: d.latest_access_tag || "internal",
             tagType,
             size: t("documents.status_indexed"),
             author: "RAG System",
@@ -584,6 +622,34 @@ export default function DocumentsPage({ defaultTab = "repository" }: DocumentsPa
     }
   };
 
+  const loadCatalog = useCallback(async () => {
+    setLoadingCatalog(true);
+    try {
+      const data = await getSystemDocumentsCatalog();
+      setCatalogDocs(data || []);
+    } catch (err) {
+      console.error("Failed to load catalog docs:", err);
+    } finally {
+      setLoadingCatalog(false);
+    }
+  }, []);
+
+  const handleImportSubmit = async () => {
+    if (!activeProjectId || selectedCatalogIds.length === 0) return;
+    setIsImporting(true);
+    try {
+      const imported = await importDocumentsToProject(activeProjectId, selectedCatalogIds);
+      message.success(t("documents.import_success", { count: imported.length }));
+      setIsImportModalOpen(false);
+      setSelectedCatalogIds([]);
+      await loadRealDocuments();
+    } catch (err: any) {
+      message.error(t("documents.import_error", { error: err.message }));
+    } finally {
+      setIsImporting(false);
+    }
+  };
+
   // Filtered documents list
   const filteredDocs = useMemo(() => {
     return docs.filter((item) => {
@@ -593,9 +659,7 @@ export default function DocumentsPage({ defaultTab = "repository" }: DocumentsPa
 
       const matchTag =
         filterTag === "all" ||
-        (filterTag === "confidential" && item.tagType === "confidential") ||
-        (filterTag === "internal" && item.tagType === "internal") ||
-        (filterTag === "public" && item.tagType === "public");
+        item.tagType.toLowerCase() === filterTag.toLowerCase();
 
       const matchFormat = filterFormat === "all" || item.format === filterFormat;
 
@@ -686,6 +750,17 @@ export default function DocumentsPage({ defaultTab = "repository" }: DocumentsPa
                 </button>
 
                 <Can I="document:create">
+                  <button
+                    onClick={() => {
+                      loadCatalog();
+                      setIsImportModalOpen(true);
+                    }}
+                    className="h-9 px-3.5 rounded-lg bg-surface-container-high hover:bg-surface-variant text-on-surface border border-outline-variant/30 font-label-md text-xs font-semibold flex items-center gap-1.5 transition-colors shadow-xs"
+                    title={t("documents.btn_import_catalog")}
+                  >
+                    <span className="material-symbols-outlined text-[18px] text-primary">library_add</span>
+                    <span>{t("documents.btn_import_catalog")}</span>
+                  </button>
                   <button
                     onClick={() => {
                       setModalTargetDoc(null);
@@ -857,9 +932,11 @@ export default function DocumentsPage({ defaultTab = "repository" }: DocumentsPa
                       className="bg-transparent text-on-surface font-semibold focus:outline-none cursor-pointer"
                     >
                       <option value="all">{t("documents.all_access")}</option>
-                      <option value="internal">{t("documents.access_internal")}</option>
-                      <option value="confidential">{t("documents.access_confidential")}</option>
-                      <option value="public">{t("documents.access_public")}</option>
+                      {accessTags.map((tItem) => (
+                        <option key={tItem.id} value={tItem.name}>
+                          {tItem.name}
+                        </option>
+                      ))}
                     </select>
                   </div>
 
@@ -1576,63 +1653,47 @@ export default function DocumentsPage({ defaultTab = "repository" }: DocumentsPa
 
                 {/* Access Tag Cards Selection */}
                 <div className="space-y-2">
-                  <label className="text-xs font-bold text-on-surface">
-                    {t("documents.access_tag_label")}
-                  </label>
-                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
-                    <button
-                      type="button"
-                      onClick={() => setUploadTag("internal")}
-                      className={`p-3 rounded-xl border text-left flex flex-col gap-1 transition-all ${
-                        uploadTag === "internal"
-                          ? "bg-primary-fixed/20 border-primary shadow-xs"
-                          : "bg-surface-container-high/40 border-outline-variant/30 hover:border-outline-variant text-on-surface"
-                      }`}
-                    >
-                      <div className="flex items-center gap-1.5 font-bold text-xs text-primary">
-                        <span className="material-symbols-outlined text-[16px]">apartment</span>
-                        <span>{t("documents.tag_internal_title")}</span>
-                      </div>
-                      <p className="text-[11px] text-on-surface-variant">
-                        {t("documents.tag_internal_desc")}
-                      </p>
-                    </button>
-
-                    <button
-                      type="button"
-                      onClick={() => setUploadTag("confidential")}
-                      className={`p-3 rounded-xl border text-left flex flex-col gap-1 transition-all ${
-                        uploadTag === "confidential"
-                          ? "bg-rose-500/10 border-rose-500 shadow-xs"
-                          : "bg-surface-container-high/40 border-outline-variant/30 hover:border-outline-variant text-on-surface"
-                      }`}
-                    >
-                      <div className="flex items-center gap-1.5 font-bold text-xs text-rose-600 dark:text-rose-400">
-                        <span className="material-symbols-outlined text-[16px]">lock</span>
-                        <span>{t("documents.tag_confidential_title")}</span>
-                      </div>
-                      <p className="text-[11px] text-on-surface-variant">
-                        {t("documents.tag_confidential_desc")}
-                      </p>
-                    </button>
-
-                    <button
-                      type="button"
-                      onClick={() => setUploadTag("public")}
-                      className={`p-3 rounded-xl border text-left flex flex-col gap-1 transition-all ${
-                        uploadTag === "public"
-                          ? "bg-emerald-500/10 border-emerald-500 shadow-xs"
-                          : "bg-surface-container-high/40 border-outline-variant/30 hover:border-outline-variant text-on-surface"
-                      }`}
-                    >
-                      <div className="flex items-center gap-1.5 font-bold text-xs text-emerald-600 dark:text-emerald-400">
-                        <span className="material-symbols-outlined text-[16px]">public</span>
-                        <span>{t("documents.tag_public_title")}</span>
-                      </div>
-                      <p className="text-[11px] text-on-surface-variant">
-                        {t("documents.tag_public_desc")}
-                      </p>
-                    </button>
+                  <div className="flex items-center justify-between">
+                    <label className="text-xs font-bold text-on-surface">
+                      {t("documents.access_tag_label")}
+                    </label>
+                    <span className="text-[11px] text-on-surface-variant">
+                      {t("documents.access_tag_annotation")}
+                    </span>
+                  </div>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
+                    {accessTags.map((tag) => {
+                      const isSelected = uploadTag === tag.name;
+                      return (
+                        <button
+                          key={tag.id}
+                          type="button"
+                          onClick={() => setUploadTag(tag.name)}
+                          className={`p-3 rounded-xl border text-left flex flex-col justify-between gap-1.5 transition-all ${
+                            isSelected
+                              ? "bg-primary-fixed/20 border-primary ring-1 ring-primary shadow-xs"
+                              : "bg-surface-container-high/40 border-outline-variant/30 hover:border-outline-variant text-on-surface"
+                          }`}
+                        >
+                          <div>
+                            <div className="flex items-center justify-between gap-1 mb-1">
+                              <span className={`px-2 py-0.5 rounded-full text-[11px] font-bold ${getTagColorClass(tag.color || tag.name)}`}>
+                                {tag.name}
+                              </span>
+                              {isSelected && (
+                                <span className="material-symbols-outlined text-primary text-[16px]">check_circle</span>
+                              )}
+                            </div>
+                            <p className="text-[11px] text-on-surface-variant leading-relaxed line-clamp-3">
+                              {tag.description}
+                            </p>
+                          </div>
+                          <span className="text-[10px] text-outline font-medium">
+                            {tag.is_custom ? t("documents.tag_custom_badge") : t("members.tag_scope_system")}
+                          </span>
+                        </button>
+                      );
+                    })}
                   </div>
                 </div>
 
@@ -1883,19 +1944,34 @@ export default function DocumentsPage({ defaultTab = "repository" }: DocumentsPa
                 />
               </div>
 
-              <div className="space-y-1.5">
+              <div className="space-y-2">
                 <label className="text-xs font-bold text-on-surface">
                   {t("documents.access_tag_label")}
                 </label>
                 <select
                   value={modalTag}
-                  onChange={(e) => setModalTag(e.target.value as AccessTag)}
+                  onChange={(e) => setModalTag(e.target.value)}
                   className="w-full p-2.5 rounded-lg bg-surface-container-high border border-outline-variant/30 text-xs font-semibold text-on-surface focus:ring-1 focus:ring-primary focus:outline-none cursor-pointer"
                 >
-                  <option value="internal">{t("documents.access_internal")}</option>
-                  <option value="confidential">{t("documents.access_confidential")}</option>
-                  <option value="public">{t("documents.access_public")}</option>
+                  {accessTags.map((tag) => (
+                    <option key={tag.id} value={tag.name}>
+                      {tag.name}
+                    </option>
+                  ))}
                 </select>
+                {/* Chú thích rõ ràng tag */}
+                {(() => {
+                  const activeTagObj = accessTags.find((t) => t.name === modalTag);
+                  if (!activeTagObj) return null;
+                  return (
+                    <div className="p-2 rounded-lg bg-surface-container-low border border-outline-variant/20 text-[11px] text-on-surface-variant leading-relaxed">
+                      <span className="font-bold text-on-surface block text-[10px] uppercase mb-0.5">
+                        {t("documents.access_tag_annotation")}
+                      </span>
+                      {activeTagObj.description}
+                    </div>
+                  );
+                })()}
               </div>
 
               <div className="flex items-center justify-end gap-2.5 pt-2 border-t border-surface-container-high/60">
@@ -1921,6 +1997,153 @@ export default function DocumentsPage({ defaultTab = "repository" }: DocumentsPa
           </div>
         </div>
         </Can>
+      )}
+
+      {/* Import from System Knowledge Repository Modal */}
+      {isImportModalOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 backdrop-blur-xs p-4">
+          <div className="bg-surface-container-lowest rounded-2xl p-6 shadow-xl border border-outline-variant/30 w-full max-w-2xl space-y-4 max-h-[90vh] flex flex-col">
+            <div className="flex items-center justify-between border-b border-surface-container-high pb-3 shrink-0">
+              <div className="flex items-center gap-2.5">
+                <div className="w-9 h-9 rounded-xl bg-primary/10 text-primary flex items-center justify-center">
+                  <span className="material-symbols-outlined text-[20px]">library_add</span>
+                </div>
+                <div>
+                  <h3 className="font-bold text-base text-on-surface">
+                    {t("documents.import_modal_title")}
+                  </h3>
+                  <p className="text-xs text-on-surface-variant">
+                    {t("documents.import_modal_desc")}
+                  </p>
+                </div>
+              </div>
+              <button
+                onClick={() => setIsImportModalOpen(false)}
+                className="p-1 rounded-lg text-outline hover:text-on-surface hover:bg-surface-container-high transition-colors"
+              >
+                <span className="material-symbols-outlined text-[20px]">close</span>
+              </button>
+            </div>
+
+            {/* Search filter for catalog */}
+            <div className="relative shrink-0">
+              <span className="material-symbols-outlined absolute left-3 top-1/2 -translate-y-1/2 text-outline text-[18px]">
+                search
+              </span>
+              <input
+                value={catalogSearch}
+                onChange={(e) => setCatalogSearch(e.target.value)}
+                placeholder={t("documents.import_search_placeholder")}
+                className="w-full pl-9 pr-4 py-2 rounded-lg bg-surface-container-high border border-outline-variant/30 text-xs text-on-surface focus:outline-none focus:ring-1 focus:ring-primary"
+              />
+            </div>
+
+            {/* Catalog Documents List */}
+            <div className="flex-1 overflow-y-auto space-y-2 pr-1 min-h-[220px]">
+              {loadingCatalog ? (
+                <div className="py-12 text-center text-xs text-on-surface-variant flex flex-col items-center gap-2">
+                  <span className="material-symbols-outlined text-2xl text-primary animate-spin">sync</span>
+                  <span>{t("common.loading", "Đang tải dữ liệu...")}</span>
+                </div>
+              ) : (() => {
+                const filtered = catalogDocs.filter((d) => {
+                  const matchQuery =
+                    d.title.toLowerCase().includes(catalogSearch.toLowerCase()) ||
+                    d.project_name.toLowerCase().includes(catalogSearch.toLowerCase());
+                  return matchQuery;
+                });
+
+                if (filtered.length === 0) {
+                  return (
+                    <div className="py-12 text-center text-xs text-on-surface-variant">
+                      {t("documents.import_no_docs")}
+                    </div>
+                  );
+                }
+
+                return filtered.map((doc) => {
+                  const isCurrent = doc.project_id === activeProjectId;
+                  const isSelected = selectedCatalogIds.includes(doc.id);
+                  return (
+                    <div
+                      key={doc.id}
+                      onClick={() => {
+                        if (isCurrent) return;
+                        if (isSelected) {
+                          setSelectedCatalogIds(selectedCatalogIds.filter((id) => id !== doc.id));
+                        } else {
+                          setSelectedCatalogIds([...selectedCatalogIds, doc.id]);
+                        }
+                      }}
+                      className={`p-3 rounded-xl border text-xs flex items-center justify-between transition-all ${
+                        isCurrent
+                          ? "bg-surface-container-high/20 border-outline-variant/20 opacity-50 cursor-not-allowed"
+                          : isSelected
+                          ? "bg-primary-fixed/20 border-primary cursor-pointer shadow-xs"
+                          : "bg-surface-container-low border-outline-variant/30 hover:border-outline-variant cursor-pointer"
+                      }`}
+                    >
+                      <div className="flex items-center gap-3 min-w-0">
+                        <input
+                          type="checkbox"
+                          disabled={isCurrent}
+                          checked={isSelected}
+                          onChange={() => {}}
+                          className="rounded border-outline text-primary focus:ring-primary cursor-pointer"
+                        />
+                        <div className="flex flex-col min-w-0">
+                          <span className="font-bold text-on-surface truncate">{doc.title}</span>
+                          <span className="text-[11px] text-on-surface-variant mt-0.5">
+                            {t("documents.col_source_project")}: <span className="font-semibold text-on-surface">{doc.project_name}</span> · {doc.version_count} {t("documents.history_v_label", "phiên bản")}
+                          </span>
+                        </div>
+                      </div>
+                      <div className="flex items-center gap-2 shrink-0">
+                        {doc.latest_access_tag && (
+                          <span className={`px-2 py-0.5 rounded-full text-[10px] font-semibold ${getTagColorClass(doc.latest_access_tag)}`}>
+                            {doc.latest_access_tag}
+                          </span>
+                        )}
+                        {isCurrent && (
+                          <span className="text-[10px] px-2 py-0.5 rounded-full bg-surface-container-high text-on-surface-variant font-medium">
+                            {t("members.user_already_member")}
+                          </span>
+                        )}
+                      </div>
+                    </div>
+                  );
+                });
+              })()}
+            </div>
+
+            {/* Modal Actions */}
+            <div className="flex items-center justify-between pt-3 border-t border-surface-container-high/60 shrink-0">
+              <span className="text-xs text-on-surface-variant">
+                {t("documents.selected_count", { count: selectedCatalogIds.length, defaultValue: `Đã chọn: ${selectedCatalogIds.length}` })}
+              </span>
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => setIsImportModalOpen(false)}
+                  className="px-4 py-2 rounded-lg text-xs font-semibold text-on-surface-variant hover:bg-surface-container-high transition-colors"
+                >
+                  {t("documents.modal_btn_cancel")}
+                </button>
+                <button
+                  type="button"
+                  onClick={handleImportSubmit}
+                  disabled={selectedCatalogIds.length === 0 || isImporting}
+                  className="px-4 py-2 rounded-lg text-xs font-bold bg-primary text-on-primary hover:bg-primary-container disabled:opacity-50 flex items-center gap-1.5 shadow-xs transition-colors"
+                >
+                  {isImporting && (
+                    <span className="material-symbols-outlined text-[16px] animate-spin">sync</span>
+                  )}
+                  <span>{t("documents.import_btn_submit", { count: selectedCatalogIds.length })}</span>
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
       )}
     </AppShell>
   );

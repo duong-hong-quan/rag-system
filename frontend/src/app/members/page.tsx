@@ -9,13 +9,19 @@ import {
   updateProjectMember,
   syncProjectMembers,
   deleteProjectMember,
+  getAvailableUsers,
+  listProjectTags,
+  createProjectTag,
+  deleteProjectTag,
   type ProjectMember,
+  type AvailableUser,
+  type AccessTagItem,
 } from "@/modules/members/api/membersApi";
 import { useProjectRole } from "@/modules/projects/hooks/useProjectRole";
 import { Can } from "@/modules/shared/components/Can";
 import { useCan } from "@/modules/shared/auth/PermissionContext";
 import { useTranslation } from "react-i18next";
-import { Modal, message } from "antd";
+import { Modal, message, Select, Tooltip } from "antd";
 import { Breadcrumb } from "@/modules/shared/components/Breadcrumb";
 
 export default function MembersPage() {
@@ -23,12 +29,15 @@ export default function MembersPage() {
   const { activeProjectId, activeProject } = useProjects();
   const [activeTab, setActiveTab] = useState<"members" | "tags" | "logs">("members");
   const [members, setMembers] = useState<ProjectMember[]>([]);
+  const [availableUsers, setAvailableUsers] = useState<AvailableUser[]>([]);
+  const [selectedUserId, setSelectedUserId] = useState<string | null>(null);
+  const [accessTags, setAccessTags] = useState<AccessTagItem[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [loadingUsers, setLoadingUsers] = useState(false);
   const roleData = useProjectRole(members);
+  const isOwner = roleData.isOwner;
   const { can } = useCan();
   const canManageMembers = can("member:invite") || can("member:update_role") || roleData.canManageMembers;
-  const isOwner = roleData.isOwner;
-  const user = roleData.user;
-  const [loading, setLoading] = useState(true);
   const [searchQuery, setSearchQuery] = useState("");
   const [filterTag, setFilterTag] = useState("all");
   const [isAddMemberModalOpen, setIsAddMemberModalOpen] = useState(false);
@@ -45,6 +54,12 @@ export default function MembersPage() {
     "CS-Frontline",
   ]);
 
+  // Form states for creating an access tag
+  const [newTagName, setNewTagName] = useState("");
+  const [newTagDesc, setNewTagDesc] = useState("");
+  const [newTagColor, setNewTagColor] = useState("primary");
+  const [isSubmittingTag, setIsSubmittingTag] = useState(false);
+
   // Form states for editing a member
   const [editingMember, setEditingMember] = useState<ProjectMember | null>(null);
   const [editName, setEditName] = useState("");
@@ -53,25 +68,47 @@ export default function MembersPage() {
   const [editDept, setEditDept] = useState("");
   const [editTags, setEditTags] = useState<string[]>([]);
 
-  const loadMembers = useCallback(async () => {
+  const loadData = useCallback(async () => {
     if (!activeProjectId) return;
     setLoading(true);
     try {
-      const data = await listProjectMembers(activeProjectId);
-      setMembers(data || []);
+      const [membersData, tagsData] = await Promise.allSettled([
+        listProjectMembers(activeProjectId),
+        listProjectTags(activeProjectId),
+      ]);
+      if (membersData.status === "fulfilled") {
+        setMembers(membersData.value || []);
+      }
+      if (tagsData.status === "fulfilled") {
+        setAccessTags(tagsData.value || []);
+      }
     } catch (err) {
-      console.error("Failed to load project members:", err);
+      console.error("Failed to load project members or tags:", err);
     } finally {
       setLoading(false);
     }
   }, [activeProjectId]);
 
+  const loadUsers = useCallback(async () => {
+    if (!activeProjectId) return;
+    setLoadingUsers(true);
+    try {
+      const usersData = await getAvailableUsers(activeProjectId);
+      setAvailableUsers(usersData || []);
+    } catch (err) {
+      console.error("Failed to load available users:", err);
+    } finally {
+      setLoadingUsers(false);
+    }
+  }, [activeProjectId]);
+
   useEffect(() => {
     const timer = setTimeout(() => {
-      loadMembers();
+      loadData();
+      loadUsers();
     }, 0);
     return () => clearTimeout(timer);
-  }, [loadMembers]);
+  }, [loadData, loadUsers]);
 
   // Filtered members list
   const filteredMembers = useMemo(() => {
@@ -173,20 +210,77 @@ export default function MembersPage() {
 
   const uniqueTags = useMemo(() => {
     const set = new Set<string>();
+    accessTags.forEach((t) => set.add(t.name));
     members.forEach((m) => {
       m.tags?.forEach((tName) => set.add(tName));
     });
     return Array.from(set);
-  }, [members]);
+  }, [accessTags, members]);
 
-  const getTagColorClass = (tName: string) => {
-    if (tName.includes("Billing") || tName.includes("Legal") || tName.includes("Confidential")) {
-      return "bg-error-container text-on-error-container";
+  const handleCreateTagSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!activeProjectId || !newTagName.trim() || !newTagDesc.trim()) return;
+    setIsSubmittingTag(true);
+    try {
+      const createdTag = await createProjectTag(activeProjectId, {
+        name: newTagName.trim(),
+        description: newTagDesc.trim(),
+        color: newTagColor,
+      });
+      setAccessTags((prev) => [...prev, createdTag]);
+      setIsCreateTagModalOpen(false);
+      setNewTagName("");
+      setNewTagDesc("");
+      setNewTagColor("primary");
+      message.success(t("members.tag_created_success"));
+    } catch (err: any) {
+      message.error(err.message || t("members.tag_delete_error", { error: err.message, defaultValue: "Không thể tạo thẻ tag" }));
+    } finally {
+      setIsSubmittingTag(false);
     }
-    if (tName.includes("Tech")) {
-      return "bg-tertiary-fixed text-on-tertiary-fixed";
+  };
+
+  const handleDeleteTag = (tagId: string, tagName: string) => {
+    if (!activeProjectId) return;
+    Modal.confirm({
+      title: t("common.confirm", { defaultValue: "Xác nhận xóa" }),
+      content: t("members.tag_delete_confirm", { name: tagName }),
+      okText: t("common.delete", { defaultValue: "Xóa" }),
+      okType: "danger",
+      cancelText: t("common.cancel", { defaultValue: "Hủy" }),
+      onOk: async () => {
+        try {
+          await deleteProjectTag(activeProjectId, tagId);
+          setAccessTags((prev) => prev.filter((t) => t.id !== tagId));
+          message.success(t("members.tag_delete_success"));
+        } catch (err: any) {
+          message.error(t("members.tag_delete_error", { error: err.message }));
+        }
+      },
+    });
+  };
+
+  const getTagColorClass = (colorOrName?: string) => {
+    const val = (colorOrName || "").toLowerCase();
+    if (
+      val.includes("error") ||
+      val.includes("billing") ||
+      val.includes("legal") ||
+      val.includes("confidential") ||
+      val.includes("rose")
+    ) {
+      return "bg-error-container text-on-error-container border border-error/20";
     }
-    return "bg-primary-fixed text-on-primary-fixed";
+    if (val.includes("warning") || val.includes("amber")) {
+      return "bg-amber-500/10 text-amber-700 dark:text-amber-400 border border-amber-500/20";
+    }
+    if (val.includes("info") || val.includes("tech") || val.includes("purple")) {
+      return "bg-purple-500/10 text-purple-700 dark:text-purple-400 border border-purple-500/20";
+    }
+    if (val.includes("success") || val.includes("green") || val.includes("public")) {
+      return "bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 border border-emerald-500/20";
+    }
+    return "bg-primary-fixed text-on-primary-fixed border border-primary/20";
   };
 
   return (
@@ -239,7 +333,10 @@ export default function MembersPage() {
                     <span>{t("members.btn_create_tag")}</span>
                   </button>
                   <button
-                    onClick={() => setIsAddMemberModalOpen(true)}
+                    onClick={() => {
+                      loadUsers();
+                      setIsAddMemberModalOpen(true);
+                    }}
                     className="h-9 px-3.5 rounded-lg bg-primary hover:bg-primary-container text-on-primary font-label-md text-xs font-semibold transition-colors flex items-center gap-1.5 shadow-xs"
                   >
                     <span className="material-symbols-outlined text-[16px]">person_add</span>
@@ -590,28 +687,66 @@ export default function MembersPage() {
 
           {/* Tab 2: Access Tags Directory */}
           {activeTab === "tags" && (
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-space-md">
-              {uniqueTags.map((tag, idx) => {
-                const count = members.filter((m) => m.tags?.includes(tag)).length;
-                return (
-                  <div key={idx} className="p-space-md rounded-xl bg-surface-container-lowest border border-outline-variant/30 shadow-xs space-y-2">
-                    <div className="flex items-center justify-between">
-                      <span className={`px-2.5 py-0.5 rounded-full font-semibold text-xs ${getTagColorClass(tag)}`}>
-                        {tag}
-                      </span>
-                      <span className="font-code-sm text-[11px] text-primary">{t("members.valid_tag_badge", "Thẻ quyền hợp lệ")}</span>
+            <div className="space-y-4">
+              {accessTags.length === 0 ? (
+                <div className="p-8 rounded-xl bg-surface-container-lowest border border-outline-variant/30 text-center space-y-2">
+                  <span className="material-symbols-outlined text-4xl text-outline">label_off</span>
+                  <h4 className="font-bold text-sm text-on-surface">{t("members.empty_tags_title")}</h4>
+                  <p className="text-xs text-on-surface-variant max-w-md mx-auto">{t("members.empty_tags_desc")}</p>
+                </div>
+              ) : (
+                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-space-md">
+                  {accessTags.map((tag) => (
+                    <div
+                      key={tag.id}
+                      className="p-space-md rounded-xl bg-surface-container-lowest border border-outline-variant/30 shadow-xs flex flex-col justify-between gap-3 group"
+                    >
+                      <div className="space-y-2">
+                        <div className="flex items-center justify-between gap-2">
+                          <span className={`px-2.5 py-0.5 rounded-full font-semibold text-xs ${getTagColorClass(tag.color || tag.name)}`}>
+                            {tag.name}
+                          </span>
+                          <div className="flex items-center gap-1">
+                            <span className="font-code-sm text-[10px] px-2 py-0.5 rounded-full bg-surface-container-high text-on-surface-variant">
+                              {tag.is_custom ? t("members.tag_scope_custom") : t("members.tag_scope_system")}
+                            </span>
+                            {tag.is_custom && canManageMembers && (
+                              <button
+                                onClick={() => handleDeleteTag(tag.id, tag.name)}
+                                className="p-1 rounded text-outline hover:text-error transition-colors"
+                                title={t("common.delete", { defaultValue: "Xóa" })}
+                              >
+                                <span className="material-symbols-outlined text-[16px]">delete</span>
+                              </button>
+                            )}
+                          </div>
+                        </div>
+
+                        {/* Chú thích rõ ràng tag */}
+                        <div className="text-xs text-on-surface-variant bg-surface-container-low/60 p-2.5 rounded-lg border border-outline-variant/20 leading-relaxed">
+                          <span className="text-[10px] uppercase font-bold text-on-surface-variant block mb-0.5">
+                            {t("members.tag_annotation_label")}
+                          </span>
+                          <p className="text-[11px] text-on-surface">
+                            {tag.description || t("members.tag_no_description")}
+                          </p>
+                        </div>
+                      </div>
+
+                      <div className="pt-2 border-t border-surface-container-high text-[11px] text-on-surface-variant font-medium flex items-center justify-between">
+                        <span className="flex items-center gap-1">
+                          <span className="material-symbols-outlined text-[14px] text-primary">group</span>
+                          <span>{tag.members_count} {t("members.tag_members_count_label")}</span>
+                        </span>
+                        <span className="flex items-center gap-1">
+                          <span className="material-symbols-outlined text-[14px] text-secondary">description</span>
+                          <span>{tag.documents_count} {t("members.tag_docs_count_label")}</span>
+                        </span>
+                      </div>
                     </div>
-                    <div className="flex items-center gap-1.5 text-xs text-on-surface-variant">
-                      <span className="material-symbols-outlined text-[15px] text-primary">verified_user</span>
-                      <span>{t("members.content_access_right", "Quyền truy xuất nội dung")}</span>
-                    </div>
-                    <div className="pt-2 border-t border-surface-container-high text-[11px] text-on-surface font-medium flex justify-between">
-                      <span>{t("members.tag_members_count", { count })}</span>
-                      <span className="text-primary hover:underline cursor-pointer">{t("members.edit")}</span>
-                    </div>
-                  </div>
-                );
-              })}
+                  ))}
+                </div>
+              )}
             </div>
           )}
 
@@ -663,64 +798,107 @@ export default function MembersPage() {
               </button>
             </div>
 
-            <form onSubmit={handleAddMemberSubmit} className="space-y-3">
+            <form onSubmit={handleAddMemberSubmit} className="space-y-4">
               <div>
-                <label className="text-xs font-semibold text-on-surface block mb-1">{t("members.modal_fullname")}</label>
-                <input
-                  required
-                  value={newMemberName}
-                  onChange={(e) => setNewMemberName(e.target.value)}
-                  placeholder={t("members.modal_fullname_placeholder")}
-                  className="w-full px-3 py-1.5 rounded-lg bg-surface-container-low border border-outline-variant/30 text-xs focus:ring-1 focus:ring-primary focus:outline-none"
+                <label className="text-xs font-semibold text-on-surface block mb-1">
+                  {t("members.select_user_label")}
+                </label>
+                <Select
+                  showSearch
+                  placeholder={t("members.select_user_placeholder")}
+                  value={selectedUserId || undefined}
+                  onChange={(val) => {
+                    setSelectedUserId(val);
+                    const chosen = availableUsers.find((u) => u.id === val);
+                    if (chosen) {
+                      setNewMemberName(chosen.name);
+                      setNewMemberEmail(chosen.email);
+                      setNewMemberDept(chosen.department || "TGL Solutions");
+                    }
+                  }}
+                  loading={loadingUsers}
+                  filterOption={(input, option) =>
+                    (option?.label ?? "").toLowerCase().includes(input.toLowerCase())
+                  }
+                  className="w-full text-xs"
+                  size="large"
+                  options={availableUsers.map((u) => ({
+                    value: u.id,
+                    label: `${u.name} (${u.email}) - ${u.department || "General"}${u.is_member ? ` [${t("members.user_already_member")}]` : ""}`,
+                    disabled: u.is_member,
+                  }))}
                 />
               </div>
 
-              <div>
-                <label className="text-xs font-semibold text-on-surface block mb-1">{t("members.modal_email")}</label>
-                <input
-                  required
-                  type="email"
-                  value={newMemberEmail}
-                  onChange={(e) => setNewMemberEmail(e.target.value)}
-                  placeholder="name@company.com"
-                  className="w-full px-3 py-1.5 rounded-lg bg-surface-container-low border border-outline-variant/30 text-xs focus:ring-1 focus:ring-primary focus:outline-none"
-                />
-              </div>
+              {selectedUserId && (
+                <div className="p-3 rounded-xl bg-surface-container-low border border-outline-variant/30 flex items-center justify-between">
+                  <div className="flex items-center gap-2.5">
+                    <div className="w-8 h-8 rounded-lg bg-primary/10 text-primary flex items-center justify-center font-bold text-xs uppercase">
+                      {newMemberName.slice(0, 2)}
+                    </div>
+                    <div className="flex flex-col min-w-0">
+                      <span className="text-xs font-bold text-on-surface truncate">{newMemberName}</span>
+                      <span className="text-[11px] text-on-surface-variant font-mono truncate">{newMemberEmail}</span>
+                    </div>
+                  </div>
+                  <span className="text-[11px] px-2 py-0.5 rounded-full bg-surface-container-high text-on-surface-variant font-medium shrink-0">
+                    {newMemberDept || "TGL Solutions"}
+                  </span>
+                </div>
+              )}
 
               <div>
-                <label className="text-xs font-semibold text-on-surface block mb-1">{t("members.modal_role")}</label>
-                <input
+                <label className="text-xs font-semibold text-on-surface block mb-1">
+                  {t("members.modal_role")}
+                </label>
+                <Select
                   value={newMemberRole}
-                  onChange={(e) => setNewMemberRole(e.target.value)}
-                  className="w-full px-3 py-1.5 rounded-lg bg-surface-container-low border border-outline-variant/30 text-xs focus:ring-1 focus:ring-primary focus:outline-none"
+                  onChange={setNewMemberRole}
+                  className="w-full text-xs"
+                  size="large"
+                  options={[
+                    { label: `Developer - ${t("members.role_developer_desc")}`, value: "Developer" },
+                    { label: `Editor - ${t("members.role_editor_desc")}`, value: "Editor" },
+                    { label: `Admin - ${t("members.role_admin_desc")}`, value: "Admin" },
+                    { label: `Viewer - ${t("members.role_viewer_desc")}`, value: "Viewer" },
+                    { label: `Project Lead - ${t("members.role_lead_desc")}`, value: "Project Lead" },
+                  ]}
                 />
               </div>
 
               <div>
-                <label className="text-xs font-semibold text-on-surface block mb-1">{t("members.modal_grant_tags")}</label>
-                <div className="flex flex-wrap gap-2 pt-1">
-                  {["Public-General", "CS-Frontline", "Billing-Tier2", "Tech-Support", "Confidential-Legal"].map((tItem) => {
-                    const selected = selectedTagsForNewMember.includes(tItem);
+                <div className="flex items-center justify-between mb-1">
+                  <label className="text-xs font-semibold text-on-surface">
+                    {t("members.modal_grant_tags")}
+                  </label>
+                  <span className="text-[11px] text-on-surface-variant">
+                    {t("members.tag_select_hint")}
+                  </span>
+                </div>
+                <div className="flex flex-wrap gap-1.5 pt-1">
+                  {accessTags.map((tagItem) => {
+                    const selected = selectedTagsForNewMember.includes(tagItem.name);
                     return (
-                      <button
-                        type="button"
-                        key={tItem}
-                        onClick={() => {
-                          if (selected) {
-                            setSelectedTagsForNewMember(selectedTagsForNewMember.filter((x) => x !== tItem));
-                          } else {
-                            setSelectedTagsForNewMember([...selectedTagsForNewMember, tItem]);
-                          }
-                        }}
-                        className={`px-2.5 py-1 rounded-full text-xs font-semibold transition-all ${
-                          selected
-                            ? "bg-primary text-on-primary shadow-xs"
-                            : "bg-surface-container-low text-on-surface-variant hover:bg-surface-container-high"
-                        }`}
-                      >
-                        {selected && "✓ "}
-                        {tItem}
-                      </button>
+                      <Tooltip key={tagItem.id} title={tagItem.description}>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            if (selected) {
+                              setSelectedTagsForNewMember(selectedTagsForNewMember.filter((x) => x !== tagItem.name));
+                            } else {
+                              setSelectedTagsForNewMember([...selectedTagsForNewMember, tagItem.name]);
+                            }
+                          }}
+                          className={`px-2.5 py-1 rounded-full text-xs font-semibold transition-all flex items-center gap-1 ${
+                            selected
+                              ? "bg-primary text-on-primary shadow-xs"
+                              : "bg-surface-container-low text-on-surface-variant hover:bg-surface-container-high border border-outline-variant/30"
+                          }`}
+                        >
+                          {selected && <span className="material-symbols-outlined text-[13px]">check</span>}
+                          <span>{tagItem.name}</span>
+                        </button>
+                      </Tooltip>
                     );
                   })}
                 </div>
@@ -736,7 +914,8 @@ export default function MembersPage() {
                 </button>
                 <button
                   type="submit"
-                  className="px-4 py-2 rounded-lg text-xs font-semibold bg-primary text-on-primary hover:bg-primary-container"
+                  disabled={!newMemberEmail.trim()}
+                  className="px-4 py-2 rounded-lg text-xs font-semibold bg-primary text-on-primary hover:bg-primary-container disabled:opacity-50"
                 >
                   {t("members.modal_btn_add")}
                 </button>
@@ -810,30 +989,38 @@ export default function MembersPage() {
               </div>
 
               <div>
-                <label className="text-xs font-semibold text-on-surface block mb-1">{t("members.modal_grant_tags")}</label>
-                <div className="flex flex-wrap gap-2 pt-1">
-                  {["Public-General", "CS-Frontline", "Billing-Tier2", "Tech-Support", "Confidential-Legal"].map((tItem) => {
-                    const selected = editTags.includes(tItem);
+                <div className="flex items-center justify-between mb-1">
+                  <label className="text-xs font-semibold text-on-surface">
+                    {t("members.modal_grant_tags")}
+                  </label>
+                  <span className="text-[11px] text-on-surface-variant">
+                    {t("members.tag_select_hint")}
+                  </span>
+                </div>
+                <div className="flex flex-wrap gap-1.5 pt-1">
+                  {accessTags.map((tagItem) => {
+                    const selected = editTags.includes(tagItem.name);
                     return (
-                      <button
-                        type="button"
-                        key={tItem}
-                        onClick={() => {
-                          if (selected) {
-                            setEditTags(editTags.filter((x) => x !== tItem));
-                          } else {
-                            setEditTags([...editTags, tItem]);
-                          }
-                        }}
-                        className={`px-2.5 py-1 rounded-full text-xs font-semibold transition-all ${
-                          selected
-                            ? "bg-primary text-on-primary shadow-xs"
-                            : "bg-surface-container-low text-on-surface-variant hover:bg-surface-container-high"
-                        }`}
-                      >
-                        {selected && "✓ "}
-                        {tItem}
-                      </button>
+                      <Tooltip key={tagItem.id} title={tagItem.description}>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            if (selected) {
+                              setEditTags(editTags.filter((x) => x !== tagItem.name));
+                            } else {
+                              setEditTags([...editTags, tagItem.name]);
+                            }
+                          }}
+                          className={`px-2.5 py-1 rounded-full text-xs font-semibold transition-all flex items-center gap-1 ${
+                            selected
+                              ? "bg-primary text-on-primary shadow-xs"
+                              : "bg-surface-container-low text-on-surface-variant hover:bg-surface-container-high border border-outline-variant/30"
+                          }`}
+                        >
+                          {selected && <span className="material-symbols-outlined text-[13px]">check</span>}
+                          <span>{tagItem.name}</span>
+                        </button>
+                      </Tooltip>
                     );
                   })}
                 </div>
@@ -878,20 +1065,44 @@ export default function MembersPage() {
               </button>
             </div>
 
-            <div className="space-y-3">
+            <form onSubmit={handleCreateTagSubmit} className="space-y-3">
               <div>
                 <label className="text-xs font-semibold text-on-surface block mb-1">{t("members.modal_tag_id")}</label>
                 <input
+                  required
+                  value={newTagName}
+                  onChange={(e) => setNewTagName(e.target.value)}
                   placeholder={t("members.modal_tag_id_placeholder")}
                   className="w-full px-3 py-1.5 rounded-lg bg-surface-container-low border border-outline-variant/30 text-xs focus:ring-1 focus:ring-primary focus:outline-none"
                 />
               </div>
 
               <div>
-                <label className="text-xs font-semibold text-on-surface block mb-1">{t("members.modal_tag_desc")}</label>
+                <label className="text-xs font-semibold text-on-surface block mb-1">{t("members.tag_color_label")}</label>
+                <Select
+                  value={newTagColor}
+                  onChange={setNewTagColor}
+                  className="w-full text-xs"
+                  options={[
+                    { label: t("members.tag_color_primary"), value: "primary" },
+                    { label: t("members.tag_color_success"), value: "success" },
+                    { label: t("members.tag_color_warning"), value: "warning" },
+                    { label: t("members.tag_color_error"), value: "error" },
+                    { label: t("members.tag_color_info"), value: "info" },
+                  ]}
+                />
+              </div>
+
+              <div>
+                <label className="text-xs font-semibold text-on-surface block mb-1">
+                  {t("members.tag_annotation_label")}
+                </label>
                 <textarea
+                  required
+                  value={newTagDesc}
+                  onChange={(e) => setNewTagDesc(e.target.value)}
                   placeholder={t("members.modal_tag_desc_placeholder")}
-                  rows={2}
+                  rows={3}
                   className="w-full px-3 py-1.5 rounded-lg bg-surface-container-low border border-outline-variant/30 text-xs focus:ring-1 focus:ring-primary focus:outline-none"
                 />
               </div>
@@ -905,17 +1116,15 @@ export default function MembersPage() {
                   {t("members.modal_btn_close")}
                 </button>
                 <button
-                  type="button"
-                  onClick={() => {
-                    message.success(t("members.tag_created_success"));
-                    setIsCreateTagModalOpen(false);
-                  }}
-                  className="px-4 py-2 rounded-lg text-xs font-semibold bg-primary text-on-primary hover:bg-primary-container"
+                  type="submit"
+                  disabled={isSubmittingTag || !newTagName.trim() || !newTagDesc.trim()}
+                  className="px-4 py-2 rounded-lg text-xs font-semibold bg-primary text-on-primary hover:bg-primary-container disabled:opacity-50 flex items-center gap-1.5"
                 >
-                  {t("members.modal_btn_create_tag")}
+                  {isSubmittingTag && <span className="material-symbols-outlined text-[16px] animate-spin">sync</span>}
+                  <span>{t("members.modal_btn_create_tag")}</span>
                 </button>
               </div>
-            </div>
+            </form>
           </div>
         </div>
       )}

@@ -9,6 +9,10 @@ _KNOWN_TAGS = {"public", "internal", "confidential"}
 
 
 def validate_access_tag(access_tag: str) -> str:
-    if access_tag not in _KNOWN_TAGS:
-        raise ValueError(f"Unknown access tag: {access_tag!r}. Known tags: {_KNOWN_TAGS}")
-    return access_tag
+    cleaned = (access_tag or "").strip()
+    if not cleaned:
+        raise ValueError("Access tag cannot be empty.")
+    if len(cleaned) > 64:
+        raise ValueError(f"Access tag too long ({len(cleaned)} chars, max 64): {access_tag!r}")
+    return cleaned
+

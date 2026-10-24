@@ -47,6 +47,46 @@ export async function deleteDocumentVersion(documentId: string, versionId: strin
   }
 }
 
+export interface DocumentCatalogItem {
+  id: string;
+  project_id: string;
+  project_name: string;
+  title: string;
+  version_count: number;
+  latest_version_number: number | null;
+  latest_access_tag: string | null;
+  size_bytes?: number | null;
+  latest_uploaded_at?: string | null;
+}
+
+export async function getSystemDocumentsCatalog(): Promise<DocumentCatalogItem[]> {
+  const response = await fetch(`${API_BASE_URL}/projects/documents/system-catalog`, {
+    headers: authHeaders(),
+  });
+  if (!response.ok) {
+    const errorData = await response.json().catch(() => ({}));
+    throw new HttpError(errorData.detail || `Get catalog failed: ${response.status}`, response.status);
+  }
+  return response.json();
+}
+
+export async function importDocumentsToProject(
+  projectId: string,
+  documentIds: string[]
+): Promise<any[]> {
+  const response = await fetch(`${API_BASE_URL}/projects/${projectId}/documents/import`, {
+    method: "POST",
+    headers: authHeaders(),
+    body: JSON.stringify({ document_ids: documentIds }),
+  });
+  if (!response.ok) {
+    const errorData = await response.json().catch(() => ({}));
+    throw new HttpError(errorData.detail || `Import documents failed: ${response.status}`, response.status);
+  }
+  return response.json();
+}
+
+
 /** Error carrying the HTTP status so callers can map it to a localized message. */
 export class HttpError extends Error {
   readonly status: number;

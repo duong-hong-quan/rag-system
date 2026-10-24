@@ -21,6 +21,36 @@ export interface ProjectMemberCreateInput {
   tags: string[];
 }
 
+export interface AvailableUser {
+  id: string;
+  email: string;
+  name: string;
+  department: string | null;
+  avatar: string | null;
+  system_role: string;
+  is_member: boolean;
+  current_role: string | null;
+}
+
+export interface AccessTagItem {
+  id: string;
+  project_id: string | null;
+  name: string;
+  description: string;
+  color: string;
+  is_custom: boolean;
+  members_count: number;
+  documents_count: number;
+  created_at?: string | null;
+  updated_at?: string | null;
+}
+
+export interface AccessTagCreateInput {
+  name: string;
+  description: string;
+  color?: string;
+}
+
 function getAuthHeaders(): Record<string, string> {
   const headers: Record<string, string> = {
     "Content-Type": "application/json",
@@ -99,3 +129,56 @@ export async function deleteProjectMember(projectId: string, memberId: string): 
     throw new Error(err.detail || `Failed to delete project member: ${response.status}`);
   }
 }
+
+export async function getAvailableUsers(projectId: string): Promise<AvailableUser[]> {
+  const response = await fetch(`${API_BASE_URL}/projects/${projectId}/available-users`, {
+    headers: getAuthHeaders(),
+  });
+  if (!response.ok) {
+    const err = await response.json().catch(() => ({}));
+    throw new Error(err.detail || `Failed to fetch available users: ${response.status}`);
+  }
+  return response.json();
+}
+
+export async function listProjectTags(projectId: string): Promise<AccessTagItem[]> {
+  const response = await fetch(`${API_BASE_URL}/projects/${projectId}/tags`, {
+    headers: getAuthHeaders(),
+  });
+  if (!response.ok) {
+    const err = await response.json().catch(() => ({}));
+    throw new Error(err.detail || `Failed to list project tags: ${response.status}`);
+  }
+  return response.json();
+}
+
+export async function createProjectTag(
+  projectId: string,
+  data: AccessTagCreateInput
+): Promise<AccessTagItem> {
+  const response = await fetch(`${API_BASE_URL}/projects/${projectId}/tags`, {
+    method: "POST",
+    headers: getAuthHeaders(),
+    body: JSON.stringify(data),
+  });
+  if (!response.ok) {
+    const err = await response.json().catch(() => ({}));
+    throw new Error(err.detail || `Failed to create access tag: ${response.status}`);
+  }
+  return response.json();
+}
+
+export async function deleteProjectTag(
+  projectId: string,
+  tagId: string
+): Promise<void> {
+  const response = await fetch(`${API_BASE_URL}/projects/${projectId}/tags/${tagId}`, {
+    method: "DELETE",
+    headers: getAuthHeaders(),
+  });
+  if (!response.ok) {
+    const err = await response.json().catch(() => ({}));
+    throw new Error(err.detail || `Failed to delete access tag: ${response.status}`);
+  }
+}
+

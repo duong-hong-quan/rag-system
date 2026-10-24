@@ -273,7 +273,8 @@ Auto-generated — do not edit by hand.
 │   │   │   ├── 0012_users_and_audit_logs.py
 │   │   │   ├── 0013_system_settings.py
 │   │   │   ├── 0014_resource_policies.py
-│   │   │   └── 0015_add_created_by_email.py
+│   │   │   ├── 0015_add_created_by_email.py
+│   │   │   └── 0016_access_tags_table.py
 │   │   ├── env.py
 │   │   └── script.py.mako
 │   ├── src/
@@ -553,6 +554,7 @@ Auto-generated — do not edit by hand.
 │   │       ├── test_pdf_docx_structure.py
 │   │       ├── test_policy_resource.py
 │   │       ├── test_project_permissions.py
+│   │       ├── test_project_tags_and_members.py
 │   │       ├── test_prompt_rewriter.py
 │   │       ├── test_sheet_grid.py
 │   │       ├── test_superadmin_auth.py
