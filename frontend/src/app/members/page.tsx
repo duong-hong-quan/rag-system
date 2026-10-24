@@ -6,6 +6,7 @@ import { useProjects } from "@/modules/projects/hooks/useProjects";
 import {
   listProjectMembers,
   createProjectMember,
+  createProjectMembersBatch,
   updateProjectMember,
   syncProjectMembers,
   deleteProjectMember,
@@ -30,7 +31,8 @@ export default function MembersPage() {
   const [activeTab, setActiveTab] = useState<"members" | "tags" | "logs">("members");
   const [members, setMembers] = useState<ProjectMember[]>([]);
   const [availableUsers, setAvailableUsers] = useState<AvailableUser[]>([]);
-  const [selectedUserId, setSelectedUserId] = useState<string | null>(null);
+  const [selectedUserIds, setSelectedUserIds] = useState<string[]>([]);
+  const [isSubmittingBatch, setIsSubmittingBatch] = useState(false);
   const [accessTags, setAccessTags] = useState<AccessTagItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [loadingUsers, setLoadingUsers] = useState(false);
@@ -44,11 +46,8 @@ export default function MembersPage() {
   const [isCreateTagModalOpen, setIsCreateTagModalOpen] = useState(false);
   const [isSyncing, setIsSyncing] = useState(false);
 
-  // Form states for adding a member
-  const [newMemberName, setNewMemberName] = useState("");
-  const [newMemberEmail, setNewMemberEmail] = useState("");
+  // Form states for adding members
   const [newMemberRole, setNewMemberRole] = useState("Developer");
-  const [newMemberDept, setNewMemberDept] = useState("Cloud Solutions Department");
   const [selectedTagsForNewMember, setSelectedTagsForNewMember] = useState<string[]>([
     "Public-General",
     "CS-Frontline",
@@ -123,26 +122,59 @@ export default function MembersPage() {
     });
   }, [members, searchQuery, filterTag]);
 
+  // Eligible users to add (users not currently in project)
+  const eligibleUsers = useMemo(
+    () => availableUsers.filter((u) => !u.is_member),
+    [availableUsers]
+  );
+
+  const selectedUsersList = useMemo(
+    () => availableUsers.filter((u) => selectedUserIds.includes(u.id)),
+    [availableUsers, selectedUserIds]
+  );
+
+  const handleSelectAllUsers = () => {
+    setSelectedUserIds(eligibleUsers.map((u) => u.id));
+  };
+
+  const handleDeselectAllUsers = () => {
+    setSelectedUserIds([]);
+  };
+
   const handleAddMemberSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!newMemberName.trim() || !newMemberEmail.trim() || !activeProjectId) return;
+    if (selectedUserIds.length === 0 || !activeProjectId) return;
 
+    setIsSubmittingBatch(true);
     try {
-      const created = await createProjectMember(activeProjectId, {
-        name: newMemberName,
-        email: newMemberEmail,
+      const createdMembers = await createProjectMembersBatch(activeProjectId, {
+        user_ids: selectedUserIds,
         role: newMemberRole,
-        department: newMemberDept,
         tags: selectedTagsForNewMember,
       });
 
-      setMembers((prev) => [created, ...prev]);
+      setMembers((prev) => [...createdMembers, ...prev]);
+      const addedIds = new Set(selectedUserIds);
+      setAvailableUsers((prev) =>
+        prev.map((u) => (addedIds.has(u.id) ? { ...u, is_member: true } : u))
+      );
       setIsAddMemberModalOpen(false);
-      setNewMemberName("");
-      setNewMemberEmail("");
-      message.success(t("common.create_success", { defaultValue: "Đã thêm thành viên mới thành công" }));
+      setSelectedUserIds([]);
+      message.success(
+        t("members.batch_add_success", {
+          count: createdMembers.length,
+          defaultValue: `Đã thêm thành công ${createdMembers.length} thành viên vào dự án`,
+        })
+      );
     } catch (err: any) {
-      message.error(t("members.error_add_member", { error: err.message, defaultValue: `Không thể thêm thành viên: ${err.message}` }));
+      message.error(
+        t("members.error_add_member", {
+          error: err.message,
+          defaultValue: `Không thể thêm thành viên: ${err.message}`,
+        })
+      );
+    } finally {
+      setIsSubmittingBatch(false);
     }
   };
 
@@ -512,7 +544,19 @@ export default function MembersPage() {
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-surface-container-high/50 text-on-surface">
-                    {filteredMembers.map((m) => {
+                    {filteredMembers.length === 0 ? (
+                      <tr>
+                        <td colSpan={6} className="py-12 text-center text-on-surface-variant">
+                          <div className="flex flex-col items-center justify-center gap-2">
+                            <span className="material-symbols-outlined text-[36px] text-outline">group_off</span>
+                            <span className="font-medium text-xs">
+                              {t("members.no_members_found", { defaultValue: "Không tìm thấy thành viên nào phù hợp" })}
+                            </span>
+                          </div>
+                        </td>
+                      </tr>
+                    ) : (
+                      filteredMembers.map((m) => {
                       const initials = m.name
                         .split(" ")
                         .slice(-2)
@@ -593,7 +637,8 @@ export default function MembersPage() {
                           </td>
                         </tr>
                       );
-                    })}
+                    })
+                  )}
                   </tbody>
                 </table>
               </div>
@@ -782,17 +827,21 @@ export default function MembersPage() {
       {/* Add Member Modal */}
       {isAddMemberModalOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 backdrop-blur-xs p-4">
-          <div className="bg-surface-container-lowest rounded-2xl p-6 shadow-xl border border-outline-variant/30 w-full max-w-md space-y-4">
+          <div className="bg-surface-container-lowest rounded-2xl p-6 shadow-xl border border-outline-variant/30 w-full max-w-lg space-y-4 max-h-[90vh] overflow-y-auto">
             <div className="flex items-center justify-between border-b border-surface-container-high pb-3">
               <div className="flex items-center gap-2">
-                <div className="w-8 h-8 rounded-lg bg-primary text-on-primary flex items-center justify-center">
-                  <span className="material-symbols-outlined text-[18px]">person_add</span>
+                <div className="w-8 h-8 rounded-lg bg-primary text-on-primary flex items-center justify-center shadow-xs">
+                  <span className="material-symbols-outlined text-[18px]">group_add</span>
                 </div>
                 <h3 className="font-headline-sm text-sm font-bold text-on-surface">{t("members.modal_add_title")}</h3>
               </div>
               <button
-                onClick={() => setIsAddMemberModalOpen(false)}
-                className="p-1 rounded text-on-surface-variant hover:bg-surface-container-high"
+                type="button"
+                onClick={() => {
+                  setIsAddMemberModalOpen(false);
+                  setSelectedUserIds([]);
+                }}
+                className="p-1 rounded text-on-surface-variant hover:bg-surface-container-high transition-colors"
               >
                 <span className="material-symbols-outlined text-[18px]">close</span>
               </button>
@@ -800,28 +849,47 @@ export default function MembersPage() {
 
             <form onSubmit={handleAddMemberSubmit} className="space-y-4">
               <div>
-                <label className="text-xs font-semibold text-on-surface block mb-1">
-                  {t("members.select_user_label")}
-                </label>
+                <div className="flex items-center justify-between mb-1.5 flex-wrap gap-1">
+                  <label className="text-xs font-semibold text-on-surface">
+                    {t("members.select_users_label")}
+                  </label>
+                  <div className="flex items-center gap-2">
+                    {eligibleUsers.length > 0 && selectedUserIds.length < eligibleUsers.length && (
+                      <button
+                        type="button"
+                        onClick={handleSelectAllUsers}
+                        className="text-[11px] font-semibold text-primary hover:underline flex items-center gap-0.5"
+                      >
+                        <span className="material-symbols-outlined text-[14px]">done_all</span>
+                        <span>{t("members.select_all_btn", { count: eligibleUsers.length })}</span>
+                      </button>
+                    )}
+                    {selectedUserIds.length > 0 && (
+                      <button
+                        type="button"
+                        onClick={handleDeselectAllUsers}
+                        className="text-[11px] font-semibold text-error hover:underline flex items-center gap-0.5"
+                      >
+                        <span className="material-symbols-outlined text-[14px]">close</span>
+                        <span>{t("members.clear_selection_btn", { count: selectedUserIds.length })}</span>
+                      </button>
+                    )}
+                  </div>
+                </div>
+
                 <Select
+                  mode="multiple"
                   showSearch
-                  placeholder={t("members.select_user_placeholder")}
-                  value={selectedUserId || undefined}
-                  onChange={(val) => {
-                    setSelectedUserId(val);
-                    const chosen = availableUsers.find((u) => u.id === val);
-                    if (chosen) {
-                      setNewMemberName(chosen.name);
-                      setNewMemberEmail(chosen.email);
-                      setNewMemberDept(chosen.department || "TGL Solutions");
-                    }
-                  }}
+                  placeholder={t("members.select_users_placeholder")}
+                  value={selectedUserIds}
+                  onChange={(vals) => setSelectedUserIds(vals)}
                   loading={loadingUsers}
                   filterOption={(input, option) =>
                     (option?.label ?? "").toLowerCase().includes(input.toLowerCase())
                   }
                   className="w-full text-xs"
                   size="large"
+                  maxTagCount="responsive"
                   options={availableUsers.map((u) => ({
                     value: u.id,
                     label: `${u.name} (${u.email}) - ${u.department || "General"}${u.is_member ? ` [${t("members.user_already_member")}]` : ""}`,
@@ -830,20 +898,51 @@ export default function MembersPage() {
                 />
               </div>
 
-              {selectedUserId && (
-                <div className="p-3 rounded-xl bg-surface-container-low border border-outline-variant/30 flex items-center justify-between">
-                  <div className="flex items-center gap-2.5">
-                    <div className="w-8 h-8 rounded-lg bg-primary/10 text-primary flex items-center justify-center font-bold text-xs uppercase">
-                      {newMemberName.slice(0, 2)}
-                    </div>
-                    <div className="flex flex-col min-w-0">
-                      <span className="text-xs font-bold text-on-surface truncate">{newMemberName}</span>
-                      <span className="text-[11px] text-on-surface-variant font-mono truncate">{newMemberEmail}</span>
-                    </div>
+              {/* Selected users preview list */}
+              {selectedUsersList.length > 0 && (
+                <div className="p-3 rounded-xl bg-surface-container-low border border-outline-variant/30 space-y-2">
+                  <div className="flex items-center justify-between text-xs">
+                    <span className="font-semibold text-on-surface flex items-center gap-1">
+                      <span className="material-symbols-outlined text-primary text-[16px]">check_circle</span>
+                      {t("members.selected_users_summary", { count: selectedUsersList.length })}
+                    </span>
+                    {eligibleUsers.length > 0 && selectedUsersList.length === eligibleUsers.length && (
+                      <span className="text-[10px] text-primary font-medium bg-primary/10 px-2 py-0.5 rounded-full">
+                        {t("members.all_eligible_selected", { count: eligibleUsers.length })}
+                      </span>
+                    )}
                   </div>
-                  <span className="text-[11px] px-2 py-0.5 rounded-full bg-surface-container-high text-on-surface-variant font-medium shrink-0">
-                    {newMemberDept || "TGL Solutions"}
-                  </span>
+                  <div className="max-h-36 overflow-y-auto space-y-1.5 pr-1">
+                    {selectedUsersList.map((user) => (
+                      <div
+                        key={user.id}
+                        className="p-2 rounded-lg bg-surface-container-lowest border border-outline-variant/20 flex items-center justify-between text-xs"
+                      >
+                        <div className="flex items-center gap-2 min-w-0">
+                          <div className="w-7 h-7 rounded-md bg-primary/10 text-primary flex items-center justify-center font-bold text-[11px] uppercase shrink-0">
+                            {user.name.slice(0, 2)}
+                          </div>
+                          <div className="flex flex-col min-w-0">
+                            <span className="font-semibold text-on-surface truncate text-xs">{user.name}</span>
+                            <span className="text-[11px] text-on-surface-variant font-mono truncate">{user.email}</span>
+                          </div>
+                        </div>
+                        <div className="flex items-center gap-2 shrink-0">
+                          <span className="text-[10px] px-2 py-0.5 rounded-full bg-surface-container-high text-on-surface-variant font-medium">
+                            {user.department || "General"}
+                          </span>
+                          <button
+                            type="button"
+                            onClick={() => setSelectedUserIds((prev) => prev.filter((id) => id !== user.id))}
+                            className="p-1 rounded text-on-surface-variant hover:text-error hover:bg-surface-container-high transition-colors"
+                            title={t("common.delete", { defaultValue: "Xóa" })}
+                          >
+                            <span className="material-symbols-outlined text-[15px]">close</span>
+                          </button>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
                 </div>
               )}
 
@@ -907,17 +1006,34 @@ export default function MembersPage() {
               <div className="flex items-center justify-end gap-2 pt-3 border-t border-surface-container-high">
                 <button
                   type="button"
-                  onClick={() => setIsAddMemberModalOpen(false)}
-                  className="px-4 py-2 rounded-lg text-xs font-semibold text-on-surface-variant hover:bg-surface-container-high"
+                  onClick={() => {
+                    setIsAddMemberModalOpen(false);
+                    setSelectedUserIds([]);
+                  }}
+                  className="px-4 py-2 rounded-lg text-xs font-semibold text-on-surface-variant hover:bg-surface-container-high transition-colors"
                 >
                   {t("members.modal_btn_cancel")}
                 </button>
                 <button
                   type="submit"
-                  disabled={!newMemberEmail.trim()}
-                  className="px-4 py-2 rounded-lg text-xs font-semibold bg-primary text-on-primary hover:bg-primary-container disabled:opacity-50"
+                  disabled={selectedUserIds.length === 0 || isSubmittingBatch}
+                  className="px-4 py-2 rounded-lg text-xs font-semibold bg-primary text-on-primary hover:bg-primary-container disabled:opacity-50 flex items-center gap-1.5 transition-colors shadow-xs"
                 >
-                  {t("members.modal_btn_add")}
+                  {isSubmittingBatch ? (
+                    <>
+                      <span className="material-symbols-outlined text-[16px] animate-spin">progress_activity</span>
+                      <span>{t("common.processing", { defaultValue: "Đang xử lý..." })}</span>
+                    </>
+                  ) : (
+                    <>
+                      <span className="material-symbols-outlined text-[16px]">person_add</span>
+                      <span>
+                        {selectedUserIds.length > 0
+                          ? t("members.modal_btn_add_count", { count: selectedUserIds.length })
+                          : t("members.modal_btn_add")}
+                      </span>
+                    </>
+                  )}
                 </button>
               </div>
             </form>
