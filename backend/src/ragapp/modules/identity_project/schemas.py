@@ -61,3 +61,50 @@ class ProjectPermissionsOut(BaseModel):
     role: str
     actions: list[str]
 
+
+class AccessTagCreate(BaseModel):
+    name: str = Field(min_length=1, max_length=100)
+    description: str = Field(min_length=1, max_length=1000)
+    color: str = Field(default="primary", max_length=50)
+
+
+class AccessTagOut(BaseModel):
+    id: str
+    project_id: str | None = None
+    name: str
+    description: str
+    color: str
+    is_custom: bool = False
+    members_count: int = 0
+    documents_count: int = 0
+    created_at: datetime | None = None
+    updated_at: datetime | None = None
+
+
+class AvailableUserOut(BaseModel):
+    id: str
+    email: str
+    name: str
+    department: str | None = None
+    avatar: str | None = None
+    system_role: str = "Viewer"
+    is_member: bool = False
+    current_role: str | None = None
+
+
+class DocumentCatalogItemOut(BaseModel):
+    id: str
+    project_id: str
+    project_name: str
+    title: str
+    version_count: int
+    latest_version_number: int | None
+    latest_access_tag: str | None
+    size_bytes: int | None = None
+    latest_uploaded_at: datetime | None
+
+
+class DocumentImportRequest(BaseModel):
+    document_ids: list[str] = Field(min_length=1)
+
+

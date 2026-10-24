@@ -12,9 +12,18 @@ from ragapp.core.rbac import (
 )
 from ragapp.modules.auth.schemas import UserProfile
 from ragapp.modules.auth.security import get_current_user, get_optional_user
-from ragapp.modules.identity_project.models import Project, ProjectMember
-from ragapp.modules.identity_project.repository import ProjectMemberRepository, ProjectRepository
+from ragapp.modules.identity_project.models import AccessTag, Project, ProjectMember
+from ragapp.modules.identity_project.repository import (
+    AccessTagRepository,
+    ProjectMemberRepository,
+    ProjectRepository,
+)
 from ragapp.modules.identity_project.schemas import (
+    AccessTagCreate,
+    AccessTagOut,
+    AvailableUserOut,
+    DocumentCatalogItemOut,
+    DocumentImportRequest,
     DocumentSummaryOut,
     ProjectCreateRequest,
     ProjectMemberCreate,
@@ -55,6 +64,22 @@ def _to_member_out(m: ProjectMember) -> ProjectMemberOut:
         created_at=m.created_at,
         last_active_at=m.last_active_at,
     )
+
+
+def _to_tag_out(tag: AccessTag, members_count: int = 0, docs_count: int = 0) -> AccessTagOut:
+    return AccessTagOut(
+        id=str(tag.id),
+        project_id=str(tag.project_id) if tag.project_id else None,
+        name=tag.name,
+        description=tag.description,
+        color=tag.color or "primary",
+        is_custom=tag.project_id is not None,
+        members_count=members_count,
+        documents_count=docs_count,
+        created_at=tag.created_at,
+        updated_at=tag.updated_at,
+    )
+
 
 
 @router.post("", response_model=ProjectOut, status_code=201)
@@ -510,5 +535,250 @@ async def get_my_project_permissions(
         role=member.role,
         actions=sorted(effective_actions),
     )
+
+
+@router.get("/{project_id}/available-users", response_model=list[AvailableUserOut])
+async def list_available_users_for_project(
+    project_id: uuid.UUID,
+    session: DbSession,
+    current_user: UserProfile = Depends(get_current_user),
+) -> list[AvailableUserOut]:
+    """Fetch users from the database/system who can be invited/added to the project."""
+    await check_project_membership(
+        project_id, current_user, session, allowed_roles=ADMIN_ROLES, action="member:read"
+    )
+    from ragapp.modules.auth.repository import UserRepository
+
+    user_repo = UserRepository(session)
+    await user_repo.sync_from_project_members()
+
+    users, _ = await user_repo.list_users(limit=500)
+
+    member_repo = ProjectMemberRepository(session)
+    existing_members = await member_repo.list_by_project(project_id)
+    member_map = {m.email.strip().lower(): m for m in existing_members}
+
+    outs = []
+    for u in users:
+        u_email = u.email.strip().lower()
+        curr_m = member_map.get(u_email)
+        outs.append(
+            AvailableUserOut(
+                id=str(u.id),
+                email=u.email,
+                name=u.name,
+                department=u.department,
+                avatar=u.avatar,
+                system_role=u.system_role,
+                is_member=curr_m is not None,
+                current_role=curr_m.role if curr_m else None,
+            )
+        )
+    return outs
+
+
+@router.get("/{project_id}/tags", response_model=list[AccessTagOut])
+async def list_project_tags(
+    project_id: uuid.UUID,
+    session: DbSession,
+) -> list[AccessTagOut]:
+    """List all access tags (system defaults + project custom tags) with usage stats."""
+    tag_repo = AccessTagRepository(session)
+    tags = await tag_repo.list_for_project(project_id)
+
+    member_repo = ProjectMemberRepository(session)
+    members = await member_repo.list_by_project(project_id)
+
+    from ragapp.modules.ingestion.repository import DocumentRepository
+
+    docs = await DocumentRepository(session).list_by_project(project_id)
+
+    results = []
+    for tag in tags:
+        m_count = sum(1 for m in members if m.tags and tag.name in m.tags)
+        d_count = sum(
+            1 for d in docs for v in d.versions if v.access_tag == tag.name
+        )
+        results.append(_to_tag_out(tag, members_count=m_count, docs_count=d_count))
+    return results
+
+
+@router.post("/{project_id}/tags", response_model=AccessTagOut, status_code=201)
+async def create_project_tag(
+    project_id: uuid.UUID,
+    request: AccessTagCreate,
+    session: DbSession,
+    current_user: UserProfile = Depends(get_current_user),
+) -> AccessTagOut:
+    """Create a new access tag with clear security annotation and color."""
+    await check_project_membership(
+        project_id, current_user, session, allowed_roles=ADMIN_ROLES, action="member:invite"
+    )
+    tag_repo = AccessTagRepository(session)
+    clean_name = request.name.strip()
+    existing = await tag_repo.get_by_project_and_name(project_id, clean_name)
+    if existing:
+        raise HTTPException(
+            status_code=409,
+            detail=f"Thẻ tag '{clean_name}' đã tồn tại trong dự án",
+        )
+
+    tag = await tag_repo.add(
+        AccessTag(
+            project_id=project_id,
+            name=clean_name,
+            description=request.description.strip(),
+            color=request.color or "primary",
+        )
+    )
+    await session.commit()
+    return _to_tag_out(tag, members_count=0, docs_count=0)
+
+
+@router.delete("/{project_id}/tags/{tag_id}")
+async def delete_project_tag(
+    project_id: uuid.UUID,
+    tag_id: uuid.UUID,
+    session: DbSession,
+    current_user: UserProfile = Depends(get_current_user),
+) -> dict[str, str]:
+    """Delete a custom project access tag."""
+    await check_project_membership(
+        project_id, current_user, session, allowed_roles=ADMIN_ROLES, action="member:invite"
+    )
+    tag_repo = AccessTagRepository(session)
+    tag = await tag_repo.get(tag_id)
+    if not tag:
+        raise HTTPException(status_code=404, detail="Không tìm thấy thẻ tag")
+    if tag.project_id is None:
+        raise HTTPException(status_code=400, detail="Không thể xóa thẻ tag hệ thống mặc định")
+    if tag.project_id != project_id:
+        raise HTTPException(status_code=403, detail="Không có quyền xóa thẻ tag của dự án khác")
+    await tag_repo.delete(tag_id)
+    await session.commit()
+    return {"status": "success", "message": f"Đã xóa thẻ tag '{tag.name}'"}
+
+
+@router.get("/documents/system-catalog", response_model=list[DocumentCatalogItemOut])
+async def get_system_documents_catalog(
+    session: DbSession,
+    current_user: UserProfile = Depends(get_current_user),
+) -> list[DocumentCatalogItemOut]:
+    """Lists all available documents in the system database for selection/importing."""
+    from ragapp.modules.ingestion.repository import DocumentRepository
+
+    doc_repo = DocumentRepository(session)
+    docs = await doc_repo.list_all()
+
+    proj_repo = ProjectRepository(session)
+    proj_map = {p.id: p.name for p in await proj_repo.list_all()}
+
+    items = []
+    for d in docs:
+        latest = d.versions[-1] if d.versions else None
+        p_name = proj_map.get(d.project_id, "Kho chung")
+        items.append(
+            DocumentCatalogItemOut(
+                id=str(d.id),
+                project_id=str(d.project_id),
+                project_name=p_name,
+                title=d.title,
+                version_count=len(d.versions),
+                latest_version_number=latest.version_number if latest else None,
+                latest_access_tag=latest.access_tag if latest else None,
+                size_bytes=latest.size_bytes if latest else None,
+                latest_uploaded_at=latest.created_at if latest else None,
+            )
+        )
+    return items
+
+
+@router.post("/{project_id}/documents/import", response_model=list[DocumentSummaryOut])
+async def import_documents_to_project(
+    project_id: uuid.UUID,
+    request: DocumentImportRequest,
+    session: DbSession,
+    current_user: UserProfile = Depends(get_current_user),
+) -> list[DocumentSummaryOut]:
+    """Imports/clones existing documents from the database catalog into the target project repository."""
+    await check_project_membership(
+        project_id, current_user, session, allowed_roles=ADMIN_ROLES, action="document:create"
+    )
+    from ragapp.modules.ingestion.models import Document, DocumentVersion
+    from ragapp.modules.ingestion.repository import DocumentRepository
+    from ragapp.modules.retrieval.models import Chunk
+
+    doc_repo = DocumentRepository(session)
+    imported_docs = []
+
+    for doc_id_str in request.document_ids:
+        try:
+            doc_uuid = uuid.UUID(doc_id_str)
+        except ValueError:
+            continue
+        orig = await doc_repo.get_with_versions(doc_uuid)
+        if not orig:
+            continue
+
+        # If document is already in this project, skip
+        if orig.project_id == project_id:
+            continue
+
+        # Clone logical document
+        new_doc = Document(project_id=project_id, title=orig.title)
+        session.add(new_doc)
+        await session.flush()
+
+        # Clone versions and chunks
+        for v in orig.versions:
+            new_v = DocumentVersion(
+                document_id=new_doc.id,
+                version_number=v.version_number,
+                source_format=v.source_format,
+                content_hash=v.content_hash,
+                access_tag=v.access_tag,
+                storage_key=v.storage_key,
+                original_filename=v.original_filename,
+                size_bytes=v.size_bytes,
+                doc_metadata=v.doc_metadata,
+            )
+            session.add(new_v)
+            await session.flush()
+
+            # Fetch and clone chunks
+            stmt = select(Chunk).where(Chunk.document_version_id == v.id)
+            chunks_res = await session.execute(stmt)
+            for c in chunks_res.scalars().all():
+                new_c = Chunk(
+                    document_version_id=new_v.id,
+                    chunk_index=c.chunk_index,
+                    text=c.text,
+                    access_tag=c.access_tag,
+                    embedding=c.embedding,
+                    chunk_metadata=c.chunk_metadata,
+                )
+                session.add(new_c)
+
+        imported_docs.append(new_doc)
+
+    await session.commit()
+
+    # Return document summaries
+    out = []
+    for d in imported_docs:
+        doc_full = await doc_repo.get_with_versions(d.id)
+        latest = doc_full.versions[-1] if doc_full and doc_full.versions else None
+        out.append(
+            DocumentSummaryOut(
+                id=str(d.id),
+                title=d.title,
+                version_count=len(doc_full.versions) if doc_full else 1,
+                latest_version_number=latest.version_number if latest else 1,
+                latest_access_tag=latest.access_tag if latest else "internal",
+                latest_uploaded_at=latest.created_at if latest else None,
+            )
+        )
+    return out
+
 
 

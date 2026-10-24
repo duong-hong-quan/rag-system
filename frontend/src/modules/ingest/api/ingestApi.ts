@@ -23,7 +23,7 @@ function getAuthHeaders(includeContentType = true): Record<string, string> {
 export async function uploadDocument(
   file: File,
   projectId: string,
-  accessTag: AccessTag,
+  accessTag: string,
   documentId: string | null,
 ): Promise<IngestAcceptedResponse> {
   const formData = new FormData();
