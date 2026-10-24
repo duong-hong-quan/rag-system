@@ -5,13 +5,15 @@ import hashlib
 import hmac
 import json
 import os
+import secrets
 import time
 from typing import Any
 
-from fastapi import HTTPException, Security, status
+from fastapi import HTTPException, Request, Security, status
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 
 from ragapp.core.config import get_settings
+from ragapp.modules.auth.cookies import ACCESS_TOKEN_COOKIE_NAME
 from ragapp.modules.auth.schemas import UserProfile
 
 security_bearer = HTTPBearer(auto_error=False)
@@ -73,7 +75,7 @@ def create_access_token(payload_data: dict[str, Any], expires_delta_seconds: int
     secret = settings.auth_jwt_secret
 
     if expires_delta_seconds is None:
-        expires_delta_seconds = settings.auth_jwt_expire_minutes * 60
+        expires_delta_seconds = settings.auth_jwt_access_expire_minutes * 60
 
     now = int(time.time())
     payload = payload_data.copy()
@@ -89,6 +91,16 @@ def create_access_token(payload_data: dict[str, Any], expires_delta_seconds: int
     signed_token = f"{unsigned_token}.{base64url_encode(signature)}"
 
     return signed_token
+
+
+def generate_refresh_token() -> str:
+    """Generate a cryptographically secure random refresh token string."""
+    return secrets.token_urlsafe(48)
+
+
+def hash_refresh_token(token: str) -> str:
+    """Hash a plain refresh token using SHA-256 for secure database storage."""
+    return hashlib.sha256(token.strip().encode("utf-8")).hexdigest()
 
 
 def verify_access_token(token: str) -> dict[str, Any]:
@@ -142,17 +154,26 @@ def verify_access_token(token: str) -> dict[str, Any]:
 
 
 async def get_current_user(
+    request: Request,
     credentials: HTTPAuthorizationCredentials | None = Security(security_bearer),
 ) -> UserProfile:
-    """FastAPI dependency to require an authenticated user with a valid corporate token."""
-    if not credentials or not credentials.credentials:
+    """FastAPI dependency to require an authenticated user with a valid corporate token.
+    Supports token retrieval from HttpOnly cookie (rag_access_token) or Authorization Bearer header.
+    """
+    token: str | None = None
+    if credentials and credentials.credentials:
+        token = credentials.credentials
+    elif request and request.cookies.get(ACCESS_TOKEN_COOKIE_NAME):
+        token = request.cookies.get(ACCESS_TOKEN_COOKIE_NAME)
+
+    if not token:
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Yêu cầu đăng nhập để truy cập tài nguyên này",
             headers={"WWW-Authenticate": "Bearer"},
         )
 
-    payload = verify_access_token(credentials.credentials)
+    payload = verify_access_token(token)
     email = payload.get("email")
     if not email:
         raise HTTPException(
@@ -182,13 +203,20 @@ async def get_current_user(
 
 
 async def get_optional_user(
+    request: Request,
     credentials: HTTPAuthorizationCredentials | None = Security(security_bearer),
 ) -> UserProfile | None:
     """FastAPI dependency that returns UserProfile if authenticated, else None."""
-    if not credentials or not credentials.credentials:
+    token: str | None = None
+    if credentials and credentials.credentials:
+        token = credentials.credentials
+    elif request and request.cookies.get(ACCESS_TOKEN_COOKIE_NAME):
+        token = request.cookies.get(ACCESS_TOKEN_COOKIE_NAME)
+
+    if not token:
         return None
     try:
-        return await get_current_user(credentials)
+        return await get_current_user(request=request, credentials=credentials)
     except HTTPException:
         return None
 

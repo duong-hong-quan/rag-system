@@ -102,11 +102,16 @@ class Settings(BaseSettings):
     intent_aggregate_keywords: list[str] = []
     intent_enable_zero_shot: bool = False
 
-    # --- Authentication & Google SSO ---
+    # --- Authentication, JWT & Security Cookies ---
     google_client_id: str | None = None
     google_client_secret: str | None = None
     auth_jwt_secret: str = "ragapp-tgl-solutions-secret-key-production"
-    auth_jwt_expire_minutes: int = 10080  # 7 days
+    auth_jwt_expire_minutes: int = 15  # 15 minutes for access token
+    auth_jwt_access_expire_minutes: int = 15
+    auth_jwt_refresh_expire_days: int = 7
+    auth_cookie_secure: bool = False
+    auth_cookie_samesite: Literal["lax", "strict", "none"] = "lax"
+    auth_cookie_domain: str | None = None
     auth_allowed_domains: list[str] = ["tgl-sol.com", "tgl-sol.net"]
     auth_admin_emails: list[str] = ["admin@tgl-sol.com", "admin@tgl-sol.net"]
 

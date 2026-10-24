@@ -2,6 +2,7 @@ from fastapi import APIRouter, FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from ragapp.api.middleware.logging import RequestLoggingMiddleware
+from ragapp.api.middleware.security import SecurityHeadersMiddleware
 from ragapp.api.routes import health
 from ragapp.core.config import get_settings
 from ragapp.core.logging import configure_logging
@@ -26,9 +27,11 @@ def create_app() -> FastAPI:
     app.add_middleware(
         CORSMiddleware,
         allow_origins=settings.api_cors_origins,
+        allow_credentials=True,
         allow_methods=["*"],
         allow_headers=["*"],
     )
+    app.add_middleware(SecurityHeadersMiddleware)
     app.add_middleware(RequestLoggingMiddleware)
 
     # Clean API router with /api prefix

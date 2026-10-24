@@ -5,7 +5,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import Image from "next/image";
 import { useTranslation } from "react-i18next";
 import { useAppDispatch, useAppSelector } from "@/modules/shared/store/store";
-import { setCredentials } from "@/modules/auth/store/authSlice";
+import { logout, setCredentials } from "@/modules/auth/store/authSlice";
 import { setSystemConfig } from "@/modules/shared/store/uiSlice";
 import { getAuthConfig, loginLocal, loginWithGoogle } from "@/modules/auth/api/authApi";
 import type { AuthConfig } from "@/modules/auth/types";
@@ -36,19 +36,36 @@ function LoginContent() {
 
   const googleBtnContainerRef = useRef<HTMLDivElement>(null);
   const redirectUrl = searchParams.get("redirect") || "/";
+  const reason = searchParams.get("reason");
 
   const handleCredentialResponseRef = useRef<(res: any) => void>(() => {});
 
+  // Handle session expiration logout
+  useEffect(() => {
+    if (reason === "session_expired" && isAuthenticated) {
+      dispatch(logout());
+    }
+  }, [reason, isAuthenticated, dispatch]);
+
+  const effectiveError =
+    errorMsg ||
+    (reason === "session_expired"
+      ? t(
+          "auth.session_expired_notice",
+          "Phiên làm việc của bạn đã hết hạn bảo mật. Vui lòng đăng nhập lại để tiếp tục."
+        )
+      : null);
+
   // Redirect if already authenticated
   useEffect(() => {
-    if (isAuthenticated) {
+    if (isAuthenticated && reason !== "session_expired") {
       if (user?.role === "Super Admin" || user?.role === "Admin") {
         router.replace(redirectUrl === "/" ? "/admin" : redirectUrl);
       } else {
         router.replace(redirectUrl);
       }
     }
-  }, [isAuthenticated, redirectUrl, router, user]);
+  }, [isAuthenticated, redirectUrl, router, user, reason]);
 
   // Handle Google OAuth Credential Response
   const handleCredentialResponse = useCallback(
@@ -295,14 +312,14 @@ function LoginContent() {
         )}
 
         {/* Error Alert Box */}
-        {errorMsg && (
+        {effectiveError && (
           <div className="mt-4 p-3.5 rounded-xl bg-error-container/20 border border-error-container text-on-error-container flex items-start gap-2.5 text-left text-xs animate-fadeIn">
             <span className="material-symbols-outlined text-[18px] shrink-0 text-error mt-0.5">
               error
             </span>
             <div className="space-y-0.5">
               <p className="font-semibold text-error">{t("auth.access_denied", "Từ chối truy cập")}</p>
-              <p className="text-on-error-container leading-relaxed">{errorMsg}</p>
+              <p className="text-on-error-container leading-relaxed">{effectiveError}</p>
             </div>
           </div>
         )}

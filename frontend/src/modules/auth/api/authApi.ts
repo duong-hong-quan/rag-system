@@ -9,30 +9,10 @@ import type {
   User,
   UserListResponse,
 } from "../types";
-import { API_BASE_URL } from "@/modules/shared/api/config";
-
-function getAuthHeader(): Record<string, string> {
-  if (typeof window === "undefined") return {};
-  try {
-    const token = localStorage.getItem("tgl_rag_token");
-    if (token) {
-      return { Authorization: `Bearer ${token}` };
-    }
-    const raw = localStorage.getItem("rag_auth");
-    if (raw) {
-      const parsed = JSON.parse(raw);
-      if (parsed?.token) {
-        return { Authorization: `Bearer ${parsed.token}` };
-      }
-    }
-  } catch {
-    // Ignore storage parse errors
-  }
-  return {};
-}
+import { apiFetch } from "@/modules/shared/api/client";
 
 export async function getAuthConfig(): Promise<AuthConfig> {
-  const response = await fetch(`${API_BASE_URL}/auth/config`);
+  const response = await apiFetch("/auth/config");
   if (!response.ok) {
     throw new Error(`Failed to load auth config: ${response.status}`);
   }
@@ -40,7 +20,7 @@ export async function getAuthConfig(): Promise<AuthConfig> {
 }
 
 export async function loginWithGoogle(idToken: string, accessToken?: string): Promise<AuthResponse> {
-  const response = await fetch(`${API_BASE_URL}/auth/google`, {
+  const response = await apiFetch("/auth/google", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ id_token: idToken, access_token: accessToken }),
@@ -54,7 +34,7 @@ export async function loginWithGoogle(idToken: string, accessToken?: string): Pr
 }
 
 export async function loginLocal(credentials: { username: string; password: string }): Promise<AuthResponse> {
-  const response = await fetch(`${API_BASE_URL}/auth/login`, {
+  const response = await apiFetch("/auth/login", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(credentials),
@@ -67,10 +47,37 @@ export async function loginLocal(credentials: { username: string; password: stri
   return response.json();
 }
 
-export async function fetchCurrentUser(token: string): Promise<User> {
-  const response = await fetch(`${API_BASE_URL}/auth/me`, {
-    headers: { Authorization: `Bearer ${token}` },
+export async function refreshSession(): Promise<AuthResponse> {
+  const response = await apiFetch("/auth/refresh", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
   });
+
+  if (!response.ok) {
+    const err = await response.json().catch(() => ({ detail: "Phiên làm việc đã hết hạn" }));
+    throw new Error(err.detail || `Lỗi làm mới phiên: ${response.status}`);
+  }
+  return response.json();
+}
+
+export async function logoutUser(): Promise<{ message: string }> {
+  const response = await apiFetch("/auth/logout", {
+    method: "POST",
+  });
+
+  if (!response.ok) {
+    const err = await response.json().catch(() => ({ detail: "Đăng xuất thất bại" }));
+    throw new Error(err.detail || `Lỗi đăng xuất: ${response.status}`);
+  }
+  return response.json();
+}
+
+export async function fetchCurrentUser(token?: string): Promise<User> {
+  const headers: Record<string, string> = {};
+  if (token) {
+    headers["Authorization"] = `Bearer ${token}`;
+  }
+  const response = await apiFetch("/auth/me", { headers });
 
   if (!response.ok) {
     throw new Error(`Failed to fetch current user: ${response.status}`);
@@ -97,11 +104,7 @@ export async function listAdminUsers(params?: {
   if (params?.offset) searchParams.set("offset", params.offset.toString());
 
   const query = searchParams.toString() ? `?${searchParams.toString()}` : "";
-  const response = await fetch(`${API_BASE_URL}/admin/users${query}`, {
-    headers: {
-      ...getAuthHeader(),
-    },
-  });
+  const response = await apiFetch(`/admin/users${query}`);
 
   if (!response.ok) {
     const err = await response.json().catch(() => ({ detail: "Không thể tải danh sách người dùng" }));
@@ -111,11 +114,7 @@ export async function listAdminUsers(params?: {
 }
 
 export async function getAdminUser(userId: string): Promise<AdminUser> {
-  const response = await fetch(`${API_BASE_URL}/admin/users/${userId}`, {
-    headers: {
-      ...getAuthHeader(),
-    },
-  });
+  const response = await apiFetch(`/admin/users/${userId}`);
 
   if (!response.ok) {
     const err = await response.json().catch(() => ({ detail: "Không thể lấy thông tin người dùng" }));
@@ -128,11 +127,10 @@ export async function approveUser(
   userId: string,
   data?: { system_role?: string; department?: string }
 ): Promise<AdminUser> {
-  const response = await fetch(`${API_BASE_URL}/admin/users/${userId}/approve`, {
+  const response = await apiFetch(`/admin/users/${userId}/approve`, {
     method: "POST",
     headers: {
       "Content-Type": "application/json",
-      ...getAuthHeader(),
     },
     body: JSON.stringify(data || {}),
   });
@@ -145,11 +143,8 @@ export async function approveUser(
 }
 
 export async function rejectUser(userId: string): Promise<AdminUser> {
-  const response = await fetch(`${API_BASE_URL}/admin/users/${userId}/reject`, {
+  const response = await apiFetch(`/admin/users/${userId}/reject`, {
     method: "POST",
-    headers: {
-      ...getAuthHeader(),
-    },
   });
 
   if (!response.ok) {
@@ -160,11 +155,10 @@ export async function rejectUser(userId: string): Promise<AdminUser> {
 }
 
 export async function updateUserStatus(userId: string, status: string): Promise<AdminUser> {
-  const response = await fetch(`${API_BASE_URL}/admin/users/${userId}/status`, {
+  const response = await apiFetch(`/admin/users/${userId}/status`, {
     method: "PUT",
     headers: {
       "Content-Type": "application/json",
-      ...getAuthHeader(),
     },
     body: JSON.stringify({ status }),
   });
@@ -177,11 +171,10 @@ export async function updateUserStatus(userId: string, status: string): Promise<
 }
 
 export async function updateUserRole(userId: string, system_role: string): Promise<AdminUser> {
-  const response = await fetch(`${API_BASE_URL}/admin/users/${userId}/role`, {
+  const response = await apiFetch(`/admin/users/${userId}/role`, {
     method: "PUT",
     headers: {
       "Content-Type": "application/json",
-      ...getAuthHeader(),
     },
     body: JSON.stringify({ system_role }),
   });
@@ -202,11 +195,7 @@ export async function listAuditLogs(params?: {
   if (params?.action && params.action !== "all") searchParams.set("action", params.action);
 
   const query = searchParams.toString() ? `?${searchParams.toString()}` : "";
-  const response = await fetch(`${API_BASE_URL}/admin/audit-logs${query}`, {
-    headers: {
-      ...getAuthHeader(),
-    },
-  });
+  const response = await apiFetch(`/admin/audit-logs${query}`);
 
   if (!response.ok) {
     const err = await response.json().catch(() => ({ detail: "Không thể tải nhật ký kiểm toán" }));
@@ -216,11 +205,7 @@ export async function listAuditLogs(params?: {
 }
 
 export async function getSystemSettings(): Promise<SystemSettings> {
-  const response = await fetch(`${API_BASE_URL}/admin/settings`, {
-    headers: {
-      ...getAuthHeader(),
-    },
-  });
+  const response = await apiFetch("/admin/settings");
 
   if (!response.ok) {
     const err = await response.json().catch(() => ({ detail: "Không thể tải cấu hình hệ thống" }));
@@ -232,11 +217,10 @@ export async function getSystemSettings(): Promise<SystemSettings> {
 export async function updateSystemSettings(
   data: SystemSettingsUpdateRequest
 ): Promise<SystemSettings> {
-  const response = await fetch(`${API_BASE_URL}/admin/settings`, {
+  const response = await apiFetch("/admin/settings", {
     method: "PUT",
     headers: {
       "Content-Type": "application/json",
-      ...getAuthHeader(),
     },
     body: JSON.stringify(data),
   });
@@ -249,11 +233,7 @@ export async function updateSystemSettings(
 }
 
 export async function getSecurityMatrix(): Promise<SecurityMatrixResponse> {
-  const response = await fetch(`${API_BASE_URL}/admin/security/matrix`, {
-    headers: {
-      ...getAuthHeader(),
-    },
-  });
+  const response = await apiFetch("/admin/security/matrix");
 
   if (!response.ok) {
     const err = await response.json().catch(() => ({ detail: "Không thể tải ma trận phân quyền" }));
@@ -265,11 +245,10 @@ export async function getSecurityMatrix(): Promise<SecurityMatrixResponse> {
 export async function updateSecurityMatrix(
   matrix: Record<string, string[]>
 ): Promise<SecurityMatrixResponse> {
-  const response = await fetch(`${API_BASE_URL}/admin/security/matrix`, {
+  const response = await apiFetch("/admin/security/matrix", {
     method: "PUT",
     headers: {
       "Content-Type": "application/json",
-      ...getAuthHeader(),
     },
     body: JSON.stringify({ matrix }),
   });
@@ -280,5 +259,3 @@ export async function updateSecurityMatrix(
   }
   return response.json();
 }
-
-

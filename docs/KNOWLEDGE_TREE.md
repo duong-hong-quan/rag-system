@@ -274,7 +274,8 @@ Auto-generated — do not edit by hand.
 │   │   │   ├── 0013_system_settings.py
 │   │   │   ├── 0014_resource_policies.py
 │   │   │   ├── 0015_add_created_by_email.py
-│   │   │   └── 0016_access_tags_table.py
+│   │   │   ├── 0016_access_tags_table.py
+│   │   │   └── 0017_refresh_tokens_table.py
 │   │   ├── env.py
 │   │   └── script.py.mako
 │   ├── src/
@@ -282,7 +283,8 @@ Auto-generated — do not edit by hand.
 │   │       ├── api/
 │   │       │   ├── middleware/
 │   │       │   │   ├── __init__.py
-│   │       │   │   └── logging.py
+│   │       │   │   ├── logging.py
+│   │       │   │   └── security.py
 │   │       │   ├── routes/
 │   │       │   │   ├── __init__.py
 │   │       │   │   ├── conversations.py
@@ -372,6 +374,7 @@ Auto-generated — do not edit by hand.
 │   │       │   ├── auth/
 │   │       │   │   ├── __init__.py
 │   │       │   │   ├── admin_router.py
+│   │       │   │   ├── cookies.py
 │   │       │   │   ├── models.py
 │   │       │   │   ├── repository.py
 │   │       │   │   ├── router.py
@@ -541,6 +544,7 @@ Auto-generated — do not edit by hand.
 │   │       ├── __init__.py
 │   │       ├── test_access_filter.py
 │   │       ├── test_auth.py
+│   │       ├── test_auth_tokens_and_security.py
 │   │       ├── test_citation_mapper.py
 │   │       ├── test_excel_to_pdf.py
 │   │       ├── test_fixed_window_chunker.py
@@ -722,6 +726,7 @@ Auto-generated — do not edit by hand.
 │   │   │   │       └── projectSlice.ts
 │   │   │   └── shared/
 │   │   │       ├── api/
+│   │   │       │   ├── client.ts
 │   │   │       │   └── config.ts
 │   │   │       ├── auth/
 │   │   │       │   ├── PermissionContext.tsx
@@ -784,6 +789,9 @@ Auto-generated — do not edit by hand.
 │   ├── ci/
 │   │   └── README.md
 │   ├── docker/
+│   │   ├── upstreams/
+│   │   │   ├── backend.conf
+│   │   │   └── frontend.conf
 │   │   ├── backend.Dockerfile
 │   │   ├── frontend.Dockerfile
 │   │   └── nginx.conf

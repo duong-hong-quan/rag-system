@@ -1,17 +1,23 @@
 """Authentication Router: Google SSO, Local Super Admin login, and sessions."""
 
 import logging
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from typing import Any
 
 import httpx
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, Request, Response, status
 
 from ragapp.api.deps import DbSession
 from ragapp.core.config import get_settings
+from ragapp.modules.auth.cookies import (
+    REFRESH_TOKEN_COOKIE_NAME,
+    clear_auth_cookies,
+    set_auth_cookies,
+)
 from ragapp.modules.auth.models import User
 from ragapp.modules.auth.repository import (
     AuditLogRepository,
+    RefreshTokenRepository,
     SystemSettingRepository,
     UserRepository,
 )
@@ -20,11 +26,15 @@ from ragapp.modules.auth.schemas import (
     AuthResponse,
     GoogleAuthRequest,
     LocalLoginRequest,
+    MessageResponse,
+    RefreshTokenRequest,
     UserProfile,
 )
 from ragapp.modules.auth.security import (
     create_access_token,
+    generate_refresh_token,
     get_current_user,
+    hash_refresh_token,
     is_allowed_domain,
     verify_password,
 )
@@ -67,8 +77,65 @@ async def get_auth_config(session: DbSession) -> AuthConfigResponse:
         )
 
 
+async def _issue_tokens_and_cookies(
+    user: User,
+    session: DbSession,
+    response: Response | None = None,
+    request: Request | None = None,
+) -> tuple[str, str, UserProfile]:
+    """Helper to generate access and refresh tokens, persist hash in DB, and set HttpOnly cookies."""
+    settings = get_settings()
+    now = datetime.now(UTC)
+    domain = user.domain or (user.email.split("@")[-1] if "@" in user.email else "local")
+
+    user_payload = {
+        "sub": str(user.id),
+        "email": user.email,
+        "name": user.name,
+        "avatar": user.avatar,
+        "role": user.system_role,
+        "department": user.department or "TGL Solutions",
+        "domain": domain,
+    }
+    access_token = create_access_token(user_payload)
+    plain_refresh_token = generate_refresh_token()
+    token_hash = hash_refresh_token(plain_refresh_token)
+    expires_at = now + timedelta(days=settings.auth_jwt_refresh_expire_days)
+
+    client_ip = request.client.host if request and request.client else None
+    user_agent = request.headers.get("user-agent", "")[:500] if request else None
+
+    refresh_repo = RefreshTokenRepository(session)
+    await refresh_repo.create(
+        user_id=user.id,
+        token_hash=token_hash,
+        expires_at=expires_at,
+        ip_address=client_ip,
+        user_agent=user_agent,
+    )
+
+    if response is not None:
+        set_auth_cookies(response, access_token=access_token, refresh_token=plain_refresh_token)
+
+    user_profile = UserProfile(
+        id=str(user.id),
+        email=user.email,
+        name=user.name,
+        avatar=user.avatar,
+        role=user.system_role,
+        department=user.department or "TGL Solutions",
+        domain=domain,
+    )
+    return access_token, plain_refresh_token, user_profile
+
+
 @router.post("/google", response_model=AuthResponse)
-async def login_with_google(request: GoogleAuthRequest, session: DbSession) -> AuthResponse:
+async def login_with_google(
+    request: GoogleAuthRequest,
+    raw_request: Request,
+    response: Response,
+    session: DbSession,
+) -> AuthResponse:
     """Verify Google OAuth2 ID Token, check approval status, and issue session token."""
     settings = get_settings()
 
@@ -221,43 +288,39 @@ async def login_with_google(request: GoogleAuthRequest, session: DbSession) -> A
         await user_repo.update(user)
         await session.commit()
 
-    # 5. Issue JWT session token
-    user_payload = {
-        "sub": str(user.id),
-        "email": user.email,
-        "name": user.name,
-        "avatar": user.avatar,
-        "role": user.system_role,
-        "department": user.department or "TGL Solutions",
-        "domain": user.domain or domain,
-    }
-    access_token = create_access_token(user_payload)
-
-    user_profile = UserProfile(
-        id=str(user.id),
-        email=user.email,
-        name=user.name,
-        avatar=user.avatar,
-        role=user.system_role,
-        department=user.department or "TGL Solutions",
-        domain=user.domain or domain,
+    access_token, refresh_token, user_profile = await _issue_tokens_and_cookies(
+        user=user,
+        response=response,
+        request=raw_request,
+        session=session,
     )
+    await session.commit()
 
     logger.info("User successfully logged in via Google SSO: %s (%s, Role=%s)", email, name, user.system_role)
-    return AuthResponse(access_token=access_token, token_type="bearer", user=user_profile)
+    return AuthResponse(
+        access_token=access_token,
+        token_type="bearer",
+        user=user_profile,
+        refresh_token=refresh_token,
+    )
 
 
 @router.post("/login", response_model=AuthResponse)
-async def login_local(request: LocalLoginRequest, session: DbSession) -> AuthResponse:
-    """Authenticate local accounts, such as Super Admin."""
+async def login_local(
+    auth_request: LocalLoginRequest,
+    raw_request: Request,
+    response: Response,
+    session: DbSession,
+) -> AuthResponse:
+    """Authenticate local accounts, such as Super Admin, and issue HttpOnly cookies."""
     await ensure_superadmin_seeded(session)
 
     user_repo = UserRepository(session)
     audit_repo = AuditLogRepository(session)
-    identifier = request.username.strip()
+    identifier = auth_request.username.strip()
 
     user = await user_repo.get_by_username_or_email(identifier)
-    if not user or not user.password_hash or not verify_password(request.password, user.password_hash):
+    if not user or not user.password_hash or not verify_password(auth_request.password, user.password_hash):
         await audit_repo.create(
             user_email=identifier,
             action="login_failed",
@@ -288,16 +351,133 @@ async def login_local(request: LocalLoginRequest, session: DbSession) -> AuthRes
     )
     await session.commit()
 
+    access_token, refresh_token, user_profile = await _issue_tokens_and_cookies(
+        user=user,
+        response=response,
+        request=raw_request,
+        session=session,
+    )
+    await session.commit()
+
+    logger.info("Local user successfully logged in: %s (%s, Role=%s)", user.username, user.email, user.system_role)
+    return AuthResponse(
+        access_token=access_token,
+        token_type="bearer",
+        user=user_profile,
+        refresh_token=refresh_token,
+    )
+
+
+@router.post("/refresh", response_model=AuthResponse)
+async def refresh_session(
+    raw_request: Request,
+    response: Response,
+    session: DbSession,
+    body: RefreshTokenRequest | None = None,
+) -> AuthResponse:
+    """Validate refresh token from HttpOnly cookie (or body fallback), rotate token, and issue new session cookies."""
+    plain_token = raw_request.cookies.get(REFRESH_TOKEN_COOKIE_NAME)
+    if not plain_token and body and body.refresh_token:
+        plain_token = body.refresh_token.strip()
+
+    if not plain_token:
+        clear_auth_cookies(response)
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Phiên đăng nhập đã hết hạn, vui lòng đăng nhập lại",
+            headers={"WWW-Authenticate": "Bearer"},
+        )
+
+    token_hash = hash_refresh_token(plain_token)
+    refresh_repo = RefreshTokenRepository(session)
+    audit_repo = AuditLogRepository(session)
+    user_repo = UserRepository(session)
+
+    token_record = await refresh_repo.get_by_hash(token_hash)
+    if not token_record:
+        clear_auth_cookies(response)
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Mã làm mới phiên không hợp lệ hoặc đã bị xóa",
+            headers={"WWW-Authenticate": "Bearer"},
+        )
+
+    # Breach Detection: if a revoked token is reused, revoke ALL tokens for this user!
+    if token_record.is_revoked:
+        logger.warning(
+            "Security Alert: Revoked refresh token reuse detected for user_id=%s. Revoking all sessions!",
+            token_record.user_id,
+        )
+        await refresh_repo.revoke_all_for_user(token_record.user_id)
+        user = await user_repo.get_by_id(token_record.user_id)
+        if user:
+            await audit_repo.create(
+                user_email=user.email,
+                action="token_reuse_breach_detected",
+                target_type="auth",
+                target_id=str(user.id),
+                details={"reason": "revoked_token_reuse_attempt"},
+                ip_address=raw_request.client.host if raw_request.client else None,
+            )
+        await session.commit()
+        clear_auth_cookies(response)
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Cảnh báo an ninh: Phiên làm việc đã bị thu hồi do phát hiện tái sử dụng mã xác thực. Vui lòng đăng nhập lại.",
+            headers={"WWW-Authenticate": "Bearer"},
+        )
+
+    now = datetime.now(UTC)
+    if token_record.expires_at < now:
+        await refresh_repo.revoke(token_record)
+        await session.commit()
+        clear_auth_cookies(response)
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Phiên làm việc đã hết hạn. Vui lòng đăng nhập lại để tiếp tục.",
+            headers={"WWW-Authenticate": "Bearer"},
+        )
+
+    user = await user_repo.get_by_id(token_record.user_id)
+    if not user or user.approval_status != "approved":
+        await refresh_repo.revoke(token_record)
+        await session.commit()
+        clear_auth_cookies(response)
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Tài khoản không tồn tại hoặc đã bị khóa quyền truy cập",
+        )
+
+    # Token Rotation: create new refresh token and mark old one revoked with replaced_by
+    settings = get_settings()
+    new_plain_token = generate_refresh_token()
+    new_token_hash = hash_refresh_token(new_plain_token)
+    new_expires_at = now + timedelta(days=settings.auth_jwt_refresh_expire_days)
+
+    client_ip = raw_request.client.host if raw_request.client else None
+    user_agent = raw_request.headers.get("user-agent", "")[:500]
+
+    new_record = await refresh_repo.create(
+        user_id=user.id,
+        token_hash=new_token_hash,
+        expires_at=new_expires_at,
+        ip_address=client_ip,
+        user_agent=user_agent,
+    )
+    await refresh_repo.revoke(token_record, replaced_by=new_record.id)
+
+    domain = user.domain or (user.email.split("@")[-1] if "@" in user.email else "local")
     user_payload = {
         "sub": str(user.id),
         "email": user.email,
         "name": user.name,
         "avatar": user.avatar,
         "role": user.system_role,
-        "department": user.department or "IT & Security",
-        "domain": user.domain or "local",
+        "department": user.department or "TGL Solutions",
+        "domain": domain,
     }
-    access_token = create_access_token(user_payload)
+    new_access_token = create_access_token(user_payload)
+    set_auth_cookies(response, access_token=new_access_token, refresh_token=new_plain_token)
 
     user_profile = UserProfile(
         id=str(user.id),
@@ -305,12 +485,36 @@ async def login_local(request: LocalLoginRequest, session: DbSession) -> AuthRes
         name=user.name,
         avatar=user.avatar,
         role=user.system_role,
-        department=user.department or "IT & Security",
-        domain=user.domain or "local",
+        department=user.department or "TGL Solutions",
+        domain=domain,
+    )
+    await session.commit()
+    return AuthResponse(
+        access_token=new_access_token,
+        token_type="bearer",
+        user=user_profile,
+        refresh_token=new_plain_token,
     )
 
-    logger.info("Local user successfully logged in: %s (%s, Role=%s)", user.username, user.email, user.system_role)
-    return AuthResponse(access_token=access_token, token_type="bearer", user=user_profile)
+
+@router.post("/logout", response_model=MessageResponse)
+async def logout_user(
+    raw_request: Request,
+    response: Response,
+    session: DbSession,
+) -> MessageResponse:
+    """Revoke refresh token session and clear HttpOnly cookies."""
+    plain_token = raw_request.cookies.get(REFRESH_TOKEN_COOKIE_NAME)
+    if plain_token:
+        token_hash = hash_refresh_token(plain_token)
+        refresh_repo = RefreshTokenRepository(session)
+        token_record = await refresh_repo.get_by_hash(token_hash)
+        if token_record and not token_record.is_revoked:
+            await refresh_repo.revoke(token_record)
+            await session.commit()
+
+    clear_auth_cookies(response)
+    return MessageResponse(message="Đăng xuất thành công")
 
 
 @router.get("/me", response_model=UserProfile)

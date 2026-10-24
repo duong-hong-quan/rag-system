@@ -2,7 +2,7 @@
 
 import uuid
 from datetime import UTC, datetime
-from unittest.mock import AsyncMock, patch
+from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
 from fastapi import HTTPException
@@ -90,7 +90,9 @@ async def test_login_local_success():
          patch("ragapp.modules.auth.repository.UserRepository.update"), \
          patch("ragapp.modules.auth.repository.AuditLogRepository.create"):
         req = LocalLoginRequest(username="superadmin", password="123456aA@")
-        resp = await login_local(req, mock_session)
+        mock_req = MagicMock()
+        mock_resp = MagicMock()
+        resp = await login_local(req, mock_req, mock_resp, mock_session)
         assert resp.access_token is not None
         assert resp.user.email == "superadmin@tgl-sol.com"
         assert resp.user.role == "Super Admin"
@@ -115,8 +117,10 @@ async def test_login_local_wrong_password():
          patch("ragapp.modules.auth.repository.UserRepository.get_by_username_or_email", return_value=test_user), \
          patch("ragapp.modules.auth.repository.AuditLogRepository.create"):
         req = LocalLoginRequest(username="superadmin", password="incorrect-password")
+        mock_req = MagicMock()
+        mock_resp = MagicMock()
         with pytest.raises(HTTPException) as exc:
-            await login_local(req, mock_session)
+            await login_local(req, mock_req, mock_resp, mock_session)
         assert exc.value.status_code == 401
 
 

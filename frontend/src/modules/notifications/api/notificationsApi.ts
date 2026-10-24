@@ -1,4 +1,4 @@
-import { API_BASE_URL } from "@/modules/shared/api/config";
+import { apiFetch } from "@/modules/shared/api/client";
 
 export interface NotificationItem {
   id: string;
@@ -17,23 +17,8 @@ export interface NotificationListResponse {
   unread_count: number;
 }
 
-function getAuthHeaders(): HeadersInit {
-  const headers: Record<string, string> = {
-    "Content-Type": "application/json",
-  };
-  if (typeof window !== "undefined") {
-    const token = localStorage.getItem("tgl_rag_token");
-    if (token) {
-      headers["Authorization"] = `Bearer ${token}`;
-    }
-  }
-  return headers;
-}
-
 export async function fetchNotifications(limit = 20): Promise<NotificationListResponse> {
-  const res = await fetch(`${API_BASE_URL}/notifications?limit=${limit}`, {
-    headers: getAuthHeaders(),
-  });
+  const res = await apiFetch(`/notifications?limit=${limit}`);
   if (!res.ok) {
     throw new Error(`Failed to fetch notifications: ${res.status}`);
   }
@@ -41,9 +26,9 @@ export async function fetchNotifications(limit = 20): Promise<NotificationListRe
 }
 
 export async function markNotificationRead(id: string): Promise<void> {
-  const res = await fetch(`${API_BASE_URL}/notifications/${id}/read`, {
+  const res = await apiFetch(`/notifications/${id}/read`, {
     method: "PATCH",
-    headers: getAuthHeaders(),
+    headers: { "Content-Type": "application/json" },
   });
   if (!res.ok) {
     throw new Error(`Failed to mark notification as read: ${res.status}`);
@@ -51,9 +36,9 @@ export async function markNotificationRead(id: string): Promise<void> {
 }
 
 export async function markAllNotificationsRead(): Promise<void> {
-  const res = await fetch(`${API_BASE_URL}/notifications/read-all`, {
+  const res = await apiFetch("/notifications/read-all", {
     method: "POST",
-    headers: getAuthHeaders(),
+    headers: { "Content-Type": "application/json" },
   });
   if (!res.ok) {
     throw new Error(`Failed to mark all notifications as read: ${res.status}`);

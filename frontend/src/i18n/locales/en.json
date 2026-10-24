@@ -721,6 +721,7 @@
     "admin_password_label": "Password",
     "btn_admin_login": "Sign in as Administrator",
     "login_failed": "Login failed",
+    "session_expired_notice": "Your session has expired for security reasons. Please sign in again to continue.",
     "pending_title": "Account Pending Approval",
     "pending_status_badge": "Awaiting Super Admin Approval",
     "pending_desc": "Your sign-in request has been recorded. Please wait for a Super Admin to review and grant system access before continuing.",

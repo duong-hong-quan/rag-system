@@ -12,6 +12,7 @@ import { getProjectStats, getGlobalStats } from "@/modules/projects/api/projectA
 import { useAppDispatch, useAppSelector } from "@/modules/shared/store/store";
 import { setLanguage, toggleMobileSidebar } from "@/modules/shared/store/uiSlice";
 import { logout } from "@/modules/auth/store/authSlice";
+import { logoutUser } from "@/modules/auth/api/authApi";
 import { Breadcrumb, type BreadcrumbItem } from "./Breadcrumb";
 
 const emptySubscribe = () => () => {};
@@ -227,7 +228,12 @@ export function TopBar() {
                   danger: true,
                   icon: <span className="material-symbols-outlined text-[16px]">logout</span>,
                   label: t("topbar.logout", "Đăng xuất"),
-                  onClick: () => {
+                  onClick: async () => {
+                    try {
+                      await logoutUser();
+                    } catch (err) {
+                      console.warn("Logout error:", err);
+                    }
                     dispatch(logout());
                     router.push("/login");
                   },

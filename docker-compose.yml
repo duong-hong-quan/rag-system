@@ -95,7 +95,10 @@ services:
         max-size: "20m"
         max-file: "5"
     networks:
-      - internal-net
+      internal-net:
+        aliases:
+          - backend-blue
+          - backend-green
 
   openproject-sync:
     build:
@@ -136,7 +139,10 @@ services:
         max-size: "20m"
         max-file: "5"
     networks:
-      - internal-net
+      internal-net:
+        aliases:
+          - frontend-blue
+          - frontend-green
 
   nginx:
     image: nginx:alpine
@@ -145,6 +151,7 @@ services:
       - "${APP_PORT:-3002}:3000"
     volumes:
       - ./infra/docker/nginx.conf:/etc/nginx/conf.d/default.conf:ro
+      - ./infra/docker/upstreams:/etc/nginx/upstreams:rw
     depends_on:
       backend:
         condition: service_healthy
