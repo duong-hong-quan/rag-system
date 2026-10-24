@@ -21,6 +21,12 @@ export interface ProjectMemberCreateInput {
   tags: string[];
 }
 
+export interface ProjectMemberBatchCreateInput {
+  user_ids: string[];
+  role?: string;
+  tags?: string[];
+}
+
 export interface AvailableUser {
   id: string;
   email: string;
@@ -71,6 +77,22 @@ export async function createProjectMember(
   if (!response.ok) {
     const err = await response.json().catch(() => ({}));
     throw new Error(err.detail || `Failed to create project member: ${response.status}`);
+  }
+  return response.json();
+}
+
+export async function createProjectMembersBatch(
+  projectId: string,
+  data: ProjectMemberBatchCreateInput
+): Promise<ProjectMember[]> {
+  const response = await apiFetch(`/projects/${projectId}/members/batch`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(data),
+  });
+  if (!response.ok) {
+    const err = await response.json().catch(() => ({}));
+    throw new Error(err.detail || `Failed to add project members in batch: ${response.status}`);
   }
   return response.json();
 }

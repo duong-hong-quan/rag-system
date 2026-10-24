@@ -1,4 +1,5 @@
 import uuid
+from datetime import UTC, datetime
 
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy import select
@@ -26,6 +27,7 @@ from ragapp.modules.identity_project.schemas import (
     DocumentImportRequest,
     DocumentSummaryOut,
     ProjectCreateRequest,
+    ProjectMemberBatchCreate,
     ProjectMemberCreate,
     ProjectMemberOut,
     ProjectOut,
@@ -52,6 +54,7 @@ def _to_project_out(project: Project) -> ProjectOut:
 
 
 def _to_member_out(m: ProjectMember) -> ProjectMemberOut:
+    created_at = m.created_at if isinstance(getattr(m, "created_at", None), datetime) else datetime.now(UTC)
     return ProjectMemberOut(
         id=str(m.id),
         project_id=str(m.project_id),
@@ -61,7 +64,7 @@ def _to_member_out(m: ProjectMember) -> ProjectMemberOut:
         department=m.department,
         tags=list(m.tags) if m.tags else [],
         status=m.status,
-        created_at=m.created_at,
+        created_at=created_at,
         last_active_at=m.last_active_at,
     )
 
@@ -342,6 +345,76 @@ async def create_project_member(
         pass
 
     return _to_member_out(member)
+
+
+@router.post("/{project_id}/members/batch", response_model=list[ProjectMemberOut], status_code=201)
+async def create_project_members_batch(
+    project_id: uuid.UUID,
+    request: ProjectMemberBatchCreate,
+    session: DbSession,
+    current_user: UserProfile = Depends(get_current_user),
+) -> list[ProjectMemberOut]:
+    """Batch-add multiple registered users to a project at once."""
+    await check_project_membership(
+        project_id, current_user, session, allowed_roles=ADMIN_ROLES, action="member:invite"
+    )
+
+    if not request.user_ids:
+        return []
+
+    from ragapp.modules.auth.repository import UserRepository
+    user_repo = UserRepository(session)
+    member_repo = ProjectMemberRepository(session)
+
+    existing_members = await member_repo.list_by_project(project_id)
+    existing_emails = {m.email.strip().lower() for m in existing_members}
+
+    created_members: list[ProjectMember] = []
+
+    for raw_uid in request.user_ids:
+        try:
+            uid = uuid.UUID(raw_uid)
+            user = await user_repo.get_by_id(uid)
+        except Exception:
+            user = await user_repo.get_by_email(raw_uid)
+
+        if not user:
+            continue
+
+        clean_email = user.email.strip().lower()
+        if clean_email in existing_emails:
+            continue
+
+        member = await member_repo.add(
+            ProjectMember(
+                project_id=project_id,
+                name=user.name,
+                email=clean_email,
+                role=request.role,
+                department=user.department or "TGL Solutions",
+                tags=request.tags,
+                status="active",
+            )
+        )
+        existing_emails.add(clean_email)
+        created_members.append(member)
+
+        try:
+            from ragapp.modules.notifications.repository import send_notification
+            await send_notification(
+                session=session,
+                title="Cấp quyền thành viên dự án",
+                message=f"Bạn đã được thêm vào dự án với vai trò {request.role}.",
+                type="info",
+                user_email=clean_email,
+                project_id=project_id,
+                link="/members",
+            )
+        except Exception:
+            pass
+
+    await session.commit()
+    return [_to_member_out(m) for m in created_members]
 
 
 @router.put("/{project_id}/members/{member_id}", response_model=ProjectMemberOut)

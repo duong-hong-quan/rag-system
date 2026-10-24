@@ -136,6 +136,14 @@ services:
     networks:
       - internal-net
 
+  backend:
+    <<: *backend-base
+    image: ${BACKEND_IMAGE:-ragapp-backend:latest}
+
+  frontend:
+    <<: *frontend-base
+    image: ${FRONTEND_IMAGE:-ragapp-frontend:latest}
+
   backend-blue:
     <<: *backend-base
     image: ${BACKEND_IMAGE:-ragapp-backend:latest}

@@ -36,6 +36,12 @@ class ProjectMemberCreate(BaseModel):
     tags: list[str] = Field(default_factory=list)
 
 
+class ProjectMemberBatchCreate(BaseModel):
+    user_ids: list[str] = Field(default_factory=list, description="List of user UUIDs to add")
+    role: str = Field(default="Developer", max_length=100)
+    tags: list[str] = Field(default_factory=list)
+
+
 class ProjectMemberOut(BaseModel):
     id: str
     project_id: str

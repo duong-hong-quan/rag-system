@@ -125,6 +125,10 @@ if [ -n "$BACKEND_IMAGE" ] && [ -n "$FRONTEND_IMAGE" ]; then
     echo -e "${CYAN}→ Attempting to pull pre-built images from registry: ${BACKEND_IMAGE}${NC}"
     if docker pull "$BACKEND_IMAGE" && docker pull "$FRONTEND_IMAGE"; then
         echo -e "${GREEN}✓ Successfully pulled pre-built images! Skipping CPU-intensive local builds.${NC}"
+        docker tag "$BACKEND_IMAGE" ragapp-backend:latest 2>/dev/null || true
+        docker tag "$FRONTEND_IMAGE" ragapp-frontend:latest 2>/dev/null || true
+        export BACKEND_IMAGE
+        export FRONTEND_IMAGE
         PULLED_FROM_REGISTRY=true
     else
         echo -e "${YELLOW}⚠️ Failed to pull remote images. Falling back to local BuildKit build...${NC}"

@@ -7,12 +7,13 @@ from fastapi import HTTPException
 from ragapp.modules.auth.schemas import UserProfile
 from ragapp.modules.identity_project.models import AccessTag, ProjectMember
 from ragapp.modules.identity_project.router import (
+    create_project_members_batch,
     create_project_tag,
     delete_project_tag,
     list_available_users_for_project,
     list_project_tags,
 )
-from ragapp.modules.identity_project.schemas import AccessTagCreate
+from ragapp.modules.identity_project.schemas import AccessTagCreate, ProjectMemberBatchCreate
 from ragapp.modules.ingestion.metadata.access_tags import validate_access_tag
 
 
@@ -205,3 +206,61 @@ async def test_list_available_users_for_project():
         assert len(users) == 1
         assert users[0].email == "bob@tgl-sol.com"
         assert users[0].is_member is False
+
+
+@pytest.mark.asyncio
+async def test_create_project_members_batch():
+    mock_session = AsyncMock()
+    project_id = uuid.uuid4()
+    admin_user = UserProfile(
+        id="usr-1",
+        email="admin@tgl-sol.com",
+        name="Admin User",
+        role="Admin",
+        domain="tgl-sol.com",
+    )
+
+    user1_id = uuid.uuid4()
+    user2_id = uuid.uuid4()
+
+    class MockUser1:
+        id = user1_id
+        email = "alice@tgl-sol.com"
+        name = "Alice Nguyen"
+        department = "AI Labs"
+
+    class MockUser2:
+        id = user2_id
+        email = "charlie@tgl-sol.com"
+        name = "Charlie Tran"
+        department = "DevOps"
+
+    req = ProjectMemberBatchCreate(
+        user_ids=[str(user1_id), str(user2_id)],
+        role="Developer",
+        tags=["public", "internal"],
+    )
+
+    with (
+        patch("ragapp.modules.identity_project.router.check_project_membership"),
+        patch(
+            "ragapp.modules.auth.repository.UserRepository.get_by_id",
+            side_effect=lambda uid: MockUser1() if uid == user1_id else MockUser2(),
+        ),
+        patch(
+            "ragapp.modules.identity_project.router.ProjectMemberRepository.list_by_project",
+            return_value=[],
+        ),
+        patch(
+            "ragapp.modules.identity_project.router.ProjectMemberRepository.add",
+            side_effect=lambda m: m,
+        ),
+        patch("ragapp.modules.notifications.repository.send_notification"),
+    ):
+        members = await create_project_members_batch(project_id, req, mock_session, admin_user)
+        assert len(members) == 2
+        assert members[0].email == "alice@tgl-sol.com"
+        assert members[0].role == "Developer"
+        assert members[0].tags == ["public", "internal"]
+        assert members[1].email == "charlie@tgl-sol.com"
+
