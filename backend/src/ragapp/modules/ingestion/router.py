@@ -13,7 +13,7 @@ from ragapp.core.db import session_scope
 from ragapp.core.rbac import ADMIN_ROLES, EDITOR_ROLES, check_project_membership, is_global_admin
 from ragapp.embedding.sbert_embedder import get_embedder
 from ragapp.modules.auth.schemas import UserProfile
-from ragapp.modules.auth.security import get_current_user
+from ragapp.modules.auth.security import get_current_user, get_optional_user
 from ragapp.modules.citations.sheet_grid import SheetGridOut, build_sheet_grid, workbook_cache
 from ragapp.modules.ingestion.chunking.fixed_window import FixedWindowChunker
 from ragapp.modules.ingestion.converters.excel_to_pdf import convert_xlsx_to_pdf
@@ -75,12 +75,23 @@ async def download_version_file(
     session: DbSession,
     disposition: Annotated[FileDisposition, Query()] = "attachment",
     target_format: Annotated[str | None, Query(alias="format")] = None,
+    current_user: UserProfile | None = Depends(get_optional_user),
 ) -> StreamingResponse:
     """Streams original file or converted PDF directly from storage through the API gateway.
     This guarantees 100% reliability regardless of host IP, localhost vs domain, or SSL."""
     version = await DocumentVersionRepository(session).get(version_id)
     if version is None or version.document_id != document_id:
         raise HTTPException(status_code=404, detail="Unknown document_id/version_id")
+
+    doc = await DocumentRepository(session).get(document_id)
+    if doc is not None and doc.project_id is not None and current_user is not None:
+        await check_project_membership(
+            project_id=doc.project_id,
+            user=current_user,
+            session=session,
+            allowed_roles=ADMIN_ROLES | {"Reviewer", "Member", "Developer"},
+            action="document:read",
+        )
 
     storage = get_storage()
 
@@ -139,12 +150,23 @@ async def get_version_file_url(
     session: DbSession,
     disposition: Annotated[FileDisposition, Query()] = "attachment",
     target_format: Annotated[str | None, Query(alias="format")] = None,
+    current_user: UserProfile | None = Depends(get_optional_user),
 ) -> FileUrlOut:
     """Presigned URL or direct gateway URL for viewing (`inline`) or downloading (`attachment`) one
     version's original file or converted PDF."""
     version = await DocumentVersionRepository(session).get(version_id)
     if version is None or version.document_id != document_id:
         raise HTTPException(status_code=404, detail="Unknown document_id/version_id")
+
+    doc = await DocumentRepository(session).get(document_id)
+    if doc is not None and doc.project_id is not None and current_user is not None:
+        await check_project_membership(
+            project_id=doc.project_id,
+            user=current_user,
+            session=session,
+            allowed_roles=ADMIN_ROLES | {"Reviewer", "Member", "Developer"},
+            action="document:read",
+        )
 
     settings = get_settings()
     public_url = (settings.s3_public_endpoint_url or "").strip().rstrip("/")
@@ -508,6 +530,17 @@ async def ingest_document(
     file_bytes = await file.read()
     if not file.filename:
         raise HTTPException(status_code=400, detail="Missing filename")
+
+    from ragapp.modules.ingestion.parsers.registry import detect_format
+
+    try:
+        detect_format(file.filename)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+    # Protection against decompression bombs: enforce a 50MB payload limit
+    if len(file_bytes) > 50 * 1024 * 1024:
+        raise HTTPException(status_code=413, detail="Tập tin tải lên vượt quá dung lượng tối đa cho phép (50MB)")
 
     job = create_job(project_id=str(project_id), filename=file.filename)
     background_tasks.add_task(

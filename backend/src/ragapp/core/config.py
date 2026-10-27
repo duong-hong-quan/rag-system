@@ -103,6 +103,7 @@ class Settings(BaseSettings):
     intent_enable_zero_shot: bool = False
 
     # --- Authentication, JWT & Security Cookies ---
+    env: Literal["development", "production", "test"] = "development"
     google_client_id: str | None = None
     google_client_secret: str | None = None
     auth_jwt_secret: str = "ragapp-tgl-solutions-secret-key-production"
