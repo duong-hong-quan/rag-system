@@ -250,6 +250,10 @@ Auto-generated — do not edit by hand.
 <!-- TREE:START -->
 ```
 .
+├── .agents/
+│   └── skills/
+│       └── security-audit/
+│           └── SKILL.md
 ├── .githooks/
 │   └── pre-commit
 ├── .github/
