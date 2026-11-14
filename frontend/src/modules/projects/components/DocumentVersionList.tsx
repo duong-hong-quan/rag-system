@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { useTranslation } from "react-i18next";
 import { AccessTagBadge } from "@/modules/ingest/components/AccessTagBadge";
 import { Button } from "@/modules/shared/components/ui/Button";
 import { Skeleton } from "@/modules/shared/components/ui/Skeleton";
@@ -28,6 +29,7 @@ async function downloadFile(documentId: string, versionId: string, filename: str
 }
 
 export function DocumentVersionList({ documentId }: { documentId: string }) {
+  const { t, i18n } = useTranslation();
   const [versions, setVersions] = useState<DocumentVersion[] | null>(null);
   const [error, setError] = useState<string | null>(null);
 
@@ -38,14 +40,16 @@ export function DocumentVersionList({ documentId }: { documentId: string }) {
         if (!cancelled) setVersions(v);
       })
       .catch((err) => {
-        if (!cancelled) setError(err instanceof Error ? err.message : "Failed to load versions");
+        if (!cancelled) {
+          setError(err instanceof Error ? err.message : t("common.error_occurred", "Có lỗi xảy ra"));
+        }
       });
     return () => {
       cancelled = true;
     };
-  }, [documentId]);
+  }, [documentId, t]);
 
-  if (error) return <p className="text-xs text-danger">{error}</p>;
+  if (error) return <p className="text-xs text-error">{error}</p>;
   if (versions === null) {
     return (
       <div className="space-y-1 py-1">
@@ -55,7 +59,11 @@ export function DocumentVersionList({ documentId }: { documentId: string }) {
     );
   }
   if (versions.length === 0) {
-    return <p className="text-xs text-fg-muted">No versions.</p>;
+    return (
+      <p className="text-xs text-on-surface-variant">
+        {t("documents.toast_no_version")}
+      </p>
+    );
   }
 
   return (
@@ -63,27 +71,30 @@ export function DocumentVersionList({ documentId }: { documentId: string }) {
       {versions.map((version) => (
         <div
           key={version.id}
-          className="flex items-center justify-between gap-3 rounded-md bg-surface-raised px-3 py-2"
+          className="flex items-center justify-between gap-3 rounded-lg bg-surface-container-lowest border border-outline-variant/20 px-3 py-2"
         >
           <div className="min-w-0">
-            <p className="truncate text-sm text-fg-primary">
+            <p className="truncate text-sm text-on-surface">
               v{version.version_number} — {version.original_filename}
             </p>
-            <p className="text-xs text-fg-muted">
-              {formatBytes(version.size_bytes)} · {new Date(version.created_at).toLocaleString()}
+            <p className="text-xs text-on-surface-variant">
+              {formatBytes(version.size_bytes)} ·{" "}
+              {new Date(version.created_at).toLocaleString(
+                i18n.language === "vi" ? "vi-VN" : "en-US"
+              )}
             </p>
           </div>
           <div className="flex shrink-0 items-center gap-2">
             <AccessTagBadge tag={version.access_tag} />
             <Button type="button" variant="ghost" onClick={() => viewFile(documentId, version.id)}>
-              View
+              {t("documents.inspector_btn_view_original")}
             </Button>
             <Button
               type="button"
               variant="secondary"
               onClick={() => downloadFile(documentId, version.id, version.original_filename)}
             >
-              Download
+              {t("documents.inspector_btn_download")}
             </Button>
           </div>
         </div>

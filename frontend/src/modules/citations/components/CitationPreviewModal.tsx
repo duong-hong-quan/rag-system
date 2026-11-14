@@ -14,6 +14,7 @@ import { CitationBadges, CitationBreadcrumb } from "@/modules/citations/componen
 import { SnippetMarkdown } from "@/modules/citations/components/SnippetMarkdown";
 import { SnippetTable, tableToTsv } from "@/modules/citations/components/SnippetTable";
 import { PdfPreview } from "@/modules/citations/components/PdfPreview";
+import { SheetPreview } from "@/modules/citations/components/SheetPreview";
 
 interface CitationPreviewModalProps {
   citation: NormalizedCitation;
@@ -29,6 +30,13 @@ export function CitationPreviewModal({ citation: c, onClose }: CitationPreviewMo
   const isExcel = isExcelCitation(c);
   const { document_id: documentId, version_id: versionId } = c.document;
   const canOpenOriginal = Boolean(documentId && versionId);
+  const sheetName =
+    c.locator.kind === "sheet"
+      ? c.locator.sheet
+      : "sheet_name" in c && typeof c.sheet_name === "string"
+        ? c.sheet_name
+        : null;
+  const hasSheetGrid = Boolean(documentId && versionId && isExcel && sheetName);
   const hasOriginalPreview = Boolean(
     documentId && versionId && (c.locator.kind === "page" || isExcel || c.locator.kind === "sheet"),
   );
@@ -36,10 +44,11 @@ export function CitationPreviewModal({ citation: c, onClose }: CitationPreviewMo
   const [activeTab, setActiveTab] = useState<"excerpt" | "original">(
     hasOriginalPreview ? "original" : "excerpt",
   );
+  const [excelMode, setExcelMode] = useState<"sheet" | "pdf">(hasSheetGrid ? "sheet" : "pdf");
   const [viewMode, setViewMode] = useState<"markdown" | "raw">("markdown");
   const [opening, setOpening] = useState(false);
   const { icon, label, sublabel } = describeCitation(c, t);
-  const title = citationTitle(c) ?? t("citations.detailTitle", "Citation detail");
+  const title = citationTitle(c) ?? t("citations.detailTitle", "Chi tiết trích dẫn");
   const snippetTable = c.snippet_table;
 
   useEffect(() => {
@@ -70,7 +79,6 @@ export function CitationPreviewModal({ citation: c, onClose }: CitationPreviewMo
     }
   };
 
-  // Reuses the same signed-URL helper as the /documents page.
   const openOriginal = async () => {
     if (!documentId || !versionId) return;
     setOpening(true);
@@ -79,7 +87,7 @@ export function CitationPreviewModal({ citation: c, onClose }: CitationPreviewMo
       const { url } = await getVersionUrl(documentId, versionId, "inline", format);
       if (url) window.open(url, "_blank", "noopener,noreferrer");
     } catch {
-      message.error(t("citations.openOriginalFailed", "Could not open the original document"));
+      message.error(t("citations.openOriginalFailed", "Không thể mở tài liệu gốc"));
     } finally {
       setOpening(false);
     }
@@ -97,7 +105,7 @@ export function CitationPreviewModal({ citation: c, onClose }: CitationPreviewMo
       return <SnippetTable table={c.snippet_table} />;
     }
     return (
-      <div className="p-4 rounded-xl bg-surface-container-lowest border-l-4 border-amber-400 border border-outline-variant/30 overflow-x-auto">
+      <div className="p-4 rounded-xl bg-surface-container-lowest border-l-4 border-tertiary border border-outline-variant/30 overflow-x-auto">
         <SnippetMarkdown snippet={c.snippet} size="full" />
       </div>
     );
@@ -108,54 +116,90 @@ export function CitationPreviewModal({ citation: c, onClose }: CitationPreviewMo
     const pageStart = c.locator.kind === "page" ? c.locator.page_start : 1;
     const pageEnd = c.locator.kind === "page" ? c.locator.page_end : null;
     const bbox = c.locator.kind === "page" ? c.locator.bbox : null;
-    const sheetName =
-      c.locator.kind === "sheet"
-        ? c.locator.sheet
-        : "sheet_name" in c && typeof c.sheet_name === "string"
-          ? c.sheet_name
-          : null;
+    const sheetRange = c.locator.kind === "sheet" ? c.locator.range : null;
+    const sheetHeaderRange = c.locator.kind === "sheet" ? c.locator.header_range : null;
 
     return (
       <div className="flex flex-col h-full space-y-3">
         {isExcel && (
-          <div className="px-3.5 py-2.5 rounded-xl bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200/60 dark:border-emerald-800/40 flex items-center justify-between gap-3 text-xs text-emerald-900 dark:text-emerald-200 shrink-0">
+          <div className="px-3.5 py-2.5 rounded-xl bg-secondary-container/25 border border-secondary/30 flex flex-wrap items-center justify-between gap-3 text-xs text-on-surface shrink-0">
             <div className="flex items-center gap-2 min-w-0">
-              <span className="material-symbols-outlined text-[20px] text-emerald-600 dark:text-emerald-400 shrink-0">
+              <span className="material-symbols-outlined text-[20px] text-secondary shrink-0">
                 table_chart
               </span>
               <div className="min-w-0">
-                <p className="font-semibold text-emerald-900 dark:text-emerald-100">
+                <p className="font-semibold text-on-surface">
                   {t("citations.excelPdfModalTitle", "Tài liệu nguồn là bảng tính Excel (.xlsx)")}
                 </p>
-                <p className="text-[11px] text-emerald-700 dark:text-emerald-300">
+                <p className="text-[11px] text-on-surface-variant">
                   {t(
                     "citations.excelPdfModalNotice",
-                    "Hệ thống ưu tiên hiển thị bản chuyển đổi PDF chuẩn hóa để đối soát trực quan trang và vị trí trích dẫn. Bạn có thể tải về tệp Excel gốc để chỉnh sửa hoặc kiểm tra dữ liệu.",
+                    "Đối soát trực tiếp trên vùng ô bảng tính gốc hoặc bản PDF chuẩn hóa."
                   )}
                 </p>
               </div>
             </div>
-            <button
-              type="button"
-              onClick={handleDownloadExcel}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-emerald-700 hover:bg-emerald-800 text-white font-semibold text-xs transition-colors shrink-0 shadow-2xs cursor-pointer"
-              title={t("citations.downloadOriginalExcel", "Tải về tệp Excel gốc (.xlsx)")}
-            >
-              <span className="material-symbols-outlined text-[15px]">file_download</span>
-              <span>{t("citations.downloadExcelShort", "Tải Excel")}</span>
-            </button>
+            <div className="flex items-center gap-2 shrink-0">
+              {hasSheetGrid && (
+                <div className="inline-flex rounded-lg bg-surface-container-high p-0.5 border border-outline-variant/30 text-[11px]">
+                  <button
+                    type="button"
+                    onClick={() => setExcelMode("sheet")}
+                    className={`px-2.5 py-1 rounded-md font-semibold flex items-center gap-1 transition-colors cursor-pointer ${
+                      excelMode === "sheet"
+                        ? "bg-surface-container-lowest text-primary shadow-2xs"
+                        : "text-on-surface-variant hover:text-on-surface"
+                    }`}
+                  >
+                    <span className="material-symbols-outlined text-[14px]">grid_on</span>
+                    <span>{t("citations.sheetGridMode", "Bảng tính")}</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setExcelMode("pdf")}
+                    className={`px-2.5 py-1 rounded-md font-semibold flex items-center gap-1 transition-colors cursor-pointer ${
+                      excelMode === "pdf"
+                        ? "bg-surface-container-lowest text-primary shadow-2xs"
+                        : "text-on-surface-variant hover:text-on-surface"
+                    }`}
+                  >
+                    <span className="material-symbols-outlined text-[14px]">picture_as_pdf</span>
+                    <span>PDF</span>
+                  </button>
+                </div>
+              )}
+              <button
+                type="button"
+                onClick={handleDownloadExcel}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-primary hover:bg-primary-container text-on-primary font-semibold text-xs transition-colors shrink-0 shadow-2xs cursor-pointer"
+                title={t("citations.downloadOriginalExcel", "Tải về tệp Excel gốc (.xlsx)")}
+              >
+                <span className="material-symbols-outlined text-[15px]">file_download</span>
+                <span>{t("citations.downloadExcelShort", "Tải Excel")}</span>
+              </button>
+            </div>
           </div>
         )}
         <div className="flex-1 min-h-0">
-          <PdfPreview
-            documentId={documentId}
-            versionId={versionId}
-            pageStart={pageStart}
-            pageEnd={pageEnd}
-            bbox={bbox}
-            snippet={c.snippet}
-            sheetName={sheetName}
-          />
+          {hasSheetGrid && excelMode === "sheet" && sheetName ? (
+            <SheetPreview
+              documentId={documentId}
+              versionId={versionId}
+              sheet={sheetName}
+              range={sheetRange}
+              headerRange={sheetHeaderRange}
+            />
+          ) : (
+            <PdfPreview
+              documentId={documentId}
+              versionId={versionId}
+              pageStart={pageStart}
+              pageEnd={pageEnd}
+              bbox={bbox}
+              snippet={c.snippet}
+              sheetName={sheetName}
+            />
+          )}
         </div>
       </div>
     );
@@ -169,7 +213,7 @@ export function CitationPreviewModal({ citation: c, onClose }: CitationPreviewMo
       aria-modal="true"
     >
       <div
-        className="bg-surface-container-lowest rounded-2xl shadow-xl border border-outline-variant/30 w-[94vw] max-w-5xl xl:max-w-6xl max-h-[90vh] flex flex-col overflow-hidden animate-in fade-in duration-200"
+        className="bg-surface-container-lowest rounded-2xl shadow-xl border border-outline-variant/30 w-[94vw] max-w-5xl xl:max-w-6xl max-h-[90vh] flex flex-col overflow-hidden"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Header */}
@@ -180,7 +224,7 @@ export function CitationPreviewModal({ citation: c, onClose }: CitationPreviewMo
             </div>
             <div className="min-w-0 space-y-1">
               <div className="flex items-center gap-2 flex-wrap">
-                <span className="px-2 py-0.5 rounded bg-amber-300 text-amber-950 border border-amber-400 font-mono text-xs font-bold shadow-2xs">
+                <span className="px-2 py-0.5 rounded bg-tertiary-fixed text-on-tertiary-fixed border border-tertiary/40 font-mono text-xs font-bold shadow-2xs">
                   [{c.marker_index}]
                 </span>
                 <h3 className="font-headline-sm text-sm font-bold text-on-surface truncate max-w-md lg:max-w-xl" title={title}>
@@ -243,8 +287,9 @@ export function CitationPreviewModal({ citation: c, onClose }: CitationPreviewMo
             <button
               type="button"
               onClick={onClose}
-              className="p-1.5 rounded-lg hover:bg-surface-container-high text-on-surface-variant transition-colors"
+              className="p-1.5 rounded-lg hover:bg-surface-container-high text-on-surface-variant transition-colors cursor-pointer"
               title={t("common.close", "Đóng")}
+              aria-label={t("common.close", "Đóng")}
             >
               <span className="material-symbols-outlined text-[20px]">close</span>
             </button>
@@ -257,7 +302,7 @@ export function CitationPreviewModal({ citation: c, onClose }: CitationPreviewMo
             <button
               type="button"
               onClick={() => setActiveTab("excerpt")}
-              className={`px-3 py-2 border-b-2 font-label-md text-xs font-semibold flex items-center gap-1.5 transition-colors ${
+              className={`px-3 py-2 border-b-2 font-label-md text-xs font-semibold flex items-center gap-1.5 transition-colors cursor-pointer ${
                 activeTab === "excerpt"
                   ? "border-primary text-primary"
                   : "border-transparent text-on-surface-variant hover:text-on-surface"
@@ -269,7 +314,7 @@ export function CitationPreviewModal({ citation: c, onClose }: CitationPreviewMo
             <button
               type="button"
               onClick={() => setActiveTab("original")}
-              className={`px-3 py-2 border-b-2 font-label-md text-xs font-semibold flex items-center gap-1.5 transition-colors ${
+              className={`px-3 py-2 border-b-2 font-label-md text-xs font-semibold flex items-center gap-1.5 transition-colors cursor-pointer ${
                 activeTab === "original"
                   ? "border-primary text-primary"
                   : "border-transparent text-on-surface-variant hover:text-on-surface"
@@ -280,7 +325,7 @@ export function CitationPreviewModal({ citation: c, onClose }: CitationPreviewMo
               </span>
               <span>
                 {isExcel
-                  ? t("citations.tabExcelPdf", "Bản chuẩn hóa PDF (Excel)")
+                  ? t("citations.tabExcelSheet", "Bảng tính nguồn (Excel)")
                   : t("citations.tabOriginal", "Tài liệu gốc (PDF)")}
               </span>
             </button>
@@ -311,14 +356,14 @@ export function CitationPreviewModal({ citation: c, onClose }: CitationPreviewMo
 
         {/* Footer */}
         <div className="p-3 bg-surface-container-low border-t border-surface-container-high flex flex-wrap items-center justify-between gap-2">
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-2 flex-wrap">
             {canOpenOriginal && (
               <>
                 {isExcel && (
                   <button
                     type="button"
                     onClick={handleDownloadExcel}
-                    className="px-3.5 py-1.5 rounded-lg border border-emerald-300/60 bg-emerald-50 dark:bg-emerald-950/40 hover:bg-emerald-100 text-emerald-800 dark:text-emerald-300 font-label-md text-xs font-semibold transition-colors flex items-center gap-1.5 cursor-pointer"
+                    className="px-3.5 py-1.5 rounded-lg border border-secondary/30 bg-secondary-container/25 hover:bg-secondary-container/40 text-secondary font-label-md text-xs font-semibold transition-colors flex items-center gap-1.5 cursor-pointer"
                     title={t("citations.downloadOriginalExcel", "Tải về tệp Excel gốc (.xlsx)")}
                   >
                     <span className="material-symbols-outlined text-[16px]">file_download</span>
@@ -351,7 +396,7 @@ export function CitationPreviewModal({ citation: c, onClose }: CitationPreviewMo
                     t("playground.copied_tsv", "Đã sao chép bảng dưới dạng TSV (dán được vào Excel)!"),
                   )
                 }
-                className="px-3.5 py-1.5 rounded-lg border border-outline-variant/30 bg-surface-container-lowest hover:bg-surface-container-high text-on-surface font-label-md text-xs font-semibold transition-colors flex items-center gap-1.5"
+                className="px-3.5 py-1.5 rounded-lg border border-outline-variant/30 bg-surface-container-lowest hover:bg-surface-container-high text-on-surface font-label-md text-xs font-semibold transition-colors flex items-center gap-1.5 cursor-pointer"
               >
                 <span className="material-symbols-outlined text-[16px]">table_chart</span>
                 <span>{t("playground.copy_tsv", "Sao chép dạng bảng (Excel)")}</span>
@@ -362,7 +407,7 @@ export function CitationPreviewModal({ citation: c, onClose }: CitationPreviewMo
             <button
               type="button"
               onClick={() => copy(c.snippet, t("playground.copied_snippet", "Đã sao chép nội dung đoạn trích!"))}
-              className="px-3.5 py-1.5 rounded-lg bg-surface-container-highest hover:bg-surface-container-high text-on-surface font-label-md text-xs font-semibold transition-colors flex items-center gap-1.5"
+              className="px-3.5 py-1.5 rounded-lg bg-surface-container-highest hover:bg-surface-container-high text-on-surface font-label-md text-xs font-semibold transition-colors flex items-center gap-1.5 cursor-pointer"
             >
               <span className="material-symbols-outlined text-[16px]">content_copy</span>
               <span>{t("playground.copy_snippet", "Sao chép đoạn trích")}</span>
@@ -370,7 +415,7 @@ export function CitationPreviewModal({ citation: c, onClose }: CitationPreviewMo
             <button
               type="button"
               onClick={onClose}
-              className="px-4 py-1.5 rounded-lg bg-primary hover:bg-primary-container text-on-primary font-label-md text-xs font-semibold transition-colors"
+              className="px-4 py-1.5 rounded-lg bg-primary hover:bg-primary-container text-on-primary font-label-md text-xs font-semibold transition-colors cursor-pointer"
             >
               {t("common.close", "Đóng")}
             </button>

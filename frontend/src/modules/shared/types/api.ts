@@ -108,6 +108,7 @@ export interface QueryResponse {
   citations: Citation[];
   abstained: boolean;
   confidence: number;
+  cache_hit?: boolean;
   stage_timings_ms: Record<string, number>;
 }
 
@@ -127,6 +128,8 @@ export interface ChatMessageItem {
   citations?: Citation[] | null;
   abstained?: boolean | null;
   confidence?: number | null;
+  cache_hit?: boolean | null;
+  error?: boolean | null;
   stage_timings_ms?: Record<string, number> | null;
   created_at: string;
   /**

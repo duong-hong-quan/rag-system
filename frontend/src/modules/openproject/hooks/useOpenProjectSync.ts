@@ -2,13 +2,13 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { App, notification as antdNotification } from "antd";
+import { useTranslation } from "react-i18next";
 import {
   deleteWireGuardConfigFile,
   getLatestProjectSyncJob,
   getOpenProjectConfig,
   getOpenProjectJobStatus,
   getOpenProjectServiceStatus,
-  getWireGuardConfigStatus,
   saveOpenProjectConfig,
   testOpenProjectConnection,
   triggerOpenProjectSyncJob,
@@ -21,6 +21,7 @@ import {
 } from "../api/openprojectApi";
 
 export function useOpenProjectSync(projectId: string | null) {
+  const { t } = useTranslation();
   const [config, setConfig] = useState<OpenProjectConfig | null>(null);
   const [serviceStatus, setServiceStatus] = useState<OpenProjectServiceStatusResponse | null>(null);
   const [loading, setLoading] = useState<boolean>(false);
@@ -32,18 +33,11 @@ export function useOpenProjectSync(projectId: string | null) {
   const [wireguardInfo, setWireguardInfo] = useState<WireGuardConfigResponse | null>(null);
   const [uploadingVpn, setUploadingVpn] = useState<boolean>(false);
 
-  const pollTimerRef = useRef<NodeJS.Timeout | null>(null);
+  const pollTimerRef = useRef<ReturnType<typeof setInterval> | null>(null);
 
-  let appNotification: any = null;
-  let appMessage: any = null;
-  try {
-    const app = App.useApp();
-    appNotification = app?.notification;
-    appMessage = app?.message;
-  } catch {
-    // App context fallback
-  }
-  const notify = appNotification || antdNotification;
+  const app = App.useApp();
+  const notify = app?.notification || antdNotification;
+  const appMessage = app?.message;
 
   const stopPolling = useCallback(() => {
     if (pollTimerRef.current) {
@@ -57,7 +51,7 @@ export function useOpenProjectSync(projectId: string | null) {
       const status = await getOpenProjectServiceStatus();
       setServiceStatus(status);
       return status;
-    } catch (err: any) {
+    } catch (err) {
       console.warn("Failed to check OpenProject sync service status:", err);
       return null;
     }
@@ -75,8 +69,9 @@ export function useOpenProjectSync(projectId: string | null) {
         fetchServiceStatus(),
       ]);
       setConfig(data);
-    } catch (err: any) {
-      console.warn("Failed to load OpenProject configuration from DB:", err);
+    } catch (err) {
+      console.warn("Failed to load OpenProject configuration:", err);
+      setConfig(null);
     } finally {
       setLoading(false);
     }
@@ -98,7 +93,7 @@ export function useOpenProjectSync(projectId: string | null) {
             setSyncing(false);
             setProgress(100);
             notify.success({
-              message: "Đồng bộ OpenProject thành công",
+              message: t("openproject.toast_sync_done_title", "Đồng bộ OpenProject thành công"),
               description: status.message,
               placement: "topRight",
             });
@@ -106,8 +101,9 @@ export function useOpenProjectSync(projectId: string | null) {
           } else if (status.status === "failed") {
             stopPolling();
             setSyncing(false);
+            setProgress(0);
             notify.error({
-              message: "Đồng bộ OpenProject thất bại",
+              message: t("openproject.toast_sync_failed_title", "Đồng bộ OpenProject thất bại"),
               description: status.error || status.message,
               placement: "topRight",
             });
@@ -117,18 +113,24 @@ export function useOpenProjectSync(projectId: string | null) {
         }
       }, 1000);
     },
-    [fetchConfig, notify, stopPolling]
+    [fetchConfig, notify, stopPolling, t]
   );
 
   useEffect(() => {
     let mounted = true;
+    stopPolling();
+
     const load = async () => {
+      await Promise.resolve();
+      if (!mounted) return;
+      // Immediately clear previous project state so credentials and progress never leak across projects
+      setConfig(null);
+      setActiveJob(null);
+      setSyncing(false);
+      setProgress(0);
+      setJobMessage("");
+
       if (!projectId) {
-        setConfig(null);
-        setActiveJob(null);
-        setSyncing(false);
-        setProgress(0);
-        setJobMessage("");
         return;
       }
       setLoading(true);
@@ -152,8 +154,8 @@ export function useOpenProjectSync(projectId: string | null) {
             setActiveJob(latestJob);
           }
         }
-      } catch (err: any) {
-        console.warn("Failed to load OpenProject configuration from DB:", err);
+      } catch (err) {
+        console.warn("Failed to load OpenProject configuration:", err);
       } finally {
         if (mounted) setLoading(false);
       }
@@ -173,22 +175,29 @@ export function useOpenProjectSync(projectId: string | null) {
     try {
       const updated = await saveOpenProjectConfig(projectId, values);
       setConfig(updated);
+      const okMsg = t(
+        "openproject.toast_save_success",
+        "Cấu hình tích hợp OpenProject đã được lưu thành công!"
+      );
       if (appMessage?.success) {
-        appMessage.success("Cấu hình tích hợp OpenProject đã được lưu thành công!");
+        appMessage.success(okMsg);
       } else {
         notify.success({
-          message: "Thành công",
-          description: "Cấu hình tích hợp OpenProject đã được lưu vào cơ sở dữ liệu!",
+          message: t("common.saved", "Đã lưu"),
+          description: okMsg,
           placement: "topRight",
         });
       }
-    } catch (err: any) {
+    } catch (err: unknown) {
+      const errMsg =
+        (err instanceof Error && err.message) ||
+        t("openproject.toast_save_error", "Không thể lưu cấu hình OpenProject");
       if (appMessage?.error) {
-        appMessage.error(err.message || "Không thể lưu cấu hình OpenProject");
+        appMessage.error(errMsg);
       } else {
         notify.error({
-          message: "Lỗi lưu cấu hình",
-          description: err.message || "Không thể lưu cấu hình OpenProject",
+          message: t("common.error", "Lỗi"),
+          description: errMsg,
           placement: "topRight",
         });
       }
@@ -201,26 +210,36 @@ export function useOpenProjectSync(projectId: string | null) {
     if (!projectId) return;
     setSyncing(true);
     setProgress(5);
-    setJobMessage("Đang khởi tạo tiến trình đồng bộ OpenProject...");
+    setJobMessage(
+      t("openproject.sync_starting_msg", "Đang khởi tạo tiến trình đồng bộ OpenProject...")
+    );
 
     try {
       const jobResp = await triggerOpenProjectSyncJob(projectId);
       setProgress(jobResp.progress || 10);
-      setJobMessage(jobResp.message || "Tiến trình đồng bộ đang chạy...");
+      setJobMessage(
+        jobResp.message || t("openproject.syncing", "Đang đồng bộ...")
+      );
 
       notify.info({
-        message: "Bắt đầu tiến trình đồng bộ",
-        description: "Hệ thống đang chạy ngầm đồng bộ Work Packages và thành viên. Bạn có thể tiếp tục làm việc bình thường.",
+        message: t("openproject.toast_sync_started_title", "Bắt đầu tiến trình đồng bộ"),
+        description: t(
+          "openproject.toast_sync_started_desc",
+          "Hệ thống đang chạy ngầm đồng bộ Work Packages và thành viên."
+        ),
         placement: "topRight",
       });
 
       pollJobStatus(jobResp.job_id);
-    } catch (err: any) {
+    } catch (err: unknown) {
       setSyncing(false);
       setProgress(0);
+      const errMsg =
+        (err instanceof Error && err.message) ||
+        t("openproject.toast_sync_start_error", "Lỗi khi kích hoạt tiến trình đồng bộ OpenProject");
       notify.error({
-        message: "Không thể bắt đầu đồng bộ",
-        description: err.message || "Lỗi khi kích hoạt tiến trình đồng bộ OpenProject",
+        message: t("openproject.toast_sync_failed_title", "Đồng bộ OpenProject thất bại"),
+        description: errMsg,
         placement: "topRight",
       });
     }
@@ -234,15 +253,18 @@ export function useOpenProjectSync(projectId: string | null) {
       setWireguardInfo(resp);
       await fetchConfig();
       notify.success({
-        message: "Cấu hình WireGuard VPN",
+        message: t("openproject.vpn_title", "WireGuard VPN"),
         description: resp.message,
         placement: "topRight",
       });
       return true;
-    } catch (err: any) {
+    } catch (err: unknown) {
+      const errMsg =
+        (err instanceof Error && err.message) ||
+        t("openproject.vpn_upload_error", "Không thể nạp file cấu hình VPN");
       notify.error({
-        message: "Tải lên WireGuard thất bại",
-        description: err.message || "Không thể nạp file cấu hình VPN",
+        message: t("common.error", "Lỗi"),
+        description: errMsg,
         placement: "topRight",
       });
       return false;
@@ -259,15 +281,18 @@ export function useOpenProjectSync(projectId: string | null) {
       setWireguardInfo(resp);
       await fetchConfig();
       notify.success({
-        message: "WireGuard VPN",
-        description: "Đã gỡ cấu hình WireGuard VPN thành công.",
+        message: t("openproject.vpn_title", "WireGuard VPN"),
+        description: t("openproject.vpn_delete_success", "Đã gỡ cấu hình WireGuard VPN thành công."),
         placement: "topRight",
       });
       return true;
-    } catch (err: any) {
+    } catch (err: unknown) {
+      const errMsg =
+        (err instanceof Error && err.message) ||
+        t("openproject.vpn_delete_error", "Không thể gỡ file cấu hình VPN");
       notify.error({
-        message: "Lỗi xóa cấu hình WireGuard",
-        description: err.message || "Không thể gỡ file cấu hình VPN",
+        message: t("common.error", "Lỗi"),
+        description: errMsg,
         placement: "topRight",
       });
       return false;
@@ -289,30 +314,30 @@ export function useOpenProjectSync(projectId: string | null) {
           appMessage.success(res.message);
         } else {
           notify.success({
-            message: "Kết nối thành công",
+            message: t("openproject.test_ok_title", "Kết nối thành công"),
             description: res.message,
             placement: "topRight",
           });
         }
+      } else if (appMessage?.error) {
+        appMessage.error(res.message);
       } else {
-        if (appMessage?.error) {
-          appMessage.error(res.message);
-        } else {
-          notify.error({
-            message: "Kết nối thất bại",
-            description: res.message,
-            placement: "topRight",
-          });
-        }
+        notify.error({
+          message: t("openproject.test_fail_title", "Kết nối thất bại"),
+          description: res.message,
+          placement: "topRight",
+        });
       }
       return res;
-    } catch (err: any) {
-      const errorMsg = err.message || "Không thể kiểm tra kết nối";
+    } catch (err: unknown) {
+      const errorMsg =
+        (err instanceof Error && err.message) ||
+        t("openproject.test_fail_title", "Kết nối thất bại");
       if (appMessage?.error) {
         appMessage.error(errorMsg);
       } else {
         notify.error({
-          message: "Lỗi kết nối",
+          message: t("openproject.test_fail_title", "Kết nối thất bại"),
           description: errorMsg,
           placement: "topRight",
         });

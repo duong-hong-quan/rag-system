@@ -354,7 +354,7 @@ function renderFormattedCell(val: string) {
     lower === "passed"
   ) {
     return (
-      <span className="inline-flex items-center px-1.5 py-0.2 rounded font-semibold text-[10px] bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300 border border-emerald-300/60">
+      <span className="inline-flex items-center px-1.5 py-0.2 rounded font-semibold text-[10px] bg-secondary-container/40 text-secondary border border-secondary/25">
         {trimmed}
       </span>
     );
@@ -370,7 +370,7 @@ function renderFormattedCell(val: string) {
     lower === "blocked"
   ) {
     return (
-      <span className="inline-flex items-center px-1.5 py-0.2 rounded font-semibold text-[10px] bg-rose-100 text-rose-800 dark:bg-rose-950/60 dark:text-rose-300 border border-rose-300/60">
+      <span className="inline-flex items-center px-1.5 py-0.2 rounded font-semibold text-[10px] bg-error-container text-on-error-container border border-error/25">
         {trimmed}
       </span>
     );
@@ -383,7 +383,7 @@ function renderFormattedCell(val: string) {
     lower === "na"
   ) {
     return (
-      <span className="inline-flex items-center px-1.5 py-0.2 rounded font-semibold text-[10px] bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-300 border border-slate-300/60">
+      <span className="inline-flex items-center px-1.5 py-0.2 rounded font-semibold text-[10px] bg-surface-container-high text-on-surface-variant border border-outline-variant/30">
         {trimmed}
       </span>
     );
@@ -392,7 +392,7 @@ function renderFormattedCell(val: string) {
   // Question/Ticket Code: Q-156, #27399, etc.
   if (/^[QTPqtp]-\d+$/.test(trimmed) || /^#\d+$/.test(trimmed)) {
     return (
-      <span className="inline-flex items-center px-1.5 py-0.2 rounded font-mono font-bold text-[10px] bg-indigo-50 text-indigo-700 dark:bg-indigo-950/60 dark:text-indigo-300 border border-indigo-200/60">
+      <span className="inline-flex items-center px-1.5 py-0.2 rounded font-code-sm font-bold text-[10px] bg-primary-fixed text-on-primary-fixed border border-primary/20">
         {trimmed}
       </span>
     );
@@ -511,7 +511,7 @@ export function TabularSnippetViewer({
       {/* Table Header Bar */}
       <div className="flex flex-wrap items-center justify-between gap-1.5 pb-1 border-b border-surface-container-high/60">
         <div className="flex items-center gap-1.5 min-w-0">
-          <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-emerald-600/10 text-emerald-700 dark:text-emerald-400 font-semibold text-[10px] border border-emerald-600/20 shrink-0">
+          <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-secondary-container/35 text-secondary font-semibold text-[10px] border border-secondary/20 shrink-0">
             <span className="material-symbols-outlined text-[13px]">table_chart</span>
             <span>
               {effectiveSheetName
@@ -647,7 +647,7 @@ export function TabularSnippetViewer({
                 {rows.map((row, rIdx) => (
                   <tr
                     key={rIdx}
-                    className="hover:bg-amber-50/60 dark:hover:bg-amber-950/30 transition-colors even:bg-surface-container-low/40"
+                    className="hover:bg-primary/5 transition-colors even:bg-surface-container-low/40"
                   >
                     {row.map((cell, cIdx) => (
                       <td
@@ -673,7 +673,7 @@ export function TabularSnippetViewer({
           {rows.map((row, rIdx) => (
             <div
               key={rIdx}
-              className="p-3 rounded-xl bg-surface-container-lowest border border-outline-variant/30 shadow-2xs space-y-2 hover:border-amber-300 transition-colors"
+              className="p-3 rounded-xl bg-surface-container-lowest border border-outline-variant/30 shadow-2xs space-y-2 hover:border-primary/40 transition-colors"
             >
               <div className="flex items-center justify-between pb-1.5 border-b border-surface-container-high/60 text-xs">
                 <span className="font-mono font-bold text-primary">

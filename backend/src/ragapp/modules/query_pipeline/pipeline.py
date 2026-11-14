@@ -3,6 +3,7 @@ from dataclasses import dataclass, field
 
 from ragapp.generation.service import GroundedGenerationService
 from ragapp.modules.citations import Citation, build_citation
+from ragapp.modules.query_pipeline.cache import TenantScopedQueryCache, query_result_cache
 from ragapp.modules.query_pipeline.intent_classifier import IntentClassifier, QueryIntent
 from ragapp.modules.retrieval.access_filter import AccessFilter
 from ragapp.modules.retrieval.base import Retriever
@@ -17,6 +18,7 @@ class QueryPipelineResult:
     abstained: bool
     confidence: float
     intent: QueryIntent = QueryIntent.POINT_LOOKUP
+    cache_hit: bool = False
     stage_timings_ms: dict[str, float] = field(default_factory=dict)
 
 
@@ -29,6 +31,7 @@ class QueryPipeline:
         generation: GroundedGenerationService,
         retrieval_top_k: int,
         rerank_top_k: int,
+        cache: TenantScopedQueryCache | None = None,
     ) -> None:
         self._rewriter = rewriter
         self._retriever = retriever
@@ -37,13 +40,40 @@ class QueryPipeline:
         self._retrieval_top_k = retrieval_top_k
         self._rerank_top_k = rerank_top_k
         self._intent_classifier = IntentClassifier()
+        self._cache = cache if cache is not None else query_result_cache
+
+    def has_cached_result(
+        self,
+        query: str,
+        access_filter: AccessFilter,
+        conversation_history: list[dict[str, str]] | None = None,
+    ) -> bool:
+        """Checks whether an active tenant-scoped cache entry exists without mutating stats."""
+        return self._cache.peek(query, access_filter, conversation_history)
 
     async def run(
         self,
         query: str,
         access_filter: AccessFilter,
-        conversation_history: list[dict] | None = None,
+        conversation_history: list[dict[str, str]] | None = None,
     ) -> QueryPipelineResult:
+        cached = self._cache.get(query, access_filter, conversation_history)
+        if cached is not None:
+            return QueryPipelineResult(
+                answer=cached.answer,
+                citations=list(cached.citations),
+                abstained=cached.abstained,
+                confidence=cached.confidence,
+                intent=cached.intent,
+                cache_hit=True,
+                stage_timings_ms={
+                    "rewrite": 0.0,
+                    "hybrid_retrieval": 0.0,
+                    "rerank": 0.0,
+                    "generation": 0.0,
+                },
+            )
+
         timings: dict[str, float] = {}
 
         # 1. Intent Classification
@@ -95,12 +125,24 @@ class QueryPipeline:
             timings, "generation", self._generation.generate(query, reranked)
         )
 
+        self._cache.set(
+            query,
+            access_filter,
+            conversation_history,
+            answer=result.answer,
+            citations=result.citations,
+            abstained=result.abstained,
+            confidence=result.confidence,
+            intent=intent,
+        )
+
         return QueryPipelineResult(
             answer=result.answer,
             citations=result.citations,
             abstained=result.abstained,
             confidence=result.confidence,
             intent=intent,
+            cache_hit=False,
             stage_timings_ms=timings,
         )
 
@@ -108,9 +150,37 @@ class QueryPipeline:
         self,
         query: str,
         access_filter: AccessFilter,
-        conversation_history: list[dict] | None = None,
+        conversation_history: list[dict[str, str]] | None = None,
     ):
         """Asynchronous generator that yields stage updates, token chunks, and the final completion."""
+        t_cache = time.perf_counter()
+        cached = self._cache.get(query, access_filter, conversation_history)
+        cache_lookup_ms = (time.perf_counter() - t_cache) * 1000
+        if cached is not None:
+            cached_citations = list(cached.citations)
+            yield {
+                "type": "sources",
+                "sources": [c.model_dump(mode="json") for c in cached_citations],
+            }
+            yield {"type": "token", "content": cached.answer}
+            yield {
+                "type": "done",
+                "answer": cached.answer,
+                "citations": cached_citations,
+                "abstained": cached.abstained,
+                "confidence": cached.confidence,
+                "intent": cached.intent,
+                "cache_hit": True,
+                "stage_timings_ms": {
+                    "cache_lookup": cache_lookup_ms,
+                    "rewrite": 0.0,
+                    "hybrid_retrieval": 0.0,
+                    "rerank": 0.0,
+                    "generation": 0.0,
+                },
+            }
+            return
+
         timings: dict[str, float] = {}
 
         # Stage 1: Intent
@@ -185,6 +255,16 @@ class QueryPipeline:
         timings["generation"] = (time.perf_counter() - t_gen_start) * 1000
 
         if final_gen_result:
+            self._cache.set(
+                query,
+                access_filter,
+                conversation_history,
+                answer=final_gen_result.answer,
+                citations=final_gen_result.citations,
+                abstained=final_gen_result.abstained,
+                confidence=final_gen_result.confidence,
+                intent=intent,
+            )
             yield {
                 "type": "done",
                 "answer": final_gen_result.answer,
@@ -192,6 +272,7 @@ class QueryPipeline:
                 "abstained": final_gen_result.abstained,
                 "confidence": final_gen_result.confidence,
                 "intent": intent,
+                "cache_hit": False,
                 "stage_timings_ms": timings,
             }
 

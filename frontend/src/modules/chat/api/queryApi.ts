@@ -1,3 +1,4 @@
+import i18n from "@/modules/shared/i18n/i18n";
 import type { Citation, FeedbackVerdictRequest, QueryResponse } from "@/modules/shared/types/api";
 import { apiFetch } from "@/modules/shared/api/client";
 
@@ -13,7 +14,7 @@ export interface StreamCallbacks {
   onStage?: (stage: string, message: string) => void;
   onSources?: (sources: Citation[]) => void;
   onToken?: (token: string) => void;
-  onDone?: (response: QueryResponse) => void;
+  onDone?: (response: QueryResponse) => void | Promise<void>;
   onError?: (error: Error) => void;
 }
 
@@ -23,7 +24,7 @@ function isStreamEvent(value: unknown): value is StreamEvent {
   return type === "stage" || type === "sources" || type === "token" || type === "done";
 }
 
-function dispatchStreamEvent(event: StreamEvent, callbacks: StreamCallbacks): void {
+async function dispatchStreamEvent(event: StreamEvent, callbacks: StreamCallbacks): Promise<void> {
   switch (event.type) {
     case "stage":
       callbacks.onStage?.(event.stage, event.message);
@@ -37,9 +38,30 @@ function dispatchStreamEvent(event: StreamEvent, callbacks: StreamCallbacks): vo
     case "done": {
       const { type: _type, ...response } = event;
       void _type;
-      callbacks.onDone?.(response);
+      await callbacks.onDone?.(response);
       break;
     }
+  }
+}
+
+async function processSseFrame(rawFrame: string, callbacks: StreamCallbacks): Promise<void> {
+  const dataLines = rawFrame
+    .split(/\r?\n/)
+    .map((l) => l.trim())
+    .filter((l) => l.startsWith("data:"))
+    .map((l) => l.slice(5).trim());
+
+  if (dataLines.length === 0) return;
+  const jsonStr = dataLines.join("\n").trim();
+  if (!jsonStr || jsonStr === "[DONE]") return;
+
+  try {
+    const parsed: unknown = JSON.parse(jsonStr);
+    if (isStreamEvent(parsed)) {
+      await dispatchStreamEvent(parsed, callbacks);
+    }
+  } catch (err) {
+    console.warn("Failed to parse SSE event:", err, jsonStr);
   }
 }
 
@@ -64,7 +86,10 @@ export async function runQuery(
     body: JSON.stringify({ query, conversation_id: conversationId, project_id: projectId }),
   });
   if (!response.ok) {
-    let errorDetail = `Truy vấn thất bại: mã lỗi ${response.status}`;
+    let errorDetail = i18n.t("playground.query_http_error", {
+      status: response.status,
+      defaultValue: `Truy vấn thất bại (HTTP ${response.status})`,
+    });
     try {
       const errJson = await response.json();
       if (errJson.detail) errorDetail = errJson.detail;
@@ -101,7 +126,10 @@ export async function runQueryStream(
   });
 
   if (!response.ok) {
-    let errorDetail = `Truy vấn trực tiếp thất bại: mã lỗi ${response.status}`;
+    let errorDetail = i18n.t("playground.query_http_error", {
+      status: response.status,
+      defaultValue: `Truy vấn thất bại (HTTP ${response.status})`,
+    });
     try {
       const errJson = await response.json();
       if (errJson.detail) errorDetail = errJson.detail;
@@ -121,33 +149,34 @@ export async function runQueryStream(
 
   while (true) {
     const { done, value } = await reader.read();
-    if (done) break;
+    if (done) {
+      buffer += decoder.decode();
+      break;
+    }
 
     buffer += decoder.decode(value, { stream: true });
-    const lines = buffer.split("\n\n");
-    buffer = lines.pop() ?? "";
+    const frames = buffer.split(/\r?\n\r?\n/);
+    buffer = frames.pop() ?? "";
 
-    for (const line of lines) {
-      const trimmed = line.trim();
-      if (!trimmed.startsWith("data:")) continue;
-      const jsonStr = trimmed.slice(5).trim();
-      if (!jsonStr) continue;
-
-      try {
-        const parsed: unknown = JSON.parse(jsonStr);
-        if (isStreamEvent(parsed)) dispatchStreamEvent(parsed, callbacks);
-      } catch (err) {
-        console.warn("Failed to parse SSE event:", err, jsonStr);
+    for (const frame of frames) {
+      if (frame.trim()) {
+        await processSseFrame(frame, callbacks);
       }
     }
+  }
+
+  if (buffer.trim()) {
+    await processSseFrame(buffer, callbacks);
   }
 }
 
 export async function submitFeedback(request: FeedbackVerdictRequest): Promise<void> {
-  await apiFetch("/feedback", {
+  const response = await apiFetch("/feedback", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(request),
   });
+  if (!response.ok) {
+    throw new Error(`Feedback failed with status ${response.status}`);
+  }
 }
-

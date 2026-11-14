@@ -28,10 +28,12 @@ export function AppShell({ children }: AppShellProps) {
   }, [dispatch, isInitialized]);
 
   useEffect(() => {
-    if (isInitialized && !isAuthenticated && pathname !== "/login") {
-      router.replace(`/login?redirect=${encodeURIComponent(pathname)}`);
+    if (isAppReady && isInitialized && !isAuthenticated && pathname !== "/login") {
+      const target =
+        typeof window !== "undefined" ? `${pathname}${window.location.search}` : pathname;
+      router.replace(`/login?redirect=${encodeURIComponent(target)}`);
     }
-  }, [isInitialized, isAuthenticated, pathname, router]);
+  }, [isAppReady, isInitialized, isAuthenticated, pathname, router]);
 
   // Block rendering and show loading screen until all systems, auth, and projects are OK
   if (!isAppReady) {

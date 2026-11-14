@@ -26,9 +26,51 @@ type PdfLoadResult =
   | { key: string; status: "ok"; doc: PdfDocProxy; numPages: number }
   | { key: string; status: "error"; httpStatus: number | null | "unknown" };
 
-// Singleton in-memory document proxy cache to eliminate re-fetching/re-parsing PDF
-// across different citations of the same document version.
+// Singleton in-memory document proxy cache + in-flight promise deduplicator to eliminate
+// duplicate network downloads across SSE (sources -> done) transitions, StrictMode, and citation switches.
 const pdfDocumentCache = new Map<string, { doc: PdfDocProxy; numPages: number }>();
+const pdfInFlightCache = new Map<string, Promise<{ doc: PdfDocProxy; numPages: number }>>();
+
+async function fetchAndParsePdfOnce(
+  cacheKey: string,
+  documentId: string,
+  versionId: string,
+): Promise<{ doc: PdfDocProxy; numPages: number }> {
+  const existing = pdfDocumentCache.get(cacheKey);
+  if (existing) return existing;
+
+  const inFlight = pdfInFlightCache.get(cacheKey);
+  if (inFlight) return inFlight;
+
+  const task = (async () => {
+    try {
+      const bytes = await getVersionFileBytes(documentId, versionId, undefined, "pdf");
+      const pdfjs = await import("pdfjs-dist");
+      if (!pdfjs.GlobalWorkerOptions.workerSrc) {
+        try {
+          pdfjs.GlobalWorkerOptions.workerSrc = "/vendor/pdfjs/pdf.worker.min.mjs";
+        } catch {
+          pdfjs.GlobalWorkerOptions.workerSrc = `https://unpkg.com/pdfjs-dist@${pdfjs.version}/build/pdf.worker.min.mjs`;
+        }
+      }
+
+      const loadingTask = pdfjs.getDocument({
+        data: new Uint8Array(bytes),
+        useSystemFonts: true,
+      });
+
+      const doc = await loadingTask.promise;
+      const entry = { doc, numPages: doc.numPages };
+      pdfDocumentCache.set(cacheKey, entry);
+      return entry;
+    } finally {
+      pdfInFlightCache.delete(cacheKey);
+    }
+  })();
+
+  pdfInFlightCache.set(cacheKey, task);
+  return task;
+}
 
 export function PdfPreview({
   documentId,
@@ -140,46 +182,18 @@ export function PdfPreview({
 
   const requestKey = `${documentId}|${versionId}|${attempt}`;
 
-  // Load PDF document bytes with local worker and in-memory cache
+  // Load PDF document bytes with local worker, in-flight deduplication, and in-memory cache
   useEffect(() => {
-    const controller = new AbortController();
     let isCancelled = false;
 
     async function loadPdf() {
       try {
         const cacheKey = `${documentId}|${versionId}`;
-        if (pdfDocumentCache.has(cacheKey)) {
-          const cached = pdfDocumentCache.get(cacheKey)!;
-          setResult({ key: requestKey, status: "ok", doc: cached.doc, numPages: cached.numPages });
-          return;
-        }
-
-        const bytes = await getVersionFileBytes(documentId, versionId, controller.signal, "pdf");
+        const loaded = await fetchAndParsePdfOnce(cacheKey, documentId, versionId);
         if (isCancelled) return;
-
-        const pdfjs = await import("pdfjs-dist");
-        // Configure worker client-side: prefer local bundled worker to eliminate CDN network latency
-        if (!pdfjs.GlobalWorkerOptions.workerSrc) {
-          try {
-            pdfjs.GlobalWorkerOptions.workerSrc = "/vendor/pdfjs/pdf.worker.min.mjs";
-          } catch {
-            // Worker fallback
-            pdfjs.GlobalWorkerOptions.workerSrc = `https://unpkg.com/pdfjs-dist@${pdfjs.version}/build/pdf.worker.min.mjs`;
-          }
-        }
-
-        const loadingTask = pdfjs.getDocument({
-          data: new Uint8Array(bytes),
-          useSystemFonts: true,
-        });
-
-        const doc = await loadingTask.promise;
-        if (isCancelled) return;
-
-        pdfDocumentCache.set(cacheKey, { doc, numPages: doc.numPages });
-        setResult({ key: requestKey, status: "ok", doc, numPages: doc.numPages });
+        setResult({ key: requestKey, status: "ok", doc: loaded.doc, numPages: loaded.numPages });
       } catch (err: unknown) {
-        if (controller.signal.aborted || isCancelled) return;
+        if (isCancelled) return;
         setResult({
           key: requestKey,
           status: "error",
@@ -188,11 +202,10 @@ export function PdfPreview({
       }
     }
 
-    loadPdf();
+    void loadPdf();
 
     return () => {
       isCancelled = true;
-      controller.abort();
     };
   }, [documentId, versionId, attempt, requestKey]);
 
@@ -498,7 +511,7 @@ export function PdfPreview({
       {/* PDF Toolbar */}
       <div className="px-3 py-2 bg-surface-container-low border-b border-outline-variant/20 flex items-center justify-between gap-2 flex-wrap text-xs text-on-surface-variant">
         <div className="flex items-center gap-2">
-          <span className="material-symbols-outlined text-[18px] text-red-500">picture_as_pdf</span>
+          <span className="material-symbols-outlined text-[18px] text-error">picture_as_pdf</span>
           <span className="font-label-md font-semibold text-on-surface">
             {t("citations.pageTitle", { page: currentPage, total: numPages, defaultValue: `Trang ${currentPage} / ${numPages}` })}
           </span>
@@ -604,7 +617,7 @@ export function PdfPreview({
           {hasBbox && normalizedBbox && currentPage === (pageStart || 1) ? (
             <div
               ref={highlightRef}
-              className="absolute pointer-events-none rounded-lg bg-amber-400/25 border-2 border-amber-500 ring-4 ring-amber-400/40 transition-all duration-300 shadow-md animate-pulse"
+              className="absolute pointer-events-none rounded-lg bg-tertiary/20 border-2 border-tertiary ring-4 ring-tertiary/30 transition-all duration-300 shadow-md animate-pulse"
               style={{
                 left: `${normalizedBbox[0] * 100}%`,
                 top: `${normalizedBbox[1] * 100}%`,
@@ -612,7 +625,7 @@ export function PdfPreview({
                 height: `${Math.max(0.01, normalizedBbox[3] - normalizedBbox[1]) * 100}%`,
               }}
             >
-              <span className="absolute -top-3 left-2 px-1.5 py-0.5 rounded bg-amber-500 text-amber-950 font-mono text-[9px] font-black uppercase tracking-wider shadow-xs flex items-center gap-0.5">
+              <span className="absolute -top-3 left-2 px-1.5 py-0.5 rounded bg-tertiary text-on-tertiary font-code-sm text-[9px] font-black uppercase tracking-wider shadow-xs flex items-center gap-0.5">
                 <span className="material-symbols-outlined text-[11px]">verified</span>
                 <span>{t("citations.highlighted", "Đoạn trích")}</span>
               </span>
@@ -620,7 +633,7 @@ export function PdfPreview({
           ) : unionHighlight ? (
             <div
               ref={highlightRef}
-              className="absolute pointer-events-none rounded-lg bg-amber-400/20 border-2 border-amber-500 ring-4 ring-amber-400/30 transition-all duration-300 shadow-md animate-pulse"
+              className="absolute pointer-events-none rounded-lg bg-tertiary/20 border-2 border-tertiary ring-4 ring-tertiary/30 transition-all duration-300 shadow-md animate-pulse"
               style={{
                 left: `${unionHighlight.left}px`,
                 top: `${unionHighlight.top}px`,
@@ -628,7 +641,7 @@ export function PdfPreview({
                 height: `${unionHighlight.height}px`,
               }}
             >
-              <span className="absolute -top-3 left-2 px-1.5 py-0.5 rounded bg-amber-500 text-amber-950 font-mono text-[9px] font-black uppercase tracking-wider shadow-xs flex items-center gap-0.5">
+              <span className="absolute -top-3 left-2 px-1.5 py-0.5 rounded bg-tertiary text-on-tertiary font-code-sm text-[9px] font-black uppercase tracking-wider shadow-xs flex items-center gap-0.5">
                 <span className="material-symbols-outlined text-[11px]">verified</span>
                 <span>{t("citations.highlighted", "Đoạn trích")}</span>
               </span>

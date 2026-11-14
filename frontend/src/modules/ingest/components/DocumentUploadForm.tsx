@@ -1,8 +1,8 @@
 "use client";
 
 import { useState } from "react";
-import { Upload, Select, Button, message } from "antd";
-import { InboxOutlined, UploadOutlined } from "@ant-design/icons";
+import { Upload, Select, message } from "antd";
+import { useTranslation } from "react-i18next";
 import { uploadDocument } from "@/modules/ingest/api/ingestApi";
 import type { AccessTag, DocumentSummary } from "@/modules/shared/types/api";
 import { AccessTagBadge } from "@/modules/ingest/components/AccessTagBadge";
@@ -23,6 +23,7 @@ export function DocumentUploadForm({
   existingDocuments,
   onJobCreated,
 }: DocumentUploadFormProps) {
+  const { t } = useTranslation();
   const [file, setFile] = useState<File | null>(null);
   const [accessTag, setAccessTag] = useState<AccessTag>("internal");
   const [targetDocumentId, setTargetDocumentId] = useState<string>(NEW_DOCUMENT);
@@ -30,7 +31,7 @@ export function DocumentUploadForm({
 
   const handleUpload = async () => {
     if (!file) {
-      message.warning("Vui lòng chọn file tài liệu để upload.");
+      message.warning(t("documents.toast_no_file", "Vui lòng chọn tệp tài liệu để tải lên."));
       return;
     }
 
@@ -39,19 +40,23 @@ export function DocumentUploadForm({
       const documentId = targetDocumentId === NEW_DOCUMENT ? null : targetDocumentId;
       const accepted = await uploadDocument(file, projectId, accessTag, documentId);
       onJobCreated(accepted.job_id, file.name);
-      message.success(`Đã nhận file "${file.name}" vào tiến trình xử lý!`);
+      message.success(t("documents.toast_modal_queued", { name: file.name }));
       setFile(null);
-    } catch (err: any) {
-      message.error(err.message || "Upload tài liệu thất bại.");
+    } catch (err: unknown) {
+      const errorMsg = err instanceof Error ? err.message : t("documents.upload_failed", "Tải tài liệu lên thất bại.");
+      message.error(errorMsg);
     } finally {
       setSubmitting(false);
     }
   };
 
   const docOptions = [
-    { label: "Tạo tài liệu mới (New document)", value: NEW_DOCUMENT },
+    { label: t("documents.studio_target_new", "Tạo tài liệu mới"), value: NEW_DOCUMENT },
     ...existingDocuments.map((doc) => ({
-      label: `Tạo phiên bản mới cho "${doc.title}" (v${doc.latest_version_number})`,
+      label: t("documents.studio_target_upgrade", {
+        name: doc.title,
+        next: (doc.latest_version_number || 1) + 1,
+      }),
       value: doc.id,
     })),
   ];
@@ -59,7 +64,9 @@ export function DocumentUploadForm({
   return (
     <div className="space-y-4">
       <div>
-        <label className="mb-1.5 block text-xs font-semibold text-gray-700">Tài liệu đích</label>
+        <label className="mb-1.5 block text-xs font-semibold text-on-surface">
+          {t("documents.studio_target_label", "Tài liệu đích")}
+        </label>
         <Select
           value={targetDocumentId}
           onChange={setTargetDocumentId}
@@ -70,7 +77,9 @@ export function DocumentUploadForm({
       </div>
 
       <div>
-        <label className="mb-1.5 block text-xs font-semibold text-gray-700">Tải file tài liệu</label>
+        <label className="mb-1.5 block text-xs font-semibold text-on-surface">
+          {t("documents.studio_upload_title", "Tải tệp tài liệu")}
+        </label>
         <Dragger
           name="file"
           multiple={false}
@@ -79,23 +88,25 @@ export function DocumentUploadForm({
             return false;
           }}
           onRemove={() => setFile(null)}
-          fileList={file ? [file as any] : []}
-          className="bg-gray-50/50 hover:border-blue-500 rounded-xl"
+          fileList={file ? [{ uid: file.name, name: file.name, status: "done" }] : []}
+          className="bg-surface-container-low hover:border-primary rounded-xl"
         >
-          <p className="ant-upload-drag-icon text-blue-600">
-            <InboxOutlined className="text-4xl text-blue-600" />
+          <p className="ant-upload-drag-icon text-primary">
+            <span className="material-symbols-outlined text-4xl text-primary">cloud_upload</span>
           </p>
-          <p className="ant-upload-text text-sm font-medium text-gray-800">
-            Nhấn hoặc kéo thả file vào đây để tải lên
+          <p className="ant-upload-text text-sm font-medium text-on-surface">
+            {t("documents.dropzone_title", "Nhấn hoặc kéo thả tệp vào đây để tải lên")}
           </p>
-          <p className="ant-upload-hint text-xs text-gray-500">
-            Hỗ trợ định dạng PDF, DOCX, Excel (XLSX, XLS), Markdown (.md), hoặc Text (.txt)
+          <p className="ant-upload-hint text-xs text-on-surface-variant">
+            {t("documents.dropzone_subtitle", "Hỗ trợ PDF, DOCX, Excel (XLSX, XLS), Markdown (.md), hoặc Text (.txt)")}
           </p>
         </Dragger>
       </div>
 
       <div>
-        <label className="mb-1.5 block text-xs font-semibold text-gray-700">Cấp độ bảo mật tài liệu</label>
+        <label className="mb-1.5 block text-xs font-semibold text-on-surface">
+          {t("documents.access_tag_label", "Cấp độ bảo mật tài liệu")}
+        </label>
         <div className="flex items-center gap-3">
           <Select
             value={accessTag}
@@ -106,23 +117,26 @@ export function DocumentUploadForm({
           />
           <AccessTagBadge tag={accessTag} />
         </div>
-        <p className="mt-1 text-xs text-gray-500">
-          Quyết định quyền của người dùng có thể tra cứu các đoạn trích của tài liệu này.
+        <p className="mt-1 text-xs text-on-surface-variant">
+          {t("documents.access_tag_annotation", "Phân định quyền truy xuất theo nhóm bảo mật.")}
         </p>
       </div>
 
-      <Button
-        type="primary"
-        icon={<UploadOutlined />}
-        size="large"
-        loading={submitting}
-        disabled={!file}
+      <button
+        type="button"
+        disabled={!file || submitting}
         onClick={handleUpload}
-        block
-        className="bg-blue-600 hover:bg-blue-500 font-semibold shadow-xs"
+        className="w-full py-2.5 px-4 rounded-lg bg-primary hover:bg-primary-container text-on-primary text-xs sm:text-sm font-semibold shadow-xs transition-colors flex items-center justify-center gap-2 disabled:opacity-50"
       >
-        {submitting ? "Đang tải lên..." : "Tải tài liệu lên"}
-      </Button>
+        <span className={`material-symbols-outlined text-[18px] ${submitting ? "animate-spin" : ""}`}>
+          {submitting ? "progress_activity" : "cloud_upload"}
+        </span>
+        <span>
+          {submitting
+            ? t("documents.modal_btn_uploading", "Đang tải lên...")
+            : t("documents.modal_btn_submit", "Tải tài liệu lên")}
+        </span>
+      </button>
     </div>
   );
 }

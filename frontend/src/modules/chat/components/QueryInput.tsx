@@ -1,8 +1,7 @@
 "use client";
 
 import { useState, type KeyboardEvent } from "react";
-import { Input, Button } from "antd";
-import { SendOutlined } from "@ant-design/icons";
+import { Input } from "antd";
 import { useTranslation } from "react-i18next";
 
 const { TextArea } = Input;
@@ -31,9 +30,9 @@ export function QueryInput({ onSubmit, disabled }: QueryInputProps) {
   };
 
   return (
-    <div className="p-4 bg-gradient-to-t from-gray-50 via-gray-50/80 to-transparent pt-6">
+    <div className="p-4 bg-gradient-to-t from-surface via-surface/80 to-transparent pt-6">
       <div className="max-w-3xl mx-auto">
-        <div className="relative flex items-center rounded-2xl border border-gray-200 bg-white shadow-md focus-within:border-blue-500 focus-within:ring-2 focus-within:ring-blue-100 transition-all p-1.5">
+        <div className="relative flex items-center rounded-2xl border border-outline-variant/30 bg-surface-container-lowest shadow-md focus-within:border-primary focus-within:ring-2 focus-within:ring-primary/20 transition-all p-1.5">
           <TextArea
             value={value}
             onChange={(event) => setValue(event.target.value)}
@@ -42,24 +41,22 @@ export function QueryInput({ onSubmit, disabled }: QueryInputProps) {
             autoSize={{ minRows: 1, maxRows: 4 }}
             disabled={disabled}
             variant="borderless"
-            className="flex-1 px-3 py-1 text-sm text-gray-900 placeholder:text-gray-400"
+            className="flex-1 px-3 py-1 text-sm text-on-surface placeholder:text-outline"
           />
-          <Button
-            type="primary"
-            icon={<SendOutlined />}
+          <button
+            type="button"
             onClick={submit}
             disabled={disabled || !value.trim()}
-            shape="circle"
-            size="large"
-            className="bg-blue-600 hover:bg-blue-500 shadow-xs ml-1 flex items-center justify-center"
-          />
+            aria-label={t("chat.send_button", "Gửi")}
+            className="w-10 h-10 rounded-full bg-primary hover:bg-primary-container text-on-primary shadow-xs ml-1 flex items-center justify-center disabled:opacity-40 transition-colors"
+          >
+            <span className="material-symbols-outlined text-[18px]">send</span>
+          </button>
         </div>
-        <p className="text-[11px] text-center text-gray-400 mt-2">
-          Enterprise Document QA • Tất cả câu trả lời được kiểm tra và trích dẫn trực tiếp từ kho tài liệu.
+        <p className="text-[11px] text-center text-on-surface-variant mt-2">
+          {t("playground.composer_disclaimer")}
         </p>
       </div>
     </div>
   );
 }
-
-

@@ -32,7 +32,7 @@ export function ExportBundleModal({
   citations,
   onClose,
 }: ExportBundleModalProps) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const [downloadingAll, setDownloadingAll] = useState(false);
   const [downloadingMap, setDownloadingMap] = useState<Record<string, boolean>>({});
 
@@ -44,7 +44,6 @@ export function ExportBundleModal({
     return () => window.removeEventListener("keydown", onKey);
   }, [onClose]);
 
-  // Aggregate citations into unique source documents
   const uniqueDocs: UniqueSourceDoc[] = [];
   const seenVersions = new Set<string>();
 
@@ -60,7 +59,7 @@ export function ExportBundleModal({
         documentId: docId,
         versionId: verId,
         fileName: c.document.file_name || c.document.title || "document",
-        title: citationTitle(c) || c.document.file_name || "Tài liệu",
+        title: citationTitle(c) || c.document.file_name || t("citations.untitledDocument", "Tài liệu"),
         isExcel: isExcelCitation(c),
         accessTag: c.access_tag,
         markers: [c.marker_index],
@@ -80,51 +79,59 @@ export function ExportBundleModal({
   }
 
   const generateMarkdownReport = (): string => {
-    const timestamp = new Date().toLocaleString();
+    const locale = i18n.language === "en" ? "en-US" : "vi-VN";
+    const timestamp = new Date().toLocaleString(locale);
     const rows = citations
       .map((c) => {
         const isXls = isExcelCitation(c);
-        const formatStr = isXls ? "Excel (.xlsx) ➔ PDF" : "PDF";
-        const page = c.locator.kind === "page" ? `Trang ${c.locator.page_start}` : "Sheet";
-        const title = citationTitle(c) || c.document.file_name || "Tài liệu";
+        const formatStr = isXls ? "Excel (.xlsx)" : "PDF";
+        const locStr =
+          c.locator.kind === "page"
+            ? t("citations.viewingPage", { page: c.locator.page_start, defaultValue: `Trang ${c.locator.page_start}` })
+            : c.locator.kind === "sheet"
+              ? c.locator.sheet
+              : "-";
+        const title = citationTitle(c) || c.document.file_name || t("citations.untitledDocument", "Tài liệu");
         const score = c.score ? `${Math.round(c.score * 100)}%` : "N/A";
         const tag = c.access_tag || "DEFAULT";
-        return `| [${c.marker_index}] | **${title}** | ${formatStr} | ${page} | ${score} | \`${tag}\` |`;
+        return `| [${c.marker_index}] | **${title}** | ${formatStr} | ${locStr} | ${score} | \`${tag}\` |`;
       })
       .join("\n");
 
     const snippets = citations
       .map((c) => {
-        const title = citationTitle(c) || c.document.file_name || "Tài liệu";
-        const page = c.locator.kind === "page" ? `Trang ${c.locator.page_start}` : "Vị trí nguồn";
-        return `### [${c.marker_index}] ${title} (${page})\n> ${c.snippet.replace(/\n/g, "\n> ")}\n`;
+        const title = citationTitle(c) || c.document.file_name || t("citations.untitledDocument", "Tài liệu");
+        const locStr =
+          c.locator.kind === "page"
+            ? t("citations.viewingPage", { page: c.locator.page_start, defaultValue: `Trang ${c.locator.page_start}` })
+            : c.locator.kind === "sheet"
+              ? c.locator.sheet
+              : "-";
+        return `### [${c.marker_index}] ${title} (${locStr})\n> ${c.snippet.replace(/\n/g, "\n> ")}\n`;
       })
       .join("\n");
 
-    return `# 📋 BÁO CÁO ĐỐI SOÁT TRÍCH DẪN & TÀI LIỆU NGUỒN (RAG AUDIT REPORT)
-**Thời gian xuất:** ${timestamp}  
-**Tổng số đoạn trích:** ${citations.length} nguồn  
-**Tổng số tệp tài liệu đối soát:** ${uniqueDocs.length} tệp  
+    return `# ${t("citations.exportMdHeader", "BÁO CÁO ĐỐI SOÁT TRÍCH DẪN & TÀI LIỆU NGUỒN (RAG AUDIT REPORT)")}
+**${t("citations.exportMdTimestamp", "Thời gian xuất")}:** ${timestamp}  
+**${t("citations.exportMetricsCitations", "Đoạn trích dẫn")}:** ${citations.length}  
+**${t("citations.exportMetricsDocs", "Tài liệu nguồn")}:** ${uniqueDocs.length}  
 
 ---
 
-## 1. NỘI DUNG TỔNG HỢP TỪ AI (RESPONSE SUMMARY)
+## 1. ${t("citations.exportAnswerSummary", "Nội dung câu trả lời")}
 ${messageContent}
 
 ---
 
-## 2. BẢNG ĐỐI CHIẾU NGUỒN GỐC (TRACEABILITY MATRIX)
-| Marker | Tài liệu nguồn | Định dạng | Vị trí trích | Độ phù hợp | Phân quyền |
+## 2. ${t("citations.exportMdMatrixTitle", "Bảng đối chiếu nguồn gốc")}
+| Marker | ${t("citations.exportMetricsDocs", "Tài liệu nguồn")} | Format | Locator | Score | Tag |
 | :---: | :--- | :---: | :---: | :---: | :---: |
 ${rows}
 
 ---
 
-## 3. CHI TIẾT CÁC ĐOẠN TRÍCH NGUỒN (EVIDENCE SNIPPETS)
+## 3. ${t("citations.textExcerpt", "Đoạn trích văn bản")}
 ${snippets}
-
----
-*Báo cáo được khởi tạo tự động từ Hệ thống Trợ lý Tri thức Doanh nghiệp (Enterprise RAG Co-Pilot).*
 `;
   };
 
@@ -145,7 +152,7 @@ ${snippets}
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
     a.href = url;
-    a.download = `Bao_cao_doi_soat_${new Date().toISOString().slice(0, 10)}.md`;
+    a.download = `rag-audit-report-${new Date().toISOString().slice(0, 10)}.md`;
     document.body.appendChild(a);
     a.click();
     document.body.removeChild(a);
@@ -189,7 +196,6 @@ ${snippets}
         document.body.appendChild(a);
         a.click();
         document.body.removeChild(a);
-        // Short pause between downloads to prevent browser pop-up blocking
         await new Promise((resolve) => setTimeout(resolve, 350));
       } catch {
         // Skip errored file and continue
@@ -232,6 +238,7 @@ ${snippets}
             onClick={onClose}
             className="p-1.5 rounded-lg hover:bg-surface-container-high text-on-surface-variant transition-colors cursor-pointer"
             title={t("common.close", "Đóng")}
+            aria-label={t("common.close", "Đóng")}
           >
             <span className="material-symbols-outlined text-[20px]">close</span>
           </button>
@@ -257,8 +264,8 @@ ${snippets}
               <span className="text-[10px] text-on-surface-variant font-medium uppercase tracking-wider block">
                 {t("citations.exportMetricsAudit", "Kiểm toán")}
               </span>
-              <span className="font-bold text-sm text-emerald-700 dark:text-emerald-400 font-mono">
-                100% Verified
+              <span className="font-bold text-sm text-secondary font-mono">
+                {t("citations.exportAuditVerified", "Đã xác thực")}
               </span>
             </div>
           </div>
@@ -306,8 +313,8 @@ ${snippets}
                       <div
                         className={`w-8 h-8 rounded-lg flex items-center justify-center shrink-0 ${
                           doc.isExcel
-                            ? "bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300"
-                            : "bg-red-100 text-red-800 dark:bg-red-950/60 dark:text-red-300"
+                            ? "bg-secondary-container/35 text-secondary"
+                            : "bg-error-container/45 text-error"
                         }`}
                       >
                         <span className="material-symbols-outlined text-[18px]">
@@ -320,8 +327,8 @@ ${snippets}
                             {doc.title}
                           </p>
                           {doc.isExcel && (
-                            <span className="px-1.5 py-0.1 rounded text-[10px] font-bold bg-emerald-100 dark:bg-emerald-950/60 text-emerald-800 dark:text-emerald-300 border border-emerald-300/50">
-                              Excel ➔ PDF
+                            <span className="px-1.5 py-0.1 rounded text-[10px] font-bold bg-secondary-container/30 text-secondary border border-secondary/30">
+                              Excel
                             </span>
                           )}
                           {doc.accessTag && (
@@ -345,7 +352,7 @@ ${snippets}
                         type="button"
                         onClick={() => handleDownloadFile(doc, "original")}
                         disabled={downloadingMap[origKey]}
-                        className="px-2.5 py-1 rounded-lg bg-surface-container-low hover:bg-surface-container-high text-on-surface border border-outline-variant/30 font-semibold flex items-center gap-1 transition-colors cursor-pointer disabled:opacity-50"
+                        className="px-2.5 py-1 rounded-lg bg-surface-container-low hover:bg-surface-container-high text-on-surface border border-outline-variant/30 font-semibold flex items-center gap-1 transition-colors cursor-pointer disabled:opacity-50 whitespace-nowrap"
                         title={
                           doc.isExcel
                             ? t("citations.downloadOriginalExcel", "Tải về tệp Excel gốc (.xlsx)")
@@ -369,7 +376,7 @@ ${snippets}
 
         {/* Modal Footer with Actions */}
         <div className="p-3.5 bg-surface-container-low border-t border-surface-container-high flex flex-wrap items-center justify-between gap-2 shrink-0">
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-2 flex-wrap">
             <button
               type="button"
               onClick={handleCopyReport}
@@ -394,7 +401,7 @@ ${snippets}
                 type="button"
                 onClick={handleDownloadAll}
                 disabled={downloadingAll}
-                className="px-3.5 py-1.5 rounded-lg bg-emerald-700 hover:bg-emerald-800 text-white font-label-md text-xs font-bold transition-colors flex items-center gap-1.5 cursor-pointer shadow-xs disabled:opacity-50"
+                className="px-3.5 py-1.5 rounded-lg bg-secondary-container text-on-secondary-container hover:opacity-90 font-label-md text-xs font-bold transition-all flex items-center gap-1.5 cursor-pointer shadow-xs disabled:opacity-50"
               >
                 <span className="material-symbols-outlined text-[16px]">folder_zip</span>
                 <span>{t("citations.exportDownloadAllSources", "Tải tất cả tệp nguồn")}</span>

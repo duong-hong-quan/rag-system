@@ -1,6 +1,8 @@
 import { createSlice, type PayloadAction } from "@reduxjs/toolkit";
 import type { AuthConfig } from "@/modules/auth/types";
 
+export const LANGUAGE_STORAGE_KEY = "ragapp-lang";
+
 interface UiState {
   language: "vi" | "en";
   createProjectModalOpen: boolean;
@@ -25,6 +27,13 @@ export const uiSlice = createSlice({
   reducers: {
     setLanguage: (state, action: PayloadAction<"vi" | "en">) => {
       state.language = action.payload;
+      if (typeof window !== "undefined") {
+        try {
+          window.localStorage.setItem(LANGUAGE_STORAGE_KEY, action.payload);
+        } catch {
+          // Ignore storage errors
+        }
+      }
     },
     setCreateProjectModalOpen: (state, action: PayloadAction<boolean>) => {
       state.createProjectModalOpen = action.payload;

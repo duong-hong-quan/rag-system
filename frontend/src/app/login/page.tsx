@@ -2,18 +2,50 @@
 
 import { useEffect, useState, Suspense, useRef, useCallback } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
-import Image from "next/image";
 import { useTranslation } from "react-i18next";
 import { useAppDispatch, useAppSelector } from "@/modules/shared/store/store";
 import { logout, setCredentials } from "@/modules/auth/store/authSlice";
-import { setSystemConfig } from "@/modules/shared/store/uiSlice";
+import { setLanguage, setSystemConfig } from "@/modules/shared/store/uiSlice";
 import { getAuthConfig, loginLocal, loginWithGoogle } from "@/modules/auth/api/authApi";
+import { ThemeToggle } from "@/modules/shared/components/ThemeToggle";
+import { useTheme } from "@/modules/shared/theme/ThemeProvider";
 import type { AuthConfig } from "@/modules/auth/types";
 
 declare global {
   interface Window {
-    google?: any;
+    google?: {
+      accounts?: {
+        id?: {
+          initialize: (cfg: Record<string, unknown>) => void;
+          renderButton: (el: HTMLElement, opts: Record<string, unknown>) => void;
+          prompt: () => void;
+        };
+      };
+    };
   }
+}
+
+function sanitizeRedirectPath(raw: string | null): string {
+  if (!raw) return "/";
+  const trimmed = raw.trim();
+  if (!trimmed.startsWith("/") || trimmed.startsWith("//") || trimmed.startsWith("/\\")) {
+    return "/";
+  }
+  return trimmed;
+}
+
+function LoginFallback() {
+  const { t } = useTranslation();
+  return (
+    <div className="min-h-screen flex items-center justify-center text-xs text-on-surface-variant bg-surface-container-lowest">
+      <span className="inline-flex items-center gap-2">
+        <span className="material-symbols-outlined text-[18px] text-primary animate-spin">
+          progress_activity
+        </span>
+        <span>{t("common.loading", "Đang tải...")}</span>
+      </span>
+    </div>
+  );
 }
 
 function LoginContent() {
@@ -21,7 +53,9 @@ function LoginContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const dispatch = useAppDispatch();
+  const { resolvedTheme } = useTheme();
   const { isAuthenticated, user } = useAppSelector((state) => state.auth);
+  const currentLang = useAppSelector((state) => state.ui.language);
 
   const [authConfig, setAuthConfig] = useState<AuthConfig | null>(null);
   const [loading, setLoading] = useState(false);
@@ -35,10 +69,15 @@ function LoginContent() {
   const [showAdminPassword, setShowAdminPassword] = useState(false);
 
   const googleBtnContainerRef = useRef<HTMLDivElement>(null);
-  const redirectUrl = searchParams.get("redirect") || "/";
+  const safeRedirect = sanitizeRedirectPath(searchParams.get("redirect"));
   const reason = searchParams.get("reason");
 
-  const handleCredentialResponseRef = useRef<(res: any) => void>(() => {});
+  const handleCredentialResponseRef = useRef<(res: { credential?: string }) => void>(() => {});
+
+  const handleSwitchLanguage = (lang: "vi" | "en") => {
+    dispatch(setLanguage(lang));
+    i18n.changeLanguage(lang);
+  };
 
   // Handle session expiration logout
   useEffect(() => {
@@ -60,16 +99,16 @@ function LoginContent() {
   useEffect(() => {
     if (isAuthenticated && reason !== "session_expired") {
       if (user?.role === "Super Admin" || user?.role === "Admin") {
-        router.replace(redirectUrl === "/" ? "/admin" : redirectUrl);
+        router.replace(safeRedirect === "/" ? "/admin" : safeRedirect);
       } else {
-        router.replace(redirectUrl);
+        router.replace(safeRedirect);
       }
     }
-  }, [isAuthenticated, redirectUrl, router, user, reason]);
+  }, [isAuthenticated, safeRedirect, router, user, reason]);
 
   // Handle Google OAuth Credential Response
   const handleCredentialResponse = useCallback(
-    async (response: any) => {
+    async (response: { credential?: string }) => {
       if (!response?.credential) return;
       setLoading(true);
       setErrorMsg(null);
@@ -83,12 +122,12 @@ function LoginContent() {
           })
         );
         if (res.user.role === "Super Admin" || res.user.role === "Admin") {
-          router.replace(redirectUrl === "/" ? "/admin" : redirectUrl);
+          router.replace(safeRedirect === "/" ? "/admin" : safeRedirect);
         } else {
-          router.replace(redirectUrl);
+          router.replace(safeRedirect);
         }
-      } catch (err: any) {
-        const msg = err.message || "";
+      } catch (err: unknown) {
+        const msg = err instanceof Error ? err.message : "";
         if (msg.includes("phê duyệt") || msg.includes("chờ Super Admin")) {
           setPendingApproval({ message: msg });
         } else {
@@ -108,7 +147,7 @@ function LoginContent() {
         setLoading(false);
       }
     },
-    [dispatch, redirectUrl, router, t, authConfig]
+    [dispatch, safeRedirect, router, t, authConfig]
   );
 
   useEffect(() => {
@@ -135,12 +174,13 @@ function LoginContent() {
         })
       );
       if (res.user.role === "Super Admin" || res.user.role === "Admin") {
-        router.replace("/admin");
+        router.replace(safeRedirect === "/" ? "/admin" : safeRedirect);
       } else {
-        router.replace(redirectUrl);
+        router.replace(safeRedirect);
       }
-    } catch (err: any) {
-      setErrorMsg(err.message || t("auth.login_failed", "Đăng nhập thất bại"));
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : "";
+      setErrorMsg(msg || t("auth.login_failed", "Đăng nhập thất bại"));
     } finally {
       setLoading(false);
     }
@@ -172,7 +212,7 @@ function LoginContent() {
     process.env.NEXT_PUBLIC_GOOGLE_CLIENT_ID ||
     "";
 
-  // Initialize Google Identity Services
+  // Initialize Google Identity Services with responsive width
   useEffect(() => {
     if (
       typeof window === "undefined" ||
@@ -187,20 +227,22 @@ function LoginContent() {
       if (window.google?.accounts?.id) {
         window.google.accounts.id.initialize({
           client_id: googleClientId,
-          callback: (res: any) => handleCredentialResponseRef.current(res),
+          callback: (res: { credential?: string }) => handleCredentialResponseRef.current(res),
           auto_select: false,
         });
 
         if (googleBtnContainerRef.current) {
+          const containerWidth = googleBtnContainerRef.current.clientWidth || 320;
+          const responsiveWidth = Math.min(380, Math.max(220, containerWidth - 8));
           googleBtnContainerRef.current.innerHTML = "";
           window.google.accounts.id.renderButton(
             googleBtnContainerRef.current,
             {
               type: "standard",
-              theme: "outline",
+              theme: resolvedTheme === "dark" ? "filled_black" : "outline",
               size: "large",
               shape: "rectangular",
-              width: 380,
+              width: responsiveWidth,
               text: "signin_with",
               locale: i18n.language || "vi",
             }
@@ -226,7 +268,7 @@ function LoginContent() {
         existingScript.addEventListener("load", runInit);
       }
     }
-  }, [googleClientId, loginMode, pendingApproval, i18n.language]);
+  }, [googleClientId, loginMode, pendingApproval, i18n.language, resolvedTheme]);
 
   const handleManualLoginClick = () => {
     if (window.google?.accounts?.id) {
@@ -236,30 +278,53 @@ function LoginContent() {
 
   return (
     <div
-      className="min-h-screen w-full flex flex-col justify-between items-center py-8 sm:py-12 px-4 relative overflow-hidden font-sans bg-surface-container-lowest"
+      className="min-h-screen w-full flex flex-col justify-between items-center py-6 sm:py-10 px-4 relative overflow-x-hidden font-sans bg-surface"
       style={{
-        backgroundImage: "radial-gradient(#CBD5E1 1.2px, transparent 1.2px)",
+        backgroundImage: "radial-gradient(rgb(var(--md-outline-variant) / 0.45) 1.2px, transparent 1.2px)",
         backgroundSize: "24px 24px",
       }}
     >
-      {/* Subtle soft ambient light glow behind card */}
-      <div
-        className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[600px] h-[600px] rounded-full pointer-events-none"
-        style={{
-          background:
-            "radial-gradient(circle, rgba(219, 234, 254, 0.45) 0%, rgba(248, 250, 252, 0) 70%)",
-        }}
-      />
+      {/* Top-right Theme & Language Switcher */}
+      <div className="w-full max-w-5xl flex items-center justify-end gap-2 relative z-20">
+        <div className="inline-flex items-center p-0.5 rounded-lg bg-surface-container-lowest border border-outline-variant/30 shadow-2xs">
+          <button
+            type="button"
+            onClick={() => handleSwitchLanguage("vi")}
+            className={`px-2.5 py-1 rounded-md text-[11px] font-semibold transition-colors ${
+              currentLang === "vi"
+                ? "bg-primary text-on-primary"
+                : "text-on-surface-variant hover:text-on-surface"
+            }`}
+          >
+            {t("common.lang_vi_short", "VI")}
+          </button>
+          <button
+            type="button"
+            onClick={() => handleSwitchLanguage("en")}
+            className={`px-2.5 py-1 rounded-md text-[11px] font-semibold transition-colors ${
+              currentLang === "en"
+                ? "bg-primary text-on-primary"
+                : "text-on-surface-variant hover:text-on-surface"
+            }`}
+          >
+            {t("common.lang_en_short", "EN")}
+          </button>
+        </div>
+        <ThemeToggle />
+      </div>
+
+      {/* Subtle ambient MD3 primary glow behind card */}
+      <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[520px] h-[520px] max-w-[95vw] rounded-full bg-primary/10 blur-3xl pointer-events-none" />
 
       {/* Main Centered Login Card */}
-      <div className="my-auto w-full max-w-[540px] bg-surface-container-lowest rounded-2xl border border-outline-variant/30 shadow-xl p-6 sm:p-10 text-center relative z-10">
+      <div className="my-auto w-full max-w-[540px] bg-surface-container-lowest rounded-2xl border border-outline-variant/30 shadow-xl p-5 sm:p-10 text-center relative z-10">
         {/* Top Logo Container */}
         <div className="mx-auto flex flex-col items-center justify-center mb-4">
           <div className="w-14 h-14 rounded-2xl bg-surface-container-lowest border border-outline-variant/30 shadow-xs flex items-center justify-center p-2.5 overflow-hidden">
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img
               src={authConfig?.logo_icon_url || "/logo-icon.svg"}
-              alt={authConfig?.app_title || "Logo"}
+              alt={authConfig?.app_title || t("app.title", "TGL Solutions RAG Pro")}
               width={40}
               height={40}
               className="w-full h-full object-contain"
@@ -268,11 +333,15 @@ function LoginContent() {
         </div>
 
         {/* Brand Title and Subtitle */}
-        <h1 className="text-xl sm:text-2xl font-bold text-on-surface tracking-tight">
+        <h1 className="font-headline-sm text-xl sm:text-2xl font-bold text-on-surface tracking-tight">
           {authConfig?.app_title || t("app.title", "TGL Solutions RAG Pro")}
         </h1>
         <p className="text-xs sm:text-sm text-on-surface-variant mt-1.5 max-w-sm mx-auto leading-relaxed">
-          {authConfig?.app_subtitle || t("auth.portal_subtitle", "Cổng Xác thực Google Workspace Doanh nghiệp & Kho Tri thức Bảo mật")}
+          {authConfig?.app_subtitle ||
+            t(
+              "auth.portal_subtitle",
+              "Cổng Xác thực Google Workspace Doanh nghiệp & Kho Tri thức Bảo mật"
+            )}
         </p>
 
         {/* Mode Switcher Tabs */}
@@ -280,6 +349,7 @@ function LoginContent() {
           <div className="flex p-1 bg-surface-container-high rounded-xl mt-6 mb-4">
             <button
               type="button"
+              data-testid="login-tab-google"
               onClick={() => {
                 setLoginMode("google");
                 setErrorMsg(null);
@@ -290,11 +360,14 @@ function LoginContent() {
                   : "text-on-surface-variant hover:text-on-surface"
               }`}
             >
-              <span className="material-symbols-outlined text-[16px] text-primary">account_circle</span>
+              <span className="material-symbols-outlined text-[16px] text-primary">
+                account_circle
+              </span>
               <span>{t("auth.tab_google", "Google Workspace")}</span>
             </button>
             <button
               type="button"
+              data-testid="login-tab-admin"
               onClick={() => {
                 setLoginMode("admin");
                 setErrorMsg(null);
@@ -305,7 +378,9 @@ function LoginContent() {
                   : "text-on-surface-variant hover:text-on-surface"
               }`}
             >
-              <span className="material-symbols-outlined text-[16px] text-primary">admin_panel_settings</span>
+              <span className="material-symbols-outlined text-[16px] text-primary">
+                admin_panel_settings
+              </span>
               <span>{t("auth.tab_admin", "Quản trị viên")}</span>
             </button>
           </div>
@@ -313,12 +388,14 @@ function LoginContent() {
 
         {/* Error Alert Box */}
         {effectiveError && (
-          <div className="mt-4 p-3.5 rounded-xl bg-error-container/20 border border-error-container text-on-error-container flex items-start gap-2.5 text-left text-xs animate-fadeIn">
+          <div className="mt-4 p-3.5 rounded-xl bg-error-container/30 border border-error/30 text-on-error-container flex items-start gap-2.5 text-left text-xs animate-fadeIn">
             <span className="material-symbols-outlined text-[18px] shrink-0 text-error mt-0.5">
               error
             </span>
             <div className="space-y-0.5">
-              <p className="font-semibold text-error">{t("auth.access_denied", "Từ chối truy cập")}</p>
+              <p className="font-semibold text-error">
+                {t("auth.access_denied", "Từ chối truy cập")}
+              </p>
               <p className="text-on-error-container leading-relaxed">{effectiveError}</p>
             </div>
           </div>
@@ -326,16 +403,16 @@ function LoginContent() {
 
         {/* PENDING APPROVAL SCREEN */}
         {pendingApproval ? (
-          <div className="mt-6 p-5 sm:p-6 rounded-2xl bg-amber-500/10 border border-amber-500/30 text-left space-y-4 animate-fadeIn">
+          <div className="mt-6 p-5 sm:p-6 rounded-2xl bg-tertiary-fixed/30 border border-tertiary/30 text-left space-y-4 animate-fadeIn">
             <div className="flex items-center gap-3">
-              <div className="w-10 h-10 rounded-xl bg-amber-500/20 text-amber-600 flex items-center justify-center shrink-0">
+              <div className="w-10 h-10 rounded-xl bg-tertiary-fixed text-on-tertiary-fixed flex items-center justify-center shrink-0">
                 <span className="material-symbols-outlined text-[24px]">hourglass_top</span>
               </div>
               <div>
                 <h3 className="text-sm font-bold text-on-surface">
                   {t("auth.pending_title", "Tài khoản đang chờ phê duyệt")}
                 </h3>
-                <span className="inline-block mt-0.5 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-amber-500/20 text-amber-700">
+                <span className="inline-block mt-0.5 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-tertiary-fixed text-on-tertiary-fixed">
                   {t("auth.pending_status_badge", "Chờ Super Admin duyệt")}
                 </span>
               </div>
@@ -350,8 +427,10 @@ function LoginContent() {
             </p>
 
             <div className="p-3 rounded-xl bg-surface-container-lowest border border-outline-variant/30 text-xs space-y-1">
-              <div className="flex items-center justify-between">
-                <span className="text-on-surface-variant">{t("auth.pending_contact_label", "Liên hệ Quản trị viên:")}</span>
+              <div className="flex items-center justify-between gap-2 flex-wrap">
+                <span className="text-on-surface-variant">
+                  {t("auth.pending_contact_label", "Liên hệ Quản trị viên:")}
+                </span>
                 <span className="font-code-sm font-semibold text-primary">
                   {authConfig?.support_email || "superadmin@tgl-sol.com"}
                 </span>
@@ -376,7 +455,7 @@ function LoginContent() {
           <>
             {/* Organizational Domain Restriction Info Box */}
             <div className="mt-4 p-4 rounded-xl bg-surface-container-low border border-outline-variant/30 text-left">
-              <div className="flex items-center justify-between">
+              <div className="flex items-center justify-between gap-2 flex-wrap">
                 <div className="flex items-center gap-2">
                   <span className="material-symbols-outlined text-primary text-[20px]">
                     verified_user
@@ -406,7 +485,7 @@ function LoginContent() {
                     key={domain}
                     className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-surface-container-lowest border border-outline-variant/30 text-primary text-xs font-semibold shadow-2xs"
                   >
-                    <span className="material-symbols-outlined text-[15px] text-emerald-600 font-bold">
+                    <span className="material-symbols-outlined text-[15px] text-secondary font-bold">
                       check
                     </span>
                     <span>@{domain}</span>
@@ -420,46 +499,35 @@ function LoginContent() {
               <div
                 ref={googleBtnContainerRef}
                 id="google-signin-btn"
-                className="w-full flex justify-center min-h-[44px]"
+                className="w-full flex justify-center min-h-[44px] overflow-hidden"
               />
 
-              {(!authConfig?.google_client_id &&
-                !process.env.NEXT_PUBLIC_GOOGLE_CLIENT_ID) && (
-                <button
-                  onClick={handleManualLoginClick}
-                  disabled={loading}
-                  className="w-full py-3 px-4 rounded-xl border border-outline-variant/30 bg-surface-container-lowest hover:bg-surface-container-high text-on-surface font-medium text-xs sm:text-sm flex items-center justify-center gap-2.5 shadow-xs transition-all disabled:opacity-50"
-                >
-                  <svg className="w-4 h-4 shrink-0" viewBox="0 0 24 24">
-                    <path
-                      fill="#4285F4"
-                      d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z"
-                    />
-                    <path
-                      fill="#34A853"
-                      d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z"
-                    />
-                    <path
-                      fill="#FBBC05"
-                      d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.06H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.94l2.85-2.22.81-.63z"
-                    />
-                    <path
-                      fill="#EA4335"
-                      d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.06l3.66 2.84c.87-2.6 3.3-4.52 6.16-4.52z"
-                    />
-                  </svg>
-                  <span>
-                    {loading
-                      ? t("auth.authenticating", "Đang xác thực...")
-                      : t("auth.signin_google", "Đăng nhập với Google Workspace")}
-                  </span>
-                </button>
-              )}
+              {!authConfig?.google_client_id &&
+                !process.env.NEXT_PUBLIC_GOOGLE_CLIENT_ID && (
+                  <button
+                    type="button"
+                    onClick={handleManualLoginClick}
+                    disabled={loading}
+                    className="w-full py-3 px-4 rounded-xl border border-outline-variant/30 bg-surface-container-lowest hover:bg-surface-container-high text-on-surface font-medium text-xs sm:text-sm flex items-center justify-center gap-2.5 shadow-xs transition-all disabled:opacity-50"
+                  >
+                    <span className="material-symbols-outlined text-[18px] text-primary">
+                      account_circle
+                    </span>
+                    <span>
+                      {loading
+                        ? t("auth.authenticating", "Đang xác thực...")
+                        : t("auth.signin_google", "Đăng nhập với Google Workspace")}
+                    </span>
+                  </button>
+                )}
             </div>
           </>
         ) : (
           /* LOCAL SUPER ADMIN LOGIN FORM */
-          <form onSubmit={handleAdminLoginSubmit} className="space-y-3.5 text-left mt-4 animate-fadeIn">
+          <form
+            onSubmit={handleAdminLoginSubmit}
+            className="space-y-3.5 text-left mt-4 animate-fadeIn"
+          >
             <div>
               <label className="text-xs font-semibold text-on-surface block mb-1">
                 {t("auth.admin_username_label", "Tên đăng nhập quản trị")}
@@ -470,10 +538,11 @@ function LoginContent() {
                 </span>
                 <input
                   required
+                  data-testid="admin-username-input"
                   value={adminUsername}
                   onChange={(e) => setAdminUsername(e.target.value)}
-                  placeholder="superadmin"
-                  className="w-full pl-9 pr-3 py-2.5 rounded-xl bg-surface-container-low border border-outline-variant/30 text-xs focus:ring-1 focus:ring-primary focus:outline-none"
+                  placeholder={t("auth.admin_username_placeholder", "superadmin")}
+                  className="w-full pl-9 pr-3 py-2.5 rounded-xl bg-surface-container-low border border-outline-variant/30 text-xs text-on-surface focus:ring-1 focus:ring-primary focus:outline-none"
                 />
               </div>
             </div>
@@ -488,15 +557,17 @@ function LoginContent() {
                 </span>
                 <input
                   required
+                  data-testid="admin-password-input"
                   type={showAdminPassword ? "text" : "password"}
                   value={adminPassword}
                   onChange={(e) => setAdminPassword(e.target.value)}
-                  placeholder="••••••••"
-                  className="w-full pl-9 pr-10 py-2.5 rounded-xl bg-surface-container-low border border-outline-variant/30 text-xs focus:ring-1 focus:ring-primary focus:outline-none font-code-sm"
+                  placeholder={t("auth.admin_password_placeholder", "••••••••")}
+                  className="w-full pl-9 pr-10 py-2.5 rounded-xl bg-surface-container-low border border-outline-variant/30 text-xs text-on-surface focus:ring-1 focus:ring-primary focus:outline-none font-code-sm"
                 />
                 <button
                   type="button"
                   onClick={() => setShowAdminPassword(!showAdminPassword)}
+                  aria-label={t("auth.toggle_password_visibility", "Hiện/Ẩn mật khẩu")}
                   className="absolute right-3 top-1/2 -translate-y-1/2 text-on-surface-variant hover:text-on-surface"
                 >
                   <span className="material-symbols-outlined text-[18px]">
@@ -508,12 +579,15 @@ function LoginContent() {
 
             <button
               type="submit"
+              data-testid="admin-login-submit"
               disabled={loading}
               className="w-full mt-2 py-3 px-4 rounded-xl bg-primary hover:bg-primary-container text-on-primary font-semibold text-xs transition-colors flex items-center justify-center gap-2 shadow-xs disabled:opacity-50"
             >
               {loading ? (
                 <>
-                  <span className="material-symbols-outlined text-[16px] animate-spin">progress_activity</span>
+                  <span className="material-symbols-outlined text-[16px] animate-spin">
+                    progress_activity
+                  </span>
                   <span>{t("auth.authenticating", "Đang xác thực...")}</span>
                 </>
               ) : (
@@ -527,21 +601,23 @@ function LoginContent() {
         )}
 
         {/* Card Security Footer */}
-        <div className="mt-8 pt-4 border-t border-surface-container-high/60 flex flex-wrap items-center justify-center gap-2 text-xs">
-          <span className="material-symbols-outlined text-primary text-[16px]">
-            lock
-          </span>
+        <div className="mt-8 pt-4 border-t border-outline-variant/30 flex flex-wrap items-center justify-center gap-2 text-xs">
+          <span className="material-symbols-outlined text-primary text-[16px]">lock</span>
           <span className="font-medium text-primary">
             {t("auth.internal_security", "Bảo mật dữ liệu nội bộ TGL Solutions")}
           </span>
           <span className="text-outline-variant">•</span>
-          <span className="text-on-surface-variant">{t("auth.zero_cross_leak", "Zero Cross-Project Leakage")}</span>
+          <span className="text-on-surface-variant">
+            {t("auth.zero_cross_leak", "Zero Cross-Project Leakage")}
+          </span>
         </div>
       </div>
 
       {/* Page Bottom Footer */}
       <footer className="w-full max-w-4xl mx-auto py-4 px-4 flex flex-wrap items-center justify-center gap-x-5 gap-y-2 text-xs text-on-surface-variant relative z-10">
-        <span>{t("auth.footer_copy", "© 2026 TGL Solutions. Enterprise Knowledge Platform.")}</span>
+        <span>
+          {t("auth.footer_copy", "© 2026 TGL Solutions. Enterprise Knowledge Platform.")}
+        </span>
         <span className="hidden sm:inline text-outline-variant">|</span>
         <span>{t("auth.footer_iso", "Tiêu chuẩn ISO/IEC 27001")}</span>
         <span className="text-outline-variant">•</span>
@@ -553,13 +629,7 @@ function LoginContent() {
 
 export default function LoginPage() {
   return (
-    <Suspense
-      fallback={
-        <div className="min-h-screen flex items-center justify-center text-xs text-on-surface-variant">
-          Loading...
-        </div>
-      }
-    >
+    <Suspense fallback={<LoginFallback />}>
       <LoginContent />
     </Suspense>
   );

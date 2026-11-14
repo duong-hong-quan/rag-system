@@ -1,18 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { Button, Tooltip, Input, message as antdMessage } from "antd";
-import {
-  CopyOutlined,
-  CheckOutlined,
-  LikeOutlined,
-  LikeFilled,
-  DislikeOutlined,
-  DislikeFilled,
-  FileMarkdownOutlined,
-  CodeOutlined,
-  SendOutlined,
-} from "@ant-design/icons";
+import { Tooltip, Input, message as antdMessage } from "antd";
 import { useTranslation } from "react-i18next";
 import type { ExportFormat, QueryResponse } from "@/modules/shared/types/api";
 import { submitFeedback } from "@/modules/chat/api/queryApi";
@@ -71,9 +60,9 @@ export function MessageActions({ response, query }: MessageActionsProps) {
       );
     } else {
       const lines = [
-        `# Câu hỏi\n${query}\n`,
-        `# Trả lời\n${response.answer}\n`,
-        "# Nguồn tham khảo",
+        `# ${t("chat.export_heading_query", "Câu hỏi")}\n${query}\n`,
+        `# ${t("chat.export_heading_answer", "Trả lời")}\n${response.answer}\n`,
+        `# ${t("chat.export_heading_sources", "Nguồn tham khảo")}`,
         ...response.citations.map((c) => `[${c.marker_index}] ${c.snippet} (doc: ${c.document_id})`),
       ];
       content = lines.join("\n");
@@ -91,64 +80,73 @@ export function MessageActions({ response, query }: MessageActionsProps) {
   };
 
   return (
-    <div className="space-y-2 border-t border-gray-100 pt-3 mt-4">
-      <div className="flex items-center justify-between text-xs text-gray-500">
+    <div className="space-y-2 border-t border-outline-variant/20 pt-3 mt-4">
+      <div className="flex items-center justify-between text-xs text-on-surface-variant flex-wrap gap-2">
         <div className="flex items-center gap-1">
           <Tooltip title={t("chat.copy")}>
-            <Button
-              type="text"
-              size="small"
-              icon={copied ? <CheckOutlined className="text-green-500" /> : <CopyOutlined />}
+            <button
+              type="button"
               onClick={handleCopy}
-              className="text-gray-500 hover:text-blue-600"
+              className="px-2 py-1 rounded-lg hover:bg-surface-container-high text-on-surface-variant hover:text-primary inline-flex items-center gap-1 transition-colors"
             >
-              {copied ? t("chat.copied") : t("chat.copy")}
-            </Button>
+              <span
+                className={`material-symbols-outlined text-[15px] ${
+                  copied ? "text-secondary" : ""
+                }`}
+              >
+                {copied ? "check" : "content_copy"}
+              </span>
+              <span>{copied ? t("chat.copied") : t("chat.copy")}</span>
+            </button>
           </Tooltip>
 
-          <div className="h-3 w-[1px] bg-gray-200 mx-1" />
+          <div className="h-3 w-[1px] bg-outline-variant/30 mx-1" />
 
           {submitted ? (
-            <span className="text-xs text-green-600 font-medium px-1">
+            <span className="text-xs text-secondary font-medium px-1">
               {t("chat.feedback_thanks")}
             </span>
           ) : (
             <div className="flex items-center gap-0.5">
-              <Button
-                type="text"
-                size="small"
-                icon={feedback === "accept" ? <LikeFilled className="text-blue-600" /> : <LikeOutlined />}
+              <button
+                type="button"
                 onClick={() => handleFeedback("accept")}
-                className="text-gray-500 hover:text-blue-600"
-              />
-              <Button
-                type="text"
-                size="small"
-                icon={feedback === "reject" ? <DislikeFilled className="text-red-500" /> : <DislikeOutlined />}
+                className={`p-1 rounded-lg hover:bg-surface-container-high transition-colors ${
+                  feedback === "accept" ? "text-primary" : "text-on-surface-variant"
+                }`}
+              >
+                <span className="material-symbols-outlined text-[16px]">thumb_up</span>
+              </button>
+              <button
+                type="button"
                 onClick={() => handleFeedback("reject")}
-                className="text-gray-500 hover:text-red-500"
-              />
+                className={`p-1 rounded-lg hover:bg-surface-container-high transition-colors ${
+                  feedback === "reject" ? "text-error" : "text-on-surface-variant"
+                }`}
+              >
+                <span className="material-symbols-outlined text-[16px]">thumb_down</span>
+              </button>
             </div>
           )}
         </div>
 
         <div className="flex items-center gap-1">
-          <Button
-            size="small"
-            icon={<FileMarkdownOutlined />}
+          <button
+            type="button"
             onClick={() => handleExport("markdown")}
-            className="text-xs"
+            className="px-2.5 py-1 rounded-lg bg-surface-container-low hover:bg-surface-container-high border border-outline-variant/30 text-on-surface text-xs inline-flex items-center gap-1 transition-colors"
           >
-            {t("chat.export_md")}
-          </Button>
-          <Button
-            size="small"
-            icon={<CodeOutlined />}
+            <span className="material-symbols-outlined text-[14px]">markdown</span>
+            <span>{t("chat.export_md")}</span>
+          </button>
+          <button
+            type="button"
             onClick={() => handleExport("json")}
-            className="text-xs"
+            className="px-2.5 py-1 rounded-lg bg-surface-container-low hover:bg-surface-container-high border border-outline-variant/30 text-on-surface text-xs inline-flex items-center gap-1 transition-colors"
           >
-            {t("chat.export_json")}
-          </Button>
+            <span className="material-symbols-outlined text-[14px]">data_object</span>
+            <span>{t("chat.export_json")}</span>
+          </button>
         </div>
       </div>
 
@@ -161,15 +159,14 @@ export function MessageActions({ response, query }: MessageActionsProps) {
             placeholder={t("chat.dislike_placeholder")}
             className="flex-1"
           />
-          <Button
-            type="primary"
-            size="small"
-            icon={<SendOutlined />}
+          <button
+            type="button"
             onClick={handleCommentSubmit}
-            className="bg-blue-600"
+            className="px-3 py-1 rounded-lg bg-primary text-on-primary text-xs font-semibold inline-flex items-center gap-1"
           >
-            {t("chat.dislike_submit")}
-          </Button>
+            <span className="material-symbols-outlined text-[14px]">send</span>
+            <span>{t("chat.dislike_submit")}</span>
+          </button>
         </div>
       )}
     </div>

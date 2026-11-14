@@ -1,11 +1,10 @@
 "use client";
 
-import { Modal, Form, Input, Select, message } from "antd";
+import { Modal, Form, Input, message } from "antd";
 import { useTranslation } from "react-i18next";
 import { useAppDispatch, useAppSelector } from "@/modules/shared/store/store";
 import { setCreateProjectModalOpen } from "@/modules/shared/store/uiSlice";
 import { useProjects } from "@/modules/projects/hooks/useProjects";
-import type { AccessTag } from "@/modules/shared/types/api";
 
 export function ProjectModal() {
   const { t } = useTranslation();
@@ -22,61 +21,49 @@ export function ProjectModal() {
   const handleFinish = async (values: {
     name: string;
     description?: string;
-    default_access_tag?: AccessTag;
   }) => {
     try {
       await createNewProject({
-        name: values.name,
-        description: values.description,
+        name: values.name.trim(),
+        description: values.description?.trim() || undefined,
       });
-      message.success(t("project.success_create"));
+      message.success(t("project.success_create", "Đã tạo dự án mới thành công"));
       handleCancel();
-    } catch (err: any) {
-      message.error(err.message || t("project.create_failed", "Không thể tạo dự án"));
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : "";
+      message.error(msg || t("project.create_failed", "Không thể tạo dự án"));
     }
   };
 
   return (
     <Modal
-      title={t("project.create_title")}
+      title={t("project.create_title", "Tạo dự án RAG mới")}
       open={open}
       onCancel={handleCancel}
       onOk={() => form.submit()}
       confirmLoading={loading}
-      okText={t("project.submit")}
-      cancelText={t("project.cancel")}
+      okText={t("project.submit", "Tạo dự án")}
+      cancelText={t("project.cancel", "Hủy")}
       destroyOnHidden
     >
       <Form
         form={form}
         layout="vertical"
         onFinish={handleFinish}
-        initialValues={{ default_access_tag: "internal" }}
         className="mt-4"
       >
         <Form.Item
           name="name"
-          label={t("project.name_label")}
+          label={t("project.name_label", "Tên dự án")}
           rules={[{ required: true, message: t("project.name_required", "Vui lòng nhập tên dự án") }]}
         >
-          <Input placeholder={t("project.name_placeholder")} size="large" />
+          <Input placeholder={t("project.name_placeholder", "Ví dụ: Core RAG Platform")} size="large" />
         </Form.Item>
 
-        <Form.Item name="description" label={t("project.desc_label")}>
+        <Form.Item name="description" label={t("project.desc_label", "Mô tả dự án")}>
           <Input.TextArea
             rows={3}
-            placeholder={t("project.desc_placeholder")}
-          />
-        </Form.Item>
-
-        <Form.Item name="default_access_tag" label={t("project.security_label")}>
-          <Select
-            size="large"
-            options={[
-              { label: t("project.security_public"), value: "public" },
-              { label: t("project.security_internal"), value: "internal" },
-              { label: t("project.security_confidential"), value: "confidential" },
-            ]}
+            placeholder={t("project.desc_placeholder", "Mô tả ngắn phạm vi tri thức của dự án...")}
           />
         </Form.Item>
       </Form>

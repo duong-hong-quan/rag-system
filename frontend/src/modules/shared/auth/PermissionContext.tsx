@@ -41,11 +41,13 @@ export function PermissionProvider({
 }: PermissionProviderProps) {
   const user = useAppSelector((state) => state.auth.user);
   const reduxProjectId = useAppSelector((state) => state.project.activeProjectId);
+  const projectsInitialized = useAppSelector((state) => state.project.initialized);
   const targetProjectId = explicitProjectId !== undefined ? explicitProjectId : reduxProjectId;
 
   const [actions, setActions] = useState<string[]>([]);
   const [role, setRole] = useState<string>("");
-  const [loading, setLoading] = useState<boolean>(false);
+  const [loadedProjectId, setLoadedProjectId] = useState<string | null>(null);
+  const [fetching, setFetching] = useState<boolean>(false);
 
   const isGlobalAdmin = useMemo(() => {
     if (!user) return false;
@@ -55,6 +57,7 @@ export function PermissionProvider({
       r === "super admin" ||
       r === "admin" ||
       r === "super_admin" ||
+      r === "system_admin" ||
       email === "superadmin@tgl-sol.com" ||
       email === "admin@tgl-sol.com" ||
       email === "demo-admin"
@@ -63,28 +66,39 @@ export function PermissionProvider({
 
   const effectiveActions = useMemo(() => {
     if (isGlobalAdmin) return ["*"];
+    if (!targetProjectId || loadedProjectId !== targetProjectId) return [];
     return actions;
-  }, [isGlobalAdmin, actions]);
+  }, [isGlobalAdmin, targetProjectId, loadedProjectId, actions]);
 
   const effectiveRole = useMemo(() => {
     if (isGlobalAdmin) return user?.role || "super_admin";
-    return role;
-  }, [isGlobalAdmin, user, role]);
+    if (!targetProjectId || loadedProjectId !== targetProjectId) return user?.role || "";
+    return role || user?.role || "";
+  }, [isGlobalAdmin, targetProjectId, loadedProjectId, user, role]);
+
+  const effectiveLoading = useMemo(() => {
+    if (!user || isGlobalAdmin) return false;
+    if (!projectsInitialized && !targetProjectId) return true;
+    if (!targetProjectId) return false;
+    return fetching || loadedProjectId !== targetProjectId;
+  }, [user, isGlobalAdmin, projectsInitialized, targetProjectId, fetching, loadedProjectId]);
 
   const fetchPermissions = useCallback(async () => {
     if (!targetProjectId || !user || isGlobalAdmin) {
       return;
     }
-    setLoading(true);
+    setFetching(true);
     try {
       const resp = await getMyProjectPermissions(targetProjectId);
       setActions(resp.actions);
       setRole(resp.role);
+      setLoadedProjectId(targetProjectId);
     } catch {
       setActions([]);
       setRole("");
+      setLoadedProjectId(targetProjectId);
     } finally {
-      setLoading(false);
+      setFetching(false);
     }
   }, [user, isGlobalAdmin, targetProjectId]);
 
@@ -94,17 +108,27 @@ export function PermissionProvider({
     }
 
     let isMounted = true;
+
     const load = async () => {
+      await Promise.resolve();
+      if (!isMounted) return;
+      setFetching(true);
       try {
         const resp = await getMyProjectPermissions(targetProjectId);
         if (isMounted) {
           setActions(resp.actions);
           setRole(resp.role);
+          setLoadedProjectId(targetProjectId);
         }
       } catch {
         if (isMounted) {
           setActions([]);
           setRole("");
+          setLoadedProjectId(targetProjectId);
+        }
+      } finally {
+        if (isMounted) {
+          setFetching(false);
         }
       }
     };
@@ -127,13 +151,13 @@ export function PermissionProvider({
     () => ({
       actions: effectiveActions,
       role: effectiveRole,
-      loading,
+      loading: effectiveLoading,
       isGlobalAdmin,
       projectId: targetProjectId,
       can,
       refresh: fetchPermissions,
     }),
-    [effectiveActions, effectiveRole, loading, isGlobalAdmin, targetProjectId, can, fetchPermissions]
+    [effectiveActions, effectiveRole, effectiveLoading, isGlobalAdmin, targetProjectId, can, fetchPermissions]
   );
 
   return (
@@ -145,10 +169,6 @@ export function PermissionProvider({
 
 /**
  * Hook to evaluate permissions within the current project context.
- *
- * @example
- * const { can, isAllowed } = useCan("document:reindex");
- * if (!isAllowed) return null;
  */
 export function useCan(
   requiredAction?: PermissionAction | PermissionAction[],
@@ -157,15 +177,14 @@ export function useCan(
   const context = useContext(PermissionContext);
 
   if (!context) {
-    // Graceful fallback outside provider
-    const isAllowed = false;
     return {
       can: () => false,
-      isAllowed,
+      isAllowed: false,
       loading: false,
       isGlobalAdmin: false,
       role: "",
       actions: [],
+      projectId: null,
       refresh: async () => {},
     };
   }

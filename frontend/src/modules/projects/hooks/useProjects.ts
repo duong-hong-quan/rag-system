@@ -1,4 +1,5 @@
 import { useCallback, useEffect } from "react";
+import i18n from "@/modules/shared/i18n/i18n";
 import { useAppDispatch, useAppSelector } from "@/modules/shared/store/store";
 import {
   addProject,
@@ -8,30 +9,44 @@ import {
   setProjects,
 } from "@/modules/projects/store/projectSlice";
 import { createProject, listProjects } from "@/modules/projects/api/projectApi";
-import type { ProjectCreateRequest } from "@/modules/shared/types/api";
+import type { Project, ProjectCreateRequest } from "@/modules/shared/types/api";
+
+let inflightProjectsRequest: Promise<Project[]> | null = null;
 
 export function useProjects() {
   const dispatch = useAppDispatch();
-  const { projects, activeProjectId, loading, error } = useAppSelector(
+  const { projects, activeProjectId, initialized, loading, error } = useAppSelector(
     (state) => state.project
   );
 
   const fetchProjects = useCallback(async () => {
+    if (inflightProjectsRequest) {
+      return inflightProjectsRequest;
+    }
     dispatch(setProjectLoading(true));
     dispatch(setProjectError(null));
-    try {
-      const list = await listProjects();
-      dispatch(setProjects(list));
-    } catch (err: any) {
-      dispatch(setProjectError(err.message || "Failed to list projects"));
-    } finally {
-      dispatch(setProjectLoading(false));
-    }
+    inflightProjectsRequest = listProjects()
+      .then((list) => {
+        dispatch(setProjects(list));
+        return list;
+      })
+      .catch((err: unknown) => {
+        const msg = err instanceof Error ? err.message : "Failed to list projects";
+        dispatch(setProjectError(msg));
+        return [];
+      })
+      .finally(() => {
+        inflightProjectsRequest = null;
+        dispatch(setProjectLoading(false));
+      });
+    return inflightProjectsRequest;
   }, [dispatch]);
 
   useEffect(() => {
-    fetchProjects();
-  }, [fetchProjects]);
+    if (!initialized && !inflightProjectsRequest) {
+      void fetchProjects();
+    }
+  }, [initialized, fetchProjects]);
 
   const createNewProject = async (data: ProjectCreateRequest) => {
     dispatch(setProjectLoading(true));
@@ -39,8 +54,9 @@ export function useProjects() {
       const newProj = await createProject(data);
       dispatch(addProject(newProj));
       return newProj;
-    } catch (err: any) {
-      dispatch(setProjectError(err.message || "Failed to create project"));
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : "Failed to create project";
+      dispatch(setProjectError(msg));
       throw err;
     } finally {
       dispatch(setProjectLoading(false));
@@ -53,7 +69,10 @@ export function useProjects() {
     if (target && typeof window !== "undefined") {
       import("antd").then(({ message }) => {
         message.info({
-          content: `Đã chuyển sang dự án: ${target.name}`,
+          content: i18n.t("topbar.project_switched", {
+            name: target.name,
+            defaultValue: `Đã chuyển sang dự án: ${target.name}`,
+          }),
           key: "project-switch-toast",
           duration: 2,
         });

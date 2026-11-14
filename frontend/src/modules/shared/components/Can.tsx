@@ -21,19 +21,6 @@ export interface CanProps {
 
 /**
  * Declarative Permission Gate Component.
- *
- * Examples:
- * ```tsx
- * // Hide button completely if not permitted
- * <Can I="document:reindex">
- *   <button onClick={handleReindex}>Reindex</button>
- * </Can>
- *
- * // Render button as disabled with tooltip when not permitted
- * <Can I="document:delete" behavior="disabled" tooltip="Yêu cầu quyền Admin">
- *   <button onClick={handleDelete}>Delete</button>
- * </Can>
- * ```
  */
 export function Can({
   I,
@@ -53,32 +40,36 @@ export function Can({
     return <>{fallback}</>;
   }
 
-  // behavior === "disabled"
+  // behavior === "disabled": keep pointer events on outer wrapper so cursor-not-allowed and title tooltip work
   if (isValidElement(children)) {
-    const childProps = children.props as Record<string, any>;
+    const childProps = children.props as Record<string, unknown>;
+    const existingClassName = typeof childProps.className === "string" ? childProps.className : "";
     return (
       <span
-        className="inline-flex cursor-not-allowed opacity-50 pointer-events-none select-none"
+        className="inline-flex cursor-not-allowed opacity-50 select-none"
         title={tooltip}
         aria-disabled="true"
       >
-        {cloneElement(children as React.ReactElement<any>, {
-          disabled: true,
-          "aria-disabled": true,
-          tabIndex: -1,
-          className: `${childProps.className || ""} pointer-events-none`,
-        })}
+        <span className="inline-flex pointer-events-none">
+          {cloneElement(children as React.ReactElement<Record<string, unknown>>, {
+            disabled: true,
+            "aria-disabled": true,
+            tabIndex: -1,
+            onClick: undefined,
+            className: `${existingClassName} pointer-events-none`.trim(),
+          })}
+        </span>
       </span>
     );
   }
 
   return (
     <span
-      className="inline-flex cursor-not-allowed opacity-50 pointer-events-none select-none"
+      className="inline-flex cursor-not-allowed opacity-50 select-none"
       title={tooltip}
       aria-disabled="true"
     >
-      {children}
+      <span className="inline-flex pointer-events-none">{children}</span>
     </span>
   );
 }

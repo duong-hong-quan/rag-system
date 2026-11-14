@@ -15,7 +15,8 @@
     "strict_bound": "ONLINE",
     "system_status": "TGL Solutions Core",
     "system_ready": "ONLINE",
-    "studio_subtitle": "RAG Studio Enterprise"
+    "studio_subtitle": "RAG Studio Enterprise",
+    "pro_badge": "RAG PRO"
   },
   "common": {
     "loading": "Đang tải...",
@@ -31,7 +32,23 @@
     "clear_search": "Xóa tìm kiếm",
     "create_success": "Đã thêm mới thành công",
     "update_success": "Đã cập nhật thành công",
-    "delete_success": "Đã xóa thành công"
+    "delete_success": "Đã xóa thành công",
+    "error_occurred": "Có lỗi xảy ra",
+    "confirm": "Xác nhận",
+    "home": "Trang chủ",
+    "refresh": "Làm mới",
+    "saving": "Đang lưu...",
+    "copied_code": "Đã sao chép mã nguồn!",
+    "clear": "Xóa",
+    "retry": "Thử lại",
+    "lang_vi_short": "VI",
+    "lang_en_short": "EN",
+    "saved": "Đã lưu tệp báo cáo!",
+    "download": "Tải về",
+    "required": "Bắt buộc",
+    "error": "Lỗi",
+    "breadcrumb": "Điều hướng",
+    "open_nav": "Mở danh mục điều hướng"
   },
   "topbar": {
     "project_prefix": "Dự án:",
@@ -49,7 +66,19 @@
     "cs_breadcrumb": "Customer Service",
     "workspace_breadcrumb": "Workspace",
     "logout": "Đăng xuất",
-    "login": "Đăng nhập"
+    "login": "Đăng nhập",
+    "search_projects_placeholder": "Tìm kiếm dự án RAG...",
+    "no_projects_found": "Không tìm thấy dự án phù hợp",
+    "project_switched": "Đã chuyển sang dự án: {{name}}",
+    "theme_light": "Giao diện Sáng",
+    "theme_dark": "Giao diện Tối",
+    "theme_system": "Theo hệ thống",
+    "toggle_theme": "Chuyển đổi giao diện Sáng/Tối",
+    "index_chunks_dynamic": "Index: {{count}} chunks",
+    "index_chunks_loading": "Index: đang tải...",
+    "lang_vi": "Tiếng Việt (VI)",
+    "lang_en": "English (EN)",
+    "switch_language": "Chuyển ngôn ngữ"
   },
   "dashboard": {
     "breadcrumb_home": "Trang chủ",
@@ -137,7 +166,11 @@
     "infra_title": "Hạ tầng & Dịch vụ RAG",
     "infra_storage": "Lưu trữ tệp",
     "infra_retrieval": "Truy xuất",
-    "infra_sync": "Đồng bộ"
+    "infra_sync": "Đồng bộ",
+    "rbac_active": "RBAC Active",
+    "tag_distribution_title": "Phân bổ tài liệu theo Access Tag",
+    "access_tag_prefix": "Access Tag:",
+    "infra_vectordb": "Vector DB"
   },
   "documents": {
     "breadcrumb_home": "Trang chủ",
@@ -157,7 +190,7 @@
     "stat_ready_ai": "Đã sẵn sàng cho AI",
     "stat_synced": "Đã đồng bộ",
     "stat_vector_chunks": "Vector Chunks (HNSW)",
-    "stat_dim_sbert": "768-dim SBERT",
+    "stat_dim_sbert": "384-dim SBERT",
     "stat_permission_groups": "Phân quyền bảo mật",
     "stat_groups_unit": "Nhóm",
     "stat_rbac_active": "RBAC Active",
@@ -223,7 +256,7 @@
     "data_security_internal": "Bảo mật dữ liệu nội bộ",
     "data_security_desc": "Toàn bộ tài liệu được mã hóa phân vùng riêng cho dự án CS-RAG-01. Không bao giờ chia sẻ hay rò rỉ sang các dự án hoặc bên thứ ba.",
     "inspector_title": "Chi tiết tài liệu",
-    "inspector_hnsw": "HNSW Active",
+    "inspector_hnsw": "HNSW 384-dim",
     "inspector_latest_ver": "Phiên bản mới nhất: v{{version}} · {{date}}",
     "inspector_label_access": "QUYỀN XEM",
     "inspector_label_versions": "TỔNG PHIÊN BẢN",
@@ -246,7 +279,7 @@
     "pipeline_step_3_title": "Phân đoạn Chunking",
     "pipeline_step_3_desc": "Cắt đoạn ngữ nghĩa 500 tokens với overlap 50 tokens bảo toàn ngữ cảnh.",
     "pipeline_step_4_title": "Vector & HNSW Index",
-    "pipeline_step_4_desc": "Sinh embeddings 768 chiều & cập nhật chỉ mục pgvector, BM25.",
+    "pipeline_step_4_desc": "Sinh embeddings 384 chiều & cập nhật chỉ mục pgvector, BM25.",
     "studio_upload_title": "Tải lên tệp tài liệu mới",
     "studio_size_limit": "Tối đa 50MB / tệp",
     "studio_target_label": "Mục tiêu nạp tài liệu:",
@@ -323,7 +356,23 @@
     "col_source_project": "Dự án nguồn",
     "access_tag_annotation": "Chú thích quyền hạn:",
     "select_tag_placeholder": "Chọn thẻ quyền truy cập...",
-    "tag_custom_badge": "Tùy chỉnh"
+    "tag_custom_badge": "Tùy chỉnh",
+    "system_author": "RAG System",
+    "untitled_doc": "Tài liệu",
+    "job_queued_msg": "Đang chờ trong hàng đợi...",
+    "storage_provider": "MinIO S3",
+    "empty_filter_title": "Không tìm thấy tài liệu phù hợp bộ lọc",
+    "empty_filter_desc": "Thử thay đổi từ khóa tìm kiếm, thẻ bảo mật hoặc định dạng tệp để xem thêm tài liệu.",
+    "btn_clear_filters": "Xóa bộ lọc",
+    "chunks_unit": "chunks",
+    "history_v_label": "phiên bản",
+    "selected_count": "Đã chọn: {{count}}",
+    "upload_failed": "Tải tài liệu lên thất bại.",
+    "job_status_done": "Hoàn thành",
+    "job_status_cancelled": "Đã hủy",
+    "job_status_running": "Đang xử lý",
+    "job_status_failed": "Thất bại",
+    "job_status_pending": "Đang chờ"
   },
   "playground": {
     "breadcrumb_home": "Trang chủ",
@@ -369,7 +418,6 @@
     "page_label": "Trang {{page}}",
     "match_score": "Độ trùng khớp: {{score}}%",
     "view_chunk_detail": "Xem chi tiết đoạn trích",
-    "zero_leakage_verified": "Nguồn trích dẫn xác thực",
     "pass_100": "Xác thực",
     "voice_support_alert": "Chức năng ghi âm giọng nói khả dụng trên trình duyệt hỗ trợ.",
     "attach_file_hint": "Bạn có thể tải tài liệu trong tab Kho tài liệu.",
@@ -408,7 +456,27 @@
     "candidate_sources_title": "Nguồn tài liệu ứng viên",
     "candidate_sources_subtitle": "Đang đối chiếu tài liệu ứng viên...",
     "candidate_sources_badge": "Đang stream",
-    "candidate_source_status": "Đang đối chiếu nguồn ứng viên..."
+    "candidate_source_status": "Đang đối chiếu nguồn ứng viên...",
+    "abstention_badge": "Từ chối trả lời có căn cứ",
+    "abstention_hint": "Guardrail an toàn: Kho tài liệu dự án hiện tại chưa có bằng chứng đủ độ tin cậy để suy luận câu trả lời.",
+    "error_badge": "Gián đoạn kết nối truy vấn",
+    "retry_button": "Thử lại",
+    "query_stopped": "Đã dừng sinh câu trả lời theo yêu cầu.",
+    "cache_hit_badge": "Cache tức thì",
+    "cache_hit_tooltip": "Kết quả đã xác thực được phục vụ tức thì từ bộ nhớ đệm phân quyền của dự án",
+    "chat_tab": "Khung trò chuyện",
+    "inspector_tab": "Nguồn trích dẫn",
+    "welcome_title": "Trợ lý Tri thức Doanh nghiệp",
+    "you": "Bạn",
+    "code_label": "code",
+    "stop_button": "Dừng lại",
+    "query_http_error": "Truy vấn thất bại (HTTP {{status}})",
+    "confidence_badge": "Độ tin cậy {{score}}%",
+    "composer_disclaimer": "Câu trả lời AI được đối soát từ tài liệu dự án theo quyền truy cập của bạn.",
+    "stage_starting": "Đang khởi tạo chu trình truy vấn...",
+    "query_failed": "Rất tiếc, đã xảy ra lỗi trong quá trình xử lý câu hỏi. Vui lòng kiểm tra kết nối mạng và thử lại.",
+    "copied_snippet": "Đã sao chép nội dung đoạn trích!",
+    "delete_thread": "Xóa phiên hội thoại"
   },
   "members": {
     "breadcrumb_home": "Trang chủ",
@@ -530,7 +598,18 @@
     "empty_tags_title": "Chưa có thẻ Access Tag nào",
     "empty_tags_desc": "Tạo thẻ Access Tag đầu tiên để phân quyền truy xuất dữ liệu theo từng đối tượng nhân sự.",
     "tag_members_count_label": "thành viên sở hữu",
-    "tag_docs_count_label": "tài liệu áp dụng"
+    "tag_docs_count_label": "tài liệu áp dụng",
+    "tag_create_error": "Không thể tạo thẻ phân quyền: {{error}}",
+    "tags_unit": "Thẻ",
+    "no_members_found": "Không tìm thấy thành viên nào phù hợp",
+    "unassigned_dept": "Chưa phân ban",
+    "logs_empty_title": "Nhật ký kiểm toán được lưu trữ tập trung tại Trung tâm Quản trị",
+    "logs_empty_desc": "Mọi thay đổi về thành viên, vai trò dự án, thẻ phân quyền tài liệu và truy vấn RAG đều được ghi nhận bất biến theo chính sách Zero Cross-Project Leakage.",
+    "logs_open_admin_audit": "Mở Nhật ký Kiểm toán Hệ thống",
+    "default_dept": "Chung",
+    "modal_email_placeholder": "name@tgl-sol.com",
+    "modal_dept_placeholder": "Cloud Solutions Department",
+    "modal_role_placeholder": "Developer, Project Lead..."
   },
   "settings": {
     "breadcrumb_home": "Trang chủ",
@@ -581,7 +660,11 @@
     "enable_auto_sync": "Kích hoạt tự động quét đồng bộ",
     "pipeline_config_title": "Thông số Cấu hình RAG Pipeline (Áp dụng theo Source Code)",
     "current_project": "Dự án: {{name}}",
-    "current_default": "Hiện tại"
+    "current_default": "Hiện tại",
+    "spec_vector_index_desc": "Cosine Distance · Hybrid Vector + FTS",
+    "spec_chunking_name": "Fixed Window & Structure-Aware",
+    "spec_retrieval_name": "Hybrid Search (Vector kNN + BM25 FTS)",
+    "spec_reranker_name": "RRF Score Reranker"
   },
   "project": {
     "select_placeholder": "Chọn dự án",
@@ -635,7 +718,11 @@
     "new_session_default": "Phiên chat mới",
     "assistant_name": "TGL Solutions Assistant",
     "liked": "Đã thích",
-    "feedback_sent": "Đã phản hồi"
+    "feedback_sent": "Đã phản hồi",
+    "export_heading_query": "Câu hỏi",
+    "export_heading_answer": "Trả lời",
+    "export_heading_sources": "Nguồn tham khảo",
+    "send_button": "Gửi"
   },
   "sources": {
     "title": "Nguồn trích dẫn",
@@ -677,7 +764,27 @@
     "saving": "Đang lưu...",
     "syncing": "Đang đồng bộ...",
     "readonly_notice": "Bạn đang xem cấu hình OpenProject với quyền chỉ đọc. Chỉ Quản trị viên dự án mới có quyền thay đổi cấu hình hoặc kích hoạt đồng bộ.",
-    "readonly_actions_disabled": "Chức năng chỉnh sửa và đồng bộ bị khóa cho vai trò Viewer"
+    "readonly_actions_disabled": "Chức năng chỉnh sửa và đồng bộ bị khóa cho vai trò Viewer",
+    "refresh_worker_tooltip": "Làm mới trạng thái worker",
+    "worker_url_label": "URL Worker:",
+    "worker_detail_label": "Chi tiết:",
+    "key_filled": "Đã điền khóa",
+    "toggle_key_visibility": "Ẩn / hiện khóa API",
+    "identifier_placeholder": "Ví dụ: sales-rag-project",
+    "sync_in_progress_msg": "Đang xử lý đồng bộ Work Packages...",
+    "toast_sync_done_title": "Đồng bộ OpenProject thành công",
+    "toast_sync_failed_title": "Đồng bộ OpenProject thất bại",
+    "toast_save_success": "Cấu hình tích hợp OpenProject đã được lưu thành công!",
+    "toast_save_error": "Không thể lưu cấu hình OpenProject",
+    "sync_starting_msg": "Đang khởi tạo tiến trình đồng bộ OpenProject...",
+    "toast_sync_started_title": "Bắt đầu tiến trình đồng bộ",
+    "toast_sync_started_desc": "Hệ thống đang chạy ngầm đồng bộ Work Packages và thành viên.",
+    "toast_sync_start_error": "Lỗi khi kích hoạt tiến trình đồng bộ OpenProject",
+    "vpn_upload_error": "Không thể nạp file cấu hình VPN",
+    "vpn_delete_success": "Đã gỡ cấu hình WireGuard VPN thành công.",
+    "vpn_delete_error": "Không thể gỡ file cấu hình VPN",
+    "test_ok_title": "Kết nối thành công",
+    "test_fail_title": "Kết nối thất bại"
   },
   "loading": {
     "title_prefix": "TGL SOLUTIONS",
@@ -736,7 +843,11 @@
     "pending_status_badge": "Chờ Super Admin duyệt",
     "pending_desc": "Yêu cầu đăng nhập của bạn đã được ghi nhận vào hệ thống. Vui lòng đợi Super Admin phê duyệt và cấp quyền trước khi tiếp tục.",
     "pending_contact_label": "Liên hệ Quản trị viên:",
-    "btn_back_login": "Đăng nhập tài khoản khác"
+    "btn_back_login": "Đăng nhập tài khoản khác",
+    "admin_username_placeholder": "superadmin",
+    "admin_password_placeholder": "••••••••",
+    "toggle_password_visibility": "Hiện/Ẩn mật khẩu",
+    "session_expired_error": "Phiên làm việc đã hết hạn. Vui lòng đăng nhập lại."
   },
   "admin": {
     "title": "Quản trị Hệ thống & Phân quyền RBAC",
@@ -855,7 +966,21 @@
     "domain_already_exists": "Tên miền này đã tồn tại trong danh sách",
     "must_keep_one_domain": "Hệ thống yêu cầu duy trì ít nhất một tên miền",
     "validation_title_required": "Tên hệ thống không được để trống",
-    "validation_domains_required": "Vui lòng nhập ít nhất một domain được cấp phép"
+    "validation_domains_required": "Vui lòng nhập ít nhất một domain được cấp phép",
+    "console_badge": "Super Admin Console",
+    "badge_action_needed": "Cần duyệt",
+    "badge_you": "Bạn",
+    "auth_google_sso": "Google SSO",
+    "auth_local_admin": "Local Admin",
+    "scope_system": "Hệ thống",
+    "scope_project": "Dự án",
+    "logo_preview_alt": "Logo",
+    "icon_preview_alt": "Icon",
+    "role_opt_viewer": "Viewer (Chỉ xem tài liệu & Chat)",
+    "role_opt_member": "Member (Được upload & reindex tài liệu)",
+    "role_opt_admin": "Admin (Quản trị dự án & thành viên)",
+    "role_opt_super_admin": "Super Admin (Toàn quyền quản trị hệ thống)",
+    "modal_dept_placeholder": "Cloud Solutions Department"
   },
   "citations": {
     "sheet": "Sheet {{sheet}}",
@@ -943,6 +1068,40 @@
     "exportCopyReport": "Sao chép báo cáo Markdown",
     "exportDownloadReport": "Tải báo cáo .md",
     "exportDownloadedAll": "Đang bắt đầu tải xuống các tệp nguồn...",
-    "exportReportCopied": "Đã sao chép báo cáo đối soát Markdown vào bộ nhớ tạm!"
+    "exportReportCopied": "Đã sao chép báo cáo đối soát Markdown vào bộ nhớ tạm!",
+    "viewLiveShort": "Trực quan",
+    "page_short": "Tr.{{page}}",
+    "excelBadgeShort": "Excel",
+    "viewListShort": "Danh sách",
+    "switch_source": "Nguồn:",
+    "sheetGridMode": "Bảng tính",
+    "tabExcelSheet": "Bảng tính nguồn (Excel)",
+    "exportMdHeader": "BÁO CÁO ĐỐI SOÁT TRÍCH DẪN & TÀI LIỆU NGUỒN (RAG AUDIT REPORT)",
+    "exportMdTimestamp": "Thời gian xuất",
+    "exportMdMatrixTitle": "Bảng đối chiếu nguồn gốc",
+    "exportAuditVerified": "Đã xác thực",
+    "recordNumber": "Bản ghi #{{index}}"
+  },
+  "rbac": {
+    "access_denied_title": "Không đủ quyền truy cập phân hệ này",
+    "access_denied_desc": "Vai trò hiện tại của bạn trong dự án không có quyền mở trang này. Vui lòng liên hệ Quản trị viên dự án nếu bạn cần cấp thêm quyền.",
+    "current_role_label": "Vai trò hiện tại: {{role}}",
+    "go_to_chat": "Mở Trợ lý Chat RAG"
+  },
+  "errors": {
+    "boundary_title": "Đã xảy ra sự cố hiển thị",
+    "boundary_desc": "Phân hệ giao diện gặp lỗi không mong muốn. Bạn có thể thử tải lại phân hệ hoặc quay về trang chủ.",
+    "not_found_title": "Không tìm thấy trang yêu cầu",
+    "not_found_desc": "Đường dẫn bạn truy cập không tồn tại hoặc đã được di chuyển sang phân hệ khác."
+  },
+  "notifications": {
+    "time_just_now": "Vừa xong",
+    "time_minutes_ago": "{{count}} phút trước",
+    "time_hours_ago": "{{count}} giờ trước",
+    "time_yesterday": "Hôm qua",
+    "time_days_ago": "{{count}} ngày trước",
+    "title": "Thông báo",
+    "mark_all_read": "Đã đọc tất cả",
+    "empty": "Không có thông báo mới"
   }
 }

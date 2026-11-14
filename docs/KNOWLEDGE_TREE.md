@@ -468,6 +468,7 @@ Auto-generated — do not edit by hand.
 │   │       │   │   └── sync_service.py
 │   │       │   ├── query_pipeline/
 │   │       │   │   ├── __init__.py
+│   │       │   │   ├── cache.py
 │   │       │   │   ├── citation_mapper.py
 │   │       │   │   ├── guardrail.py
 │   │       │   │   ├── intent_classifier.py
@@ -537,12 +538,16 @@ Auto-generated — do not edit by hand.
 │   │       │   ├── __init__.py
 │   │       │   ├── metrics.py
 │   │       │   └── tracing.py
+│   │       ├── testing/
+│   │       │   ├── __init__.py
+│   │       │   └── live_e2e_server.py
 │   │       ├── __init__.py
 │   │       └── main.py
 │   ├── tests/
 │   │   ├── integration/
 │   │   │   ├── __init__.py
 │   │   │   ├── test_conversations_api.py
+│   │   │   ├── test_live_e2e_harness.py
 │   │   │   └── test_query_api.py
 │   │   └── unit/
 │   │       ├── __init__.py
@@ -564,6 +569,7 @@ Auto-generated — do not edit by hand.
 │   │       ├── test_project_permissions.py
 │   │       ├── test_project_tags_and_members.py
 │   │       ├── test_prompt_rewriter.py
+│   │       ├── test_query_cache_and_resilience.py
 │   │       ├── test_sheet_grid.py
 │   │       ├── test_superadmin_auth.py
 │   │       ├── test_xlsx_layout.py
@@ -576,7 +582,9 @@ Auto-generated — do not edit by hand.
 │   │   └── README.md
 │   ├── CODING_RULES.md
 │   ├── KNOWLEDGE_TREE.md
-│   └── VPS_DEPLOYMENT_GUIDE.md
+│   ├── VPS_DEPLOYMENT_GUIDE.md
+│   ├── report.pdf
+│   └── report.tex
 ├── eval/
 │   ├── ci_mini_corpus/
 │   │   ├── README.md
@@ -589,7 +597,16 @@ Auto-generated — do not edit by hand.
 │       └── .gitkeep
 ├── frontend/
 │   ├── e2e/
-│   │   └── query-flow.spec.ts
+│   │   ├── helpers/
+│   │   │   └── ui-audit.ts
+│   │   ├── auth-and-startup.spec.ts
+│   │   ├── chat-and-citations.spec.ts
+│   │   ├── documents-and-ingest.spec.ts
+│   │   ├── ingest-to-rag.live.spec.ts
+│   │   ├── members-and-admin.spec.ts
+│   │   ├── rbac-route-guards.spec.ts
+│   │   ├── resilience-and-ux.spec.ts
+│   │   └── shell-theme-i18n.spec.ts
 │   ├── public/
 │   │   ├── vendor/
 │   │   │   └── pdfjs/
@@ -614,31 +631,16 @@ Auto-generated — do not edit by hand.
 │   │   │   │   └── page.tsx
 │   │   │   ├── settings/
 │   │   │   │   └── page.tsx
+│   │   │   ├── error.tsx
 │   │   │   ├── favicon.ico
 │   │   │   ├── layout.tsx
+│   │   │   ├── not-found.tsx
 │   │   │   └── page.tsx
-│   │   ├── components/
-│   │   │   ├── layout/
-│   │   │   │   ├── ThemeToggle.tsx
-│   │   │   │   └── TopBar.tsx
-│   │   │   └── ui/
-│   │   │       ├── Avatar.tsx
-│   │   │       ├── Badge.tsx
-│   │   │       ├── Button.tsx
-│   │   │       ├── Card.tsx
-│   │   │       ├── Divider.tsx
-│   │   │       ├── Select.tsx
-│   │   │       ├── Skeleton.tsx
-│   │   │       ├── Textarea.tsx
-│   │   │       └── Tooltip.tsx
 │   │   ├── hooks/
 │   │   │   ├── useChatQuery.ts
 │   │   │   ├── useConversations.ts
 │   │   │   └── useProjects.ts
 │   │   ├── i18n/
-│   │   │   ├── locales/
-│   │   │   │   ├── en.json
-│   │   │   │   └── vi.json
 │   │   │   └── i18n.ts
 │   │   ├── lib/
 │   │   │   └── theme/
@@ -696,7 +698,6 @@ Auto-generated — do not edit by hand.
 │   │   │   │   └── components/
 │   │   │   │       ├── AccessTagBadge.tsx
 │   │   │   │       ├── DocumentUploadForm.tsx
-│   │   │   │       ├── IngestJobList.tsx
 │   │   │   │       └── JobStatusBadge.tsx
 │   │   │   ├── members/
 │   │   │   │   └── api/
@@ -731,7 +732,8 @@ Auto-generated — do not edit by hand.
 │   │   │   └── shared/
 │   │   │       ├── api/
 │   │   │       │   ├── client.ts
-│   │   │       │   └── config.ts
+│   │   │       │   ├── config.ts
+│   │   │       │   └── mockHandler.ts
 │   │   │       ├── auth/
 │   │   │       │   ├── PermissionContext.tsx
 │   │   │       │   └── permissions.ts
@@ -750,6 +752,7 @@ Auto-generated — do not edit by hand.
 │   │   │       │   ├── AppShell.tsx
 │   │   │       │   ├── Breadcrumb.tsx
 │   │   │       │   ├── Can.tsx
+│   │   │       │   ├── PageAccessGuard.tsx
 │   │   │       │   ├── Sidebar.tsx
 │   │   │       │   ├── ThemeToggle.tsx
 │   │   │       │   └── TopBar.tsx
@@ -786,6 +789,7 @@ Auto-generated — do not edit by hand.
 │   ├── package-lock.json
 │   ├── package.json
 │   ├── playwright.config.ts
+│   ├── playwright.live.config.ts
 │   ├── postcss.config.mjs
 │   ├── tailwind.config.ts
 │   └── tsconfig.json
@@ -820,6 +824,42 @@ Auto-generated — do not edit by hand.
 │       ├── pyproject.toml
 │       ├── requirements.txt
 │       └── schemas.py
+├── test-results/
+│   ├── frontend-e2e-auth-and-star-366c1-le-and-blocks-Open-Redirect/
+│   │   └── error-context.md
+│   ├── frontend-e2e-auth-and-star-69b60-and-loads-Dashboard-cleanly/
+│   │   └── error-context.md
+│   ├── frontend-e2e-chat-and-cita-48a7e-indices-into-citation-pills/
+│   │   └── error-context.md
+│   ├── frontend-e2e-chat-and-cita-76e85--playground-to-chat-cleanly/
+│   │   └── error-context.md
+│   ├── frontend-e2e-chat-and-cita-caa44-s-cache-hit-badge-on-repeat/
+│   │   └── error-context.md
+│   ├── frontend-e2e-documents-and-61e81-ow-s-exact-document-version/
+│   │   └── error-context.md
+│   ├── frontend-e2e-documents-and-82a35-nly-to-documents-tab-upload/
+│   │   └── error-context.md
+│   ├── frontend-e2e-ingest-to-rag-75922-plicates-SHA-256-re-uploads/
+│   │   └── error-context.md
+│   ├── frontend-e2e-members-and-a-4877d-tab-without-fabricated-rows/
+│   │   └── error-context.md
+│   ├── frontend-e2e-members-and-a-927cf--mobile-overflow-at-390x844/
+│   │   └── error-context.md
+│   ├── frontend-e2e-rbac-route-gu-08f10-d-admin-via-PageAccessGuard/
+│   │   └── error-context.md
+│   ├── frontend-e2e-rbac-route-gu-13f78-cuments-and-chat-accessible/
+│   │   └── error-context.md
+│   ├── frontend-e2e-resilience-an-180f4-lure-and-recovers-via-retry/
+│   │   └── error-context.md
+│   ├── frontend-e2e-resilience-an-4ab25--on-documents-upload-studio/
+│   │   └── error-context.md
+│   ├── frontend-e2e-resilience-an-52cbd--Light-theme-and-VI-EN-i18n/
+│   │   └── error-context.md
+│   ├── frontend-e2e-resilience-an-ff725-hout-locking-the-chat-input/
+│   │   └── error-context.md
+│   ├── frontend-e2e-shell-theme-i-c3187-t-Antd-deprecation-warnings/
+│   │   └── error-context.md
+│   └── .last-run.json
 ├── .dockerignore
 ├── .env.example
 ├── .env.production.example
@@ -827,6 +867,7 @@ Auto-generated — do not edit by hand.
 ├── AGENTS.md
 ├── GEMINI.md
 ├── README.md
-└── docker-compose.yml
+├── docker-compose.yml
+└── report.pdf
 ```
 <!-- TREE:END -->

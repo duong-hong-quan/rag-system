@@ -4,11 +4,21 @@ import { useState, useEffect, useCallback } from "react";
 import Link from "next/link";
 import { useTranslation } from "react-i18next";
 import { AppShell } from "@/modules/shared/components/AppShell";
+import { Breadcrumb } from "@/modules/shared/components/Breadcrumb";
+import { Can } from "@/modules/shared/components/Can";
 import { useProjects } from "@/modules/projects/hooks/useProjects";
 import { listProjectDocuments } from "@/modules/projects/api/projectApi";
 import { listConversations } from "@/modules/conversations/api/conversationApi";
 import { listProjectMembers } from "@/modules/members/api/membersApi";
 import type { ConversationItem, DocumentSummary } from "@/modules/shared/types/api";
+
+function getTagBarColor(tag: string): string {
+  const lower = tag.toLowerCase();
+  if (lower === "public") return "bg-secondary";
+  if (lower === "confidential" || lower === "restricted") return "bg-error";
+  if (lower === "internal") return "bg-primary";
+  return "bg-tertiary";
+}
 
 export default function OverviewPage() {
   const { t, i18n } = useTranslation();
@@ -19,6 +29,7 @@ export default function OverviewPage() {
   const [loading, setLoading] = useState(true);
   const [syncing, setSyncing] = useState(false);
   const [syncedSuccess, setSyncedSuccess] = useState(false);
+  const locale = i18n.language === "en" ? "en-US" : "vi-VN";
 
   const loadDashboardData = useCallback(async () => {
     if (!activeProjectId) return;
@@ -48,7 +59,7 @@ export default function OverviewPage() {
 
   useEffect(() => {
     const timer = setTimeout(() => {
-      loadDashboardData();
+      void loadDashboardData();
     }, 0);
     return () => clearTimeout(timer);
   }, [loadDashboardData]);
@@ -64,7 +75,6 @@ export default function OverviewPage() {
     }
   };
 
-  // Calculate real department distribution based on actual uploaded documents
   const tagDistribution = (() => {
     if (docs.length === 0) return [];
     const counts: Record<string, number> = {};
@@ -72,12 +82,11 @@ export default function OverviewPage() {
       const tag = d.latest_access_tag || "internal";
       counts[tag] = (counts[tag] || 0) + 1;
     }
-    const colors = ["bg-primary", "bg-error", "bg-secondary", "bg-outline"];
-    return Object.entries(counts).map(([tag, count], idx) => ({
+    return Object.entries(counts).map(([tag, count]) => ({
       tag,
       count,
       percent: ((count / docs.length) * 100).toFixed(1),
-      color: colors[idx % colors.length] || "bg-primary",
+      color: getTagBarColor(tag),
     }));
   })();
 
@@ -89,54 +98,74 @@ export default function OverviewPage() {
       <div className="w-full p-3 sm:p-4 lg:p-6">
         <div className="flex flex-col w-full gap-4 sm:gap-6">
           {/* Hero Banner */}
-          <section className="bg-surface-container-lowest rounded-xl border border-outline-variant/40 shadow-sm p-4 sm:p-5 flex flex-col md:flex-row md:items-center justify-between gap-4 relative overflow-hidden">
-            <div className="flex flex-col gap-1 z-10">
-              <div className="flex flex-wrap items-center gap-2">
-                <h1 className="font-headline-md text-xl sm:text-2xl text-on-surface font-bold tracking-tight">
+          <section className="bg-surface-container-lowest rounded-xl border border-outline-variant/30 shadow-xs p-space-md sm:p-space-lg flex flex-col md:flex-row md:items-center justify-between gap-4 relative overflow-hidden">
+            <div className="flex flex-col gap-1.5 z-10">
+              <Breadcrumb
+                items={[
+                  { label: t("common.home", "Trang chủ"), href: "/", icon: "home" },
+                  {
+                    label:
+                      activeProject?.name ||
+                      t("nav.dashboard", "Tổng quan dự án"),
+                  },
+                ]}
+              />
+              <div className="flex flex-wrap items-center gap-2 pt-0.5">
+                <h1 className="font-headline-sm text-xl sm:text-2xl text-on-surface font-bold tracking-tight">
                   {activeProject
                     ? `${t("topbar.project_prefix", "Dự án:")} ${activeProject.name}`
                     : t("dashboard.project_default_title", "Dự án CSKH & Hỗ trợ Sản phẩm CS-RAG-01")}
                 </h1>
-                <span className="font-code-sm text-[11px] px-2.5 py-0.5 rounded-full bg-primary text-white font-semibold shadow-xs inline-flex items-center gap-1">
-                  <span className="material-symbols-outlined text-[13px] text-white">verified</span>
+                <span className="font-code-sm text-[11px] px-2.5 py-0.5 rounded-full bg-primary text-on-primary font-semibold shadow-xs inline-flex items-center gap-1 whitespace-nowrap">
+                  <span className="material-symbols-outlined text-[13px]">verified</span>
                   <span>{t("dashboard.status_active", "Đang hoạt động")}</span>
                 </span>
               </div>
-              <p className="font-body-sm text-xs sm:text-sm text-on-surface-variant max-w-2xl leading-relaxed mt-0.5">
-                {activeProject?.description || t("dashboard.default_desc", "Hệ thống hỏi đáp tài liệu và theo dõi tiến độ công việc dựa trên RAG.")}
+              <p className="font-body-sm text-xs sm:text-sm text-on-surface-variant max-w-2xl leading-relaxed">
+                {activeProject?.description ||
+                  t(
+                    "dashboard.default_desc",
+                    "Hệ thống hỏi đáp tài liệu và theo dõi tiến độ công việc dựa trên RAG."
+                  )}
               </p>
             </div>
-            <div className="flex items-center gap-2 shrink-0 z-10">
+            <div className="flex flex-wrap items-center gap-2 shrink-0 z-10">
               <button
+                type="button"
                 onClick={handleSync}
                 disabled={syncing}
-                className="flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-surface-container-low hover:bg-surface-container-high text-on-surface font-label-md text-xs sm:text-sm font-medium border border-outline-variant/50 transition-all shadow-sm active:scale-[0.98]"
+                className="flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-surface-container-low hover:bg-surface-container-high text-on-surface font-label-md text-xs sm:text-sm font-medium border border-outline-variant/30 transition-all shadow-xs cursor-pointer whitespace-nowrap"
               >
-                <span className={`material-symbols-outlined text-[18px] ${syncing ? "animate-spin text-primary" : ""}`}>
+                <span
+                  className={`material-symbols-outlined text-[18px] ${
+                    syncing ? "animate-spin text-primary" : ""
+                  }`}
+                >
                   sync
                 </span>
                 <span>
                   {syncing
                     ? t("dashboard.syncing", "Đang đồng bộ...")
                     : syncedSuccess
-                    ? t("dashboard.synced", "Đã đồng bộ!")
-                    : t("dashboard.sync_index", "Đồng bộ Index")}
+                      ? t("dashboard.synced", "Đã đồng bộ!")
+                      : t("dashboard.sync_index", "Đồng bộ Index")}
                 </span>
               </button>
-              <Link
-                href="/ingest"
-                className="flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-primary hover:bg-primary-container text-on-primary font-label-md text-xs sm:text-sm font-medium shadow-sm transition-all active:scale-[0.98]"
-              >
-                <span className="material-symbols-outlined text-[18px]">upload_file</span>
-                <span>{t("dashboard.upload_new_doc", "Tải tài liệu mới")}</span>
-              </Link>
+              <Can I="document:create">
+                <Link
+                  href="/documents?tab=upload"
+                  className="flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-primary hover:bg-primary-container text-on-primary font-label-md text-xs sm:text-sm font-medium shadow-xs transition-all whitespace-nowrap"
+                >
+                  <span className="material-symbols-outlined text-[18px]">upload_file</span>
+                  <span>{t("dashboard.upload_new_doc", "Tải tài liệu mới")}</span>
+                </Link>
+              </Can>
             </div>
           </section>
 
           {/* 4 Metric Cards */}
           <section className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-space-md">
-            {/* Card 1 */}
-            <div className="bg-surface-container-lowest p-space-md rounded-xl border border-outline-variant/40 shadow-sm flex flex-col justify-between hover:shadow-md transition-shadow">
+            <div className="bg-surface-container-lowest p-space-md rounded-xl border border-outline-variant/30 shadow-xs flex flex-col justify-between">
               <div className="flex items-start justify-between">
                 <div>
                   <span className="font-label-sm text-xs text-on-surface-variant font-medium">
@@ -157,7 +186,10 @@ export default function OverviewPage() {
                 <span className="text-primary font-medium flex items-center gap-1">
                   <span className="material-symbols-outlined text-[15px]">trending_up</span>
                   {docs.length > 0
-                    ? t("dashboard.ready_docs", { count: docs.length, defaultValue: `${docs.length} tệp đã sẵn sàng` })
+                    ? t("dashboard.ready_docs", {
+                        count: docs.length,
+                        defaultValue: `${docs.length} tệp đã sẵn sàng`,
+                      })
                     : t("dashboard.no_docs", "Chưa có tệp")}
                 </span>
                 <span className="text-on-surface-variant text-[11px] font-code-sm">
@@ -168,8 +200,7 @@ export default function OverviewPage() {
               </div>
             </div>
 
-            {/* Card 2 */}
-            <div className="bg-surface-container-lowest p-space-md rounded-xl border border-outline-variant/40 shadow-sm flex flex-col justify-between hover:shadow-md transition-shadow">
+            <div className="bg-surface-container-lowest p-space-md rounded-xl border border-outline-variant/30 shadow-xs flex flex-col justify-between">
               <div className="flex items-start justify-between">
                 <div>
                   <span className="font-label-sm text-xs text-on-surface-variant font-medium">
@@ -187,15 +218,16 @@ export default function OverviewPage() {
                 </div>
               </div>
               <div className="mt-space-md pt-2 border-t border-surface-container-high flex items-center justify-between font-label-sm text-xs">
-                <span className="text-on-surface-variant">{t("dashboard.metric_response_speed", "Tốc độ phản hồi:")}</span>
+                <span className="text-on-surface-variant">
+                  {t("dashboard.metric_response_speed", "Tốc độ phản hồi:")}
+                </span>
                 <span className="text-primary font-semibold font-code-sm bg-primary/10 px-2 py-0.5 rounded text-[11px]">
-                  Real-time SSE
+                  {t("dashboard.realtime_stream", "Real-time SSE")}
                 </span>
               </div>
             </div>
 
-            {/* Card 3 */}
-            <div className="bg-surface-container-lowest p-space-md rounded-xl border border-outline-variant/40 shadow-sm flex flex-col justify-between hover:shadow-md transition-shadow">
+            <div className="bg-surface-container-lowest p-space-md rounded-xl border border-outline-variant/30 shadow-xs flex flex-col justify-between">
               <div className="flex items-start justify-between">
                 <div>
                   <span className="font-label-sm text-xs text-on-surface-variant font-medium">
@@ -205,7 +237,7 @@ export default function OverviewPage() {
                     {docs.length > 0 ? "99.4%" : "N/A"}
                   </div>
                 </div>
-                <div className="w-10 h-10 rounded-lg bg-tertiary-fixed/40 text-tertiary flex items-center justify-center border border-tertiary-fixed">
+                <div className="w-10 h-10 rounded-lg bg-tertiary-fixed/40 text-tertiary flex items-center justify-center border border-tertiary/30">
                   <span className="material-symbols-outlined text-[22px]">fact_check</span>
                 </div>
               </div>
@@ -215,20 +247,22 @@ export default function OverviewPage() {
                   {t("dashboard.metric_verified_cs", "Strict Citations")}
                 </span>
                 <span className="text-on-surface-variant text-[11px] font-code-sm">
-                  {t("dashboard.topk_chunks", "Top-k: 5 chunks")}
+                  {t("dashboard.topk_chunks", "Top-k: 15 chunks")}
                 </span>
               </div>
             </div>
 
-            {/* Card 4 */}
-            <div className="bg-surface-container-lowest p-space-md rounded-xl border border-outline-variant/40 shadow-sm flex flex-col justify-between hover:shadow-md transition-shadow">
+            <div className="bg-surface-container-lowest p-space-md rounded-xl border border-outline-variant/30 shadow-xs flex flex-col justify-between">
               <div className="flex items-start justify-between">
                 <div>
                   <span className="font-label-sm text-xs text-on-surface-variant font-medium">
                     {t("dashboard.metric_access_groups", "Nhóm quyền truy cập")}
                   </span>
                   <div className="font-headline-xl text-2xl sm:text-3xl font-bold text-on-surface mt-1 tracking-tight">
-                    {uniqueTagsCount} <span className="font-body-md text-sm font-medium text-on-surface-variant">{t("dashboard.access_tags_unit", "Access Tags")}</span>
+                    {uniqueTagsCount}{" "}
+                    <span className="font-body-md text-sm font-medium text-on-surface-variant">
+                      {t("dashboard.access_tags_unit", "Access Tags")}
+                    </span>
                   </div>
                 </div>
                 <div className="w-10 h-10 rounded-lg bg-primary-fixed text-on-primary-fixed flex items-center justify-center border border-primary-fixed-dim">
@@ -238,7 +272,10 @@ export default function OverviewPage() {
               <div className="mt-space-md pt-2 border-t border-surface-container-high flex items-center justify-between font-label-sm text-xs">
                 <span className="text-on-surface font-semibold flex items-center gap-1">
                   <span className="h-2 w-2 rounded-full bg-primary"></span>
-                  {t("dashboard.members_count", { count: membersCount, defaultValue: `${membersCount} thành viên` })}
+                  {t("dashboard.members_count", {
+                    count: membersCount,
+                    defaultValue: `${membersCount} thành viên`,
+                  })}
                 </span>
                 <span className="text-on-surface-variant text-[11px] font-code-sm">
                   {t("dashboard.rbac_active", "RBAC Active")}
@@ -249,10 +286,9 @@ export default function OverviewPage() {
 
           {/* 2-Column Split: 60% Left, 40% Right */}
           <section className="grid grid-cols-1 lg:grid-cols-12 gap-space-lg items-start">
-            {/* Left Column (60% - col-span-7) */}
             <div className="lg:col-span-7 flex flex-col gap-space-lg">
               {/* Recent Questions Table */}
-              <div className="bg-surface-container-lowest rounded-xl border border-outline-variant/40 shadow-sm p-space-md sm:p-space-lg flex flex-col">
+              <div className="bg-surface-container-lowest rounded-xl border border-outline-variant/30 shadow-xs p-space-md sm:p-space-lg flex flex-col">
                 <div className="flex flex-wrap items-center justify-between gap-space-sm pb-space-md border-b border-surface-container-high">
                   <div className="flex items-center gap-2">
                     <span className="material-symbols-outlined text-primary text-[20px]">chat_bubble</span>
@@ -261,13 +297,15 @@ export default function OverviewPage() {
                     </h2>
                   </div>
                   <div className="flex items-center gap-2">
-                    <span className="font-code-sm text-[11px] px-2 py-0.5 rounded bg-surface-container-low text-on-surface-variant border border-outline-variant/40">
+                    <span className="font-code-sm text-[11px] px-2 py-0.5 rounded bg-surface-container-low text-on-surface-variant border border-outline-variant/30">
                       {t("dashboard.realtime_stream", "Real-time Stream")}
                     </span>
                     <button
+                      type="button"
                       onClick={loadDashboardData}
-                      className="p-1.5 rounded text-on-surface-variant hover:bg-surface-container-low text-[18px]"
+                      className="p-1.5 rounded text-on-surface-variant hover:bg-surface-container-low text-[18px] cursor-pointer"
                       title={t("dashboard.reload_table", "Tải lại bảng")}
+                      aria-label={t("dashboard.reload_table", "Tải lại bảng")}
                     >
                       <span className="material-symbols-outlined text-[18px]">refresh</span>
                     </button>
@@ -284,7 +322,10 @@ export default function OverviewPage() {
                         {t("dashboard.no_conversations_title", "Chưa có phiên hỏi đáp nào")}
                       </p>
                       <p className="text-xs text-on-surface-variant mt-0.5">
-                        {t("dashboard.no_conversations_desc", "Hãy đặt câu hỏi trong RAG để trải nghiệm tìm kiếm câu trả lời có trích dẫn nguồn.")}
+                        {t(
+                          "dashboard.no_conversations_desc",
+                          "Hãy đặt câu hỏi trong RAG để trải nghiệm tìm kiếm câu trả lời có trích dẫn nguồn."
+                        )}
                       </p>
                     </div>
                     <Link
@@ -299,28 +340,36 @@ export default function OverviewPage() {
                     <table className="w-full text-left font-body-sm text-[13px] border-collapse">
                       <thead>
                         <tr className="bg-surface-container-low/80 text-on-surface-variant font-label-sm text-[12px] border-b border-surface-container-high">
-                          <th className="py-2.5 px-3 font-semibold">{t("dashboard.col_question", "Tiêu đề hội thoại")}</th>
-                          <th className="py-2.5 px-3 font-semibold text-right">{t("dashboard.col_time", "Thời gian")}</th>
-                          <th className="py-2.5 px-3 text-right font-semibold">{t("dashboard.col_actions", "Thao tác")}</th>
+                          <th className="py-2.5 px-3 font-semibold">
+                            {t("dashboard.col_question", "Tiêu đề hội thoại")}
+                          </th>
+                          <th className="py-2.5 px-3 font-semibold text-right">
+                            {t("dashboard.col_time", "Thời gian")}
+                          </th>
+                          <th className="py-2.5 px-3 text-right font-semibold">
+                            {t("dashboard.col_actions", "Thao tác")}
+                          </th>
                         </tr>
                       </thead>
                       <tbody className="divide-y divide-surface-container-high/60">
                         {conversations.slice(0, 5).map((conv) => (
                           <tr key={conv.id} className="hover:bg-surface-container-low/60 transition-colors">
                             <td className="py-3 px-3">
-                              <div className="font-medium text-on-surface line-clamp-1 text-[13px]">{conv.title}</div>
+                              <div className="font-medium text-on-surface line-clamp-1 text-[13px]">
+                                {conv.title}
+                              </div>
                               <span className="text-[11px] text-secondary font-medium flex items-center gap-1 mt-0.5">
                                 <span className="material-symbols-outlined text-[13px]">check_circle</span>
                                 {t("dashboard.conv_saved", "Hội thoại RAG đã lưu")}
                               </span>
                             </td>
                             <td className="py-3 px-3 text-right font-code-sm text-[11px] text-on-surface-variant whitespace-nowrap">
-                              {new Date(conv.created_at).toLocaleDateString(i18n.language === "vi" ? "vi-VN" : "en-US")}
+                              {new Date(conv.created_at).toLocaleDateString(locale)}
                             </td>
                             <td className="py-3 px-3 text-right">
                               <Link
-                                href="/chat"
-                                className="px-2.5 py-1 rounded bg-surface-container hover:bg-primary hover:text-on-primary text-xs font-medium transition-colors"
+                                href={`/chat?conv=${encodeURIComponent(conv.id)}`}
+                                className="px-2.5 py-1 rounded-lg bg-surface-container hover:bg-primary hover:text-on-primary text-xs font-medium transition-colors whitespace-nowrap inline-block"
                               >
                                 {t("dashboard.view_conv", "Xem")}
                               </Link>
@@ -332,7 +381,7 @@ export default function OverviewPage() {
                   </div>
                 )}
 
-                <div className="flex items-center justify-between pt-space-sm mt-2 font-label-sm text-[12px] text-on-surface-variant">
+                <div className="flex flex-wrap items-center justify-between gap-2 pt-space-sm mt-2 font-label-sm text-[12px] text-on-surface-variant">
                   <span>
                     {t("dashboard.showing_conversations", {
                       shown: Math.min(conversations.length, 5),
@@ -340,39 +389,49 @@ export default function OverviewPage() {
                       defaultValue: `Hiển thị ${Math.min(conversations.length, 5)} trong tổng số ${conversations.length} phiên trò chuyện`,
                     })}
                   </span>
-                  <Link href="/chat" className="text-primary font-medium hover:underline flex items-center gap-0.5">
+                  <Link
+                    href="/chat"
+                    className="text-primary font-medium hover:underline flex items-center gap-0.5"
+                  >
                     {t("dashboard.view_all_rag_history", "Xem toàn bộ lịch sử RAG")}{" "}
                     <span className="material-symbols-outlined text-[15px]">arrow_forward</span>
                   </Link>
                 </div>
               </div>
 
-              {/* Department Distribution & Vector Storage */}
-              <div className="bg-surface-container-lowest rounded-xl border border-outline-variant/40 shadow-sm p-space-md sm:p-space-lg flex flex-col gap-space-md">
-                <div className="flex items-center justify-between">
+              {/* Access Tag Distribution & Vector Storage */}
+              <div className="bg-surface-container-lowest rounded-xl border border-outline-variant/30 shadow-xs p-space-md sm:p-space-lg flex flex-col gap-space-md">
+                <div className="flex flex-wrap items-center justify-between gap-2">
                   <div className="flex items-center gap-2">
                     <span className="material-symbols-outlined text-primary text-[20px]">donut_small</span>
                     <h2 className="font-headline-sm text-base sm:text-lg font-bold text-on-surface">
-                      {t("dashboard.dept_distribution_title", "Phân bổ tài liệu theo Access Tag")}
+                      {t("dashboard.tag_distribution_title", "Phân bổ tài liệu theo Access Tag")}
                     </h2>
                   </div>
                   <span className="font-code-sm text-[11px] text-on-surface-variant">
-                    {t("dashboard.docs_in_kb", { count: docs.length, defaultValue: `${docs.length} tệp trong kho tri thức` })}
+                    {t("dashboard.docs_in_kb", {
+                      count: docs.length,
+                      defaultValue: `${docs.length} tệp trong kho tri thức`,
+                    })}
                   </span>
                 </div>
 
                 {tagDistribution.length === 0 ? (
                   <div className="p-6 rounded-lg bg-surface-container-low text-center text-xs text-on-surface-variant">
-                    {t("dashboard.no_tags_desc", "Chưa có tài liệu nào để phân tích phân bổ quyền truy cập.")}
+                    {t(
+                      "dashboard.no_tags_desc",
+                      "Chưa có tài liệu nào để phân tích phân bổ quyền truy cập."
+                    )}
                   </div>
                 ) : (
                   <div className="flex flex-col gap-3">
-                    {tagDistribution.map((item, idx) => (
-                      <div key={idx}>
+                    {tagDistribution.map((item) => (
+                      <div key={item.tag}>
                         <div className="flex items-center justify-between text-[13px] font-medium mb-1">
                           <span className="flex items-center gap-2 text-on-surface">
                             <span className={`w-2.5 h-2.5 rounded ${item.color}`}></span>
-                            Access Tag: <code className="text-xs">{item.tag}</code>
+                            <span>{t("dashboard.access_tag_prefix", "Access Tag:")}</span>
+                            <code className="text-xs font-code-sm">{item.tag}</code>
                           </span>
                           <span className="font-code-sm text-[12px] text-on-surface font-semibold">
                             {t("dashboard.tag_item_count", {
@@ -383,7 +442,10 @@ export default function OverviewPage() {
                           </span>
                         </div>
                         <div className="w-full h-2 rounded-full bg-surface-container-high overflow-hidden">
-                          <div className={`${item.color} h-full rounded-full`} style={{ width: `${item.percent}%` }}></div>
+                          <div
+                            className={`${item.color} h-full rounded-full`}
+                            style={{ width: `${item.percent}%` }}
+                          ></div>
                         </div>
                       </div>
                     ))}
@@ -392,16 +454,28 @@ export default function OverviewPage() {
 
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 sm:gap-space-sm pt-space-xs mt-1 border-t border-surface-container-high text-center">
                   <div className="p-2 rounded bg-surface-container-low">
-                    <span className="text-[11px] text-on-surface-variant block">{t("dashboard.engine_embedding", "Embedding Engine")}</span>
-                    <span className="font-code-sm text-[12px] font-semibold text-primary">all-MiniLM-L6-v2</span>
+                    <span className="text-[11px] text-on-surface-variant block">
+                      {t("dashboard.engine_embedding", "Embedding Engine")}
+                    </span>
+                    <span className="font-code-sm text-[12px] font-semibold text-primary">
+                      all-MiniLM-L6-v2
+                    </span>
                   </div>
                   <div className="p-2 rounded bg-surface-container-low">
-                    <span className="text-[11px] text-on-surface-variant block">{t("dashboard.engine_dimension", "Vector Dimension")}</span>
-                    <span className="font-code-sm text-[12px] font-semibold text-primary">384 dims (Cosine)</span>
+                    <span className="text-[11px] text-on-surface-variant block">
+                      {t("dashboard.engine_dimension", "Vector Dimension")}
+                    </span>
+                    <span className="font-code-sm text-[12px] font-semibold text-primary">
+                      384 dims (Cosine)
+                    </span>
                   </div>
                   <div className="p-2 rounded bg-surface-container-low">
-                    <span className="text-[11px] text-on-surface-variant block">{t("dashboard.engine_reranker", "Reranker Module")}</span>
-                    <span className="font-code-sm text-[12px] font-semibold text-primary">Identity (RRF k=60)</span>
+                    <span className="text-[11px] text-on-surface-variant block">
+                      {t("dashboard.engine_reranker", "Reranker Module")}
+                    </span>
+                    <span className="font-code-sm text-[12px] font-semibold text-primary">
+                      RRF (k=60)
+                    </span>
                   </div>
                 </div>
               </div>
@@ -410,7 +484,7 @@ export default function OverviewPage() {
             {/* Right Column (40% - col-span-5) */}
             <div className="lg:col-span-5 flex flex-col gap-4 sm:gap-6">
               {/* Recently uploaded documents */}
-              <div className="bg-surface-container-lowest rounded-xl border border-outline-variant/40 shadow-sm p-4 sm:p-5 flex flex-col gap-3">
+              <div className="bg-surface-container-lowest rounded-xl border border-outline-variant/30 shadow-xs p-4 sm:p-5 flex flex-col gap-3">
                 <div className="flex items-center justify-between">
                   <div className="flex items-center gap-2">
                     <span className="material-symbols-outlined text-primary text-[20px]">upload_file</span>
@@ -418,7 +492,7 @@ export default function OverviewPage() {
                       {t("dashboard.recent_docs_title", "Tài liệu nạp gần đây")}
                     </h2>
                   </div>
-                  <Link href="/ingest" className="text-xs text-primary font-medium hover:underline">
+                  <Link href="/documents" className="text-xs text-primary font-medium hover:underline">
                     {t("dashboard.view_all", "Xem tất cả")}
                   </Link>
                 </div>
@@ -429,13 +503,15 @@ export default function OverviewPage() {
                     <p className="text-xs font-medium text-on-surface">
                       {t("dashboard.no_recent_docs_title", "Chưa có tài liệu nào trong dự án")}
                     </p>
-                    <Link
-                      href="/ingest"
-                      className="text-xs font-semibold text-primary hover:underline flex items-center gap-1"
-                    >
-                      {t("dashboard.upload_first_doc", "+ Tải tài liệu đầu tiên")}{" "}
-                      <span className="material-symbols-outlined text-sm">arrow_forward</span>
-                    </Link>
+                    <Can I="document:create">
+                      <Link
+                        href="/documents?tab=upload"
+                        className="text-xs font-semibold text-primary hover:underline flex items-center gap-1"
+                      >
+                        {t("dashboard.upload_first_doc", "+ Tải tài liệu đầu tiên")}{" "}
+                        <span className="material-symbols-outlined text-sm">arrow_forward</span>
+                      </Link>
+                    </Can>
                   </div>
                 ) : (
                   <div className="flex flex-col gap-2">
@@ -445,13 +521,18 @@ export default function OverviewPage() {
                         className="flex items-center justify-between p-2.5 rounded-lg bg-surface-container-low border border-outline-variant/20 hover:border-primary/40 transition-all"
                       >
                         <div className="flex items-center gap-2.5 min-w-0">
-                          <span className="material-symbols-outlined text-[20px] text-primary">
+                          <span className="material-symbols-outlined text-[20px] text-primary shrink-0">
                             description
                           </span>
                           <div className="flex flex-col min-w-0">
-                            <span className="text-xs font-semibold text-on-surface truncate">{doc.title}</span>
+                            <span className="text-xs font-semibold text-on-surface truncate">
+                              {doc.title}
+                            </span>
                             <span className="text-[10px] font-code-sm text-on-surface-variant">
-                              v{doc.latest_version_number || 1} · {doc.latest_uploaded_at ? new Date(doc.latest_uploaded_at).toLocaleDateString(i18n.language === "vi" ? "vi-VN" : "en-US") : t("dashboard.today", "Hôm nay")}
+                              v{doc.latest_version_number || 1} ·{" "}
+                              {doc.latest_uploaded_at
+                                ? new Date(doc.latest_uploaded_at).toLocaleDateString(locale)
+                                : t("dashboard.today", "Hôm nay")}
                             </span>
                           </div>
                         </div>
@@ -465,7 +546,7 @@ export default function OverviewPage() {
 
                 <Link
                   href="/chat"
-                  className="w-full flex items-center justify-center gap-2 py-2.5 rounded-lg bg-primary hover:bg-primary-container text-on-primary font-label-md text-xs sm:text-sm font-semibold transition-all shadow-sm active:scale-[0.98]"
+                  className="w-full flex items-center justify-center gap-2 py-2.5 rounded-lg bg-primary hover:bg-primary-container text-on-primary font-label-md text-xs sm:text-sm font-semibold transition-all shadow-xs"
                 >
                   <span className="material-symbols-outlined text-[18px]">smart_toy</span>
                   <span>{t("dashboard.try_playground_cta", "Truy cập RAG")}</span>
@@ -474,7 +555,7 @@ export default function OverviewPage() {
               </div>
 
               {/* Compact System & Infrastructure Status */}
-              <div className="bg-surface-container-lowest rounded-xl border border-outline-variant/40 shadow-sm p-4 sm:p-5 flex flex-col gap-3">
+              <div className="bg-surface-container-lowest rounded-xl border border-outline-variant/30 shadow-xs p-4 sm:p-5 flex flex-col gap-3">
                 <div className="flex items-center justify-between pb-2 border-b border-surface-container-high">
                   <div className="flex items-center gap-2">
                     <span className="material-symbols-outlined text-primary text-[20px]">dns</span>
@@ -489,19 +570,27 @@ export default function OverviewPage() {
 
                 <div className="grid grid-cols-2 gap-2 text-xs">
                   <div className="p-2.5 rounded-lg bg-surface-container-low flex flex-col gap-0.5">
-                    <span className="text-[10px] uppercase font-semibold text-on-surface-variant">Vector DB</span>
+                    <span className="text-[10px] uppercase font-semibold text-on-surface-variant">
+                      {t("dashboard.infra_vectordb", "Vector DB")}
+                    </span>
                     <span className="font-medium text-on-surface">PostgreSQL + pgvector</span>
                   </div>
                   <div className="p-2.5 rounded-lg bg-surface-container-low flex flex-col gap-0.5">
-                    <span className="text-[10px] uppercase font-semibold text-on-surface-variant">{t("dashboard.infra_storage", "Lưu trữ tệp")}</span>
+                    <span className="text-[10px] uppercase font-semibold text-on-surface-variant">
+                      {t("dashboard.infra_storage", "Lưu trữ tệp")}
+                    </span>
                     <span className="font-medium text-on-surface">MinIO S3 Bucket</span>
                   </div>
                   <div className="p-2.5 rounded-lg bg-surface-container-low flex flex-col gap-0.5">
-                    <span className="text-[10px] uppercase font-semibold text-on-surface-variant">{t("dashboard.infra_retrieval", "Truy xuất")}</span>
+                    <span className="text-[10px] uppercase font-semibold text-on-surface-variant">
+                      {t("dashboard.infra_retrieval", "Truy xuất")}
+                    </span>
                     <span className="font-medium text-on-surface">Hybrid (Vector + FTS)</span>
                   </div>
                   <div className="p-2.5 rounded-lg bg-surface-container-low flex flex-col gap-0.5">
-                    <span className="text-[10px] uppercase font-semibold text-on-surface-variant">{t("dashboard.infra_sync", "Đồng bộ")}</span>
+                    <span className="text-[10px] uppercase font-semibold text-on-surface-variant">
+                      {t("dashboard.infra_sync", "Đồng bộ")}
+                    </span>
                     <span className="font-medium text-on-surface">OpenProject Live</span>
                   </div>
                 </div>

@@ -5,6 +5,8 @@ from dataclasses import dataclass
 from datetime import UTC, datetime
 from enum import StrEnum
 
+from ragapp.modules.query_pipeline.cache import invalidate_project_query_cache
+
 
 class SyncJobStatus(StrEnum):
     PENDING = "pending"
@@ -95,6 +97,7 @@ def mark_job_done(
     job.tickets_processed = tickets_processed
     job.tickets_updated = tickets_updated
     job.completed_at = datetime.now(UTC)
+    invalidate_project_query_cache(job.project_id)
     if message:
         job.message = message
     else:

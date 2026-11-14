@@ -24,6 +24,11 @@ export function useConversations() {
   const lastLoadedIdRef = useRef<string | null>(null);
   const prevProjectIdRef = useRef<string | null>(null);
   const isInitialMount = useRef(true);
+  const messagesCountRef = useRef<number>(messages.length);
+
+  useEffect(() => {
+    messagesCountRef.current = messages.length;
+  }, [messages.length]);
 
   const fetchConversations = useCallback(
     async (userId?: string) => {
@@ -38,13 +43,13 @@ export function useConversations() {
   );
 
   useEffect(() => {
-    fetchConversations();
+    void fetchConversations();
     if (isInitialMount.current) {
       isInitialMount.current = false;
       prevProjectIdRef.current = activeProjectId;
-      dispatch(resetChat());
     } else if (prevProjectIdRef.current !== activeProjectId) {
       prevProjectIdRef.current = activeProjectId;
+      lastLoadedIdRef.current = null;
       dispatch(resetChat());
     }
   }, [fetchConversations, activeProjectId, dispatch]);
@@ -60,47 +65,77 @@ export function useConversations() {
     }
 
     lastLoadedIdRef.current = activeId;
+
+    // Preserve live streamed messages (including confidence, query_id, stage_timings_ms)
+    // when a brand-new conversation receives its server ID on stream completion.
+    if (messagesCountRef.current > 0) {
+      return;
+    }
+
+    let cancelled = false;
     dispatch(setFetchingHistory(true));
     getConversation(activeId)
       .then((detail) => {
-        if (detail?.messages) {
+        if (!cancelled && detail?.messages) {
           dispatch(setMessages(detail.messages));
         }
       })
       .catch((err) => {
-        console.warn("Failed to get conversation detail:", err);
+        if (!cancelled) {
+          console.warn("Failed to get conversation detail:", err);
+        }
       })
       .finally(() => {
-        dispatch(setFetchingHistory(false));
+        if (!cancelled) {
+          dispatch(setFetchingHistory(false));
+        }
       });
+
+    return () => {
+      cancelled = true;
+    };
   }, [activeId, dispatch]);
 
-  const selectConversation = (id: string | null) => {
-    if (id === null) {
-      dispatch(resetChat());
-      return;
-    }
-    if (id === activeId) return;
-    dispatch(setMessages([]));
-    dispatch(setActiveId(id));
-  };
+  const selectConversation = useCallback(
+    (id: string | null) => {
+      if (id === null) {
+        lastLoadedIdRef.current = null;
+        dispatch(resetChat());
+        return;
+      }
+      if (id === activeId && messagesCountRef.current > 0) return;
+      lastLoadedIdRef.current = null;
+      messagesCountRef.current = 0;
+      dispatch(setActiveCitation(null));
+      dispatch(setMessages([]));
+      dispatch(setActiveId(id));
+    },
+    [activeId, dispatch]
+  );
 
-  const startNewChat = () => {
+  const startNewChat = useCallback(() => {
+    lastLoadedIdRef.current = null;
+    messagesCountRef.current = 0;
     dispatch(resetChat());
-  };
+  }, [dispatch]);
 
-  const deleteChatThread = async (id: string) => {
-    try {
+  const deleteChatThread = useCallback(
+    async (id: string) => {
       await deleteConversation(id);
+      if (lastLoadedIdRef.current === id) {
+        lastLoadedIdRef.current = null;
+      }
       dispatch(removeConversation(id));
-    } catch (err) {
-      console.error("Failed to delete conversation:", err);
-    }
-  };
+    },
+    [dispatch]
+  );
 
-  const selectCitation = (selection: ActiveCitation | null) => {
-    dispatch(setActiveCitation(selection));
-  };
+  const selectCitation = useCallback(
+    (selection: ActiveCitation | null) => {
+      dispatch(setActiveCitation(selection));
+    },
+    [dispatch]
+  );
 
   return {
     conversations,

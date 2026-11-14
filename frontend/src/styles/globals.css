@@ -5,19 +5,13 @@
 @tailwind utilities;
 
 body {
-  background-color: var(--bg-canvas);
-  color: var(--fg-primary);
+  background-color: rgb(var(--md-surface-container));
+  color: rgb(var(--md-on-surface));
   font-family: var(--font-sans);
 }
 
-* {
-  transition-property: background-color, border-color, color, box-shadow;
-  transition-duration: var(--duration-fast);
-  transition-timing-function: var(--ease-out);
-}
-
 .material-symbols-outlined {
-  font-family: 'Material Symbols Outlined';
+  font-family: "Material Symbols Outlined";
   font-weight: normal;
   font-style: normal;
   line-height: 1;
@@ -27,8 +21,20 @@ body {
   white-space: nowrap;
   word-wrap: normal;
   direction: ltr;
-  font-feature-settings: 'liga';
+  font-feature-settings: "liga";
   -webkit-font-smoothing: antialiased;
+}
+
+/* Utility classes for hidden scrollbars on horizontal tab bars */
+.no-scrollbar::-webkit-scrollbar,
+.scrollbar-none::-webkit-scrollbar {
+  display: none;
+}
+
+.no-scrollbar,
+.scrollbar-none {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
 }
 
 /* Prevent mobile browsers (especially iOS Safari) from zooming into inputs */
@@ -42,10 +48,10 @@ body {
   }
 }
 
-/* Ant Design Popover refinements */
+/* Ant Design Popover refinements aligned with MD3 tokens in Light & Dark modes */
 .project-dropdown-popover .ant-popover-inner,
 .notifications-popover .ant-popover-inner {
-  box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.08), 0 8px 10px -6px rgba(0, 0, 0, 0.04) !important;
-  border: 1px solid rgba(226, 232, 240, 0.9) !important;
+  background-color: rgb(var(--md-surface-container-lowest)) !important;
+  box-shadow: var(--shadow-md) !important;
+  border: 1px solid rgb(var(--md-outline-variant) / 0.35) !important;
 }
-

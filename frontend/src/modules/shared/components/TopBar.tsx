@@ -14,6 +14,7 @@ import { setLanguage, toggleMobileSidebar } from "@/modules/shared/store/uiSlice
 import { logout } from "@/modules/auth/store/authSlice";
 import { logoutUser } from "@/modules/auth/api/authApi";
 import { Breadcrumb, type BreadcrumbItem } from "./Breadcrumb";
+import { ThemeToggle } from "./ThemeToggle";
 
 const emptySubscribe = () => () => {};
 
@@ -43,8 +44,13 @@ export function TopBar() {
   }, []);
 
   const handleSearchSubmit = (e: React.KeyboardEvent<HTMLInputElement>) => {
-    if (e.key === "Enter" && quickSearch.trim()) {
-      router.push(`/documents?q=${encodeURIComponent(quickSearch.trim())}`);
+    if (e.key === "Enter") {
+      const term = quickSearch.trim();
+      if (term) {
+        router.push(`/documents?q=${encodeURIComponent(term)}`);
+      } else if (pathname.startsWith("/documents")) {
+        router.push("/documents");
+      }
     }
   };
 
@@ -127,8 +133,8 @@ export function TopBar() {
 
   return (
     <header className="fixed top-0 left-0 lg:left-60 right-0 h-16 bg-surface-container-lowest z-40 px-3 sm:px-space-md lg:px-space-lg shadow-[0_1px_8px_rgba(0,0,0,0.04)] border-b border-outline-variant/30 flex items-center justify-between gap-2 sm:gap-space-md">
-      {/* Left: Hamburger menu (mobile/tablet) & Project selector & dynamic breadcrumb */}
-      <div className="flex items-center gap-2 sm:gap-space-md min-w-0">
+      {/* Left: Hamburger menu (mobile/tablet), Project selector & ultra-wide breadcrumb */}
+      <div className="flex items-center gap-2 sm:gap-space-md min-w-0 flex-1">
         <button
           onClick={() => dispatch(toggleMobileSidebar())}
           className="p-1.5 -ml-1 rounded-lg text-on-surface-variant hover:bg-surface-container-high lg:hidden shrink-0 flex items-center justify-center transition-colors"
@@ -139,23 +145,25 @@ export function TopBar() {
 
         <ProjectDropdown mounted={mounted} />
 
-        <div className="hidden xl:flex items-center min-w-0 pl-1">
-          <Breadcrumb items={topBarBreadcrumbs} />
+        <div className="hidden 2xl:flex items-center min-w-0 pl-1 overflow-hidden">
+          <Breadcrumb items={topBarBreadcrumbs} nowrap />
         </div>
       </div>
 
-      {/* Right: Quick search, Index stats, notifications, profile */}
-      <div className="flex items-center gap-3">
+      {/* Right: Quick search, Index stats, theme, language, notifications, profile */}
+      <div className="flex items-center gap-2 sm:gap-2.5 shrink-0">
         {/* Quick Search */}
         <div className="relative hidden md:flex items-center">
           <span className="material-symbols-outlined absolute left-2.5 text-outline text-[16px]">search</span>
           <input
             ref={searchInputRef}
+            data-testid="topbar-quick-search"
             value={quickSearch}
             onChange={(e) => setQuickSearch(e.target.value)}
             onKeyDown={handleSearchSubmit}
-            className="pl-8 pr-12 py-1.5 bg-surface-container-low rounded-lg font-body-sm text-xs text-on-surface placeholder:text-outline border border-outline-variant/20 focus:outline-none focus:ring-1 focus:ring-primary w-64 transition-all"
-            placeholder={t("topbar.quick_search_placeholder", "Tìm kiếm nhanh kiến thức... (Ctrl+K)")}
+            aria-label={t("topbar.quick_search_placeholder", "Tìm kiếm nhanh tài liệu... (Ctrl+K)")}
+            className="pl-8 pr-11 py-1.5 bg-surface-container-low rounded-lg font-body-sm text-xs text-on-surface placeholder:text-outline border border-outline-variant/20 focus:outline-none focus:ring-1 focus:ring-primary w-48 lg:w-56 xl:w-64 transition-all"
+            placeholder={t("topbar.quick_search_placeholder", "Tìm kiếm nhanh tài liệu... (Ctrl+K)")}
             type="text"
           />
           <span className="font-code-sm text-[10px] px-1.5 py-0.5 bg-surface-container-high text-on-surface-variant rounded absolute right-1.5 font-medium pointer-events-none">
@@ -164,9 +172,9 @@ export function TopBar() {
         </div>
 
         {/* Index Chunks Badge */}
-        <div className="hidden lg:flex items-center gap-1.5 px-2.5 py-1 bg-surface-container-low rounded-lg font-code-sm text-xs text-on-surface-variant border border-outline-variant/20 shadow-xs">
-          <span className="material-symbols-outlined text-primary text-[14px]">database</span>
-          <span>
+        <div className="hidden xl:flex items-center gap-1.5 px-2.5 py-1 bg-surface-container-low rounded-lg font-code-sm text-xs text-on-surface-variant border border-outline-variant/20 shadow-xs whitespace-nowrap shrink-0">
+          <span className="material-symbols-outlined text-primary text-[14px] shrink-0">database</span>
+          <span className="whitespace-nowrap">
             {chunkCount !== null
               ? t("topbar.index_chunks_dynamic", {
                   count: chunkCount.toLocaleString(),
@@ -176,17 +184,35 @@ export function TopBar() {
           </span>
         </div>
 
+        {/* Theme Switcher */}
+        <ThemeToggle />
+
         {/* Language selector */}
         <Dropdown
+          trigger={["click"]}
           menu={{
+            selectedKeys: [currentLang],
             items: [
-              { key: "vi", label: "Tiếng Việt (VI)", onClick: () => toggleLanguage("vi") },
-              { key: "en", label: "English (EN)", onClick: () => toggleLanguage("en") },
+              {
+                key: "vi",
+                label: t("topbar.lang_vi", "Tiếng Việt (VI)"),
+                onClick: () => toggleLanguage("vi"),
+              },
+              {
+                key: "en",
+                label: t("topbar.lang_en", "English (EN)"),
+                onClick: () => toggleLanguage("en"),
+              },
             ],
           }}
           placement="bottomRight"
         >
-          <button className="px-2 py-1 rounded-lg text-on-surface-variant hover:bg-surface-container-high text-xs font-code-sm font-semibold border border-outline-variant/20">
+          <button
+            type="button"
+            data-testid="language-switcher"
+            aria-label={t("topbar.switch_language", "Chuyển ngôn ngữ")}
+            className="px-2 py-1 rounded-lg text-on-surface-variant hover:bg-surface-container-high text-xs font-code-sm font-semibold border border-outline-variant/20 cursor-pointer whitespace-nowrap"
+          >
             {currentLang.toUpperCase()}
           </button>
         </Dropdown>
@@ -194,11 +220,12 @@ export function TopBar() {
         {/* Notifications */}
         <NotificationPopover />
 
-        {/* Documentation link */}
+        {/* Document Repository Shortcut */}
         <Link
           href="/documents"
           className="p-1.5 rounded-lg text-on-surface-variant hover:bg-surface-container-high hover:text-on-surface transition-colors hidden sm:inline-flex items-center justify-center"
-          title={t("topbar.docs_tooltip", "Tài liệu hướng dẫn RAG Studio")}
+          title={t("topbar.docs_tooltip", "Kho tài liệu dự án")}
+          aria-label={t("topbar.docs_tooltip", "Kho tài liệu dự án")}
         >
           <span className="material-symbols-outlined text-[20px]">menu_book</span>
         </Link>
@@ -206,6 +233,7 @@ export function TopBar() {
         {/* User Profile */}
         {isAuthenticated && user ? (
           <Dropdown
+            trigger={["click"]}
             menu={{
               items: [
                 {
@@ -242,16 +270,19 @@ export function TopBar() {
             }}
             placement="bottomRight"
           >
-            <button className="flex items-center gap-2 pl-1 border-l border-surface-container-high/60 cursor-pointer hover:opacity-85 transition-opacity">
+            <button
+              type="button"
+              className="flex items-center gap-2 pl-2 border-l border-outline-variant/30 cursor-pointer hover:opacity-85 transition-opacity"
+            >
               {user.avatar ? (
                 /* eslint-disable-next-line @next/next/no-img-element */
                 <img
                   src={user.avatar}
                   alt={user.name}
-                  className="w-8 h-8 rounded-full object-cover border border-outline-variant/30 shadow-xs"
+                  className="w-8 h-8 rounded-full object-cover border border-outline-variant/30 shadow-xs shrink-0"
                 />
               ) : (
-                <div className="w-8 h-8 rounded-full bg-primary flex items-center justify-center text-on-primary font-bold text-xs shadow-xs">
+                <div className="w-8 h-8 rounded-full bg-primary flex items-center justify-center text-on-primary font-bold text-xs shadow-xs shrink-0">
                   {user.name
                     ? user.name
                         .split(" ")
@@ -270,7 +301,7 @@ export function TopBar() {
         ) : (
           <Link
             href="/login"
-            className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-primary text-white text-xs font-semibold hover:bg-primary-container transition-colors shadow-xs"
+            className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-primary text-on-primary text-xs font-semibold hover:bg-primary-container transition-colors shadow-xs whitespace-nowrap"
           >
             <span className="material-symbols-outlined text-[16px]">login</span>
             <span>{t("topbar.login", "Đăng nhập")}</span>
