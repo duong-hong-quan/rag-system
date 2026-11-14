@@ -6,15 +6,22 @@ from functools import lru_cache
 from sentence_transformers import SentenceTransformer
 
 from ragapp.core.config import get_settings
+from ragapp.modules.query_pipeline.cache import query_embedding_cache
 
 
 class SBERTEmbedder:
     def __init__(self, model_name: str | None = None) -> None:
         settings = get_settings()
-        self._model = SentenceTransformer(model_name or settings.embedding_model_name)
+        self._model_name = model_name or settings.embedding_model_name
+        self._model = SentenceTransformer(self._model_name)
 
     def embed_query(self, text: str) -> list[float]:
-        return self._model.encode(text, normalize_embeddings=True).tolist()
+        cached = query_embedding_cache.get(self._model_name, text)
+        if cached is not None:
+            return cached
+        vector: list[float] = self._model.encode(text, normalize_embeddings=True).tolist()
+        query_embedding_cache.set(self._model_name, text, vector)
+        return vector
 
     def embed_documents(self, texts: list[str]) -> list[list[float]]:
         # Batched: ingestion pushes many chunks through at once.

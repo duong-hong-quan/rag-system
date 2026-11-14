@@ -42,7 +42,26 @@ class IngestionJob:
     updated_at: str = field(default_factory=lambda: datetime.now(UTC).isoformat())
 
 
+class JobCancelledError(Exception):
+    """Raised when an active ingestion job has been cancelled by the user."""
+
+
 _JOBS: dict[str, IngestionJob] = {}
+MAX_TRACKED_JOBS = 200
+_TERMINAL_STATUSES = frozenset({JobStatus.DONE, JobStatus.FAILED, JobStatus.CANCELLED})
+
+
+def _prune_jobs(max_jobs: int = MAX_TRACKED_JOBS) -> None:
+    """Evicts oldest terminal jobs so the in-memory tracker stays bounded."""
+    if len(_JOBS) <= max_jobs:
+        return
+    terminal_jobs = sorted(
+        (j for j in _JOBS.values() if j.status in _TERMINAL_STATUSES),
+        key=lambda j: j.updated_at,
+    )
+    overflow = len(_JOBS) - max_jobs
+    for stale in terminal_jobs[:overflow]:
+        _JOBS.pop(stale.job_id, None)
 
 
 def create_job(project_id: str = "", filename: str = "") -> IngestionJob:
@@ -56,11 +75,17 @@ def create_job(project_id: str = "", filename: str = "") -> IngestionJob:
         message="Đang chờ trong hàng đợi xử lý...",
     )
     _JOBS[job.job_id] = job
+    _prune_jobs()
     return job
 
 
 def get_job(job_id: str) -> IngestionJob | None:
     return _JOBS.get(job_id)
+
+
+def is_job_cancelled(job_id: str) -> bool:
+    job = _JOBS.get(job_id)
+    return job is not None and job.status == JobStatus.CANCELLED
 
 
 def list_jobs(project_id: str | None = None, limit: int = 50) -> list[IngestionJob]:
@@ -81,7 +106,7 @@ def update_job_progress(
     total_chunks: int = 0,
 ) -> None:
     job = _JOBS.get(job_id)
-    if not job:
+    if not job or job.status == JobStatus.CANCELLED:
         return
     job.progress = max(0, min(100, progress))
     if isinstance(stage, JobStage):
@@ -101,7 +126,7 @@ def update_job_progress(
 
 def mark_running(job_id: str, message: str = "Bắt đầu xử lý tài liệu...") -> None:
     job = _JOBS.get(job_id)
-    if not job:
+    if not job or job.status == JobStatus.CANCELLED:
         return
     job.status = JobStatus.RUNNING
     job.stage = JobStage.PARSING
@@ -113,12 +138,12 @@ def mark_running(job_id: str, message: str = "Bắt đầu xử lý tài liệu.
 def mark_done(
     job_id: str,
     document_id: str,
-    version_id: str,
+    version_id: str | None,
     total_chunks: int = 0,
     message: str = "Hoàn tất lập chỉ mục vector!",
 ) -> None:
     job = _JOBS.get(job_id)
-    if not job:
+    if not job or job.status == JobStatus.CANCELLED:
         return
     job.status = JobStatus.DONE
     job.stage = JobStage.COMPLETED
@@ -134,7 +159,7 @@ def mark_done(
 
 def mark_failed(job_id: str, error: str) -> None:
     job = _JOBS.get(job_id)
-    if not job:
+    if not job or job.status == JobStatus.CANCELLED:
         return
     job.status = JobStatus.FAILED
     job.stage = JobStage.FAILED

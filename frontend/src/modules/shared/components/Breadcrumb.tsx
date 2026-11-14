@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import type { ReactNode } from "react";
+import { useTranslation } from "react-i18next";
 
 export interface BreadcrumbItem {
   label: string | ReactNode;
@@ -12,22 +13,30 @@ export interface BreadcrumbItem {
 export interface BreadcrumbProps {
   items: BreadcrumbItem[];
   separator?: "slash" | "chevron";
+  nowrap?: boolean;
   className?: string;
 }
 
 export function Breadcrumb({
   items,
   separator = "slash",
+  nowrap = false,
   className = "",
 }: BreadcrumbProps) {
+  const { t } = useTranslation();
+
   if (!items || items.length === 0) return null;
 
   return (
     <nav
-      aria-label="Breadcrumb"
+      aria-label={t("common.breadcrumb", "Điều hướng")}
       className={`flex items-center gap-1.5 font-body-sm text-xs text-on-surface-variant overflow-hidden ${className}`}
     >
-      <ol className="flex items-center gap-1.5 flex-wrap min-w-0">
+      <ol
+        className={`flex items-center gap-1.5 min-w-0 ${
+          nowrap ? "flex-nowrap overflow-hidden" : "flex-wrap"
+        }`}
+      >
         {items.map((item, idx) => {
           const isLast = idx === items.length - 1;
           return (
@@ -44,7 +53,7 @@ export function Breadcrumb({
               {item.href && !isLast ? (
                 <Link
                   href={item.href}
-                  className="inline-flex items-center gap-1 hover:text-primary transition-colors truncate max-w-[180px] sm:max-w-[240px] group"
+                  className="inline-flex items-center gap-1 hover:text-primary transition-colors truncate max-w-[160px] sm:max-w-[220px] group"
                   title={typeof item.label === "string" ? item.label : undefined}
                 >
                   {item.icon && (
@@ -56,7 +65,7 @@ export function Breadcrumb({
                 </Link>
               ) : (
                 <span
-                  className={`inline-flex items-center gap-1 truncate max-w-[200px] sm:max-w-[280px] ${
+                  className={`inline-flex items-center gap-1 truncate max-w-[180px] sm:max-w-[260px] ${
                     isLast
                       ? "text-on-surface font-semibold"
                       : "text-on-surface-variant"

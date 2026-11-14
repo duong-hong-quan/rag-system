@@ -18,4 +18,5 @@ class QueryResponse(BaseModel):
     citations: list[CitationOut]
     abstained: bool
     confidence: float
+    cache_hit: bool = False
     stage_timings_ms: dict[str, float]

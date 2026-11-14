@@ -1,4 +1,4 @@
-import { useRef } from "react";
+import { useEffect, useRef } from "react";
 import { useTranslation } from "react-i18next";
 import { useAppDispatch, useAppSelector } from "@/modules/shared/store/store";
 import {
@@ -25,6 +25,15 @@ export function useChatQuery() {
   const currentStage = useAppSelector((state) => state.conversation.currentStage);
   const abortControllerRef = useRef<AbortController | null>(null);
 
+  useEffect(() => {
+    return () => {
+      if (abortControllerRef.current) {
+        abortControllerRef.current.abort();
+        abortControllerRef.current = null;
+      }
+    };
+  }, []);
+
   const stopQuery = () => {
     if (abortControllerRef.current) {
       abortControllerRef.current.abort();
@@ -37,12 +46,12 @@ export function useChatQuery() {
 
     const controller = new AbortController();
     abortControllerRef.current = controller;
+    let streamedAnyToken = false;
 
     dispatch(setLoading(true));
     dispatch(setCurrentStage(t("playground.stage_starting", "Đang khởi tạo chu trình truy vấn...")));
     dispatch(setActiveCitation(null));
 
-    // 1. Optimistically add user message
     const tempUserMsg: ChatMessageItem = {
       id: `temp-user-${Date.now()}`,
       conversation_id: activeId || "",
@@ -52,7 +61,6 @@ export function useChatQuery() {
     };
     dispatch(addMessage(tempUserMsg));
 
-    // 2. Add placeholder assistant message for streaming tokens
     const streamingAssistantMsg: ChatMessageItem = {
       id: `temp-assistant-${Date.now()}`,
       conversation_id: activeId || "",
@@ -73,9 +81,34 @@ export function useChatQuery() {
             dispatch(updateLastAssistantMessage({ pending_sources: sources }));
           },
           onToken: (token) => {
+            if (token) streamedAnyToken = true;
             dispatch(appendLastMessageToken(token));
           },
           onDone: async (response) => {
+            streamedAnyToken = true;
+            dispatch(
+              updateLastAssistantMessage({
+                id: response.query_id,
+                conversation_id: response.conversation_id || activeId || "",
+                content: response.answer,
+                citations: response.citations,
+                pending_sources: null,
+                abstained: response.abstained,
+                confidence: response.confidence,
+                cache_hit: Boolean(response.cache_hit),
+                error: false,
+                stage_timings_ms: response.stage_timings_ms,
+              })
+            );
+            if (response.query_id) {
+              dispatch(
+                remapActiveCitationMessage({
+                  from: streamingAssistantMsg.id,
+                  to: response.query_id,
+                })
+              );
+            }
+
             if (response.conversation_id) {
               if (response.conversation_id !== activeId) {
                 dispatch(setActiveId(response.conversation_id));
@@ -87,22 +120,6 @@ export function useChatQuery() {
                 console.warn("Failed to refresh conversations onDone:", e);
               }
             }
-
-            dispatch(
-              updateLastAssistantMessage({
-                id: response.query_id,
-                conversation_id: response.conversation_id || activeId || "",
-                content: response.answer,
-                citations: response.citations,
-                pending_sources: null,
-                abstained: response.abstained,
-                confidence: response.confidence,
-                stage_timings_ms: response.stage_timings_ms,
-              })
-            );
-            if (response.query_id) {
-              dispatch(remapActiveCitationMessage({ from: streamingAssistantMsg.id, to: response.query_id }));
-            }
           },
         },
         activeId || undefined,
@@ -111,24 +128,38 @@ export function useChatQuery() {
         accessTags,
         controller.signal
       );
-    } catch (err: any) {
-      if (err.name === "AbortError") {
+    } catch (err: unknown) {
+      const isAbort =
+        (err instanceof DOMException && err.name === "AbortError") ||
+        (err instanceof Error && err.name === "AbortError");
+
+      if (isAbort) {
         dispatch(
-          updateLastAssistantMessage({
-            abstained: false,
-          })
+          updateLastAssistantMessage(
+            streamedAnyToken
+              ? { abstained: false, error: false, pending_sources: null }
+              : {
+                  content: t("playground.query_stopped", "Đã dừng sinh câu trả lời theo yêu cầu."),
+                  abstained: false,
+                  error: false,
+                  pending_sources: null,
+                }
+          )
         );
       } else {
         console.error("Failed to run streaming RAG query:", err);
+        const errMsg = err instanceof Error ? err.message : "";
         dispatch(
           updateLastAssistantMessage({
             content:
-              err.message ||
+              errMsg ||
               t(
                 "playground.query_failed",
                 "Rất tiếc, đã xảy ra lỗi trong quá trình xử lý câu hỏi. Vui lòng kiểm tra kết nối mạng và thử lại."
               ),
-            abstained: true,
+            abstained: false,
+            error: true,
+            pending_sources: null,
           })
         );
       }
@@ -146,4 +177,3 @@ export function useChatQuery() {
     stopQuery,
   };
 }
-

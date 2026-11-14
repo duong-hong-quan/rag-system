@@ -5,17 +5,17 @@ interface BadgeProps extends HTMLAttributes<HTMLSpanElement> {
 }
 
 const TONE_CLASSES: Record<NonNullable<BadgeProps["tone"]>, string> = {
-  neutral: "bg-gray-100 text-gray-700",
-  accent: "bg-blue-50 text-blue-600 font-semibold",
-  success: "bg-green-50 text-green-600 font-semibold",
-  warning: "bg-amber-50 text-amber-600 font-semibold",
-  danger: "bg-red-50 text-red-600 font-semibold",
+  neutral: "bg-surface-container-high text-on-surface-variant",
+  accent: "bg-primary-fixed text-on-primary-fixed font-semibold",
+  success: "bg-secondary-container/40 text-secondary font-semibold",
+  warning: "bg-tertiary-fixed/60 text-on-tertiary-fixed font-semibold",
+  danger: "bg-error-container text-on-error-container font-semibold",
 };
 
 export function Badge({ tone = "neutral", className = "", ...props }: BadgeProps) {
   return (
     <span
-      className={`inline-flex items-center rounded-pill px-2 py-0.5 text-xs font-medium ${TONE_CLASSES[tone]} ${className}`}
+      className={`inline-flex items-center rounded-full px-2 py-0.5 text-xs font-medium ${TONE_CLASSES[tone]} ${className}`}
       {...props}
     />
   );

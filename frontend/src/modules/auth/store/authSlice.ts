@@ -75,6 +75,8 @@ export const authSlice = createSlice({
         try {
           localStorage.removeItem("tgl_rag_token");
           localStorage.removeItem("tgl_rag_user");
+          localStorage.removeItem("ragapp_active_project_id");
+          localStorage.removeItem("rag_active_user_id");
           sessionStorage.removeItem("tgl_rag_token");
           sessionStorage.removeItem("tgl_rag_user");
         } catch (err) {

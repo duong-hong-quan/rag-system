@@ -7,6 +7,7 @@ from ragapp.core.config import get_settings
 from ragapp.core.db import get_session
 from ragapp.main import app
 from ragapp.modules.generation.factory import get_llm_provider
+from ragapp.modules.query_pipeline.cache import reset_all_query_caches
 
 
 async def mock_get_session():
@@ -20,10 +21,12 @@ def stub_env(monkeypatch):
     app.dependency_overrides[get_session] = mock_get_session
     get_settings.cache_clear()
     get_llm_provider.cache_clear()
+    reset_all_query_caches()
     yield
     app.dependency_overrides.clear()
     get_settings.cache_clear()
     get_llm_provider.cache_clear()
+    reset_all_query_caches()
 
 
 client = TestClient(app)
@@ -61,12 +64,29 @@ def test_query_stream_flow():
         headers={"x-user-id": "demo-user"},
     )
     assert response.status_code == 200
+    assert response.headers.get("x-rag-cache") == "MISS"
     assert "text/event-stream" in response.headers["content-type"]
     data_lines = [line.strip() for line in response.text.split("\n") if line.startswith("data:")]
     assert len(data_lines) > 0
     last_event = json.loads(data_lines[-1].removeprefix("data:").strip())
     assert last_event["type"] == "done"
+    assert last_event["cache_hit"] is False
     assert "answer" in last_event
     assert "citations" in last_event
     assert "stage_timings_ms" in last_event
+
+    # Repeat identical query -> verify X-RAG-Cache: HIT and cache_hit: True
+    cached_response = client.post(
+        "/query/stream",
+        json={"query": "  what does the compliance policy say?  "},
+        headers={"x-user-id": "demo-user"},
+    )
+    assert cached_response.status_code == 200
+    assert cached_response.headers.get("x-rag-cache") == "HIT"
+    cached_lines = [
+        line.strip() for line in cached_response.text.split("\n") if line.startswith("data:")
+    ]
+    cached_done = json.loads(cached_lines[-1].removeprefix("data:").strip())
+    assert cached_done["type"] == "done"
+    assert cached_done["cache_hit"] is True
 

@@ -1,8 +1,9 @@
+import asyncio
 import json
 import uuid
 from collections.abc import AsyncIterator
 
-from fastapi import APIRouter
+from fastapi import APIRouter, Response
 from fastapi.responses import StreamingResponse
 
 from ragapp.api.deps import Caller, DbSession, QueryPipelineDep
@@ -70,13 +71,18 @@ async def _resolve_conversation_and_history(
 
 @router.post("", response_model=QueryResponse)
 async def run_query(
-    request: QueryRequest, caller: Caller, session: DbSession, pipeline: QueryPipelineDep
+    request: QueryRequest,
+    response: Response,
+    caller: Caller,
+    session: DbSession,
+    pipeline: QueryPipelineDep,
 ) -> QueryResponse:
     repo = ConversationRepository(session)
     conv, history, access_filter = await _resolve_conversation_and_history(request, caller, repo)
 
     result = await pipeline.run(request.query, access_filter, conversation_history=history)
     record_query_timings(result.stage_timings_ms)
+    response.headers["X-RAG-Cache"] = "HIT" if result.cache_hit else "MISS"
 
     citations_list = [c.model_dump(mode="json") for c in result.citations]
 
@@ -100,6 +106,7 @@ async def run_query(
         citations=[CitationOut(**c) for c in citations_list],
         abstained=result.abstained,
         confidence=result.confidence,
+        cache_hit=result.cache_hit,
         stage_timings_ms=result.stage_timings_ms,
     )
 
@@ -111,71 +118,79 @@ async def run_query_stream(
     """Server-Sent Events endpoint streaming pipeline progress, answer tokens, and citations."""
     repo = ConversationRepository(session)
     conv, history, access_filter = await _resolve_conversation_and_history(request, caller, repo)
+    is_cache_hit = pipeline.has_cached_result(request.query, access_filter, history)
 
     async def event_generator() -> AsyncIterator[str]:
         final_answer = ""
         final_citations = []
         final_abstained = False
         final_confidence = 0.0
+        final_cache_hit = False
         final_stage_timings = {}
 
-        async for event in pipeline.run_stream(
-            request.query, access_filter, conversation_history=history
-        ):
-            if event.get("type") == "done":
-                final_answer = event["answer"]
-                final_citations = [c.model_dump(mode="json") for c in event["citations"]]
-                final_abstained = event["abstained"]
-                final_confidence = event["confidence"]
-                final_stage_timings = event["stage_timings_ms"]
-                record_query_timings(final_stage_timings)
+        try:
+            async for event in pipeline.run_stream(
+                request.query, access_filter, conversation_history=history
+            ):
+                if event.get("type") == "done":
+                    final_answer = event["answer"]
+                    final_citations = [c.model_dump(mode="json") for c in event["citations"]]
+                    final_abstained = event["abstained"]
+                    final_confidence = event["confidence"]
+                    final_cache_hit = bool(event.get("cache_hit", False))
+                    final_stage_timings = event["stage_timings_ms"]
+                    record_query_timings(final_stage_timings)
 
-                # Save assistant response to DB using dedicated session_scope to avoid closed-session error
-                msg_id = ""
-                try:
-                    async with session_scope() as stream_session:
-                        stream_repo = ConversationRepository(stream_session)
-                        msg = await stream_repo.add_message(
-                            conversation_id=conv.id,
-                            role="assistant",
-                            content=final_answer,
-                            citations=final_citations,
-                            abstained=final_abstained,
-                            confidence=final_confidence,
-                            stage_timings_ms=final_stage_timings,
-                        )
-                        await stream_session.commit()
-                        msg_id = str(msg.id)
-                except Exception:
-                    # Fallback to current session if mocked or outside standard lifecycle
+                    # Save assistant response to DB using dedicated session_scope to avoid closed-session error
+                    msg_id = ""
                     try:
-                        msg = await repo.add_message(
-                            conversation_id=conv.id,
-                            role="assistant",
-                            content=final_answer,
-                            citations=final_citations,
-                            abstained=final_abstained,
-                            confidence=final_confidence,
-                            stage_timings_ms=final_stage_timings,
-                        )
-                        await session.commit()
-                        msg_id = str(msg.id)
+                        async with session_scope() as stream_session:
+                            stream_repo = ConversationRepository(stream_session)
+                            msg = await stream_repo.add_message(
+                                conversation_id=conv.id,
+                                role="assistant",
+                                content=final_answer,
+                                citations=final_citations,
+                                abstained=final_abstained,
+                                confidence=final_confidence,
+                                stage_timings_ms=final_stage_timings,
+                            )
+                            await stream_session.commit()
+                            msg_id = str(msg.id)
                     except Exception:
-                        pass
+                        # Fallback to current session if mocked or outside standard lifecycle
+                        try:
+                            msg = await repo.add_message(
+                                conversation_id=conv.id,
+                                role="assistant",
+                                content=final_answer,
+                                citations=final_citations,
+                                abstained=final_abstained,
+                                confidence=final_confidence,
+                                stage_timings_ms=final_stage_timings,
+                            )
+                            await session.commit()
+                            msg_id = str(msg.id)
+                        except Exception:
+                            pass
 
-                done_payload = {
-                    "type": "done",
-                    "query_id": msg_id,
-                    "conversation_id": str(conv.id),
-                    "answer": final_answer,
-                    "citations": final_citations,
-                    "abstained": final_abstained,
-                    "confidence": final_confidence,
-                    "stage_timings_ms": final_stage_timings,
-                }
-                yield f"data: {json.dumps(done_payload, ensure_ascii=False)}\n\n"
-            else:
-                yield f"data: {json.dumps(event, ensure_ascii=False)}\n\n"
+                    done_payload = {
+                        "type": "done",
+                        "query_id": msg_id,
+                        "conversation_id": str(conv.id),
+                        "answer": final_answer,
+                        "citations": final_citations,
+                        "abstained": final_abstained,
+                        "confidence": final_confidence,
+                        "cache_hit": final_cache_hit,
+                        "stage_timings_ms": final_stage_timings,
+                    }
+                    yield f"data: {json.dumps(done_payload, ensure_ascii=False)}\n\n"
+                else:
+                    yield f"data: {json.dumps(event, ensure_ascii=False)}\n\n"
+        except asyncio.CancelledError:
+            # Client disconnected or aborted SSE stream cleanly via AbortController.
+            return
 
     return StreamingResponse(
         event_generator(),
@@ -184,6 +199,7 @@ async def run_query_stream(
             "Cache-Control": "no-cache",
             "Connection": "keep-alive",
             "X-Accel-Buffering": "no",
+            "X-RAG-Cache": "HIT" if is_cache_hit else "MISS",
         },
     )
 

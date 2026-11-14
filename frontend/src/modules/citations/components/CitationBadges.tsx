@@ -11,14 +11,14 @@ export function CitationBadges({ citation }: { citation: NormalizedCitation }) {
     <>
       {isExcelCitation(citation) && (
         <span
-          className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-100 dark:bg-emerald-950/60 text-emerald-800 dark:text-emerald-300 border border-emerald-300/60 dark:border-emerald-800 font-label-sm text-[10px] font-semibold whitespace-nowrap"
+          className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-secondary-container/30 text-secondary border border-secondary/30 font-label-sm text-[10px] font-semibold whitespace-nowrap"
           title={t(
             "citations.excelConvertedPdfHint",
-            "Bảng tính Excel đã được chuẩn hóa sang PDF để phục vụ trích dẫn trực quan",
+            "Bảng tính Excel hỗ trợ đối soát trực tiếp vùng dữ liệu nguồn",
           )}
         >
-          <span className="material-symbols-outlined text-[13px]">transform</span>
-          <span>{t("citations.excelConvertedPdfBadge", "Excel ➔ PDF")}</span>
+          <span className="material-symbols-outlined text-[13px]">table_view</span>
+          <span>{t("citations.excelConvertedPdfBadge", "Excel")}</span>
         </span>
       )}
       {score != null && (

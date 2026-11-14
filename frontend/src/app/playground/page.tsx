@@ -1,5 +1,5 @@
-import ChatPlaygroundPage from "../chat/page";
+import { redirect } from "next/navigation";
 
-export default function PlaygroundPage() {
-  return <ChatPlaygroundPage />;
+export default function PlaygroundRedirectPage() {
+  redirect("/chat");
 }

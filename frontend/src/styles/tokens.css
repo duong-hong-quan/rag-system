@@ -1,33 +1,80 @@
 /*
- * Design tokens — structural description of a Claude.ai-like feel (warm
- * neutral surfaces, one restrained accent, soft corners, calm motion),
- * expressed as tokens rather than copying any literal brand asset.
- * See the implementation plan §2 for the rationale behind each choice.
+ * Material Design 3 Enterprise Design Tokens (Light & Dark Modes)
+ * Uses RGB channel custom properties so Tailwind opacity modifiers
+ * (e.g. border-outline-variant/30, bg-primary/10) work seamlessly in both themes.
  */
 
-:root {
-  /* Surfaces: clean light slate/white */
-  --bg-canvas: #f8fafc;
+:root,
+:root[data-theme="light"] {
+  /* Legacy compatibility surfaces */
+  --bg-canvas: #f0edec;
   --bg-surface: #ffffff;
-  --bg-surface-raised: #f1f5f9;
+  --bg-surface-raised: #f6f3f2;
+  --fg-primary: #1c1b1b;
+  --fg-secondary: #414755;
+  --fg-muted: #727786;
+  --accent: #0057c2;
+  --accent-subtle: #d9e2ff;
+  --success: #16a34a;
+  --warning: #d97706;
+  --danger: #ba1a1a;
+  --info: #0057c2;
+  --citation-highlight: #fef3c7;
 
-  /* Text */
-  --fg-primary: #0f172a;
-  --fg-secondary: #475569;
-  --fg-muted: #64748b;
+  /* MD3 RGB Channel Tokens — Light Palette */
+  --md-primary: 0 87 194;
+  --md-on-primary: 255 255 255;
+  --md-primary-container: 0 110 242;
+  --md-on-primary-container: 254 252 255;
+  --md-primary-fixed: 217 226 255;
+  --md-primary-fixed-dim: 175 198 255;
+  --md-on-primary-fixed: 0 26 67;
+  --md-on-primary-fixed-variant: 0 67 152;
 
-  /* Accent: Ant Design Blue */
-  --accent: #1677ff;
-  --accent-subtle: #e6f4ff;
+  --md-secondary: 38 109 0;
+  --md-on-secondary: 255 255 255;
+  --md-secondary-container: 133 250 81;
+  --md-on-secondary-container: 40 113 0;
+  --md-secondary-fixed: 136 253 84;
+  --md-secondary-fixed-dim: 109 224 57;
+  --md-on-secondary-fixed: 6 33 0;
+  --md-on-secondary-fixed-variant: 26 82 0;
 
-  /* Semantic */
-  --success: #52c41a;
-  --warning: #faad14;
-  --danger: #ff4d4f;
-  --info: #1677ff;
-  --citation-highlight: #e6f4ff;
+  --md-tertiary: 125 84 0;
+  --md-on-tertiary: 255 255 255;
+  --md-tertiary-container: 157 106 0;
+  --md-on-tertiary-container: 255 251 255;
+  --md-tertiary-fixed: 255 221 176;
+  --md-tertiary-fixed-dim: 255 186 69;
+  --md-on-tertiary-fixed: 40 24 0;
+  --md-on-tertiary-fixed-variant: 97 64 0;
 
-  /* Type scale (base 16px, ~1.2 modular scale) */
+  --md-error: 186 26 26;
+  --md-on-error: 255 255 255;
+  --md-error-container: 255 218 214;
+  --md-on-error-container: 147 0 10;
+
+  --md-background: 252 249 248;
+  --md-on-background: 28 27 27;
+  --md-surface: 252 249 248;
+  --md-surface-dim: 220 217 217;
+  --md-surface-bright: 252 249 248;
+  --md-surface-container-lowest: 255 255 255;
+  --md-surface-container-low: 246 243 242;
+  --md-surface-container: 240 237 236;
+  --md-surface-container-high: 235 231 231;
+  --md-surface-container-highest: 229 226 225;
+  --md-surface-variant: 229 226 225;
+  --md-on-surface: 28 27 27;
+  --md-on-surface-variant: 65 71 85;
+  --md-outline: 114 119 134;
+  --md-outline-variant: 193 198 215;
+  --md-surface-tint: 0 89 199;
+  --md-inverse-surface: 49 48 48;
+  --md-inverse-on-surface: 243 240 239;
+  --md-inverse-primary: 175 198 255;
+
+  /* Typography & Layout Scales */
   --text-xs: 0.694rem;
   --text-sm: 0.833rem;
   --text-base: 1rem;
@@ -35,11 +82,10 @@
   --text-xl: 1.44rem;
   --text-2xl: 1.728rem;
   --text-3xl: 2.074rem;
-  --font-sans: -apple-system, "Inter", "Segoe UI", sans-serif;
+  --font-sans: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
   --font-serif: "Iowan Old Style", "Georgia", serif;
-  --font-mono: "SFMono-Regular", "Menlo", monospace;
+  --font-mono: "JetBrains Mono", "SFMono-Regular", "Menlo", monospace;
 
-  /* Spacing (4px base unit) */
   --space-1: 4px;
   --space-2: 8px;
   --space-3: 12px;
@@ -49,64 +95,87 @@
   --space-12: 48px;
   --space-16: 64px;
 
-  /* Radius */
   --radius-sm: 6px;
-  --radius-md: 10px;
-  --radius-lg: 16px;
-  --radius-pill: 999px;
+  --radius-md: 8px;
+  --radius-lg: 12px;
+  --radius-pill: 9999px;
 
-  /* Motion */
   --duration-fast: 150ms;
   --duration-base: 250ms;
   --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
 
-  /* Elevation: minimal, soft, diffuse — no hard drop shadows */
-  --shadow-sm: 0 1px 2px rgba(33, 31, 28, 0.06);
-  --shadow-md: 0 4px 16px rgba(33, 31, 28, 0.08);
-}
-
-@media (prefers-color-scheme: dark) {
-  :root:not([data-theme="light"]) {
-    --bg-canvas: #201e1b;
-    --bg-surface: #2a2825;
-    --bg-surface-raised: #322f2b;
-
-    --fg-primary: #f2efe9;
-    --fg-secondary: #c9c3b8;
-    --fg-muted: #8a8479;
-
-    --accent: #e08a5c;
-    --accent-subtle: #4a362a;
-
-    --success: #6fbf85;
-    --warning: #e0ac5c;
-    --danger: #e0805c;
-    --info: #7ba8cc;
-    --citation-highlight: #4a4326;
-
-    --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.3);
-    --shadow-md: 0 4px 16px rgba(0, 0, 0, 0.4);
-  }
+  --shadow-sm: 0 1px 2px rgba(15, 23, 42, 0.06);
+  --shadow-md: 0 4px 16px rgba(15, 23, 42, 0.08);
 }
 
 :root[data-theme="dark"] {
-  --bg-canvas: #201e1b;
-  --bg-surface: #2a2825;
-  --bg-surface-raised: #322f2b;
+  --bg-canvas: #0f131a;
+  --bg-surface: #141923;
+  --bg-surface-raised: #1a202c;
+  --fg-primary: #ecf0f8;
+  --fg-secondary: #a4aec2;
+  --fg-muted: #788399;
+  --accent: #3b82f6;
+  --accent-subtle: #1e3a8a;
+  --success: #4ade80;
+  --warning: #fbbf24;
+  --danger: #f87171;
+  --info: #60a5fa;
+  --citation-highlight: #45320b;
 
-  --fg-primary: #f2efe9;
-  --fg-secondary: #c9c3b8;
-  --fg-muted: #8a8479;
+  /* MD3 RGB Channel Tokens — Enterprise Dark Palette */
+  --md-primary: 59 130 246;
+  --md-on-primary: 255 255 255;
+  --md-primary-container: 30 64 175;
+  --md-on-primary-container: 219 234 254;
+  --md-primary-fixed: 30 58 138;
+  --md-primary-fixed-dim: 96 165 250;
+  --md-on-primary-fixed: 219 234 254;
+  --md-on-primary-fixed-variant: 147 197 253;
 
-  --accent: #e08a5c;
-  --accent-subtle: #4a362a;
+  --md-secondary: 74 222 128;
+  --md-on-secondary: 6 46 22;
+  --md-secondary-container: 20 83 45;
+  --md-on-secondary-container: 187 247 208;
+  --md-secondary-fixed: 22 101 52;
+  --md-secondary-fixed-dim: 74 222 128;
+  --md-on-secondary-fixed: 220 252 231;
+  --md-on-secondary-fixed-variant: 134 239 172;
 
-  --success: #6fbf85;
-  --warning: #e0ac5c;
-  --danger: #e0805c;
-  --info: #7ba8cc;
-  --citation-highlight: #4a4326;
+  --md-tertiary: 251 191 36;
+  --md-on-tertiary: 69 26 3;
+  --md-tertiary-container: 120 53 15;
+  --md-on-tertiary-container: 254 243 199;
+  --md-tertiary-fixed: 120 53 15;
+  --md-tertiary-fixed-dim: 251 191 36;
+  --md-on-tertiary-fixed: 254 243 199;
+  --md-on-tertiary-fixed-variant: 253 230 138;
 
-  --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.3);
-  --shadow-md: 0 4px 16px rgba(0, 0, 0, 0.4);
+  --md-error: 248 113 113;
+  --md-on-error: 69 10 10;
+  --md-error-container: 127 29 29;
+  --md-on-error-container: 254 202 202;
+
+  --md-background: 15 19 26;
+  --md-on-background: 236 240 248;
+  --md-surface: 15 19 26;
+  --md-surface-dim: 12 15 21;
+  --md-surface-bright: 38 45 58;
+  --md-surface-container-lowest: 20 25 35;
+  --md-surface-container-low: 26 32 44;
+  --md-surface-container: 15 19 26;
+  --md-surface-container-high: 34 42 56;
+  --md-surface-container-highest: 43 52 69;
+  --md-surface-variant: 43 52 69;
+  --md-on-surface: 236 240 248;
+  --md-on-surface-variant: 164 174 194;
+  --md-outline: 120 131 153;
+  --md-outline-variant: 62 72 92;
+  --md-surface-tint: 59 130 246;
+  --md-inverse-surface: 226 232 240;
+  --md-inverse-on-surface: 15 23 42;
+  --md-inverse-primary: 0 87 194;
+
+  --shadow-sm: 0 1px 3px rgba(0, 0, 0, 0.35);
+  --shadow-md: 0 6px 20px rgba(0, 0, 0, 0.45);
 }

@@ -1,8 +1,11 @@
 /**
- * Centralized API Client with HttpOnly Cookie credentials and Concurrency-Safe Silent Token Refresh.
+ * Centralized API Client with HttpOnly Cookie credentials, Mock Mode support,
+ * and Concurrency-Safe Silent Token Refresh.
  */
 
-import { API_BASE_URL } from "./config";
+import i18n from "@/modules/shared/i18n/i18n";
+import { API_BASE_URL, API_MODE } from "./config";
+import { handleMockApiFetch } from "./mockHandler";
 
 let isRefreshing = false;
 let refreshSubscribers: Array<(success: boolean) => void> = [];
@@ -24,16 +27,16 @@ export function handleSessionExpired() {
     try {
       localStorage.removeItem("tgl_rag_token");
       localStorage.removeItem("tgl_rag_user");
+      localStorage.removeItem("ragapp_active_project_id");
+      localStorage.removeItem("rag_active_user_id");
       sessionStorage.removeItem("tgl_rag_token");
       sessionStorage.removeItem("tgl_rag_user");
     } catch {
       // Ignore storage errors
     }
 
-    // Broadcast event for React components
     window.dispatchEvent(new CustomEvent("rag_auth_session_expired"));
 
-    // Only redirect if not already on the login page
     if (!window.location.pathname.startsWith("/login")) {
       const redirectUrl = `/login?reason=session_expired&redirect=${encodeURIComponent(
         window.location.pathname + window.location.search
@@ -44,36 +47,38 @@ export function handleSessionExpired() {
   }
 }
 
-/**
- * Core API fetch wrapper:
- * 1. Automatically includes credentials: "include" for HttpOnly cookies.
- * 2. Handles 401 responses via silent refresh with a Concurrency Mutex Queue.
- * 3. Retries original requests after refresh, or redirects to login if refresh token expired.
- */
-export async function apiFetch(input: string, init?: RequestInit): Promise<Response> {
+export interface ApiFetchOptions extends RequestInit {
+  skipAuthRedirect?: boolean;
+}
+
+export async function apiFetch(input: string, init?: ApiFetchOptions): Promise<Response> {
+  const { skipAuthRedirect = false, ...fetchInit } = init || {};
+  if (API_MODE === "mock") {
+    return handleMockApiFetch(input, fetchInit);
+  }
+
   const url =
     input.startsWith("http://") || input.startsWith("https://")
       ? input
       : `${API_BASE_URL}${input.startsWith("/") ? "" : "/"}${input}`;
 
-  const headers = new Headers(init?.headers || {});
+  const headers = new Headers(fetchInit.headers || {});
   if (!headers.has("X-Requested-With")) {
     headers.set("X-Requested-With", "XMLHttpRequest");
   }
 
   const options: RequestInit = {
-    ...init,
+    ...fetchInit,
     headers,
     credentials: "include",
   };
 
   const response = await fetch(url, options);
 
-  if (response.status !== 401) {
+  if (response.status !== 401 || skipAuthRedirect) {
     return response;
   }
 
-  // Avoid infinite loops on auth endpoints
   const isAuthEndpoint =
     input.includes("/auth/refresh") ||
     input.includes("/auth/login") ||
@@ -84,14 +89,18 @@ export async function apiFetch(input: string, init?: RequestInit): Promise<Respo
     return response;
   }
 
-  // 401 on protected endpoint: initiate or await silent refresh
+  const expiredMessage = i18n.t(
+    "auth.session_expired_error",
+    "Phiên làm việc đã hết hạn. Vui lòng đăng nhập lại."
+  );
+
   if (isRefreshing) {
     return new Promise<Response>((resolve, reject) => {
       subscribeTokenRefresh((success) => {
         if (success) {
           fetch(url, options).then(resolve, reject);
         } else {
-          reject(new Error("Phiên làm việc đã hết hạn. Vui lòng đăng nhập lại."));
+          reject(new Error(expiredMessage));
         }
       });
     });
@@ -118,7 +127,7 @@ export async function apiFetch(input: string, init?: RequestInit): Promise<Respo
       isRefreshing = false;
       onRefreshed(false);
       handleSessionExpired();
-      throw new Error("Phiên làm việc đã hết hạn. Vui lòng đăng nhập lại.");
+      throw new Error(expiredMessage);
     }
   } catch (err) {
     isRefreshing = false;

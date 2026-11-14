@@ -162,8 +162,8 @@ export function Sidebar() {
               height={28}
               className="h-7 w-auto max-w-[142px] shrink-0 object-contain"
             />
-            <span className="font-code-sm text-[9px] px-1.5 py-0.5 bg-primary text-white rounded font-bold uppercase tracking-wider shrink-0 shadow-2xs">
-              RAG PRO
+            <span className="font-code-sm text-[9px] px-1.5 py-0.5 bg-primary text-on-primary rounded font-bold uppercase tracking-wider shrink-0 shadow-2xs">
+              {t("nav.pro_badge", "RAG PRO")}
             </span>
           </Link>
           <button
@@ -198,7 +198,7 @@ export function Sidebar() {
                     : "text-on-surface-variant hover:bg-surface-container-high hover:text-on-surface"
                 }`}
               >
-                <span className={`material-symbols-outlined text-[18px] ${active ? "text-white" : "text-outline"}`}>
+                <span className={`material-symbols-outlined text-[18px] ${active ? "text-on-primary-container" : "text-outline"}`}>
                   {item.icon}
                 </span>
                 <span className="truncate">{t(`nav.${item.key}`)}</span>

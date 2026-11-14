@@ -23,6 +23,7 @@ from ragapp.modules.ingestion.metadata.extractor import extract_metadata
 from ragapp.modules.ingestion.models import Document, DocumentVersion
 from ragapp.modules.ingestion.parsers.registry import detect_format, get_parser
 from ragapp.modules.ingestion.repository import DocumentRepository, DocumentVersionRepository
+from ragapp.modules.query_pipeline.cache import invalidate_project_query_cache
 from ragapp.modules.retrieval.models import Chunk
 from ragapp.modules.retrieval.repository import ChunkRepository
 from ragapp.storage.s3_storage import get_storage
@@ -236,6 +237,7 @@ class IngestionPipeline:
             )
 
         await self._session.commit()
+        invalidate_project_query_cache(project_id)
 
         if progress_callback:
             progress_callback(
@@ -408,6 +410,8 @@ class IngestionPipeline:
             await self._chunks.delete_by_version(version.id)
 
         await self._session.commit()
+        doc_record = await self._documents.get(version.document_id)
+        invalidate_project_query_cache(doc_record.project_id if doc_record else None)
 
         if progress_callback:
             progress_callback(

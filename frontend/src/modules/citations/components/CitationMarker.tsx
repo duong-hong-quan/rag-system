@@ -22,13 +22,18 @@ export function CitationMarker({
 }: CitationMarkerProps) {
   const { t } = useTranslation();
 
+  const pageLabel = pageNumber
+    ? ` · ${t("citations.page_short", { page: pageNumber, defaultValue: `Tr.${pageNumber}` })}`
+    : "";
+  const excelSuffix = isExcel ? ` (${t("citations.excelBadgeShort", "Excel")})` : "";
   const tooltip = documentTitle
-    ? `[${marker}] ${documentTitle}${pageNumber ? ` · ${t("citations.page_short", { defaultValue: `Tr.${pageNumber}` })}` : ""}${isExcel ? " (Excel ➔ PDF)" : ""}`
+    ? `[${marker}] ${documentTitle}${pageLabel}${excelSuffix}`
     : t("citations.markerTooltip", { marker, defaultValue: `Xem tài liệu trích dẫn [${marker}]` });
 
   return (
     <button
       type="button"
+      data-testid={`citation-marker-${marker}`}
       onClick={(e) => {
         e.preventDefault();
         e.stopPropagation();
@@ -36,8 +41,8 @@ export function CitationMarker({
       }}
       className={`inline-flex items-center justify-center font-mono text-[11px] px-1.5 py-0.2 mx-0.5 rounded transition-all cursor-pointer shadow-2xs select-none ${
         selected
-          ? "bg-amber-400 text-amber-950 ring-2 ring-amber-500 ring-offset-1 scale-110 shadow-md font-black animate-pulse"
-          : "bg-amber-200/90 hover:bg-amber-300 text-amber-950 border border-amber-400/90 font-bold hover:scale-105"
+          ? "bg-tertiary-fixed text-on-tertiary-fixed ring-2 ring-tertiary ring-offset-1 scale-105 shadow-md font-black"
+          : "bg-tertiary-fixed/85 hover:bg-tertiary-fixed text-on-tertiary-fixed border border-tertiary/50 font-bold hover:scale-105"
       }`}
       title={tooltip}
       aria-pressed={selected}

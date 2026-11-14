@@ -1,5 +1,5 @@
-import DocumentsPage from "../documents/page";
+import { redirect } from "next/navigation";
 
-export default function IngestPage() {
-  return <DocumentsPage defaultTab="upload" />;
+export default function IngestRedirectPage() {
+  redirect("/documents?tab=upload");
 }

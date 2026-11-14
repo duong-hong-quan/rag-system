@@ -18,11 +18,13 @@ from ragapp.modules.citations.sheet_grid import SheetGridOut, build_sheet_grid, 
 from ragapp.modules.ingestion.chunking.fixed_window import FixedWindowChunker
 from ragapp.modules.ingestion.converters.excel_to_pdf import convert_xlsx_to_pdf
 from ragapp.modules.ingestion.jobs import (
+    JobCancelledError,
     JobStage,
     JobStatus,
     cancel_job,
     create_job,
     get_job,
+    is_job_cancelled,
     list_jobs,
     mark_done,
     mark_failed,
@@ -39,6 +41,7 @@ from ragapp.modules.ingestion.schemas import (
     IngestJobListResponse,
     IngestJobStatusResponse,
 )
+from ragapp.modules.query_pipeline.cache import invalidate_project_query_cache
 from ragapp.storage.s3_storage import get_storage
 
 router = APIRouter()
@@ -289,6 +292,7 @@ async def delete_document(
 
     await doc_repo.delete(document_id)
     await session.commit()
+    invalidate_project_query_cache(doc.project_id)
     return {"status": "success", "message": f"Document {document_id} deleted successfully"}
 
 
@@ -332,10 +336,13 @@ async def delete_document_version(
         await version_repo.delete(version_id)
 
     await session.commit()
+    invalidate_project_query_cache(doc.project_id)
     return {"status": "success", "message": f"Version {version_id} deleted successfully"}
 
 
 async def _run_reindex_job(job_id: str, document_id: uuid.UUID) -> None:
+    if is_job_cancelled(job_id):
+        return
     mark_running(job_id, "Bắt đầu nạp lại dữ liệu chuẩn từ MinIO S3...")
 
     def on_progress(
@@ -345,6 +352,8 @@ async def _run_reindex_job(job_id: str, document_id: uuid.UUID) -> None:
         chunks_done: int = 0,
         total_chunks: int = 0,
     ) -> None:
+        if is_job_cancelled(job_id):
+            raise JobCancelledError("Reindex job cancelled by user")
         update_job_progress(
             job_id=job_id,
             progress=pct,
@@ -367,6 +376,8 @@ async def _run_reindex_job(job_id: str, document_id: uuid.UUID) -> None:
                 chunks_processed=total,
                 total_chunks=total,
             )
+    except JobCancelledError:
+        return
     except Exception as exc:
         mark_failed(job_id, f"Lỗi nạp lại dữ liệu từ MinIO: {exc}")
 
@@ -467,6 +478,8 @@ async def _run_ingestion(
     access_tag: str,
     document_id: uuid.UUID | None,
 ) -> None:
+    if is_job_cancelled(job_id):
+        return
     mark_running(job_id, f"Bắt đầu xử lý tài liệu '{filename}'...")
 
     def on_progress(
@@ -476,6 +489,8 @@ async def _run_ingestion(
         chunks_done: int = 0,
         total_chunks: int = 0,
     ) -> None:
+        if is_job_cancelled(job_id):
+            raise JobCancelledError("Ingestion job cancelled by user")
         update_job_progress(
             job_id=job_id,
             progress=pct,
@@ -496,6 +511,8 @@ async def _run_ingestion(
                 document_id=document_id,
                 progress_callback=on_progress,
             )
+            if is_job_cancelled(job_id):
+                raise JobCancelledError("Ingestion job cancelled before completion")
             current_job = get_job(job_id)
             total_chunks = current_job.total_chunks if current_job else 0
             mark_done(
@@ -505,6 +522,8 @@ async def _run_ingestion(
                 total_chunks=total_chunks,
                 message=f"Hoàn tất đánh chỉ mục '{filename}'!",
             )
+    except JobCancelledError:
+        return
     except Exception as exc:
         mark_failed(job_id, str(exc))
 
@@ -537,6 +556,12 @@ async def ingest_document(
         detect_format(file.filename)
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+    if len(file_bytes) == 0:
+        raise HTTPException(
+            status_code=400,
+            detail="Tập tin tải lên rỗng (0 byte), không có nội dung để trích xuất.",
+        )
 
     # Protection against decompression bombs: enforce a 50MB payload limit
     if len(file_bytes) > 50 * 1024 * 1024:

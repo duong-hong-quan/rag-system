@@ -15,7 +15,8 @@
     "strict_bound": "ONLINE",
     "system_status": "TGL Solutions Core",
     "system_ready": "ONLINE",
-    "studio_subtitle": "RAG Studio Enterprise"
+    "studio_subtitle": "RAG Studio Enterprise",
+    "pro_badge": "RAG PRO"
   },
   "common": {
     "loading": "Loading...",
@@ -31,7 +32,23 @@
     "clear_search": "Clear search",
     "create_success": "Created successfully",
     "update_success": "Updated successfully",
-    "delete_success": "Deleted successfully"
+    "delete_success": "Deleted successfully",
+    "error_occurred": "An error occurred",
+    "confirm": "Confirm",
+    "home": "Home",
+    "refresh": "Refresh",
+    "saving": "Saving...",
+    "copied_code": "Code copied to clipboard!",
+    "clear": "Clear",
+    "retry": "Retry",
+    "lang_vi_short": "VI",
+    "lang_en_short": "EN",
+    "saved": "Report file saved!",
+    "download": "Download",
+    "required": "Required",
+    "error": "Error",
+    "breadcrumb": "Breadcrumb",
+    "open_nav": "Open navigation menu"
   },
   "topbar": {
     "project_prefix": "Project:",
@@ -49,7 +66,19 @@
     "cs_breadcrumb": "Customer Service",
     "workspace_breadcrumb": "Workspace",
     "logout": "Sign out",
-    "login": "Sign in"
+    "login": "Sign in",
+    "search_projects_placeholder": "Search RAG projects...",
+    "no_projects_found": "No matching projects found",
+    "project_switched": "Switched to project: {{name}}",
+    "theme_light": "Light theme",
+    "theme_dark": "Dark theme",
+    "theme_system": "System theme",
+    "toggle_theme": "Toggle Light/Dark theme",
+    "index_chunks_dynamic": "Index: {{count}} chunks",
+    "index_chunks_loading": "Index: loading...",
+    "lang_vi": "Vietnamese (VI)",
+    "lang_en": "English (EN)",
+    "switch_language": "Switch language"
   },
   "dashboard": {
     "breadcrumb_home": "Home",
@@ -137,7 +166,11 @@
     "infra_title": "RAG Infrastructure & Services",
     "infra_storage": "File Storage",
     "infra_retrieval": "Retrieval",
-    "infra_sync": "Sync"
+    "infra_sync": "Sync",
+    "rbac_active": "RBAC Active",
+    "tag_distribution_title": "Document Distribution by Access Tag",
+    "access_tag_prefix": "Access Tag:",
+    "infra_vectordb": "Vector DB"
   },
   "documents": {
     "breadcrumb_home": "Home",
@@ -157,7 +190,7 @@
     "stat_ready_ai": "AI Ready",
     "stat_synced": "Synchronized",
     "stat_vector_chunks": "Vector Chunks (HNSW)",
-    "stat_dim_sbert": "768-dim SBERT",
+    "stat_dim_sbert": "384-dim SBERT",
     "stat_permission_groups": "Security Permissions",
     "stat_groups_unit": "Groups",
     "stat_rbac_active": "RBAC Active",
@@ -223,7 +256,7 @@
     "data_security_internal": "Internal Data Security",
     "data_security_desc": "All documents are encrypted in dedicated partition for project. Never shared or leaked to other projects or third parties.",
     "inspector_title": "Document Details",
-    "inspector_hnsw": "HNSW Active",
+    "inspector_hnsw": "HNSW 384-dim",
     "inspector_latest_ver": "Latest version: v{{version}} · {{date}}",
     "inspector_label_access": "ACCESS PERMISSION",
     "inspector_label_versions": "TOTAL VERSIONS",
@@ -246,7 +279,7 @@
     "pipeline_step_3_title": "Semantic Chunking",
     "pipeline_step_3_desc": "500-token semantic chunks with 50-token context overlap.",
     "pipeline_step_4_title": "Vector & HNSW Index",
-    "pipeline_step_4_desc": "Generate 768-dim embeddings, update pgvector HNSW & BM25.",
+    "pipeline_step_4_desc": "Generate 384-dim embeddings, update pgvector HNSW & BM25.",
     "studio_upload_title": "Upload New Document Files",
     "studio_size_limit": "Up to 50MB / file",
     "studio_target_label": "Ingestion Target:",
@@ -323,7 +356,23 @@
     "col_source_project": "Source Project",
     "access_tag_annotation": "Security Annotation:",
     "select_tag_placeholder": "Select access tag...",
-    "tag_custom_badge": "Custom"
+    "tag_custom_badge": "Custom",
+    "system_author": "RAG System",
+    "untitled_doc": "Untitled Document",
+    "job_queued_msg": "Waiting in ingestion queue...",
+    "storage_provider": "MinIO S3",
+    "empty_filter_title": "No documents match the active filters",
+    "empty_filter_desc": "Try adjusting your search keywords, security tags, or file format filters to see more documents.",
+    "btn_clear_filters": "Clear filters",
+    "chunks_unit": "chunks",
+    "history_v_label": "versions",
+    "selected_count": "Selected: {{count}}",
+    "upload_failed": "Document upload failed.",
+    "job_status_done": "Completed",
+    "job_status_cancelled": "Cancelled",
+    "job_status_running": "Processing",
+    "job_status_failed": "Failed",
+    "job_status_pending": "Pending"
   },
   "playground": {
     "breadcrumb_home": "Home",
@@ -369,7 +418,6 @@
     "page_label": "Page {{page}}",
     "match_score": "Similarity: {{score}}%",
     "view_chunk_detail": "View chunk detail",
-    "zero_leakage_verified": "Verified Citation Sources",
     "pass_100": "Verified",
     "voice_support_alert": "Voice recording feature is available on supported browsers.",
     "attach_file_hint": "You can upload documents in the Document Repository tab.",
@@ -408,7 +456,27 @@
     "candidate_sources_title": "Candidate Sources",
     "candidate_sources_subtitle": "Matching candidate sources...",
     "candidate_sources_badge": "Streaming",
-    "candidate_source_status": "Matching candidate sources..."
+    "candidate_source_status": "Matching candidate sources...",
+    "abstention_badge": "Grounded Abstention",
+    "abstention_hint": "Safety guardrail: Current project documents do not contain sufficient high-confidence evidence to answer.",
+    "error_badge": "Query Connection Interrupted",
+    "retry_button": "Retry",
+    "query_stopped": "Response generation stopped as requested.",
+    "cache_hit_badge": "Instant Cache",
+    "cache_hit_tooltip": "Verified grounded answer served instantly from tenant-scoped project cache",
+    "chat_tab": "Conversation",
+    "inspector_tab": "Sources & Citations",
+    "welcome_title": "Enterprise Knowledge Assistant",
+    "you": "You",
+    "code_label": "code",
+    "stop_button": "Stop",
+    "query_http_error": "Query failed (HTTP {{status}})",
+    "confidence_badge": "Confidence {{score}}%",
+    "composer_disclaimer": "AI responses are grounded strictly in authorized project documents.",
+    "stage_starting": "Initializing retrieval pipeline...",
+    "query_failed": "An error occurred while processing your question. Please check your connection and try again.",
+    "copied_snippet": "Excerpt copied to clipboard!",
+    "delete_thread": "Delete conversation"
   },
   "members": {
     "breadcrumb_home": "Home",
@@ -530,7 +598,18 @@
     "empty_tags_title": "No Access Tags Found",
     "empty_tags_desc": "Create your first Access Tag to control document retrieval by personnel group.",
     "tag_members_count_label": "assigned members",
-    "tag_docs_count_label": "tagged documents"
+    "tag_docs_count_label": "tagged documents",
+    "tag_create_error": "Failed to create access tag: {{error}}",
+    "tags_unit": "Tags",
+    "no_members_found": "No matching members found",
+    "unassigned_dept": "Unassigned",
+    "logs_empty_title": "Audit logs are centrally governed in the Administration Console",
+    "logs_empty_desc": "All changes to project members, roles, document access tags, and RAG queries are immutably recorded under the Zero Cross-Project Leakage policy.",
+    "logs_open_admin_audit": "Open System Security Audit Logs",
+    "default_dept": "General",
+    "modal_email_placeholder": "name@tgl-sol.com",
+    "modal_dept_placeholder": "Cloud Solutions Department",
+    "modal_role_placeholder": "Developer, Project Lead..."
   },
   "settings": {
     "breadcrumb_home": "Home",
@@ -581,7 +660,11 @@
     "enable_auto_sync": "Enable automatic sync scan",
     "pipeline_config_title": "RAG Pipeline Configuration Specifications (Applied from Source Code)",
     "current_project": "Project: {{name}}",
-    "current_default": "Current"
+    "current_default": "Current",
+    "spec_vector_index_desc": "Cosine Distance · Hybrid Vector + FTS",
+    "spec_chunking_name": "Fixed Window & Structure-Aware",
+    "spec_retrieval_name": "Hybrid Search (Vector kNN + BM25 FTS)",
+    "spec_reranker_name": "RRF Score Reranker"
   },
   "project": {
     "select_placeholder": "Select Project",
@@ -635,7 +718,11 @@
     "new_session_default": "New chat session",
     "assistant_name": "TGL Solutions Assistant",
     "liked": "Liked",
-    "feedback_sent": "Feedback sent"
+    "feedback_sent": "Feedback sent",
+    "export_heading_query": "Question",
+    "export_heading_answer": "Answer",
+    "export_heading_sources": "Referenced Sources",
+    "send_button": "Send"
   },
   "sources": {
     "title": "Sources & Citations",
@@ -677,7 +764,27 @@
     "saving": "Saving...",
     "syncing": "Syncing...",
     "readonly_notice": "You are viewing OpenProject settings in read-only mode. Only Project Administrators can modify settings or trigger synchronization.",
-    "readonly_actions_disabled": "Editing and synchronization actions are disabled for Viewer role"
+    "readonly_actions_disabled": "Editing and synchronization actions are disabled for Viewer role",
+    "refresh_worker_tooltip": "Refresh worker status",
+    "worker_url_label": "Worker URL:",
+    "worker_detail_label": "Details:",
+    "key_filled": "Key entered",
+    "toggle_key_visibility": "Show / hide API key",
+    "identifier_placeholder": "e.g. sales-rag-project",
+    "sync_in_progress_msg": "Synchronizing Work Packages...",
+    "toast_sync_done_title": "OpenProject synchronized successfully",
+    "toast_sync_failed_title": "OpenProject synchronization failed",
+    "toast_save_success": "OpenProject integration settings saved successfully!",
+    "toast_save_error": "Failed to save OpenProject settings",
+    "sync_starting_msg": "Starting OpenProject synchronization job...",
+    "toast_sync_started_title": "Synchronization job started",
+    "toast_sync_started_desc": "Background synchronization of Work Packages and members is running.",
+    "toast_sync_start_error": "Failed to trigger OpenProject synchronization",
+    "vpn_upload_error": "Failed to upload VPN configuration file",
+    "vpn_delete_success": "WireGuard VPN configuration removed successfully.",
+    "vpn_delete_error": "Failed to remove VPN configuration file",
+    "test_ok_title": "Connection successful",
+    "test_fail_title": "Connection failed"
   },
   "loading": {
     "title_prefix": "TGL SOLUTIONS",
@@ -736,7 +843,11 @@
     "pending_status_badge": "Awaiting Super Admin Approval",
     "pending_desc": "Your sign-in request has been recorded. Please wait for a Super Admin to review and grant system access before continuing.",
     "pending_contact_label": "Contact Administrator:",
-    "btn_back_login": "Sign in with another account"
+    "btn_back_login": "Sign in with another account",
+    "admin_username_placeholder": "superadmin",
+    "admin_password_placeholder": "••••••••",
+    "toggle_password_visibility": "Show/Hide password",
+    "session_expired_error": "Your session has expired. Please sign in again."
   },
   "admin": {
     "title": "System Administration & RBAC Management",
@@ -855,7 +966,21 @@
     "domain_already_exists": "Domain already exists in the authorized list",
     "must_keep_one_domain": "System requires at least one authorized domain",
     "validation_title_required": "Application title cannot be empty",
-    "validation_domains_required": "At least one domain must be configured"
+    "validation_domains_required": "At least one domain must be configured",
+    "console_badge": "Super Admin Console",
+    "badge_action_needed": "Needs review",
+    "badge_you": "You",
+    "auth_google_sso": "Google SSO",
+    "auth_local_admin": "Local Admin",
+    "scope_system": "System",
+    "scope_project": "Project",
+    "logo_preview_alt": "Logo",
+    "icon_preview_alt": "Icon",
+    "role_opt_viewer": "Viewer (Read-only documents & Chat)",
+    "role_opt_member": "Member (Upload & reindex documents)",
+    "role_opt_admin": "Admin (Manage projects & members)",
+    "role_opt_super_admin": "Super Admin (Full system administration)",
+    "modal_dept_placeholder": "Cloud Solutions Department"
   },
   "citations": {
     "sheet": "Sheet {{sheet}}",
@@ -943,6 +1068,40 @@
     "exportCopyReport": "Copy Markdown Report",
     "exportDownloadReport": "Download .md Report",
     "exportDownloadedAll": "Started downloading all source files...",
-    "exportReportCopied": "Copied Markdown audit report to clipboard!"
+    "exportReportCopied": "Copied Markdown audit report to clipboard!",
+    "viewLiveShort": "Visual",
+    "page_short": "p.{{page}}",
+    "excelBadgeShort": "Excel",
+    "viewListShort": "List",
+    "switch_source": "Source:",
+    "sheetGridMode": "Sheet Grid",
+    "tabExcelSheet": "Source Worksheet (Excel)",
+    "exportMdHeader": "RAG CITATION & SOURCE VERIFICATION AUDIT REPORT",
+    "exportMdTimestamp": "Exported at",
+    "exportMdMatrixTitle": "Source Traceability Matrix",
+    "exportAuditVerified": "Verified",
+    "recordNumber": "Record #{{index}}"
+  },
+  "rbac": {
+    "access_denied_title": "Insufficient permissions to access this module",
+    "access_denied_desc": "Your current project role does not have permission to open this page. Please contact a Project Administrator if you need additional access.",
+    "current_role_label": "Current role: {{role}}",
+    "go_to_chat": "Open RAG Chat Assistant"
+  },
+  "errors": {
+    "boundary_title": "Display error encountered",
+    "boundary_desc": "This interface module encountered an unexpected error. You can retry loading the module or return to the home page.",
+    "not_found_title": "Requested page not found",
+    "not_found_desc": "The address you visited does not exist or has been moved to another module."
+  },
+  "notifications": {
+    "time_just_now": "Just now",
+    "time_minutes_ago": "{{count}}m ago",
+    "time_hours_ago": "{{count}}h ago",
+    "time_yesterday": "Yesterday",
+    "time_days_ago": "{{count}}d ago",
+    "title": "Notifications",
+    "mark_all_read": "Mark all read",
+    "empty": "No new notifications"
   }
 }

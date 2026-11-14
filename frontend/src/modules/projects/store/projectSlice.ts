@@ -4,6 +4,7 @@ import type { Project } from "@/modules/shared/types/api";
 interface ProjectState {
   projects: Project[];
   activeProjectId: string | null;
+  initialized: boolean;
   loading: boolean;
   error: string | null;
 }
@@ -38,6 +39,7 @@ function setStoredProjectId(id: string | null) {
 const initialState: ProjectState = {
   projects: [],
   activeProjectId: null,
+  initialized: false,
   loading: false,
   error: null,
 };
@@ -48,14 +50,25 @@ export const projectSlice = createSlice({
   reducers: {
     setProjects: (state, action: PayloadAction<Project[]>) => {
       state.projects = action.payload;
+      state.initialized = true;
+
+      const currentValid =
+        state.activeProjectId && action.payload.some((p) => p.id === state.activeProjectId);
+      if (currentValid) {
+        return;
+      }
+
       const stored = getStoredProjectId();
       const storedValid = stored && action.payload.some((p) => p.id === stored);
 
       if (storedValid) {
         state.activeProjectId = stored;
-      } else if (!state.activeProjectId && action.payload.length > 0) {
+      } else if (action.payload.length > 0) {
         state.activeProjectId = action.payload[0]?.id || null;
         setStoredProjectId(state.activeProjectId);
+      } else {
+        state.activeProjectId = null;
+        setStoredProjectId(null);
       }
     },
     setActiveProjectId: (state, action: PayloadAction<string | null>) => {
@@ -64,6 +77,7 @@ export const projectSlice = createSlice({
     },
     addProject: (state, action: PayloadAction<Project>) => {
       state.projects.unshift(action.payload);
+      state.initialized = true;
       state.activeProjectId = action.payload.id;
       setStoredProjectId(action.payload.id);
     },
