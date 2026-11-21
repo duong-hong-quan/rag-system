@@ -7,7 +7,7 @@ endpoint) here when latency instrumentation shows the cross-encoder is the
 bottleneck (see plan §5, "Cross-encoder hosting").
 """
 
-from ragapp.retrieval.base import ScoredPassage
+from ragapp.modules.retrieval.base import ScoredPassage
 
 
 class ColBERTReranker:

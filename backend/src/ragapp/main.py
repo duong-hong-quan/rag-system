@@ -22,12 +22,7 @@ def create_app() -> FastAPI:
     configure_logging()
     settings = get_settings()
 
-    # Security check: Prevent running in production with default JWT secret
-    if settings.env == "production" and settings.auth_jwt_secret == "ragapp-tgl-solutions-secret-key-production":
-        raise RuntimeError(
-            "CRITICAL SECURITY CONFIGURATION ERROR: RAGAPP_AUTH_JWT_SECRET is still set to the default value in production. "
-            "Please configure a strong, random secret key in your .env file."
-        )
+    # Production JWT-secret validation lives in Settings (core/config.py) and fails at load.
 
     app = FastAPI(title=settings.api_title)
 

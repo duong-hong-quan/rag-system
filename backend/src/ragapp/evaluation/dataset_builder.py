@@ -23,13 +23,13 @@ import json
 from pathlib import Path
 
 from ragapp.embedding.sbert_embedder import get_embedder
-from ragapp.persistence.db import session_scope
-from ragapp.retrieval.access_filter import AccessFilter
-from ragapp.retrieval.base import Retriever
-from ragapp.retrieval.bm25_retriever import BM25Retriever
-from ragapp.retrieval.dense_retriever import DenseRetriever
-from ragapp.retrieval.hybrid_retriever import HybridRetriever
-from ragapp.retrieval.stub_retriever import StubRetriever
+from ragapp.core.db import session_scope
+from ragapp.modules.retrieval.access_filter import AccessFilter
+from ragapp.modules.retrieval.base import Retriever
+from ragapp.modules.retrieval.bm25_retriever import BM25Retriever
+from ragapp.modules.retrieval.dense_retriever import DenseRetriever
+from ragapp.modules.retrieval.hybrid_retriever import HybridRetriever
+from ragapp.modules.retrieval.stub_retriever import StubRetriever
 
 _ALL_TAGS = ["public", "internal", "confidential"]
 

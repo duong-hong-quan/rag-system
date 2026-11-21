@@ -8,7 +8,7 @@ stub — the retrieval-vs-baseline comparison is a config swap, not new code.
 
 from dataclasses import dataclass
 
-from ragapp.retrieval.base import ScoredPassage
+from ragapp.modules.retrieval.base import ScoredPassage
 
 
 @dataclass(frozen=True)

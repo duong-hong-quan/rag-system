@@ -20,6 +20,7 @@ class QueryPipelineResult:
     intent: QueryIntent = QueryIntent.POINT_LOOKUP
     cache_hit: bool = False
     stage_timings_ms: dict[str, float] = field(default_factory=dict)
+    verification: dict[str, float] | None = None
 
 
 class QueryPipeline:
@@ -32,7 +33,15 @@ class QueryPipeline:
         retrieval_top_k: int,
         rerank_top_k: int,
         cache: TenantScopedQueryCache | None = None,
+        fixed_k: bool = False,
+        aggregate_boost: bool = True,
     ) -> None:
+        # `fixed_k=True` uses retrieval_top_k / rerank_top_k exactly as configured
+        # (required for k-sweeps and ablations); the default keeps the production
+        # intent-based widening. `aggregate_boost=False` disables the corpus-specific
+        # "Master Summary" query expansion/reordering heuristic.
+        self._fixed_k = fixed_k
+        self._aggregate_boost = aggregate_boost
         self._rewriter = rewriter
         self._retriever = retriever
         self._reranker = reranker
@@ -41,6 +50,27 @@ class QueryPipeline:
         self._rerank_top_k = rerank_top_k
         self._intent_classifier = IntentClassifier()
         self._cache = cache if cache is not None else query_result_cache
+
+    def _effective_k(self, intent: QueryIntent) -> tuple[int, int]:
+        if self._fixed_k:
+            return self._retrieval_top_k, self._rerank_top_k
+        if intent == QueryIntent.AGGREGATE_LIST:
+            return max(self._retrieval_top_k, 60), max(self._rerank_top_k, 25)
+        return max(self._retrieval_top_k, 50), min(max(self._rerank_top_k, 8), 15)
+
+    def _build_search_query(self, intent: QueryIntent, rewritten_query: str) -> str:
+        if self._aggregate_boost and intent == QueryIntent.AGGREGATE_LIST:
+            return (
+                f"{rewritten_query} Báo Cáo Tổng Hợp Danh Sách Công Việc Project Master "
+                "Summary Complete Inventory List"
+            )
+        return rewritten_query
+
+    def _prioritize_summaries(self, intent: QueryIntent, candidates: list):
+        if not (self._aggregate_boost and intent == QueryIntent.AGGREGATE_LIST):
+            return candidates
+        summary = [c for c in candidates if "Master Summary" in c.text or "Báo Cáo Tổng Hợp" in c.text]
+        return summary + [c for c in candidates if c not in summary]
 
     def has_cached_result(
         self,
@@ -78,12 +108,7 @@ class QueryPipeline:
 
         # 1. Intent Classification
         intent = self._intent_classifier.classify(query)
-        if intent == QueryIntent.AGGREGATE_LIST:
-            effective_retrieval_k = max(self._retrieval_top_k, 60)
-            effective_rerank_k = max(self._rerank_top_k, 25)
-        else:
-            effective_retrieval_k = max(self._retrieval_top_k, 50)
-            effective_rerank_k = min(max(self._rerank_top_k, 8), 15)
+        effective_retrieval_k, effective_rerank_k = self._effective_k(intent)
 
         # 2. Query Rewriting (Contextual if history present)
         rewritten = await _timed(
@@ -91,10 +116,7 @@ class QueryPipeline:
         )
         rewritten_query = rewritten if isinstance(rewritten, str) else rewritten[0]
 
-        if intent == QueryIntent.AGGREGATE_LIST:
-            search_query = f"{rewritten_query} Báo Cáo Tổng Hợp Danh Sách Công Việc Project Master Summary Complete Inventory List"
-        else:
-            search_query = rewritten_query
+        search_query = self._build_search_query(intent, rewritten_query)
 
         # 3. Hybrid Retrieval
         candidates = await _timed(
@@ -103,15 +125,7 @@ class QueryPipeline:
             self._retriever.search(search_query, access_filter, effective_retrieval_k),
         )
 
-        # For AGGREGATE_LIST queries, ensure Master Summary chunks are prioritized at position #1
-        if intent == QueryIntent.AGGREGATE_LIST:
-            summary_candidates = [
-                c for c in candidates if "Master Summary" in c.text or "Báo Cáo Tổng Hợp" in c.text
-            ]
-            other_candidates = [
-                c for c in candidates if c not in summary_candidates
-            ]
-            candidates = summary_candidates + other_candidates
+        candidates = self._prioritize_summaries(intent, candidates)
 
         # 4. Reranking
         reranked = await _timed(
@@ -144,6 +158,7 @@ class QueryPipeline:
             intent=intent,
             cache_hit=False,
             stage_timings_ms=timings,
+            verification=result.verification,
         )
 
     async def run_stream(
@@ -189,12 +204,7 @@ class QueryPipeline:
         intent = self._intent_classifier.classify(query)
         timings["intent"] = (time.perf_counter() - t0) * 1000
 
-        if intent == QueryIntent.AGGREGATE_LIST:
-            effective_retrieval_k = max(self._retrieval_top_k, 60)
-            effective_rerank_k = max(self._rerank_top_k, 25)
-        else:
-            effective_retrieval_k = max(self._retrieval_top_k, 50)
-            effective_rerank_k = min(max(self._rerank_top_k, 8), 15)
+        effective_retrieval_k, effective_rerank_k = self._effective_k(intent)
 
         # Stage 2: Rewrite
         yield {"type": "stage", "stage": "rewrite", "message": "Contextualizing search query..."}
@@ -203,10 +213,7 @@ class QueryPipeline:
         )
         rewritten_query = rewritten if isinstance(rewritten, str) else rewritten[0]
 
-        if intent == QueryIntent.AGGREGATE_LIST:
-            search_query = f"{rewritten_query} Báo Cáo Tổng Hợp Danh Sách Công Việc Project Master Summary Complete Inventory List"
-        else:
-            search_query = rewritten_query
+        search_query = self._build_search_query(intent, rewritten_query)
 
         # Stage 3: Retrieval
         yield {"type": "stage", "stage": "hybrid_retrieval", "message": "Searching knowledge base..."}
@@ -216,12 +223,7 @@ class QueryPipeline:
             self._retriever.search(search_query, access_filter, effective_retrieval_k),
         )
 
-        if intent == QueryIntent.AGGREGATE_LIST:
-            summary_candidates = [
-                c for c in candidates if "Master Summary" in c.text or "Báo Cáo Tổng Hợp" in c.text
-            ]
-            other_candidates = [c for c in candidates if c not in summary_candidates]
-            candidates = summary_candidates + other_candidates
+        candidates = self._prioritize_summaries(intent, candidates)
 
         # Stage 4: Rerank
         yield {"type": "stage", "stage": "rerank", "message": "Ranking relevant passages..."}
