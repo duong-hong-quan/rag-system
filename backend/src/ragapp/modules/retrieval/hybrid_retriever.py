@@ -6,7 +6,15 @@ from ragapp.modules.retrieval.fusion import DEFAULT_RRF_K, reciprocal_rank_fusio
 
 
 class HybridRetriever:
-    def __init__(self, bm25: Retriever, dense: Retriever, rrf_k: int = DEFAULT_RRF_K) -> None:
+    def __init__(
+        self,
+        bm25: Retriever,
+        dense: Retriever,
+        rrf_k: int = DEFAULT_RRF_K,
+        bm25_weight: float = 1.0,
+        dense_weight: float = 1.0,
+    ) -> None:
+        self._weights = [bm25_weight, dense_weight]
         self._bm25 = bm25
         self._dense = dense
         self._rrf_k = rrf_k
@@ -20,6 +28,8 @@ class HybridRetriever:
             self._bm25.search(query, access_filter, candidate_k),
             self._dense.search(query, access_filter, candidate_k),
         )
-        fused = reciprocal_rank_fusion([bm25_results, dense_results], k=self._rrf_k)
+        fused = reciprocal_rank_fusion(
+            [bm25_results, dense_results], k=self._rrf_k, weights=self._weights
+        )
         return fused[:top_k]
 

@@ -4,14 +4,20 @@ DEFAULT_RRF_K = 60
 
 
 def reciprocal_rank_fusion(
-    ranked_lists: list[list[ScoredPassage]], k: int = DEFAULT_RRF_K
+    ranked_lists: list[list[ScoredPassage]],
+    k: int = DEFAULT_RRF_K,
+    weights: list[float] | None = None,
 ) -> list[ScoredPassage]:
+    """Weighted RRF. `weights` aligns with `ranked_lists` (default: all 1.0)."""
+    if weights is not None and len(weights) != len(ranked_lists):
+        raise ValueError("weights must have the same length as ranked_lists")
     scores: dict[str, float] = {}
     representative: dict[str, ScoredPassage] = {}
 
-    for ranked_list in ranked_lists:
+    for list_idx, ranked_list in enumerate(ranked_lists):
+        weight = 1.0 if weights is None else weights[list_idx]
         for rank, passage in enumerate(ranked_list, start=1):
-            scores[passage.passage_id] = scores.get(passage.passage_id, 0.0) + 1.0 / (k + rank)
+            scores[passage.passage_id] = scores.get(passage.passage_id, 0.0) + weight / (k + rank)
             representative.setdefault(passage.passage_id, passage)
 
     fused = [

@@ -7,7 +7,7 @@ from functools import lru_cache
 
 from sentence_transformers import CrossEncoder
 
-from ragapp.retrieval.base import ScoredPassage
+from ragapp.modules.retrieval.base import ScoredPassage
 
 _DEFAULT_MODEL = "cross-encoder/ms-marco-MiniLM-L-6-v2"
 

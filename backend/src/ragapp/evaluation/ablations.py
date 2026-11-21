@@ -1,19 +1,33 @@
-"""Ablation configs for isolating each stage's contribution (proposal
-§evalmethod, RQ3): no-rerank, no-rewrite, BM25-only. Trivial given the
-Protocol-based design — each ablation is just a different QueryPipeline
-assembly, reusing `IdentityReranker`/`PromptRewriter`/`BM25Retriever` as-is."""
+"""Ablation arms for isolating each stage's contribution (proposal §evalmethod,
+RQ3). Every arm is assembled from the PRODUCTION `QueryPipeline`
+(`ragapp.modules.query_pipeline.pipeline`) with the cache disabled, exact k
+(`fixed_k=True`) and the corpus-specific aggregate boost off, so ablation
+results describe the deployed system and are reproducible."""
 
 from dataclasses import dataclass
 from typing import Literal
 
-from ragapp.generation.llm_providers.base import LLMProvider
+from ragapp.evaluation.stats import CI  # noqa: F401  (re-exported for report code)
 from ragapp.generation.service import GroundedGenerationService
-from ragapp.orchestration.query_pipeline import QueryPipeline
+from ragapp.modules.generation.base import LLMProvider
+from ragapp.modules.query_pipeline.cache import NullQueryCache
+from ragapp.modules.query_pipeline.pipeline import QueryPipeline
+from ragapp.modules.retrieval.base import Retriever
+from ragapp.reranking.base import Reranker
 from ragapp.reranking.identity_reranker import IdentityReranker
-from ragapp.retrieval.base import Retriever
-from ragapp.rewriting.prompt_rewriter import PromptRewriter
+from ragapp.rewriting.base import QueryRewriter
+from ragapp.rewriting.llm_rewriter import LLMRewriter
+from ragapp.rewriting.prompt_rewriter import NoOpRewriter, PromptRewriter
 
-AblationName = Literal["full_pipeline", "no_rerank", "no_rewrite", "bm25_only"]
+AblationName = Literal[
+    "full_pipeline",
+    "no_rerank",
+    "no_rewrite",
+    "llm_rewrite",
+    "bm25_only",
+    "dense_only",
+    "naive_rag",
+]
 
 
 @dataclass(frozen=True)
@@ -23,50 +37,54 @@ class AblationConfig:
 
 
 ABLATIONS: list[AblationConfig] = [
-    AblationConfig("full_pipeline", "Rewrite + hybrid retrieval + rerank + generation."),
+    AblationConfig("full_pipeline", "Prompt rewrite + hybrid retrieval + rerank + guarded generation."),
     AblationConfig("no_rerank", "Hybrid retrieval feeds generation directly (identity reranker)."),
-    AblationConfig("no_rewrite", "Raw user query used for retrieval (rewrite stage skipped)."),
-    AblationConfig("bm25_only", "BM25 retrieval only, no dense/hybrid fusion, no rerank."),
+    AblationConfig("no_rewrite", "Raw user query (NoOpRewriter) + hybrid + rerank."),
+    AblationConfig("llm_rewrite", "LLM query rewrite + hybrid + rerank."),
+    AblationConfig("bm25_only", "Lexical retrieval only, no fusion, no rerank."),
+    AblationConfig("dense_only", "Dense retrieval only, no fusion, no rerank."),
+    AblationConfig("naive_rag", "Baseline: raw query, dense retrieval, no rerank (guardrail kept)."),
 ]
 
 
 def build_ablation_pipeline(
     ablation: AblationName,
+    *,
     hybrid_retriever: Retriever,
     bm25_retriever: Retriever,
-    reranker,
+    dense_retriever: Retriever,
+    reranker: Reranker,
     llm_provider: LLMProvider,
     guardrail_tau: float,
     retrieval_top_k: int,
     rerank_top_k: int,
+    rewrite_provider: LLMProvider | None = None,
 ) -> QueryPipeline:
     generation = GroundedGenerationService(provider=llm_provider, guardrail_tau=guardrail_tau)
+    identity = IdentityReranker()
+    prompt: QueryRewriter = PromptRewriter()
+    noop: QueryRewriter = NoOpRewriter()
 
-    if ablation == "no_rerank":
-        return QueryPipeline(
-            PromptRewriter(),
-            hybrid_retriever,
-            IdentityReranker(),
-            generation,
-            retrieval_top_k,
-            rerank_top_k,
-        )
-    if ablation == "no_rewrite":
-        # `PromptRewriter` only normalizes whitespace (near-identity today);
-        # true no-rewrite requires bypassing it entirely once a real
-        # rewriter (LLMRewriter) is the "full_pipeline" default.
-        return QueryPipeline(
-            PromptRewriter(), hybrid_retriever, reranker, generation, retrieval_top_k, rerank_top_k
-        )
-    if ablation == "bm25_only":
-        return QueryPipeline(
-            PromptRewriter(),
-            bm25_retriever,
-            IdentityReranker(),
-            generation,
-            retrieval_top_k,
-            rerank_top_k,
-        )
+    arms: dict[str, tuple[QueryRewriter, Retriever, Reranker]] = {
+        "full_pipeline": (prompt, hybrid_retriever, reranker),
+        "no_rerank": (prompt, hybrid_retriever, identity),
+        "no_rewrite": (noop, hybrid_retriever, reranker),
+        "llm_rewrite": (LLMRewriter(rewrite_provider or llm_provider), hybrid_retriever, reranker),
+        "bm25_only": (prompt, bm25_retriever, identity),
+        "dense_only": (prompt, dense_retriever, identity),
+        "naive_rag": (noop, dense_retriever, identity),
+    }
+    if ablation not in arms:
+        raise ValueError(f"Unknown ablation: {ablation}")
+    rewriter, retriever, rerank = arms[ablation]
     return QueryPipeline(
-        PromptRewriter(), hybrid_retriever, reranker, generation, retrieval_top_k, rerank_top_k
+        rewriter,
+        retriever,
+        rerank,
+        generation,
+        retrieval_top_k,
+        rerank_top_k,
+        cache=NullQueryCache(),
+        fixed_k=True,
+        aggregate_boost=False,
     )
