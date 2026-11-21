@@ -1,0 +1,93 @@
+{
+  "note": "Manifest only; raw corpus is internal and NOT committed. Re-create index with ground_check index.",
+  "files": [
+    {
+      "file_key": "handoff",
+      "filename": "Bản sao của Transfer MOS BE.docx",
+      "sha256": "a73694604cee4597e97b7a52f7e119139e0b1f50e4dc3ce25287e155eaaedbb5",
+      "bytes": 1057797,
+      "access_tag": "confidential",
+      "units": 1,
+      "text_chars": 8684,
+      "unit_names": [
+        "handoff"
+      ]
+    },
+    {
+      "file_key": "perfdoc",
+      "filename": "Task tối ưu trang order.docx",
+      "sha256": "26980c191032cbfe59ec5b91774cdacf2e038e99994ace01116c6247ba73023a",
+      "bytes": 10216,
+      "access_tag": "internal",
+      "units": 1,
+      "text_chars": 1706,
+      "unit_names": [
+        "perfdoc"
+      ]
+    },
+    {
+      "file_key": "perfxlsx",
+      "filename": "BÁO CÁO TASK TỐI ƯU PERFORMANCE ORDER.xlsx",
+      "sha256": "204c1ebafd9e93ad0a82a6fc2c8b09aed5462718537311b98e82aaca366b9428",
+      "bytes": 230304,
+      "access_tag": "internal",
+      "units": 2,
+      "text_chars": 4993,
+      "unit_names": [
+        "perfxlsx::tổng quan",
+        "perfxlsx::enhance log query sql"
+      ]
+    },
+    {
+      "file_key": "secevid",
+      "filename": "EVIDENCE SECURITY RISK OPEN-EX ECO SYSTEM.docx",
+      "sha256": "00516f6ef29bddf229900cd594a095bb97eea8052629ffb966fb4aac853e4f67",
+      "bytes": 763618,
+      "access_tag": "confidential",
+      "units": 1,
+      "text_chars": 254,
+      "unit_names": [
+        "secevid"
+      ]
+    },
+    {
+      "file_key": "spec",
+      "filename": "[OPEN EX MOS] Spec.xlsx",
+      "sha256": "65ae25befe6b9f1d11d9d61698a7d337b3ebae2e94bee93c55d5158a9a520e03",
+      "bytes": 6787766,
+      "access_tag": "internal",
+      "units": 27,
+      "text_chars": 67997,
+      "unit_names": [
+        "spec::Cover",
+        "spec::Table of contents",
+        "spec::SCREEN-FLOW-STATUS",
+        "spec::Update",
+        "spec::SCREEN-000",
+        "spec::SCREEN-001",
+        "spec::SCREEN-002",
+        "spec::SCREEN-003",
+        "spec::SCREEN-004",
+        "spec::SCREEN-005",
+        "spec::SCREEN-006",
+        "spec::SCREEN-007",
+        "spec::SCREEN-008",
+        "spec::SCREEN-009",
+        "spec::SCREEN-010",
+        "spec::SCREEN-011",
+        "spec::SCREEN-012-Bỏ, chuyển sang 016",
+        "spec::SCREEN-013",
+        "spec::SCREEN-015",
+        "spec::SCREEN-014",
+        "spec::SCREEN-016",
+        "spec::SCREEN-017",
+        "spec::SCREEN-018",
+        "spec::SCREEN-019",
+        "spec::Nội dung Message",
+        "spec::SCREEN-020",
+        "spec::Trang tính5"
+      ]
+    }
+  ],
+  "videos_excluded": 8
+}
