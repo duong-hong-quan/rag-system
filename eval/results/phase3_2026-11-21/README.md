@@ -24,6 +24,7 @@ git-ignored `eval/reports/phase3_2026-11-21/` and are converted with
 | Ingested files and access tags | `ingest.json` |
 | Guardrail threshold selection, dev (§5.3, Table 5.3) | `tau_calibration_dev.json` |
 | Abstention on test with the selected threshold (Table 5.3) | `abstention_test.json` |
+| Per-stage latency, sequential (Table 5.6) | `latency_sequential.json` (from stage timings of the Gemini test answers; generation from the 19 answers before the quota was hit) |
 | RQ2 RAGAs on the 20-question sample (Table 5.4) | `rq2_ragas_sample20.json`, `rq2_per_sample.json` (written by `eval/scripts/rq2_daily.sh`) |
 
 `INVALID_minilm_sweep_k20_wd0.3.json` was dropped: it ran while migration 0018 had set all
