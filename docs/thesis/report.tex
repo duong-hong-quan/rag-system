@@ -171,7 +171,7 @@ Digital-transformation projects in the construction sector produce private, acce
 
 This project designs, implements and evaluates a \textbf{modular Retrieval-Augmented Generation (RAG) system} for this kind of documentation. The pipeline is split into separately testable stages: (1) an ingestion engine with structure-aware chunking that keeps section, page and spreadsheet sheet/row locators, with fixed-size windowing as fallback; (2) a deterministic query rewriter that normalises screen codes, dates and bilingual synonyms; (3) a parallel hybrid retrieval engine executing Okapi BM25 and multilingual dense vector search (\texttt{bge-m3}, HNSW over PostgreSQL \texttt{pgvector}); (4) an access filter applied inside the database query, so restricted chunks are never scored; (5) weighted Reciprocal Rank Fusion (RRF) with an optional cross-encoder re-ranking stage; (6) a confidence-based abstention guardrail; and (7) grounded generation with inline citations that the web interface resolves to the cited sheet, page or section.
 
-Evaluation is performed on a small, real corpus of software-project documentation for a construction-materials ordering platform (the OPEN EX Material Order System): five documents, 32 text units (27 specification sheets), about 84k characters, in Vietnamese with Japanese UI labels and English technical terms. A development/test benchmark of 194 questions (21\% requiring abstention, 16\% multi-turn) was drafted with an LLM and machine-verified against the source text; it has not yet been independently annotated by humans. On the held-out test split (56 scored questions; configuration selected on the development split and run once), weighted Reciprocal Rank Fusion of Okapi BM25 and multilingual \texttt{bge-m3} embeddings, re-ranked by \texttt{bge-reranker-v2-m3}, reaches Recall@5 = 0.866 and MRR = 0.789, meeting the targets of 0.85 and 0.75. The gain over a true BM25 baseline is small (+1.8 points in Recall@5, $p = 0.81$; +0.11 in MRR), well short of the planned +10 points, and re-ranking costs about 20\,s per question on a CPU. Reaching this result required correcting three configuration defects, which are reported as findings: an English-only encoder that truncated 66\% of chunks, fusion with PostgreSQL full-text search instead of BM25 at equal weight, and indexing spreadsheets through a PDF rendering instead of their sheet structure. \pending{Generation (RAGAS), end-to-end latency and human-evaluation results are not yet measured.} The contributions are the system itself, a reproducible evaluation protocol with versioned results, and a diagnosis of which design choices matter for mixed-language technical documentation.
+Evaluation is performed on a small, real corpus of software-project documentation for a construction-materials ordering platform (the OPEN EX Material Order System): five documents, 32 text units (27 specification sheets), about 84k characters, in Vietnamese with Japanese UI labels and English technical terms. A development/test benchmark of 194 questions (21\% requiring abstention, 16\% multi-turn) was drafted with an LLM and machine-verified against the source text; it has not yet been independently annotated by humans. On the held-out test split (56 scored questions; configuration selected on the development split and run once), weighted Reciprocal Rank Fusion of Okapi BM25 and multilingual \texttt{bge-m3} embeddings, re-ranked by \texttt{bge-reranker-v2-m3}, reaches Recall@5 = 0.866 and MRR = 0.789, meeting the targets of 0.85 and 0.75. The gain over a true BM25 baseline is small (+1.8 points in Recall@5, $p = 0.81$; +0.11 in MRR), well short of the planned +10 points, and re-ranking costs about 20\,s per question on a CPU. Reaching this result required correcting three configuration defects, which are reported as findings: an English-only encoder that truncated 66\% of chunks, fusion with PostgreSQL full-text search instead of BM25 at equal weight, and indexing spreadsheets through a PDF rendering instead of their sheet structure. With a threshold selected on development data, the abstention guardrail declines 72\% of unanswerable test questions while answering 91.5\% of answerable ones. \pending{Faithfulness on the 20-question sample, end-to-end latency and the human study are not yet measured.} The contributions are the system itself, a reproducible evaluation protocol with versioned results, and a diagnosis of which design choices matter for mixed-language technical documentation.
 
 \vspace{0.8em}
 \noindent\textbf{Keywords:} Retrieval-Augmented Generation (RAG), Hybrid Retrieval, Reciprocal Rank Fusion (RRF), Cross-Encoder Re-Ranking, Permission-Aware Access Control, Grounded Generation, Citation Verification, Vietnamese, Construction Digital Transformation.
@@ -742,7 +742,8 @@ Vector index & HNSW, cosine, $m = 16$, \texttt{ef\_construction} $= 64$, \texttt
 \texttt{RERANK\_QUERY} & \texttt{raw} (user's question) & new; selected on dev (Recall@5 0.868 vs.\ 0.843 with the rewritten query)\\
 \texttt{RERANK\_TOP\_K} ($K_2$) & 15 & unchanged\\
 \texttt{REWRITER} & \texttt{prompt} (deterministic) & unchanged\\
-\texttt{GUARDRAIL\_TAU} & 0.01 & unchanged. Below 0.05 it is read on the raw RRF scale; with a cross-encoder the guard uses the sigmoid score and a floor of 0.15. \pending{Calibrate $\tau$ on the development split with \texttt{evaluation.abstention} once answers are generated.}\\
+\texttt{GUARDRAIL\_TAU} & 0.51 (selected on dev for the re-ranked pipeline) & 0.01, which never abstained with the cross-encoder; see Table~\ref{tab:abstention}. With \texttt{RERANKER=identity} the guard reads normalised RRF scores and needs its own threshold.\\
+\texttt{GEMINI\_FALLBACK} & \texttt{true} (production), \texttt{false} (evaluation) & new: retries other Gemini models on 429/503; disabled in evaluation so each answer comes from the stated model\\
 \texttt{LLM\_PROVIDER} / \texttt{LLM\_MODEL} & \texttt{gemini} / \texttt{gemini-2.0-flash} (deployment \texttt{.env}) & not used by the retrieval experiments\\
 Evaluation flags & \texttt{PIPELINE\_FIXED\_K=true}, \texttt{AGGREGATE\_BOOST\_ENABLED=false}, cache off & ---\\
 \bottomrule
@@ -893,26 +894,52 @@ Original: FTS + all-MiniLM-L6-v2, xlsx$\rightarrow$PDF, $w_{\text{dense}}=1$ & 8
 
 \section{Generation Groundedness and Citation Quality (RQ2)}
 \label{sec:eval_generation}
-RQ2 is evaluated with RAGAs~\cite{es2024ragas} on the answers produced for the test questions. Three configurations are compared: the full pipeline, a naive RAG baseline (raw query, dense retrieval only, no re-ranking) and the full pipeline without the guardrail. The answers are collected with \texttt{run\_experiments --answers-out} and scored with \texttt{ragas\_run}. Citation quality is measured with the system's own citation verifier (\texttt{--verify llm}) as the share of cited sentences whose cited passage supports them.
+RQ2 has two parts: whether the system declines when the corpus does not contain the answer, and whether the answers it does give are faithful to the retrieved passages.
+
+\subsection{Abstention}
+The guardrail's confidence depends only on retrieval and re-ranking, not on the generated text, so it can be measured without calling the LLM. The threshold was selected on the development split (117 questions, 23 not answerable) as the value with the highest F1 for abstaining on unanswerable questions, subject to still answering at least 90\% of answerable ones: $\tau = 0.51$ on the guardrail's confidence scale (Section~\ref{sec:arch_query_flow}). Table~\ref{tab:abstention} reports the test split with that threshold fixed.
 
 \begin{table}[htbp]
 \centering
-\caption{Generation quality on the test split (protocol; not yet measured).}
-\label{tab:ragas_results}
-\begin{tabularx}{\linewidth}{@{}p{0.32\linewidth} Y Y Y Y@{}}
+\caption{Abstention with $\tau = 0.51$ (selected on dev), full pipeline with re-ranking.}
+\label{tab:abstention}
+\small
+\begin{tabularx}{\linewidth}{@{}p{0.22\linewidth} Y Y Y Y Y@{}}
 \toprule
-\textbf{Configuration} & \textbf{Faithfulness} & \textbf{Answer relevancy} & \textbf{Context precision} & \textbf{Supported citations}\\
+\textbf{Split} & \textbf{$N$ (unanswerable)} & \textbf{Abstained} & \textbf{Precision} & \textbf{Recall} & \textbf{Answerable still answered}\\
 \midrule
-Naive RAG & --- & --- & --- & ---\\
-Full pipeline without guardrail & --- & --- & --- & ---\\
-Full pipeline & --- & --- & --- & ---\\
-\midrule
-\emph{Target (Objective O3)} & $\geq 0.90$ & $\geq 0.85$ & $\geq 0.80$ & ---\\
+Development (selection) & 117 (23) & 25 & 0.640 & 0.696 & 90.4\%\\
+Test & 77 (18) & 18 & 0.722 & 0.722 & 91.5\%\\
 \bottomrule
 \end{tabularx}
 \end{table}
 
-\pending{Run generation for the test split, score it with RAGAs and the citation verifier, and fill Table~\ref{tab:ragas_results}. Generation sends retrieved passages to the configured LLM provider (Gemini), so the run must respect the data-handling terms agreed for the corpus.}
+On test the guardrail declined 13 of the 18 unanswerable questions and wrongly declined 5 of the 59 answerable ones. Precision and recall coincide because exactly 18 questions were declined. The threshold transferred from development to test without loss. The scale is compressed: the cross-encoder already returns probabilities and the guardrail applies a second sigmoid, so confidences lie between 0.5 and 0.73, and the separation between answerable (median 0.67 on dev) and unanswerable (median 0.50) questions sits in a narrow band.
+
+In the answers generated so far, the LLM also tends to state that the documents do not contain the information when the guardrail lets an unanswerable question through. This second line of abstention is not yet quantified.
+
+\subsection{Faithfulness and Answer Relevancy}
+Generation and judging use Google's Gemini API. On the free tier available to this project, each model accepts 20 requests per day, which rules out scoring the whole test split with one judge in reasonable time (about ten judge calls per answer). RQ2 is therefore evaluated on a fixed random sample of 20 answerable test questions (\texttt{eval/datasets/rq2\_sample20.jsonl}, seed 13; 9 lookup, 6 multi-turn, 3 date, 2 aggregate). Answers are produced by the full pipeline with \texttt{gemini-3-flash-preview}, with model fallback disabled so that every answer comes from that model. They are scored with RAGAs faithfulness and answer relevancy, using \texttt{gemini-3.5-flash} as judge and \texttt{bge-m3} embeddings. Context precision is not scored, to save quota, since retrieval quality is already measured directly in Section~\ref{sec:eval_retrieval}. Faithfulness is judged against all 15 passages the generator received. The run is resumable and spread over several days (\texttt{eval/scripts/rq2\_daily.sh}).
+
+\begin{table}[htbp]
+\centering
+\caption{Generation quality on the 20-question test sample (judge: \texttt{gemini-3.5-flash}).}
+\label{tab:ragas_results}
+\small
+\begin{tabularx}{\linewidth}{@{}p{0.34\linewidth} Y Y Y@{}}
+\toprule
+\textbf{Configuration} & \textbf{Scored answers} & \textbf{Faithfulness [95\% CI]} & \textbf{Answer relevancy [95\% CI]}\\
+\midrule
+Full pipeline (\texttt{gemini-3-flash-preview}) & --- & --- & ---\\
+\midrule
+\emph{Target (Objective O3)} & & $\geq 0.90$ & $\geq 0.85$\\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\pending{Fill Table~\ref{tab:ragas_results} from \texttt{eval/results/phase3\_2026-11-21/rq2\_ragas\_sample20.json} when \texttt{rq2\_daily.sh} reports 20/20 scored.}
+
+The design has three limitations that the results must be read with. Twenty answers give wide confidence intervals. Generator and judge are different models from the same vendor and family, so shared biases cannot be excluded. And the sample covers only the full pipeline, so RQ2 does not compare configurations.
 
 \section{Component Contributions and Latency (RQ3)}
 \label{sec:eval_ablation_latency}
@@ -1000,7 +1027,7 @@ The analysis below uses the development split and the hybrid arm without re-rank
   \item \textbf{Date questions not scored.} Because of the date-format mismatch described in Section~\ref{sec:failure_modes}, retrieval results cover lookup, aggregate and multi-turn questions only.
   \item \textbf{Small test set.} With 56 scored test questions, differences of a few points are not statistically distinguishable; the +5.4 point hybrid gain over BM25 is an example.
   \item \textbf{One corpus.} Five documents from one project of one company.
-  \item \textbf{Unmeasured objectives.} Generation quality, end-to-end latency and the human study have protocols and tooling but no results yet.
+  \item \textbf{Unmeasured or partly measured objectives.} Generation quality is measured only on a 20-question sample, with a judge from the same model family as the generator; end-to-end latency and the human study have protocols and tooling but no results yet.
   \item \textbf{Hardware.} All latency figures are from one CPU-only machine. The selected cross-encoder needs a GPU to fit the latency budget.
 \end{itemize}
 
@@ -1029,7 +1056,7 @@ The corpus is internal company documentation, used with the owner's permission. 
 \label{sec:rq_answers}
 \textbf{RQ1} asked whether hybrid retrieval with re-ranking retrieves relevant passages more accurately than a keyword-only baseline. On this corpus it ranks them better but does not find more of them. The selected configuration raises MRR from 0.677 (BM25) to 0.789 on the test split, while Recall@5 rises only from 0.848 to 0.866, a difference that is not statistically significant with 56 questions. Hybrid fusion without re-ranking has the highest Recall@5 (0.902, $+5.4$ points, $p = 0.11$). The answer is therefore a qualified yes for ranking quality and no for the planned ten-point recall gain. The comparison with PostgreSQL full-text search ($+13$ to $+17$ points) shows that much of what is often attributed to ``hybrid retrieval'' can come from using a weak lexical baseline.
 
-\textbf{RQ2} asked whether grounded generation is faithful and correctly attributed. The generation, citation-verification and RAGAs tooling is implemented, but the experiment has not been run, so RQ2 remains open.
+\textbf{RQ2} asked whether grounded generation is faithful and correctly attributed. The abstention part is answered: with a threshold chosen on development data, the guardrail declines 72\% of unanswerable test questions while still answering 91.5\% of answerable ones. Faithfulness and answer relevancy are being measured on a 20-question sample within the free-tier quota; until that run completes, the faithfulness part of RQ2 remains open.
 
 \textbf{RQ3} asked what query rewriting and re-ranking contribute. At the retrieval level: the rule-based rewriter helps BM25 ($+3.5$ points Recall@5 on dev) but hurts dense retrieval ($-2.5$ points), which is why the final system re-ranks with the original question. A multilingual cross-encoder adds about $+0.08$ to $+0.12$ MRR, while English and small multilingual cross-encoders make results worse. On CPU, re-ranking dominates latency (about 20\,s per question). Answer-level contributions and end-to-end latency are not yet measured.
 
@@ -1057,7 +1084,7 @@ Table~\ref{tab:smart_fulfillment} compares the objectives of Section~\ref{sec:rq
 \midrule
 \textbf{O1: System} & Containerised RAG service with citations and UI. & Next.js 16 + FastAPI + PostgreSQL/\texttt{pgvector} + MinIO, seven Docker Compose services. & Met\\
 \textbf{O2: Retrieval} & Recall@5 $\geq 0.85$; MRR $\geq 0.75$; $\geq +10$ points over BM25. & Test ($N = 56$): Recall@5 0.866, MRR 0.789; $+1.8$ points over Okapi BM25 ($p = 0.81$). & Partly met (absolute targets met; relative target not met)\\
-\textbf{O3: Grounded} & RAGAs faithfulness $\geq 0.90$; answer relevancy $\geq 0.85$. & Not measured. & Pending\\
+\textbf{O3: Grounded} & RAGAs faithfulness $\geq 0.90$; answer relevancy $\geq 0.85$. & Abstention on test: precision 0.72, recall 0.72, 91.5\% of answerable answered. RAGAs on a 20-question sample in progress. & Pending\\
 \textbf{O4: Latency} & End-to-end P95 $\leq 6$\,s under load. & Retrieval without re-ranking: P95 $< 0.5$\,s. Re-ranking on CPU: P95 27\,s. End-to-end not measured. & Not met on CPU with re-ranking; pending\\
 \textbf{O5: Human} & $\geq 85\%$ acceptable or better; $\kappa \geq 0.60$. & Protocol and tooling ready; study not run. & Pending\\
 \bottomrule
@@ -1067,7 +1094,7 @@ Table~\ref{tab:smart_fulfillment} compares the objectives of Section~\ref{sec:rq
 \section{Future Work}
 \label{sec:future_work}
 \begin{enumerate}[leftmargin=1.5em]
-  \item \textbf{Complete the pending evaluations:} answer generation with RAGAs and citation verification (RQ2, O3), calibration of the guardrail threshold, end-to-end latency under load (O4), and the blind human study (O5). Two independent annotators should also review the silver question set.
+  \item \textbf{Complete the pending evaluations:} RAGAs on the full test split and on several configurations rather than a 20-question sample (RQ2, O3), LLM-judged citation verification, end-to-end latency under load (O4), and the blind human study (O5). Two independent annotators should also review the silver question set. Removing the double sigmoid in the guardrail would spread its confidence scale and make the threshold easier to set.
   \item \textbf{Make re-ranking affordable:} measure fewer candidates and shorter inputs (for example 10 candidates of 256 tokens), GPU serving, and distilled multilingual cross-encoders, against the MRR gain reported here.
   \item \textbf{Restore date questions to scoring} by normalising dates when gold evidence is mapped to chunks, and improve multi-turn retrieval by always conditioning follow-up questions on the conversation, not only when they are short.
   \item \textbf{Use different query text per retriever:} rewritten text for BM25 and the original question for the encoder, which the results in Section~\ref{sec:eval_ablation_latency} suggest but which was not tested.
