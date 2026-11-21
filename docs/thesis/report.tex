@@ -171,7 +171,7 @@ Digital-transformation projects in the construction sector produce private, acce
 
 This project designs, implements and evaluates a \textbf{modular Retrieval-Augmented Generation (RAG) system} for this kind of documentation. The pipeline is split into separately testable stages: (1) an ingestion engine with structure-aware chunking that keeps section, page and spreadsheet sheet/row locators, with fixed-size windowing as fallback; (2) a deterministic query rewriter that normalises screen codes, dates and bilingual synonyms; (3) a parallel hybrid retrieval engine executing Okapi BM25 and multilingual dense vector search (\texttt{bge-m3}, HNSW over PostgreSQL \texttt{pgvector}); (4) an access filter applied inside the database query, so restricted chunks are never scored; (5) weighted Reciprocal Rank Fusion (RRF) with an optional cross-encoder re-ranking stage; (6) a confidence-based abstention guardrail; and (7) grounded generation with inline citations that the web interface resolves to the cited sheet, page or section.
 
-Evaluation is performed on a small, real corpus of software-project documentation for a construction-materials ordering platform (the OPEN EX Material Order System): five documents, 32 text units (27 specification sheets), about 84k characters, in Vietnamese with Japanese UI labels and English technical terms. A development/test benchmark of 194 questions (21\% requiring abstention, 16\% multi-turn) was drafted with an LLM and machine-verified against the source text; it has not yet been independently annotated by humans. On the held-out test split (56 scored questions; configuration selected on the development split and run once), weighted Reciprocal Rank Fusion of Okapi BM25 and multilingual \texttt{bge-m3} embeddings, re-ranked by \texttt{bge-reranker-v2-m3}, reaches Recall@5 = 0.866 and MRR = 0.789, meeting the targets of 0.85 and 0.75. The gain over a true BM25 baseline is small (+1.8 points in Recall@5, $p = 0.81$; +0.11 in MRR), well short of the planned +10 points, and re-ranking costs about 20\,s per question on a CPU. Reaching this result required correcting three configuration defects, which are reported as findings: an English-only encoder that truncated 66\% of chunks, fusion with PostgreSQL full-text search instead of BM25 at equal weight, and indexing spreadsheets through a PDF rendering instead of their sheet structure. With a threshold selected on development data, the abstention guardrail declines 72\% of unanswerable test questions while answering 91.5\% of answerable ones. \pending{Faithfulness on the 20-question sample, end-to-end latency and the human study are not yet measured.} The contributions are the system itself, a reproducible evaluation protocol with versioned results, and a diagnosis of which design choices matter for mixed-language technical documentation.
+Evaluation is performed on a small, real corpus of software-project documentation for a construction-materials ordering platform (the OPEN EX Material Order System): five documents, 32 text units (27 specification sheets), about 84k characters, in Vietnamese with Japanese UI labels and English technical terms. A development/test benchmark of 194 questions (21\% requiring abstention, 16\% multi-turn) was drafted with an LLM and machine-verified against the source text; it has not yet been independently annotated by humans. On the held-out test split (56 scored questions; configuration selected on the development split and run once), weighted Reciprocal Rank Fusion of Okapi BM25 and multilingual \texttt{bge-m3} embeddings, re-ranked by \texttt{bge-reranker-v2-m3}, reaches Recall@5 = 0.866 and MRR = 0.789, meeting the targets of 0.85 and 0.75. The gain over a true BM25 baseline is small (+1.8 points in Recall@5, $p = 0.81$; +0.11 in MRR), well short of the planned +10 points, and re-ranking costs about 20\,s per question on a CPU. Reaching this result required correcting three configuration defects, which are reported as findings: an English-only encoder that truncated 66\% of chunks, fusion with PostgreSQL full-text search instead of BM25 at equal weight, and indexing spreadsheets through a PDF rendering instead of their sheet structure. With a threshold selected on development data, the abstention guardrail declines 72\% of unanswerable test questions while answering 91.5\% of answerable ones. Measured sequentially, end-to-end latency is 33\,s at the median with CPU re-ranking and about 5\,s without it, against a 6\,s P95 target. \pending{Faithfulness on the 20-question sample and the human study are not yet measured.} The contributions are the system itself, a reproducible evaluation protocol with versioned results, and a diagnosis of which design choices matter for mixed-language technical documentation.
 
 \vspace{0.8em}
 \noindent\textbf{Keywords:} Retrieval-Augmented Generation (RAG), Hybrid Retrieval, Reciprocal Rank Fusion (RRF), Cross-Encoder Re-Ranking, Permission-Aware Access Control, Grounded Generation, Citation Verification, Vietnamese, Construction Digital Transformation.
@@ -972,9 +972,33 @@ Hybrid RRF, no re-ranking & 0.843 & 0.672 & 0.04\\
 \pending{Answer-level ablations (\texttt{no\_rewrite}, \texttt{no\_rerank}, \texttt{llm\_rewrite}, \texttt{bm25\_only}, \texttt{dense\_only}, \texttt{naive\_rag}) require generation and RAGAs scoring, as for RQ2.}
 
 \subsection{Latency}
-Retrieval latency is measured per question in the runs above (Tables~\ref{tab:retrieval_results} and~\ref{tab:rerank_dev}). Lexical and fused retrieval take tens of milliseconds; dense retrieval, dominated by encoding the query with bge-m3 on CPU, reaches a P95 of about 0.6\,s. Re-ranking 20 candidates with \texttt{bge-reranker-v2-m3} on this CPU takes about 18--27\,s per question (P50 and P95 over the development and test runs), which by itself exceeds the 6\,s end-to-end budget of Objective O4. Re-ranking fewer candidates, shorter inputs or a GPU would reduce this; an attempt to run the model on this machine's GPU through Apple's Metal backend failed because the driver could not compile a kernel the model needs. Without re-ranking, retrieval stays well inside the budget.
+Table~\ref{tab:latency_profile} breaks end-to-end latency into stages, from the per-question timings recorded while generating test answers with Gemini. The requests were sequential from a single client, so the figures show the cost of one question, not behaviour under concurrent load. Generation latency is taken from the 19 answers produced before the free-tier quota was reached: after that point each call first waited for a rate-limit error and a fallback model, which inflates its timing and is not representative.
 
-\pending{Measure end-to-end latency (retrieval, re-ranking and LLM generation) under concurrent load with \texttt{eval/loadtest/locustfile.py}, with and without re-ranking and on GPU hardware, and report P50/P95 per stage.}
+\begin{table}[htbp]
+\centering
+\caption{Per-question latency by stage, sequential requests (CPU-only backend, Gemini API).}
+\label{tab:latency_profile}
+\small
+\begin{tabularx}{\linewidth}{@{}p{0.42\linewidth} c Y Y@{}}
+\toprule
+\textbf{Stage} & \textbf{$N$} & \textbf{P50 (s)} & \textbf{P95 (s)}\\
+\midrule
+Query rewriting (rule-based) & 39 & 0.00 & 0.00\\
+Hybrid retrieval (BM25 $\parallel$ bge-m3, RRF) & 39 & 0.32 & 0.47\\
+Re-ranking (bge-reranker-v2-m3, 20 candidates) & 39 & 22.8 & 38.0\\
+Generation (\texttt{gemini-3-flash-preview}) & 19 & 5.4 & 8.3\\
+\midrule
+\textbf{End-to-end, with re-ranking} & 19 & \textbf{33.3} & \textbf{44.3}\\
+End-to-end without re-ranking (retrieval P95 0.04\,s on dev + generation) & --- & --- & $\approx 8.4$\\
+\midrule
+\emph{Target (Objective O4)} & & & $\leq 6.0$\\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+Two conclusions follow. With the selected re-ranker on this CPU, a question takes about half a minute, an order of magnitude over the 6-second budget; re-ranking alone accounts for about two thirds of it. Without re-ranking, retrieval takes milliseconds and latency is set by the hosted LLM: the median answer arrives in about 5.4\,s, within budget, but the 95th percentile (about 8.4\,s) is not. The retrieval stage measured here (0.32\,s median) is slower than in Table~\ref{tab:retrieval_results} (0.04\,s) because each question was encoded afresh, while the retrieval-only runs reused the query-embedding cache.
+
+\pending{Measure latency under concurrent load with \texttt{eval/\allowbreak loadtest/\allowbreak locustfile.py}, and re-ranking on GPU hardware.}
 
 \section{Blind Human Evaluation}
 \label{sec:eval_human}
@@ -1027,8 +1051,8 @@ The analysis below uses the development split and the hybrid arm without re-rank
   \item \textbf{Date questions not scored.} Because of the date-format mismatch described in Section~\ref{sec:failure_modes}, retrieval results cover lookup, aggregate and multi-turn questions only.
   \item \textbf{Small test set.} With 56 scored test questions, differences of a few points are not statistically distinguishable; the +5.4 point hybrid gain over BM25 is an example.
   \item \textbf{One corpus.} Five documents from one project of one company.
-  \item \textbf{Unmeasured or partly measured objectives.} Generation quality is measured only on a 20-question sample, with a judge from the same model family as the generator; end-to-end latency and the human study have protocols and tooling but no results yet.
-  \item \textbf{Hardware.} All latency figures are from one CPU-only machine. The selected cross-encoder needs a GPU to fit the latency budget.
+  \item \textbf{Unmeasured or partly measured objectives.} Generation quality is measured only on a 20-question sample, with a judge from the same model family as the generator; latency is measured for sequential requests only; the human study has a protocol and tooling but no results yet.
+  \item \textbf{Hardware and network.} All latency figures are from one CPU-only machine calling a hosted LLM on a free tier. The selected cross-encoder needs a GPU to fit the latency budget, and generation latency depends on the provider's load.
 \end{itemize}
 
 \section{Threats to Validity}
@@ -1058,7 +1082,7 @@ The corpus is internal company documentation, used with the owner's permission. 
 
 \textbf{RQ2} asked whether grounded generation is faithful and correctly attributed. The abstention part is answered: with a threshold chosen on development data, the guardrail declines 72\% of unanswerable test questions while still answering 91.5\% of answerable ones. Faithfulness and answer relevancy are being measured on a 20-question sample within the free-tier quota; until that run completes, the faithfulness part of RQ2 remains open.
 
-\textbf{RQ3} asked what query rewriting and re-ranking contribute. At the retrieval level: the rule-based rewriter helps BM25 ($+3.5$ points Recall@5 on dev) but hurts dense retrieval ($-2.5$ points), which is why the final system re-ranks with the original question. A multilingual cross-encoder adds about $+0.08$ to $+0.12$ MRR, while English and small multilingual cross-encoders make results worse. On CPU, re-ranking dominates latency (about 20\,s per question). Answer-level contributions and end-to-end latency are not yet measured.
+\textbf{RQ3} asked what query rewriting and re-ranking contribute. At the retrieval level: the rule-based rewriter helps BM25 ($+3.5$ points Recall@5 on dev) but hurts dense retrieval ($-2.5$ points), which is why the final system re-ranks with the original question. A multilingual cross-encoder adds about $+0.08$ to $+0.12$ MRR, while English and small multilingual cross-encoders make results worse. On CPU, re-ranking dominates end-to-end latency (median 22.8\,s of 33.3\,s); without it, latency is set by the hosted LLM (median 5.4\,s, P95 about 8.4\,s). Answer-level contributions are not yet measured.
 
 \section{Summary of Contributions}
 \label{sec:contrib_summary}
@@ -1085,7 +1109,7 @@ Table~\ref{tab:smart_fulfillment} compares the objectives of Section~\ref{sec:rq
 \textbf{O1: System} & Containerised RAG service with citations and UI. & Next.js 16 + FastAPI + PostgreSQL/\texttt{pgvector} + MinIO, seven Docker Compose services. & Met\\
 \textbf{O2: Retrieval} & Recall@5 $\geq 0.85$; MRR $\geq 0.75$; $\geq +10$ points over BM25. & Test ($N = 56$): Recall@5 0.866, MRR 0.789; $+1.8$ points over Okapi BM25 ($p = 0.81$). & Partly met (absolute targets met; relative target not met)\\
 \textbf{O3: Grounded} & RAGAs faithfulness $\geq 0.90$; answer relevancy $\geq 0.85$. & Abstention on test: precision 0.72, recall 0.72, 91.5\% of answerable answered. RAGAs on a 20-question sample in progress. & Pending\\
-\textbf{O4: Latency} & End-to-end P95 $\leq 6$\,s under load. & Retrieval without re-ranking: P95 $< 0.5$\,s. Re-ranking on CPU: P95 27\,s. End-to-end not measured. & Not met on CPU with re-ranking; pending\\
+\textbf{O4: Latency} & End-to-end P95 $\leq 6$\,s under load. & Sequential, single client: P95 44.3\,s with re-ranking (CPU), about 8.4\,s without; median 33.3\,s and about 5.4\,s. Concurrent load not measured. & Not met\\
 \textbf{O5: Human} & $\geq 85\%$ acceptable or better; $\kappa \geq 0.60$. & Protocol and tooling ready; study not run. & Pending\\
 \bottomrule
 \end{tabularx}
