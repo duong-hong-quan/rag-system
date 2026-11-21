@@ -72,20 +72,40 @@ class Settings(BaseSettings):
     gemini_api_key: str | None = None
 
     # --- Embedding ---
-    embedding_model_name: str = "sentence-transformers/all-MiniLM-L6-v2"
-    embedding_dim: int = 384
+    # Multilingual (VI/JA/EN corpus). all-MiniLM-L6-v2 is English-only and truncates at 256
+    # wordpieces (66 % of thesis chunks); bge-m3 handles 8k tokens. Changing the model or dim
+    # needs `alembic upgrade head` + re-embedding (scripts/reindex_from_minio.py).
+    embedding_model_name: str = "BAAI/bge-m3"
+    embedding_dim: int = 1024
+    # Instruction prefixes for models that need them (e5: "query: " / "passage: "); bge-m3: none.
+    embedding_query_prefix: str = ""
+    embedding_passage_prefix: str = ""
 
     # --- Retrieval ---
     retrieval_backend: Literal["stub", "hybrid"] = "hybrid"
     retrieval_top_k: int = 50
 
-    rrf_k: int = 60
+    # Lexical side of hybrid fusion: "fts" (Postgres ts_rank) or "bm25_full" (in-memory Okapi BM25).
+    hybrid_lexical: Literal["fts", "bm25_full"] = "bm25_full"
+    # Selected on the dev split (thesis Phase 3, 2026-11-21): k=20, dense weight 0.5 maximised
+    # Recall@5 (tie with k=60/0.3 broken by MRR). Re-tune after changing encoder or chunking.
+    rrf_k: int = 20
     hybrid_bm25_weight: float = 1.0
-    hybrid_dense_weight: float = 1.0
+    hybrid_dense_weight: float = 0.5
 
     # --- Reranking ---
-    reranker: Literal["cross_encoder", "colbert", "identity"] = "identity"
-    cross_encoder_model: str = "cross-encoder/ms-marco-MiniLM-L-6-v2"
+    # Selected on the dev split (Phase 3): bge-reranker-v2-m3 lifted MRR 0.672 -> 0.791 and
+    # Recall@5 0.843 -> 0.868. English ms-marco and mmarco-mMiniLMv2 both lowered both metrics.
+    # Cost: ~20 s/query on an 8-thread CPU for 20 pairs x 512 tokens -> deploy on a GPU, or set
+    # RAGAPP_RERANKER=identity where the latency budget matters more than MRR.
+    reranker: Literal["cross_encoder", "colbert", "identity"] = "cross_encoder"
+    cross_encoder_model: str = "BAAI/bge-reranker-v2-m3"
+    # Only the fused head is re-scored (cost is linear in pairs); the tail keeps RRF order.
+    rerank_candidates: int = 20
+    cross_encoder_max_length: int = 512
+    # Text the cross-encoder scores: the user's question ("raw") or the PromptRewriter output.
+    # The rewriter strips stop words, which helps BM25 but removes context a cross-encoder uses.
+    rerank_query: Literal["raw", "rewritten"] = "raw"
     rewriter: Literal["prompt", "llm", "none"] = "prompt"
     # Pipeline k policy: fixed_k=True uses retrieval_top_k/rerank_top_k exactly (eval, k-sweeps);
     # False keeps the intent-based widening used in production.
@@ -97,13 +117,18 @@ class Settings(BaseSettings):
     aggregate_boost_enabled: bool = True
     rerank_top_k: int = 15
 
-    # Default set to 0.01 to match RRF score scale (~0.033 max score)
+    # On the RRF score scale. Max score is (w_bm25 + w_dense) / (rrf_k + 1): 0.033 at k=60/1.0/1.0,
+    # 0.071 at k=20/1.0/0.5. 0.01 predates the retune; recalibrate with evaluation.abstention.
     guardrail_tau: float = 0.01
 
     # --- Ingestion ---
     chunk_size_tokens: int = 384
     chunk_overlap_ratio: float = 0.15
     chunking_strategy: Literal["fixed_window", "hierarchical_semantic"] = "fixed_window"
+    # How xlsx is indexed. "native": XlsxParser blocks (sheet names, header rows, row locators);
+    # "pdf": legacy xlsx -> Gotenberg PDF -> PDF parser (loses sheet/row structure). The PDF is
+    # rendered and stored for preview in both modes.
+    xlsx_index_mode: Literal["native", "pdf"] = "native"
 
     # --- Latency budget (seconds), indicative per proposal §sequence ---
     latency_budget_p95_seconds: float = 6.0

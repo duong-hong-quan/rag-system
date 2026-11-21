@@ -4,6 +4,7 @@ from dataclasses import dataclass
 from typing import Any
 
 from sqlalchemy import Row, delete, func, select
+from sqlalchemy import text as sql_text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from ragapp.modules.ingestion.models import Document, DocumentVersion
@@ -161,10 +162,15 @@ class ChunkRepository:
             .join(DocumentVersion, Chunk.document_version_id == DocumentVersion.id)
             .join(Document, DocumentVersion.document_id == Document.id)
             .where(Chunk.access_tag.in_(access_filter.allowed_tags))
+            # NULL = awaiting re-embedding after an embedding-model change (migration 0018).
+            .where(Chunk.embedding.is_not(None))
         )
         if access_filter.project_id is not None:
             stmt = stmt.where(Document.project_id == access_filter.project_id)
         stmt = stmt.order_by(distance).limit(top_k)
+        # HNSW visits ef_search candidates and filters afterwards; with project/tag filters that
+        # can return fewer than top_k rows. Iterative scan keeps walking until top_k pass.
+        await self._session.execute(sql_text("SET LOCAL hnsw.iterative_scan = strict_order"))
         result = await self._session.execute(stmt)
         # Score carries the cosine distance; the dense retriever converts it to similarity.
         return [_hit(row, float(row[1])) for row in result.all()]

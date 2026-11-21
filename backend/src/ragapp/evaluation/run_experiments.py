@@ -38,6 +38,7 @@ from ragapp.modules.retrieval.bm25_retriever import BM25Retriever
 from ragapp.modules.retrieval.dense_retriever import DenseRetriever
 from ragapp.modules.retrieval.hybrid_retriever import HybridRetriever
 from ragapp.modules.retrieval.lexical_bm25 import FullCorpusBM25Retriever
+from ragapp.modules.retrieval.lexical_factory import build_lexical_retriever
 from ragapp.reranking.cross_encoder_reranker import CrossEncoderReranker
 from ragapp.reranking.identity_reranker import IdentityReranker
 from ragapp.rewriting.prompt_rewriter import PromptRewriter
@@ -74,13 +75,21 @@ async def run_retrieval(args, queries: list[LabelledQuery]) -> dict[str, Any]:
         bm25 = BM25Retriever(session)
         dense = DenseRetriever(session, get_embedder())
         hybrid = HybridRetriever(
-            bm25,
+            build_lexical_retriever(session, settings.hybrid_lexical),
             dense,
             rrf_k=settings.rrf_k,
             bm25_weight=settings.hybrid_bm25_weight,
             dense_weight=settings.hybrid_dense_weight,
         )
-        rerank = CrossEncoderReranker(settings.cross_encoder_model) if args.rerank else IdentityReranker()
+        rerank = (
+            CrossEncoderReranker(
+                settings.cross_encoder_model,
+                max_candidates=settings.rerank_candidates,
+                max_length=settings.cross_encoder_max_length,
+            )
+            if args.rerank
+            else IdentityReranker()
+        )
 
         def plain(retriever):
             async def go(q: str):
@@ -88,10 +97,16 @@ async def run_retrieval(args, queries: list[LabelledQuery]) -> dict[str, Any]:
 
             return go
 
+        # Return the full pool (not just k) so MRR is computed over the same depth as other arms.
         async def hybrid_rerank(q: str):
             rq = await rewriter.rewrite(q)
             cands = await hybrid.search(rq, access, pool)
-            return await rerank.rerank(rq, cands, args.k)
+            return await rerank.rerank(rq, cands, pool)
+
+        # Cross-encoder scores the raw question; retrieval still uses the rewritten one.
+        async def hybrid_rerank_rawq(q: str):
+            cands = await hybrid.search(await rewriter.rewrite(q), access, pool)
+            return await rerank.rerank(q, cands, pool)
 
         arms = {
             "bm25_fts": plain(bm25),
@@ -103,6 +118,7 @@ async def run_retrieval(args, queries: list[LabelledQuery]) -> dict[str, Any]:
             arms["bm25_vi"] = plain(FullCorpusBM25Retriever(session, segment_vi=True))
         if args.rerank:
             arms["hybrid_rerank"] = hybrid_rerank
+            arms["hybrid_rerank_rawq"] = hybrid_rerank_rawq
         raw = {name: await _score_arm(fn, queries, args.k) for name, fn in arms.items()}
 
     report: dict[str, Any] = {}
@@ -133,13 +149,17 @@ async def collect_answers(args, rows: list[dict]) -> None:
     out = Path(args.answers_out)
     out.parent.mkdir(parents=True, exist_ok=True)
     async with session_scope() as session:
-        bm25 = BM25Retriever(session)
+        bm25 = build_lexical_retriever(session, settings.hybrid_lexical)
         dense = DenseRetriever(session, get_embedder())
         hybrid = HybridRetriever(
             bm25, dense, rrf_k=settings.rrf_k,
             bm25_weight=settings.hybrid_bm25_weight, dense_weight=settings.hybrid_dense_weight,
         )
-        reranker = CrossEncoderReranker(settings.cross_encoder_model)
+        reranker = CrossEncoderReranker(
+            settings.cross_encoder_model,
+            max_candidates=settings.rerank_candidates,
+            max_length=settings.cross_encoder_max_length,
+        )
         provider = get_llm_provider()
         judge = (
             LexicalSupportJudge()

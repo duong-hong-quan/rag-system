@@ -7,6 +7,7 @@ results describe the deployed system and are reproducible."""
 from dataclasses import dataclass
 from typing import Literal
 
+from ragapp.core.config import get_settings
 from ragapp.evaluation.stats import CI  # noqa: F401  (re-exported for report code)
 from ragapp.generation.service import GroundedGenerationService
 from ragapp.modules.generation.base import LLMProvider
@@ -87,4 +88,5 @@ def build_ablation_pipeline(
         cache=NullQueryCache(),
         fixed_k=True,
         aggregate_boost=False,
+        rerank_query=get_settings().rerank_query,
     )
