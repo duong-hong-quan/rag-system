@@ -4,11 +4,14 @@ import type { ReactNode } from "react";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 import { useTranslation } from "react-i18next";
+import { splitByPhrases } from "@/modules/citations/highlight";
 
 interface SnippetMarkdownProps {
   snippet: string;
   /** "compact" for inspector cards, "full" for the preview modal. */
   size?: "compact" | "full";
+  /** Phrases shared with the citing answer sentence; rendered as highlights. */
+  highlightTerms?: string[];
 }
 
 /** Flattens stray HTML (e.g. CKEditor ticket bodies) into plain text lines. */
@@ -144,21 +147,39 @@ function insertTableSeparators(raw: string): string {
 
 
 /** Highlights ticket numbers (#31444) so they stand out in excerpts. */
-function highlightTickets(node: ReactNode): ReactNode {
+function highlightPhrases(text: string, phrases: string[]): ReactNode {
+  const parts = splitByPhrases(text, phrases);
+  if (!parts) return text;
+  return parts.map((part, i) =>
+    part.hit ? (
+      <mark
+        key={i}
+        data-testid="snippet-highlight"
+        className="bg-tertiary-fixed/70 text-on-tertiary-fixed rounded-sm px-0.5 -mx-0.5"
+      >
+        {part.text}
+      </mark>
+    ) : (
+      part.text
+    ),
+  );
+}
+
+function highlightTickets(node: ReactNode, phrases: string[] = []): ReactNode {
   if (typeof node === "string") {
     const parts = node.split(/(#\d+)/g);
-    if (parts.length === 1) return node;
+    if (parts.length === 1) return highlightPhrases(node, phrases);
     return parts.map((part, i) =>
       /^#\d+$/.test(part) ? (
         <span key={i} className="px-1 mx-0.5 rounded bg-primary/10 text-primary font-code-sm font-semibold">
           {part}
         </span>
       ) : (
-        part
+        <span key={i}>{highlightPhrases(part, phrases)}</span>
       ),
     );
   }
-  if (Array.isArray(node)) return node.map((child, i) => <span key={i}>{highlightTickets(child)}</span>);
+  if (Array.isArray(node)) return node.map((child, i) => <span key={i}>{highlightTickets(child, phrases)}</span>);
   return node;
 }
 
@@ -183,7 +204,7 @@ function cleanSnippetText(raw: string): string {
 }
 
 /** Markdown rendering of a free-text citation snippet (no layout heuristics). */
-export function SnippetMarkdown({ snippet, size = "compact" }: SnippetMarkdownProps) {
+export function SnippetMarkdown({ snippet, size = "compact", highlightTerms = [] }: SnippetMarkdownProps) {
   const { t } = useTranslation();
   const compact = size === "compact";
   const text = compact ? "text-xs" : "text-sm";
@@ -211,15 +232,17 @@ export function SnippetMarkdown({ snippet, size = "compact" }: SnippetMarkdownPr
           h3: ({ children }) => <h3 className="text-xs font-semibold text-on-surface mt-1 mb-0.5">{children}</h3>,
           p: ({ children }) => (
             <p className={`my-1 ${text} text-on-surface leading-relaxed whitespace-pre-wrap`}>
-              {highlightTickets(children)}
+              {highlightTickets(children, highlightTerms)}
             </p>
           ),
           ul: ({ children }) => <ul className={`list-disc pl-4 space-y-0.5 my-1 ${text}`}>{children}</ul>,
           ol: ({ children }) => <ol className={`list-decimal pl-4 space-y-0.5 my-1 ${text}`}>{children}</ol>,
           li: ({ children }) => (
-            <li className={`${text} text-on-surface leading-normal`}>{highlightTickets(children)}</li>
+            <li className={`${text} text-on-surface leading-normal`}>{highlightTickets(children, highlightTerms)}</li>
           ),
-          strong: ({ children }) => <strong className="font-semibold text-on-surface">{children}</strong>,
+          strong: ({ children }) => (
+            <strong className="font-semibold text-on-surface">{highlightTickets(children, highlightTerms)}</strong>
+          ),
           img: ({ src, alt }) => (
             <span className="block my-2 overflow-hidden rounded-xl border border-outline-variant/30 bg-surface-container-low">
               {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -255,7 +278,7 @@ export function SnippetMarkdown({ snippet, size = "compact" }: SnippetMarkdownPr
           },
           td: ({ children }) => (
             <td className="px-3 py-1.5 border-b border-outline-variant/20 whitespace-pre-wrap min-w-[6.5rem] max-w-[22rem] align-top">
-              {highlightTickets(children)}
+              {highlightTickets(children, highlightTerms)}
             </td>
           ),
         }}
