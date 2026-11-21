@@ -1,0 +1,41 @@
+{
+ "config": {
+  "llm_provider": "stub",
+  "reranker": "cross_encoder",
+  "cross_encoder_model": "BAAI/bge-reranker-v2-m3",
+  "rerank_candidates": 20,
+  "rrf_k": 20,
+  "dense_weight": 0.5,
+  "duration_s": 240.0,
+  "dataset": "test.jsonl",
+  "cache": "bypassed (unique questions)"
+ },
+ "levels": [
+  {
+   "workers": 1,
+   "requests": 12,
+   "errors": 0,
+   "error_examples": [],
+   "wall_s": 250.3,
+   "throughput_rps": 0.048,
+   "latency_ms": {
+    "p50": 20307,
+    "p95": 22546,
+    "max": 23037
+   }
+  },
+  {
+   "workers": 2,
+   "requests": 24,
+   "errors": 0,
+   "error_examples": [],
+   "wall_s": 247.8,
+   "throughput_rps": 0.097,
+   "latency_ms": {
+    "p50": 19629,
+    "p95": 43592,
+    "max": 44135
+   }
+  }
+ ]
+}
