@@ -243,6 +243,21 @@ query_embedding_cache = QueryEmbeddingCache()
 query_result_cache = TenantScopedQueryCache()
 
 
+
+class NullQueryCache(TenantScopedQueryCache):
+    """Cache that never stores or returns anything. Evaluation runs must use it
+    so repeated/ablated queries are always computed, never served from cache."""
+
+    def peek(self, *args, **kwargs) -> bool:
+        return False
+
+    def get(self, *args, **kwargs):
+        return None
+
+    def set(self, *args, **kwargs) -> None:
+        return None
+
+
 def invalidate_project_query_cache(project_id: uuid.UUID | str | None = None) -> int:
     """Bumps the corpus epoch for a project so stale RAG cache entries are bypassed."""
     return query_result_cache.bump_project_epoch(project_id)

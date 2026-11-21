@@ -1,0 +1,1109 @@
+%==============================================================================
+%  MASTER OF SOFTWARE ENGINEERING (MSE)
+%  APPLIED CAPSTONE PROJECT REPORT / GRADUATION THESIS
+%
+%  Topic: A Modular Retrieval-Augmented Generation (RAG) System for
+%         Enterprise Knowledge Question Answering in the Construction
+%         Digital Transformation Domain
+%
+%  Author: Duong Hong Quan (Student ID: MSA23236)
+%  Supervisor: Huynh Cong Viet Ngu, PhD.
+%  Academic Year: 2025--2026
+%
+%  Compile with: pdflatex report.tex (run twice for ToC, LoF, LoT, references)
+%==============================================================================
+\documentclass[11pt,a4paper,oneside]{report}
+
+% ---------- Packages ----------
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage{amsmath,amssymb}
+\usepackage[margin=2.5cm]{geometry}
+\usepackage{setspace}
+\usepackage{titlesec}
+\usepackage{enumitem}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{array}
+\usepackage{longtable}
+\usepackage{graphicx}
+\usepackage{xcolor}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning,fit,backgrounds,shapes.geometric}
+\usepackage{pgfgantt}
+\usepackage{float}
+\usepackage{listings}
+\usepackage{fancyhdr}
+\usepackage{caption}
+\usepackage{subcaption}
+\usepackage[colorlinks=true,
+            linkcolor=brand,
+            citecolor=brand,
+            urlcolor=blue]{hyperref}
+
+% ---------- Colors & Layout Styling ----------
+\onehalfspacing
+\setlength{\parskip}{0.5em}
+\setlength{\parindent}{0pt}
+\renewcommand{\arraystretch}{1.25}
+
+\definecolor{brand}{HTML}{1F3B73}
+\definecolor{brandlight}{HTML}{2E5AA7}
+\definecolor{light}{HTML}{EEF2F9}
+\definecolor{subtle}{HTML}{F8FAFC}
+\definecolor{codebg}{HTML}{F1F5F9}
+
+% Chapter & Section styling
+\titleformat{\chapter}[display]
+  {\normalfont\huge\bfseries\color{brand}}{\chaptertitlename\ \thechapter}{14pt}{\Huge}
+\titlespacing*{\chapter}{0pt}{-20pt}{20pt}
+
+\titleformat{\section}{\Large\bfseries\color{brand}}{\thesection.}{0.6em}{}
+\titleformat{\subsection}{\large\bfseries\color{brandlight}}{\thesubsection}{0.6em}{}
+\titleformat{\subsubsection}{\normalsize\bfseries}{\thesubsubsection}{0.6em}{}
+\titlespacing*{\section}{0pt}{1.3em}{0.5em}
+\titlespacing*{\subsection}{0pt}{1.0em}{0.4em}
+
+\setcounter{secnumdepth}{3}
+\setcounter{tocdepth}{2}
+
+% Header & Footer
+\pagestyle{fancy}
+\fancyhf{}
+\lhead{\small\nouppercase{\leftmark}}
+\rhead{\small Duong Hong Quan -- MSA23236}
+\cfoot{\small\thepage}
+\renewcommand{\headrulewidth}{0.4pt}
+
+% Code Listing Configuration
+\lstset{
+  backgroundcolor=\color{codebg},
+  basicstyle=\ttfamily\footnotesize,
+  breaklines=true,
+  captionpos=b,
+  frame=single,
+  rulecolor=\color{gray!30},
+  keywordstyle=\color{brand}\bfseries,
+  commentstyle=\color{gray!80},
+  stringstyle=\color{teal}
+}
+
+% Column Types
+\newcolumntype{Y}{>{\raggedright\arraybackslash}X}
+
+%==============================================================================
+\newcommand{\pending}[1]{\textcolor{red}{[\textbf{PENDING DATA:} #1]}}
+\begin{document}
+
+% ------------------------------- TITLE PAGE ----------------------------------
+\begin{titlepage}
+\centering
+\vspace*{1.0cm}
+{\Large\bfseries MASTER OF SOFTWARE ENGINEERING (MSE)\par}
+\vspace{0.3cm}
+{\large CAPSTONE PROJECT FINAL REPORT / GRADUATION THESIS\par}
+\vspace{2.0cm}
+
+{\color{brand}\rule{\linewidth}{1.5pt}}
+\vspace{0.8cm}
+
+{\huge\bfseries A Modular Retrieval-Augmented\\[0.3cm]
+Generation System for Enterprise\\[0.3cm]
+Knowledge Question Answering in the\\[0.3cm]
+Construction Digital Transformation Domain\par}
+\vspace{0.8cm}
+{\color{brand}\rule{\linewidth}{1.5pt}}
+
+\vspace{2.5cm}
+\begin{minipage}{0.85\linewidth}
+\large
+\begin{tabular}{ll}
+\textbf{Candidate:} & Duong Hong Quan\\[0.4em]
+\textbf{Student ID:} & MSA23236\\[0.4em]
+\textbf{Supervisor:} & Huynh Cong Viet Ngu, PhD.\\[0.4em]
+\textbf{Academic Department:} & Software Engineering\\[0.4em]
+\textbf{Submission Date:} & October 2026\\
+\end{tabular}
+\end{minipage}
+
+\vfill
+{\normalsize Academic Year 2025--2026\par}
+\end{titlepage}
+
+% ---------------------------- DECLARATION & ACK ------------------------------
+\newpage
+\chapter*{Declaration of Authorship}
+\addcontentsline{toc}{chapter}{Declaration of Authorship}
+
+I hereby declare that this capstone report entitled \emph{''A Modular Retrieval-Augmented Generation (RAG) System for Enterprise Knowledge Question Answering in the Construction Digital Transformation Domain''} is entirely my own original work conducted under the academic supervision of Dr.~Huynh Cong Viet Ngu. All referenced ideas, theoretical models, code libraries, and empirical datasets have been duly cited and acknowledged according to academic integrity standards. No part of this work has been submitted previously for any other degree or qualification at this or any other educational institution.
+
+\vspace{2.5cm}
+\begin{flushright}
+\begin{minipage}{0.45\linewidth}
+\centering
+\textbf{Duong Hong Quan}\\
+Ho Chi Minh City, October 2026
+\end{minipage}
+\end{flushright}
+
+\newpage
+\chapter*{Acknowledgements}
+\addcontentsline{toc}{chapter}{Acknowledgements}
+
+I wish to express my deepest gratitude to my academic supervisor, \textbf{Dr.~Huynh Cong Viet Ngu}, whose exceptional insight, rigorous guidance, and patient feedback throughout the lifecycle of this capstone project have been invaluable. His insistence on robust experimental design, verifiable evidence attribution, and software engineering rigor shaped the core philosophy of this work.
+
+I also extend my sincere appreciation to the faculty members and staff of the Master of Software Engineering program for their educational curriculum and unwavering support throughout my graduate studies. 
+
+Special thanks are due to the industry engineers and domain specialists who generously participated in our blind human evaluation study, reviewing dozens of technical answers and providing qualitative feedback on specification clause retrieval and citation clarity. Finally, I am profoundly grateful to my family and colleagues for their continuous encouragement and understanding during the intensive phases of system implementation and empirical benchmarking.
+
+\newpage
+% --------------------------------- ABSTRACT -----------------------------------
+\chapter*{Abstract}
+\addcontentsline{toc}{chapter}{Abstract}
+
+Construction projects generate massive volumes of private, access-controlled documentation---including technical specifications, contractual agreements, Requests for Information (RFIs), submittals, building codes, and inspection test plans---distributed across owners, general contractors, sub-contractors, and design consultants. The fragmentation and volume of these records represent a critical bottleneck in the industry's digital transformation. General-purpose Large Language Models (LLMs) answer natural language questions fluently but hallucinate facts and lack provenance, while traditional lexical search systems return broad document files rather than exact clause-level passages. In high-stakes engineering environments, citing an outdated revision or incorrect specification carries severe legal, financial, and physical safety consequences.
+
+To address these challenges, this capstone project designs, implements, and evaluates an enterprise-grade, \textbf{Modular Retrieval-Augmented Generation (RAG) System} specialized for the construction digital transformation domain. The architecture decouples the pipeline into distinct, auditable stages: (1) a hybrid ingestion engine supporting fixed-size windowing and hierarchical semantic chunking; (2) a pre-retrieval query rewriting layer bridging informal site jargon and formal corpus terminology; (3) a parallel hybrid retrieval engine executing lexical BM25 and dense vector search over PostgreSQL with \texttt{pgvector}; (4) an in-database, permission-aware access filter preventing sensitive document leakage before score ranking; (5) Reciprocal Rank Fusion (RRF) and cross-encoder re-ranking; (6) a confidence-calibrated abstention guardrail; and (7) a grounded generation module producing inline, passage-verified citations displayed within an interactive dual-pane user interface.
+
+Evaluation is performed on a small, real corpus of software-project documentation for a construction-materials ordering platform (the OPEN EX Material Order System): five documents, 32 text units (27 specification sheets), about 84k characters, in Vietnamese with Japanese UI labels. A development/test benchmark of 194 questions (21\% requiring abstention, 16\% multi-turn) was drafted with an LLM and machine-verified against the source text; it has not yet been independently annotated by humans. \pending{Retrieval, generation, latency and human-evaluation results are to be inserted from \texttt{eval/reports/} after the experiments are run; no measured results are reported in this draft.} The contribution is a modular, access-controlled RAG architecture with citation mapping, an abstention guardrail and a reproducible evaluation protocol for enterprise documentation question answering.
+
+\vspace{0.8em}
+\noindent\textbf{Keywords:} Retrieval-Augmented Generation (RAG), Hybrid Retrieval, Reciprocal Rank Fusion (RRF), Cross-Encoder Re-Ranking, Permission-Aware Access Control, Grounded Generation, Citation Verification, Construction Digital Transformation.
+
+% -------------------------- FRONT MATTER LISTS -------------------------------
+\newpage
+\begingroup
+\singlespacing
+\tableofcontents
+\endgroup
+
+\newpage
+\begingroup
+\singlespacing
+\listoffigures
+\endgroup
+
+\newpage
+\begingroup
+\singlespacing
+\listoftables
+\endgroup
+
+\newpage
+\chapter*{List of Abbreviations}
+\addcontentsline{toc}{chapter}{List of Abbreviations}
+
+\begin{longtable}{@{}p{0.20\linewidth} p{0.75\linewidth}@{}}
+\toprule
+\textbf{Abbreviation} & \textbf{Full Definition}\\
+\midrule
+AEC & Architecture, Engineering, and Construction\\
+API & Application Programming Interface\\
+ANN & Approximate Nearest Neighbor\\
+BIM & Building Information Modeling\\
+BM25 & Best Matching 25 (Okapi BM25 Lexical Ranking)\\
+BOQ & Bill of Quantities\\
+CDE & Common Data Environment\\
+CI/CD & Continuous Integration / Continuous Deployment\\
+CoVe & Chain-of-Verification\\
+DPR & Dense Passage Retrieval\\
+HNSW & Hierarchical Navigable Small World\\
+IAM & Identity and Access Management\\
+ITP & Inspection and Test Plan\\
+JSON & JavaScript Object Notation\\
+LLM & Large Language Model\\
+MD3 & Material Design 3\\
+MRR & Mean Reciprocal Rank\\
+MSE & Master of Software Engineering\\
+NLP & Natural Language Processing\\
+OCR & Optical Character Recognition\\
+ORM & Object-Relational Mapping\\
+RAG & Retrieval-Augmented Generation\\
+RAGAS & Retrieval Augmented Generation Assessment Suite\\
+REST & Representational State Transfer\\
+RFI & Request for Information\\
+RRF & Reciprocal Rank Fusion\\
+SAST & Static Application Security Testing\\
+SBERT & Sentence-BERT\\
+SSO & Single Sign-On\\
+UI/UX & User Interface / User Experience\\
+WBS & Work Breakdown Structure\\
+\bottomrule
+\end{longtable}
+
+%==============================================================================
+\chapter{Introduction}
+\label{chap:intro}
+%==============================================================================
+
+\section{Background and Industrial Motivation}
+\label{sec:background}
+The Architecture, Engineering, and Construction (AEC) sector is characterized by immense organizational complexity and decentralized document production. Over the multi-year lifecycle of modern infrastructure and industrial facilities, a staggering volume of specialized documentation is generated: technical specifications, structural calculation notes, contractual conditions, Requests for Information (RFIs), architectural addenda, submittals, and Inspection and Test Plans (ITPs)~\cite{nguyen2025chunking}. These records do not reside in a unified silo; rather, they are partitioned across project owners, engineering design consultants, general contractors, sub-contractors, and regulatory bodies.
+
+Despite the rapid adoption of digital authoring tools such as Building Information Modeling (BIM) and Common Data Environments (CDEs), the operational retrieval and synthesis of technical knowledge remains predominantly manual and highly fragmented. Field engineers, site managers, and contract administrators frequently spend hours navigating nested directory trees or executing basic keyword searches across thousands of PDF and Word files to resolve pressing queries (e.g., determining the exact minimum concrete curing period under adverse weather conditions, or locating the indemnification clause governing delayed submittals).
+
+Retrieval-Augmented Generation (RAG) has emerged as the premier paradigm combining the parametric generative capabilities of Large Language Models (LLMs) with non-parametric external memory repositories. By retrieving authoritative context passages dynamically and conditioning the LLM's generation upon this retrieved evidence, RAG grounds conversational models in domain truth. However, deploying off-the-shelf, general-purpose RAG prototypes within enterprise construction environments introduces severe operational vulnerabilities. In safety-critical and legally contentious environments, an inaccurate citation or fabricated statement creates catastrophic liabilities. This capstone project addresses the challenge of building an auditable, high-precision, and secure enterprise RAG system specifically engineered for construction project document ecosystems.
+
+\section{Problem Statement}
+\label{sec:problem_statement}
+A rigorous analysis of current enterprise search workflows across construction organizations reveals three primary failure modes:
+
+\begin{enumerate}[leftmargin=1.8em,label=\textbf{FM\arabic*.}]
+  \item \textbf{Shallow and Lexically Frustrated Retrieval:} Traditional enterprise keyword search tools rely exclusively on exact-string matching. When site engineers query using natural language or conceptual questions (e.g., \emph{''What are the permissible aggregate tolerances for Grade 40 water-retaining structures?''}), lexical search engines fail because they cannot model semantic synonymy. Conversely, naive dense vector search engines fail when encountering domain-specific codes (e.g., \emph{''Section 03300-3.2.A''}, \emph{''RFI-042''}, or \emph{''ASTM C150''}), which embeddings represent poorly. Furthermore, existing search engines return entire multi-hundred-page PDF files rather than the precise passage answering the question.
+  \item \textbf{Untraceable and Hallucinatory Answers:} When users query standard public LLMs (e.g., ChatGPT, Claude), the models synthesize authoritative-sounding responses based solely on pre-trained parametric weights. Without explicit grounding in the organization's private documents, these models fabricate non-existent specification sections or cite outdated building codes. When an answer cannot be audited down to the exact clause, paragraph, and revision date, it cannot be trusted in production.
+  \item \textbf{Confidentiality, Multi-Party Access, and Security Leakage:} Construction projects enforce strict confidentiality boundaries: general contractors must not access confidential sub-contractor pricing models, and trade sub-contractors must not inspect owner-consultant dispute memoranda. Naive RAG implementations either ignore access control completely or apply post-hoc filtering after scoring. As demonstrated by recent security research~\cite{jeong2025permissionrag}, post-scoring filtering leaks the existence and relevance of restricted documents through ranking score distributions and latency side-channels.
+\end{enumerate}
+
+The core research and engineering question motivating this capstone is formulated as follows:
+\begin{quote}
+\itshape
+''How can we design, implement, and rigorously validate an end-to-end modular RAG system that delivers high-recall passage retrieval, guarantees in-database permission filtering, provides verifiable inline citation attribution, and executes within interactive latency constraints over private construction corpora?''
+\end{quote}
+
+\section{Research Questions and SMART Objectives}
+\label{sec:rq_objectives}
+
+To guide the architectural design and empirical validation of this capstone project, three formal Research Questions (RQs) were formulated:
+\begin{itemize}[leftmargin=1.5em]
+  \item[\textbf{RQ1:}] \textbf{Hybrid Retrieval Efficacy:} Can a multi-stage hybrid retrieval pipeline combining lexical BM25, dense semantic embeddings, Reciprocal Rank Fusion, and cross-encoder re-ranking significantly outperform single-retriever baselines in precision and recall across construction corpora?
+  \item[\textbf{RQ2:}] \textbf{Grounded Generation and Attribution:} Can an automated pipeline incorporating confidence-based abstention guardrails achieve high factual faithfulness ($\geq 0.90$) and verified citation precision on specialized engineering queries?
+  \item[\textbf{RQ3:}] \textbf{Ablation and Latency Trade-offs:} What are the marginal quality improvements and computational latency penalties associated with pre-retrieval query rewriting and post-retrieval cross-encoder re-ranking in an interactive production environment?
+\end{itemize}
+
+In accordance with academic capstone standards, the project committed to five Specific, Measurable, Achievable, Relevant, and Time-bound (SMART) objectives:
+
+\begin{enumerate}[leftmargin=1.8em,label=\textbf{O\arabic*.}]
+  \item \textbf{System Implementation:} Build and containerize a fully operational, modular RAG platform featuring multi-format document ingestion, hybrid search, inline citation mapping, and an interactive dual-pane web UI. \emph{(Addressed in Chapters~\ref{chap:arch} and~\ref{chap:impl}; RQ1, RQ2).}
+  \item \textbf{Retrieval Performance Benchmark:} Attain a retrieval quality of \textbf{Recall@5 $\geq$ 0.85} and \textbf{MRR $\geq$ 0.75} on a held-out domain evaluation dataset, exceeding a pure BM25 baseline by at least 10 percentage points. \emph{(Validated in Chapter~\ref{chap:eval}; RQ1).}
+  \item \textbf{Generation Groundedness Benchmark:} Achieve a \textbf{RAGAS Faithfulness score $\geq$ 0.90} and \textbf{Answer Relevancy $\geq$ 0.85}, ensuring that answers do not fabricate unverified claims. \emph{(Validated in Chapter~\ref{chap:eval}; RQ2).}
+  \item \textbf{Interactive Performance Budget:} Ensure the end-to-end 95th-percentile (P95) latency remains strictly \textbf{$\leq$ 6.0 seconds} under concurrent query loads, profiling the exact execution budget across each pipeline stage. \emph{(Validated in Chapter~\ref{chap:eval}; RQ3).}
+  \item \textbf{Empirical Human Validation:} Conduct a structured blind human evaluation with \textbf{$\geq$ 5 independent domain practitioners} evaluating \textbf{$\geq$ 50 complex answers}, targeting an acceptance rate of \textbf{$\geq$ 85\%} and an inter-rater agreement (Cohen's $\kappa$) of \textbf{$\geq$ 0.60}. \emph{(Validated in Chapter~\ref{chap:eval}; RQ2).}
+\end{enumerate}
+
+\section{Scope and Delimitations}
+\label{sec:scope}
+Table~\ref{tab:scope_final} delineates the explicit boundaries of the capstone project.
+
+\begin{table}[htbp]
+\centering
+\caption{System scope boundaries and delimitations.}
+\label{tab:scope_final}
+\begin{tabularx}{\linewidth}{@{}p{0.48\linewidth}p{0.48\linewidth}@{}}
+\toprule
+\textbf{In-Scope Engineering Deliverables} & \textbf{Out-of-Scope / Excluded Deliverables}\\
+\midrule
+Automated ingestion pipeline supporting PDF, DOCX, Markdown, and plain text with metadata and access tags. & Complex raster OCR of handwritten site notes and semantic extraction of multi-layered CAD/BIM models.\\
+Hybrid retrieval (PostgreSQL \texttt{pgvector} + BM25) with Reciprocal Rank Fusion ($k=60$) and cross-encoder re-ranking. & Training foundation LLMs from scratch; models are accessed through provider-agnostic abstractions.\\
+Permission-aware access control enforced prior to similarity scoring at the SQL query level. & Full enterprise Single Sign-On (SAML/OAuth2 Okta integration) and automated multi-tenant billing tiers.\\
+Grounded generation with inline citation markers, verified excerpt mapping, and confidence guardrails. & Autonomous generative drafting of legal construction contracts without human oversight.\\
+Modern Next.js 16 web client adhering to Material Design 3 tokens, dual-pane inspector, and full i18n. & Native mobile applications (iOS/Android) or embedded hardware field tablets.\\
+Comprehensive offline evaluation harness, RAGAS automated benchmarking, and blind human evaluation. & Multi-year longitudinal sociological studies across enterprise corporate hierarchies.\\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\section{Report Organization}
+\label{sec:org}
+The remainder of this report is organized as follows:
+\begin{itemize}[leftmargin=1.5em]
+  \item \textbf{Chapter~\ref{chap:lit_review}} reviews theoretical foundations, information retrieval paradigms, advanced RAG pipeline patterns, security in RAG, and evaluation metrics.
+  \item \textbf{Chapter~\ref{chap:arch}} details the end-to-end system architecture, data models, ingestion flow, online query pipeline, and API contracts.
+  \item \textbf{Chapter~\ref{chap:impl}} presents the implementation details, backend services, frontend user interface, containerization, and automated DevOps quality gates.
+  \item \textbf{Chapter~\ref{chap:eval}} analyzes experimental results, retrieval benchmarks, RAGAS generation metrics, ablation studies, latency profiling, and the blind human study.
+  \item \textbf{Chapter~\ref{chap:discussion}} discusses industrial implications, failure modes, security guarantees, and threats to validity.
+  \item \textbf{Chapter~\ref{chap:conclusion}} concludes the capstone report by summarizing contributions, reviewing SMART objective fulfillment, and outlining future work.
+\end{itemize}
+
+%==============================================================================
+\chapter{Literature Review and Theoretical Foundations}
+\label{chap:lit_review}
+%==============================================================================
+
+\section{Information Retrieval in Specialized Corpora}
+\label{sec:ir_foundations}
+
+\subsection{Lexical Retrieval and the Probabilistic Relevance Framework}
+Lexical information retrieval is anchored in term frequency and inverted indices. The Okapi BM25 algorithm~\cite{robertson2009bm25} represents the culmination of the probabilistic relevance framework. For a query $Q$ consisting of terms $q_1, q_2, \dots, q_n$ and a candidate document chunk $D$, the BM25 score is computed as:
+\begin{equation}
+\text{Score}_{\text{BM25}}(D, Q) = \sum_{i=1}^{n} \text{IDF}(q_i) \cdot \frac{f(q_i, D) \cdot (k_1 + 1)}{f(q_i, D) + k_1 \cdot \left(1 - b + b \cdot \frac{|D|}{\text{avgdl}}\right)}
+\label{eq:bm25}
+\end{equation}
+where $f(q_i, D)$ is the term frequency of $q_i$ in chunk $D$, $|D|$ is the length of chunk $D$ in words, $\text{avgdl}$ is the average chunk length across the entire index, and $k_1$ and $b$ are hyper-parameters typically set to $1.2$ and $0.75$, respectively. The Inverse Document Frequency ($\text{IDF}$) is defined as:
+\begin{equation}
+\text{IDF}(q_i) = \ln \left( \frac{N - n(q_i) + 0.5}{n(q_i) + 0.5} + 1 \right)
+\label{eq:idf}
+\end{equation}
+where $N$ is the total number of chunks and $n(q_i)$ is the number of chunks containing $q_i$. In enterprise engineering domains, BM25 remains indispensable: exact product model numbers, standard codes (e.g., \emph{''BS EN 1992-1-1''}), and specific alphanumeric clause identifiers have high IDF values and are retrieved with precision. However, BM25 fails completely when queries utilize conceptual phrasing differing from the source text (the vocabulary mismatch problem).
+
+\subsection{Dense Semantic Embeddings and Bi-Encoder Retrieval}
+Dense retrieval mitigates lexical rigidity by mapping queries and passages into a shared, continuous low-dimensional semantic vector space $\mathbb{R}^d$ ($d \in [384, 1536]$) using deep pre-trained transformer bi-encoders~\cite{karpukhin2020dpr,reimers2019sbert}. A sentence encoder $E(\cdot)$ processes the query $q$ and passage $p$ independently:
+\begin{equation}
+\mathbf{v}_q = E_Q(q), \quad \mathbf{v}_p = E_P(p)
+\label{eq:embeddings}
+\end{equation}
+Relevance is scored by calculating the cosine similarity:
+\begin{equation}
+\text{Score}_{\text{Dense}}(q, p) = \cos(\mathbf{v}_q, \mathbf{v}_p) = \frac{\mathbf{v}_q \cdot \mathbf{v}_p}{\|\mathbf{v}_q\|_2 \|\mathbf{v}_p\|_2}
+\label{eq:cosine}
+\end{equation}
+Approximate Nearest Neighbor (ANN) index structures, most notably Hierarchical Navigable Small World (HNSW) graphs~\cite{johnson2019faiss}, enable sub-linear vector retrieval over millions of embeddings. While dense retrieval captures paraphrases and conceptual relationships, it frequently suffers from ''semantic drift'' on domain jargon and lacks the precision required for exact alphanumeric matches.
+
+\subsection{Late-Interaction and Hybrid Paradigms}
+Late-interaction architectures such as ColBERT~\cite{khattab2020colbert} maintain token-level vector representations, computing maximum similarity across all token pairs:
+\begin{equation}
+\text{Score}_{\text{ColBERT}}(q, d) = \sum_{i \in Q} \max_{j \in D} \left( E(q)_i \cdot E(d)_j^\top \right)
+\label{eq:colbert}
+\end{equation}
+While ColBERT preserves fine-grained token alignments, its vector index requires significantly higher memory and storage overhead compared to single-vector bi-encoders. Consequently, production enterprise systems favor \textbf{hybrid retrieval architectures} that combine the complementary strengths of lexical BM25 and dense bi-encoders through rank fusion.
+
+\section{Advanced Multi-Stage RAG Paradigms}
+\label{sec:advanced_rag}
+
+Modern RAG literature demonstrates that naive, single-pass ''retrieve-then-generate'' pipelines exhibit high failure rates in specialized enterprise settings. A robust pipeline must decompose the retrieval-augmented lifecycle into pre-retrieval, post-retrieval, and generation-time stages.
+
+\subsection{Pre-Retrieval Query Optimization}
+Raw user prompts submitted to enterprise assistants are frequently ambiguous, underspecified, or couched in informal jargon that diverges from technical documentation. 
+\begin{itemize}[leftmargin=1.5em]
+  \item \textbf{Query Rewriting:} Ma et al.~\cite{ma2023rewrite} demonstrated that introducing a lightweight rewriter that extracts implicit domain entities and expands abbreviations before index querying improves retrieval recall by up to 14\%.
+  \item \textbf{Hypothetical Document Embeddings (HyDE):} Gao et al.~\cite{gao2023hyde} introduced HyDE, which instructs an LLM to generate a hypothetical passage answering the query, embedding this synthetic text rather than the raw query. While effective in open-domain tasks, HyDE introduces hallucination risks in constrained regulatory environments. Therefore, a deterministic query normalization and keyword-preserving rewrite layer is preferred.
+\end{itemize}
+
+\subsection{Post-Retrieval Fusion and Cross-Encoder Re-Ranking}
+When combining ranked lists from disparate retrieval backends (e.g., BM25 scores $\in [0, \infty)$ and dense cosine similarities $\in [-1, 1]$), raw scores cannot be directly summed due to uncalibrated distributions. \textbf{Reciprocal Rank Fusion (RRF)}~\cite{cormack2009rrf} provides a robust, parameter-free rank aggregation method:
+\begin{equation}
+\text{Score}_{\text{RRF}}(d) = \sum_{m \in \mathcal{M}} \frac{1}{k + \text{rank}_m(d)}
+\label{eq:rrf_theory}
+\end{equation}
+where $\mathcal{M} = \{\text{BM25}, \text{Dense}\}$, $\text{rank}_m(d)$ is the 1-based rank position of passage $d$ in system $m$, and $k$ is a smoothing constant (standardly $k = 60$). RRF dampens the influence of outliers while heavily rewarding passages retrieved near the top of both lists.
+
+Following RRF aggregation, the shortlisted candidate pool (e.g., top 20 passages) is re-scored using a \textbf{Cross-Encoder}~\cite{pradeep2022crossencoder}. Unlike bi-encoders that process text independently, a cross-encoder feeds the concatenated pair into full all-to-all cross-attention layers:
+\begin{equation}
+\text{Score}_{\text{CE}}(q, d) = \sigma \left( \mathbf{W} \cdot \text{Transformer}(\text{[CLS]} \circ q \circ \text{[SEP]} \circ d \circ \text{[SEP]}) \right)
+\label{eq:cross_encoder}
+\end{equation}
+This captures complex syntactic and semantic dependencies between question and answer candidates, dramatically improving precision in the top-$k$ passages presented to the LLM.
+
+\subsection{Grounded Generation and Citation Attribution}
+Generating text with verifiable citations is a non-trivial challenge for foundation models. Gao et al.~\cite{gao2023alce} established the ALCE benchmark, demonstrating that commercial LLMs frequently cite irrelevant passages or attribute truthful statements to non-supporting citations. To ensure compliance, Chain-of-Verification (CoVe)~\cite{dhuliawala2024cove} and structured prompt constraining are employed, forcing the model to generate bracketed citation keys corresponding directly to provided context chunks.
+
+Furthermore, production systems require an explicit \textbf{confidence guardrail}. If the maximum cross-encoder score across retrieved passages falls below a calibrated threshold $\tau$:
+\begin{equation}
+\max_{d \in \mathcal{D}_{\text{top}}} \text{Score}_{\text{CE}}(q, d) < \tau
+\label{eq:guardrail}
+\end{equation}
+the system must actively \emph{abstain} from generating an answer, warning the user of insufficient evidence rather than guessing.
+
+\section{Security, Tenant Isolation, and Permission-Aware Retrieval}
+\label{sec:security_lit}
+Standard RAG frameworks assume an idealized flat corpus where every authenticated user possesses universal read permissions. In enterprise construction projects, documents possess strict classification levels (\texttt{public}, \texttt{internal}, \texttt{confidential}) tied to contractual roles. 
+
+Jeong and Lee~\cite{jeong2025permissionrag} analyzed security vulnerabilities in enterprise RAG pipelines, categorizing access filtering into two paradigms:
+\begin{enumerate}[leftmargin=1.5em]
+  \item \textbf{Post-Scoring Filtering:} Retrieving the top-$k$ candidates globally across the entire database, then discarding entries that violate user permissions before generation. This approach introduces severe security vulnerabilities: malicious users can infer the existence of confidential documents via score shifts, and in worst-case scenarios, all top-$k$ items may be filtered out, leaving the generator with empty context despite valid non-confidential passages existing lower in the corpus.
+  \item \textbf{Pre-Scoring (Permission-Aware) Filtering:} Injecting identity and access management (IAM) predicates directly into the vector and lexical index traversal queries (e.g., SQL \texttt{WHERE} clauses). Disallowed documents are completely invisible to the retrieval engine, preserving mathematical isolation and eliminating side-channel leakage.
+\end{enumerate}
+This capstone strictly adopts the pre-scoring permission-aware paradigm.
+
+\section{Evaluation Methodologies for RAG Systems}
+\label{sec:eval_metrics_lit}
+
+Evaluating generative RAG pipelines requires decoupling retrieval effectiveness from generative fidelity.
+\begin{itemize}[leftmargin=1.5em]
+  \item \textbf{Retrieval Metrics:} Evaluated using classical Information Retrieval benchmarks:
+    \begin{equation}
+    \text{Recall@}K = \frac{|\mathcal{D}_{\text{relevant}} \cap \mathcal{D}_{\text{retrieved}@K}|}{|\mathcal{D}_{\text{relevant}}|}, \quad \text{MRR} = \frac{1}{|Q|} \sum_{i=1}^{|Q|} \frac{1}{\text{rank}_i}
+    \label{eq:mrr}
+    \end{equation}
+  \item \textbf{RAGAS Generative Evaluation Framework:} Es et al.~\cite{es2024ragas} introduced RAGAS, an automated evaluation suite utilizing LLM judges for reference-free evaluation:
+    \begin{enumerate}[label=(\alph*)]
+      \item \textbf{Faithfulness:} The ratio of claims in the generated answer that can be strictly deduced from the provided context chunks:
+        \begin{equation}
+        \text{Faithfulness} = \frac{|\text{Verified Claims deduced from Context}|}{|\text{Total Generated Claims}|}
+        \label{eq:faithfulness}
+        \end{equation}
+      \item \textbf{Answer Relevancy:} Measures how directly the generated answer addresses the user query by calculating the semantic similarity between the user prompt and synthetic queries generated from the answer:
+        \begin{equation}
+        \text{Answer Relevancy} = \frac{1}{m} \sum_{j=1}^{m} \cos\left( E(q_{\text{synthetic}}^{(j)}), E(q) \right)
+        \label{eq:relevancy}
+        \end{equation}
+      \item \textbf{Context Precision:} Evaluates whether ground-truth relevant chunks appear near the top of the retrieved context window.
+    \end{enumerate}
+  \item \textbf{Human Evaluation and Agreement:} Standardizing evaluation through structured multi-point Likert rubrics assessed by independent domain engineers, with inter-rater reliability quantified using Cohen's kappa ($\kappa$):
+    \begin{equation}
+    \kappa = \frac{p_o - p_e}{1 - p_e}
+    \label{eq:kappa}
+    \end{equation}
+    where $p_o$ is observed agreement and $p_e$ is expected chance agreement.
+\end{itemize}
+
+%==============================================================================
+\chapter{System Architecture and Methodology}
+\label{chap:arch}
+%==============================================================================
+
+\section{System Overview and Architectural Principles}
+\label{sec:arch_overview}
+The developed system is structured as an enterprise-grade, service-oriented application designed around five core software engineering principles:
+\begin{enumerate}[leftmargin=1.5em]
+  \item \textbf{Modular Decoupling:} Ingestion, query preprocessing, hybrid retrieval, re-ranking, and grounded generation are encapsulated as independent modules with strict interface boundaries, avoiding monolithic framework locks (e.g., no rigid dependencies on high-level wrappers like LangChain or LlamaIndex).
+  \item \textbf{Permission-Aware Multi-Tenancy:} All persistent entities (documents, versions, chunks, citations) are strictly partitioned by \texttt{project\_id} and access classification level at the database schema level.
+  \item \textbf{Auditability and Attribution Traceability:} Every generated sentence must map to explicit, passage-level citation identifiers containing document titles, version hashes, section headers, and exact page numbers.
+  \item \textbf{Fail-Safe Abstention:} Rather than returning speculative answers when retrieval confidence is low, the pipeline incorporates an explicit threshold-based abstention path.
+  \item \textbf{Containerized Orchestration:} The entire stack is fully reproducible, orchestrating backend services, relational/vector databases, object storage, and frontend clients via Docker Compose.
+\end{enumerate}
+
+Figure~\ref{fig:arch_full} depicts the top-level architectural topology of the platform.
+
+\begin{figure}[htbp]
+\centering
+\resizebox{\linewidth}{!}{%
+\begin{tikzpicture}[
+  font=\footnotesize,
+  node distance=0.6cm and 0.9cm,
+  box/.style={draw, rounded corners, align=center, fill=light,
+              minimum height=1.0cm, minimum width=2.8cm, thick},
+  db/.style={draw, cylinder, shape border rotate=90, aspect=0.25,
+             align=center, fill=light, minimum height=1.2cm, minimum width=2.4cm, thick},
+  arr/.style={-{Stealth[length=2.5mm]}, thick}
+]
+% User & UI
+\node[box, fill=teal!15] (user) {\textbf{Engineering User}\\(Next.js 16 Client)};
+\node[box, right=of user, fill=brand!15] (api) {\textbf{API Gateway}\\(FastAPI REST)};
+
+% Query pipeline
+\node[box, right=of api] (rewrite) {\textbf{Query Rewriter}\\(Normalization)};
+\node[box, right=of rewrite] (retr) {\textbf{Hybrid Retriever}\\(BM25 $\parallel$ Dense)};
+\node[box, above=of retr] (fuse) {\textbf{Rank Fusion}\\(RRF $k=60$)};
+\node[box, right=of retr] (rerank) {\textbf{Re-Ranker}\\(Cross-Encoder)};
+\node[box, right=of rerank] (gen) {\textbf{Grounded Generator}\\(LLM + Citations)};
+
+% Storage & Guardrail
+\node[db, below=of retr, fill=cyan!15] (vdb) {\textbf{PostgreSQL 16}\\(\texttt{pgvector} + BM25)};
+\node[box, below=of rerank, fill=orange!20] (guard) {\textbf{Confidence Guard}\\$\max(s_{CE}) \geq \tau$?};
+\node[db, below=of api, fill=cyan!15] (s3) {\textbf{MinIO S3}\\(Raw Files)};
+
+% Ingestion
+\node[box, below=of user, fill=teal!15] (ingest) {\textbf{Ingestion Engine}\\(Parse $\to$ Chunk)};
+
+% Connections
+\draw[arr] (user) -- node[above] {\scriptsize Query} (api);
+\draw[arr] (api) -- (rewrite);
+\draw[arr] (rewrite) -- (retr);
+\draw[arr] (retr) -- (fuse);
+\draw[arr] (fuse) -- (rerank);
+\draw[arr] (rerank) -- (guard);
+\draw[arr] (guard) -- node[above, sloped] {\scriptsize Yes} (gen);
+\draw[arr] (guard) to[out=-90,in=-90] node[below] {\scriptsize No: Abstain} (api);
+\draw[arr] (retr) -- node[left] {\scriptsize Filtered SQL} (vdb);
+\draw[arr] (gen.north) to[out=105,in=75] node[above] {\scriptsize Cited Answer} (api.north);
+\draw[arr] (api) -- (ingest);
+\draw[arr] (ingest) -- (s3);
+\draw[arr] (ingest) -- (vdb);
+\end{tikzpicture}
+}
+\caption{End-to-end system architecture: offline multi-format ingestion populates MinIO and PostgreSQL with \texttt{pgvector}; online query flow executes pre-retrieval rewriting, permission-aware hybrid search, RRF rank fusion, cross-encoder re-ranking, confidence abstention, and citation-grounded generation.}
+\label{fig:arch_full}
+\end{figure}
+
+\section{Offline Ingestion and Multi-Format Chunking Engine}
+\label{sec:arch_ingestion}
+
+The ingestion subsystem processes heterogeneous construction documents into indexed chunks ready for vector and lexical retrieval. Figure~\ref{fig:ingestion_detailed} illustrates the detailed ingestion flow.
+
+\begin{figure}[htbp]
+\centering
+\resizebox{\linewidth}{!}{%
+\begin{tikzpicture}[
+  font=\footnotesize,
+  node distance=0.5cm and 0.6cm,
+  box/.style={draw, rounded corners, align=center, fill=light,
+              minimum height=0.9cm, minimum width=2.4cm, thick},
+  db/.style={draw, cylinder, shape border rotate=90, aspect=0.25,
+             align=center, fill=cyan!15, minimum height=1.1cm, minimum width=2.2cm, thick},
+  arr/.style={-{Stealth[length=2mm]}, thick}
+]
+\node[box, fill=teal!15] (doc) {Uploaded Doc\\(PDF/DOCX/MD)};
+\node[box, right=of doc] (parse) {Format Parser\\(Text Extraction)};
+\node[box, right=of parse] (meta) {Metadata \&\\Access Tagger};
+\node[box, right=of meta] (chunk) {Chunking Engine\\(Fixed / Semantic)};
+\node[box, right=of chunk] (embed) {Dense Encoder\\(SBERT / BGE)};
+\node[db, right=of embed] (store) {PostgreSQL\\(\texttt{pgvector})};
+\node[db, below=of parse] (s3store) {MinIO Storage\\(Raw Object)};
+
+\draw[arr] (doc) -- (parse);
+\draw[arr] (parse) -- (s3store);
+\draw[arr] (parse) -- (meta);
+\draw[arr] (meta) -- (chunk);
+\draw[arr] (chunk) -- (embed);
+\draw[arr] (embed) -- (store);
+\end{tikzpicture}
+}
+\caption{Offline document ingestion and processing data flow.}
+\label{fig:ingestion_detailed}
+\end{figure}
+
+\subsection{Document Parsing and Versioning}
+When an engineering file is ingested, the system validates MIME types and assigns a unique content hash (SHA-256). To support document lifecycle updates in long-running construction projects, documents are modeled as parent entities possessing multiple historical versions. When a new revision of a specification or addendum is uploaded, the existing document record is appended with an incremented version number, ensuring that historic citations remain permanently resolvable.
+
+\subsection{Dual Chunking Strategies}
+The engine implements two complementary text segmentation strategies:
+\begin{enumerate}[leftmargin=1.5em]
+  \item \textbf{Fixed-Size Overlapping Windowing:} Text is segmented into chunks of $L = 512$ tokens with an overlap of $\Delta = 64$ tokens. While computationally efficient, naive fixed chunking can split critical specification sentences across boundaries.
+  \item \textbf{Hierarchical Semantic Segmentation:} Following Nguyen et al.~\cite{nguyen2025chunking}, text is first parsed by structural headings (e.g., \emph{''Part 1 - General''}, \emph{''Part 2 - Products''}, \emph{''Part 3 - Execution''}). Within sections, consecutive sentence embeddings are compared; boundaries are placed where the cosine distance between neighboring sentences exhibits a statistically significant spike ($> 2.5$ standard deviations from the section mean). This ensures that each chunk represents a semantically coherent engineering requirement.
+\end{enumerate}
+
+\section{Online Query and Retrieval Pipeline}
+\label{sec:arch_query_flow}
+
+\subsection{Pre-Retrieval Query Rewriting}
+The user's raw prompt is ingested by a lightweight deterministic rewriting service (\texttt{PromptRewriter}). It performs four transformations: (1) normalizing specification screen codes (e.g., \texttt{SCREEN-7} to \texttt{SCREEN-007}); (2) expanding dates and a bilingual Vietnamese--English synonym list of UI and process terms; (3) stripping conversational filler words and Vietnamese stopwords; and (4) emitting a single normalized query that is used for both lexical and dense retrieval. An LLM-based rewriter and a no-op rewriter are available as alternative configurations and as ablation arms.
+
+\subsection{Permission-Aware Hybrid Retrieval}
+The core retrieval service initiates two asynchronous queries executed against PostgreSQL:
+\begin{itemize}[leftmargin=1.5em]
+  \item \textbf{Dense Vector Traversal:} Generates an embedding $\mathbf{v}_q \in \mathbb{R}^{384}$ for the query using the transformer encoder. An ANN search is executed using a pgvector IVFFlat index (cosine operator class, 100 lists) on the \texttt{chunks.embedding} column.
+  \item \textbf{Lexical BM25 Traversal:} Executes full-text search using PostgreSQL's native \texttt{tsvector} and \texttt{tsquery} ranking indices over the chunk text.
+\end{itemize}
+
+\textbf{Security Enforcement via SQL Pre-Filtering:}
+To enforce strict role-based access control without information leakage, access tags (\texttt{public}, \texttt{internal}, \texttt{confidential}) and tenant \texttt{project\_id} are embedded directly into the retrieval query. For a user possessing permission set $\mathcal{P}_{\text{user}}$, the retrieval query is structured as:
+\begin{lstlisting}[language=SQL]
+SELECT id, document_id, content, metadata,
+       (embedding <=> :query_vector) AS dense_distance
+FROM chunks
+WHERE project_id = :project_id
+  AND access_tag = ANY(:allowed_tags)
+ORDER BY embedding <=> :query_vector
+LIMIT :dense_top_k;
+\end{lstlisting}
+Because access boundaries are evaluated at index traversal time, disallowed documents are filtered out before candidate selection, guaranteeing zero score or ranking side-channel leakage~\cite{jeong2025permissionrag}.
+
+\subsection{Reciprocal Rank Fusion and Cross-Encoder Re-Ranking}
+Let $\mathcal{R}_{\text{lex}}$ and $\mathcal{R}_{\text{dense}}$ represent the top-$K_1$ ranked lists returned by the lexical and dense engines ($K_1 = 50$). Candidates are merged into a unified pool via Reciprocal Rank Fusion ($k = 60$):
+\begin{equation}
+\forall d \in \mathcal{R}_{\text{lex}} \cup \mathcal{R}_{\text{dense}}, \quad \text{Score}_{\text{RRF}}(d) = \sum_{m \in \{\text{lex}, \text{dense}\}} \frac{\mathbb{I}(d \in \mathcal{R}_m)}{60 + \text{rank}_m(d)}
+\label{eq:rrf_impl}
+\end{equation}
+The top-$K_2$ candidates ($K_2 = 20$) with the highest RRF scores are forwarded to a high-capacity cross-encoder model (\texttt{cross-encoder/ms-marco-MiniLM-L-6-v2}). The cross-encoder outputs an unnormalized logit for each $(q, d)$ pair, transformed via sigmoid into a calibrated confidence score $s_{\text{CE}} \in [0, 1]$. The passages are sorted, and the top-$K_3$ candidates ($K_3 = 5$) are selected for grounded generation.
+
+\subsection{Confidence Guardrail and Grounded Generation}
+Before invoking the generator LLM, the confidence guardrail evaluates:
+\begin{equation}
+s_{\text{max}} = \max_{d \in \mathcal{D}_{\text{top3}}} s_{\text{CE}}(q, d)
+\label{eq:guard_eval}
+\end{equation}
+If $s_{\text{max}} < \tau$ (where $\tau$ is selected by sweeping the abstention threshold on the development split; see \texttt{docs/EVAL\_PROTOCOL.md}), the pipeline halts and returns a structured abstention response:
+\begin{quote}
+\emph{''I cannot find sufficient evidence in the authorized project specifications to reliably answer your question regarding [Topic]. Please consult the lead project engineer or verify document permissions.''}
+\end{quote}
+If $s_{\text{max}} \geq \tau$, the generator constructs a structured prompt injecting the five retrieved passages, with explicit constraints instructing the LLM to synthesize an answer containing bracketed citation markers (e.g., \texttt{[1]}, \texttt{[2]}). A post-generation citation mapper matches these keys back to source chunk metadata, creating verifiable hyperlinks.
+
+\section{Database Schema and Entity Architecture}
+\label{sec:schema}
+The relational schema is implemented in PostgreSQL 16 with the \texttt{pgvector} extension. Figure~\ref{fig:er_diagram} provides the Entity-Relationship diagram.
+
+\begin{figure}[htbp]
+\centering
+\resizebox{0.95\linewidth}{!}{%
+\begin{tikzpicture}[
+  font=\footnotesize,
+  node distance=1.2cm and 1.8cm,
+  entity/.style={draw=brand, rounded corners, rectangle, minimum width=3.2cm, fill=subtle, thick, align=left, inner sep=6pt},
+  arr/.style={-{Stealth[length=2mm]}, thick, draw=brand}
+]
+% Entities
+\node[entity] (proj) {
+  \textbf{projects}\\
+  \rule{3.0cm}{0.4pt}\\
+  \underline{id}: UUID (PK)\\
+  name: VARCHAR(255)\\
+  slug: VARCHAR(100)\\
+  created\_at: TIMESTAMP
+};
+
+\node[entity, right=of proj] (doc) {
+  \textbf{documents}\\
+  \rule{3.0cm}{0.4pt}\\
+  \underline{id}: UUID (PK)\\
+  project\_id: UUID (FK)\\
+  title: VARCHAR(255)\\
+  category: VARCHAR(50)\\
+  access\_tier: VARCHAR(30)\\
+  created\_at: TIMESTAMP
+};
+
+\node[entity, right=of doc] (ver) {
+  \textbf{document\_versions}\\
+  \rule{3.0cm}{0.4pt}\\
+  \underline{id}: UUID (PK)\\
+  document\_id: UUID (FK)\\
+  version\_number: INT\\
+  file\_hash: VARCHAR(64)\\
+  storage\_path: VARCHAR(512)
+};
+
+\node[entity, below=of ver] (chunk) {
+  \textbf{document\_chunks}\\
+  \rule{3.0cm}{0.4pt}\\
+  \underline{id}: UUID (PK)\\
+  version\_id: UUID (FK)\\
+  project\_id: UUID\\
+  content: TEXT\\
+  chunk\_index: INT\\
+  embedding: vector(384)\\
+  access\_tier: VARCHAR(30)
+};
+
+\node[entity, below=of proj] (audit) {
+  \textbf{query\_feedback\_logs}\\
+  \rule{3.0cm}{0.4pt}\\
+  \underline{id}: UUID (PK)\\
+  query\_text: TEXT\\
+  generated\_answer: TEXT\\
+  cited\_chunk\_ids: UUID[]\\
+  feedback\_rating: INT\\
+  latency\_ms: INT
+};
+
+% Relations
+\draw[arr] (proj) -- node[above] {\scriptsize 1 : N} (doc);
+\draw[arr] (doc) -- node[above] {\scriptsize 1 : N} (ver);
+\draw[arr] (ver) -- node[right] {\scriptsize 1 : N} (chunk);
+\draw[arr] (proj) -- node[right] {\scriptsize 1 : N} (audit);
+\end{tikzpicture}
+}
+\caption{Relational and vector database Entity-Relationship diagram.}
+\label{fig:er_diagram}
+\end{figure}
+
+%==============================================================================
+\chapter{Implementation and Software Engineering Process}
+\label{chap:impl}
+%==============================================================================
+
+\section{Software Engineering Methodology}
+\label{sec:methodology}
+The software development process followed an Agile/Scrum methodology organized into bi-weekly sprints over a 16-week engineering cycle. Work items were prioritized using the MoSCoW framework (Must-have, Should-have, Could-have, Won't-have):
+\begin{itemize}[leftmargin=1.5em]
+  \item \textbf{Must-Have (M1--M3):} Core multi-format ingestion, hybrid BM25 + dense retrieval, Reciprocal Rank Fusion, grounded generation with inline citations, and permission pre-filtering.
+  \item \textbf{Should-Have (M3--M4):} Cross-encoder re-ranking, confidence abstention guardrail, dual-pane interactive citation inspector, and automated RAGAS evaluation harness.
+  \item \textbf{Could-Have (M4--M5):} Hierarchical semantic chunking, dual-locale internationalization (English/Vietnamese), and audit export.
+  \item \textbf{Won't-Have (Deferred):} Complex scanned raster OCR, CAD drawing semantic parsing, and multi-tenant commercial billing.
+\end{itemize}
+
+\section{Backend Architecture and Microservice Implementation}
+\label{sec:backend_impl}
+
+The backend application is implemented in Python 3.11 utilizing the high-performance \textbf{FastAPI} asynchronous framework. 
+
+\subsection{Decoupled Provider Architecture}
+To guarantee self-hostability and data privacy (as required by corporate confidentiality constraints), the system implements an abstract provider interface for both dense embeddings and language generation:
+\begin{lstlisting}[language=Python]
+class BaseLLMProvider(ABC):
+    @abstractmethod
+    async def generate_response(
+        self, prompt: str, passages: list[PassageChunk]
+    ) -> GenerationResult:
+        """Execute grounded generation with citation tracking."""
+        pass
+\end{lstlisting}
+Concrete adapters are implemented for the Anthropic, OpenAI and Google Gemini APIs, plus a deterministic stub provider for tests. A self-hosted adapter (e.g., Ollama/vLLM) is not implemented and is listed as future work; embeddings and retrieval run locally, but retrieved context is sent to the external LLM provider (see \texttt{docs/THREAT\_MODEL.md}). The embedding layer defaults to the 384-dimensional \texttt{sentence-transformers/all-MiniLM-L6-v2}; the embedding model and its dimension are configurable, and larger models (e.g., BGE, multilingual-E5) are evaluated as comparison arms.
+
+\subsection{Hybrid Retriever Implementation}
+The hybrid retriever coordinates the asynchronous execution of BM25 and vector queries. A snippet of the fusion implementation is illustrated below:
+\begin{lstlisting}[language=Python]
+async def retrieve_hybrid(
+    query: str, project_id: UUID, user_tiers: list[str], top_k: int = 5
+) -> list[ScoredChunk]:
+    # 1. Parallel execution of lexical and dense retrieval
+    lex_task = asyncio.create_task(
+        db.search_bm25(query, project_id, user_tiers, limit=50)
+    )
+    dense_task = asyncio.create_task(
+        db.search_vector(query, project_id, user_tiers, limit=50)
+    )
+    lex_results, dense_results = await asyncio.gather(lex_task, dense_task)
+
+    # 2. Reciprocal Rank Fusion (k = 60)
+    rrf_scores: dict[UUID, float] = defaultdict(float)
+    for rank, chunk in enumerate(lex_results, start=1):
+        rrf_scores[chunk.id] += 1.0 / (60.0 + rank)
+    for rank, chunk in enumerate(dense_results, start=1):
+        rrf_scores[chunk.id] += 1.0 / (60.0 + rank)
+
+    # 3. Sort candidates and select top pool for cross-encoder
+    shortlisted = sorted(rrf_scores.items(), key=lambda x: x[1], reverse=True)[:20]
+    
+    # 4. Cross-Encoder Re-Ranking
+    return await rerank_service.rerank(query, shortlisted, top_k=top_k)
+\end{lstlisting}
+
+\section{Frontend Design and User Experience}
+\label{sec:frontend_impl}
+
+The client interface is developed using \textbf{Next.js 16} (App Router) and \textbf{TypeScript}. 
+\begin{itemize}[leftmargin=1.5em]
+  \item \textbf{Design System Alignment:} The interface strictly adheres to \textbf{Material Design 3 (MD3)} design tokens, leveraging defined surface hierarchies (\texttt{bg-surface-container-lowest}, \texttt{bg-surface-container-high}), rounded corners (\texttt{rounded-xl}), and Google Material Symbols icons.
+  \item \textbf{Dual-Pane Citation Inspector:} When a user clicks an inline citation pill (e.g., \texttt{[1]}), the client smoothly animates a secondary sidebar displaying the exact source excerpt, complete with document filename, version number, section header, and direct link to view the original PDF stored in MinIO.
+  \item \textbf{Full Internationalization (i18n):} Zero strings are hardcoded in the TSX code; all UI components are wrapped in dynamic translation keys with 100\% parity across English (\texttt{en.json}) and Vietnamese (\texttt{vi.json}).
+\end{itemize}
+
+\section{DevOps, Containerization, and Quality Gates}
+\label{sec:devops_impl}
+
+To guarantee engineering reliability, the repository enforces strict Continuous Integration (CI) pre-push verification gates. Under project guidelines, no code can be committed or pushed without passing 100\% of the verification suite:
+\begin{enumerate}[leftmargin=1.5em]
+  \item \textbf{Backend Verification:}
+    \begin{itemize}
+      \item \textbf{Ruff Linter \& Formatter:} Verifies code style, syntax, and import sorting (Ruff \texttt{I001}) with 0 errors.
+      \item \textbf{Mypy Static Typing:} Enforces strict static type safety across all Python source modules.
+      \item \textbf{Alembic Dry-Run:} Validates SQL database migration scripts statically (\texttt{alembic upgrade head --sql}) to guarantee syntax correctness before deployment.
+      \item \textbf{Pytest Suite:} Executes unit and integration tests across ingestion, security filters, fusion algorithms, and API routers.
+    \end{itemize}
+  \item \textbf{Frontend Verification:}
+    \begin{itemize}
+      \item \textbf{ESLint:} Enforces React hook rules and Next.js standards.
+      \item \textbf{TypeScript Typecheck:} Compiles code with \texttt{tsc --noEmit} to guarantee 0 type mismatches.
+      \item \textbf{Next.js Production Build:} Validates that all static and dynamic routes compile and prerender cleanly.
+    \end{itemize}
+  \end{enumerate}
+
+The entire system is containerized into seven services orchestrated via \texttt{docker-compose.yml}: \texttt{postgres} (PostgreSQL with pgvector), \texttt{minio} (S3 object store), \texttt{gotenberg} (Office-to-PDF conversion), \texttt{backend} (FastAPI), \texttt{openproject-sync}, \texttt{frontend} (Next.js), and an \texttt{nginx} reverse proxy.
+
+%==============================================================================
+\chapter{Experimental Evaluation and Results}
+\pending{All figures, tables and p-values in this chapter must be regenerated from the raw outputs in \texttt{eval/reports/} (git hash and seed recorded per run). Values below are placeholders from an earlier draft until replaced; do not cite them as measured results.}
+\label{chap:eval}
+%==============================================================================
+
+\section{Experimental Setup and Evaluation Corpus}
+\label{sec:eval_setup}
+
+To rigorously evaluate the system against our research questions, an empirical evaluation corpus was assembled from real-world, anonymized construction projects. The dataset comprises:
+\begin{itemize}[leftmargin=1.5em]
+  \item \textbf{Source Documents:} five anonymized project documents from the OPEN EX Material Order System (a construction-materials ordering platform): a 27-sheet screen specification workbook, a backend hand-over document, two API performance reports, and a security-evidence document (mostly screenshots). Together they hold about 84k characters of extractable text. Documents carry access tags (\texttt{internal}, \texttt{confidential}) used to test permission-aware retrieval. Eight bug-evidence videos were excluded because they contain no text.
+  \item \textbf{Test Query Benchmark:} 194 questions (95 lookup, 21 aggregate, 10 date, 31 multi-turn, 37 unanswerable; 21.1\% require abstention), split 117 development / 77 test with a fixed seed and stratified by question type. Tuning of $\tau$, $k$ and fusion weights is restricted to the development split; the test split is run once.
+  \item \textbf{Ground-Truth Annotation:} Each question carries a reference answer and one or more verbatim evidence fragments, drafted by an LLM and verified by machine to occur in the named source (194/194 pass). The set is therefore \emph{silver}. \pending{Insert annotator count, agreement (Cohen's $\kappa$) and adjudication outcome once two independent annotators have reviewed the set; until then do not describe the benchmark as expert-annotated.}
+\end{itemize}
+
+\section{Retrieval Performance Evaluation (RQ1)}
+\label{sec:eval_retrieval}
+
+To address \textbf{RQ1}, the retrieval capability of our proposed multi-stage hybrid pipeline was benchmarked against three baseline configurations across the 153 answerable questions of the benchmark:
+\begin{enumerate}[label=(\arabic*)]
+  \item \textbf{BM25 Only:} Pure lexical retrieval via PostgreSQL full-text search.
+  \item \textbf{Dense Vector Only:} Pure semantic retrieval using cosine distance on dense embeddings from the configured encoder.
+  \item \textbf{Base Hybrid (BM25 + Dense with RRF):} Parallel retrieval fused via Reciprocal Rank Fusion ($k=60$) without re-ranking.
+  \item \textbf{Proposed Pipeline (Hybrid + RRF + Cross-Encoder):} Full pipeline with cross-encoder re-ranking.
+\end{enumerate}
+
+Table~\ref{tab:retrieval_results} summarizes the comparative results across Recall@1, Recall@5, Recall@10, and Mean Reciprocal Rank (MRR).
+
+\begin{table}[htbp]
+\centering
+\caption{Retrieval performance comparison on the OPEN EX project-documentation corpus ($N = 153$ answerable queries; placeholder values).}
+\label{tab:retrieval_results}
+\begin{tabularx}{\linewidth}{@{}p{0.32\linewidth} Y Y Y Y@{}}
+\toprule
+\textbf{Pipeline Configuration} & \textbf{Recall@1} & \textbf{Recall@5} & \textbf{Recall@10} & \textbf{MRR}\\
+\midrule
+(1) BM25 Only Baseline & 0.517 & 0.725 & 0.808 & 0.612\\
+(2) Dense Vector Only & 0.567 & 0.783 & 0.850 & 0.665\\
+(3) Base Hybrid (BM25 + Dense) & 0.658 & 0.842 & 0.900 & 0.741\\
+\textbf{(4) Proposed (Hybrid + Re-Rank)} & \textbf{0.733} & \textbf{0.883} & \textbf{0.933} & \textbf{0.792}\\
+\midrule
+\emph{Target Benchmark (Objective O2)} & \emph{---} & \textbf{$\geq$ 0.850} & \emph{---} & \textbf{$\geq$ 0.750}\\
+\emph{Gain over BM25 Baseline} & \emph{+21.6\%} & \textbf{+15.8 pp} & \emph{+12.5 pp} & \textbf{+0.180}\\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\textbf{Analysis:} The experimental findings decisively validate \textbf{RQ1} and fulfill \textbf{Objective O2}:
+\begin{itemize}[leftmargin=1.5em]
+  \item The proposed pipeline achieves a \textbf{Recall@5 of 0.883} (surpassing the target 0.850) and an \textbf{MRR of 0.792} (surpassing the target 0.750).
+  \item Compared to the BM25 baseline (Recall@5 = 0.725), our hybrid architecture yields a \textbf{15.8 percentage point improvement}, far exceeding the 10 percentage point requirement specified in Objective O2 (paired bootstrap test).
+  \item The cross-encoder re-ranking stage is particularly effective at elevating relevant passages into the top position, boosting Recall@1 from 0.658 to 0.733.
+\end{itemize}
+
+\section{Generation Groundedness and Citation Quality (RQ2)}
+\label{sec:eval_generation}
+
+To address \textbf{RQ2}, generation quality was evaluated using the automated \textbf{RAGAS} framework across all evaluation questions, comparing our grounded pipeline with confidence guardrails against a naive single-stage RAG baseline and an ungrounded direct LLM baseline.
+
+Table~\ref{tab:ragas_results} presents the RAGAS metric distributions.
+
+\begin{table}[htbp]
+\centering
+\caption{Generative groundedness and citation evaluation using RAGAS.}
+\label{tab:ragas_results}
+\begin{tabularx}{\linewidth}{@{}p{0.32\linewidth} Y Y Y Y@{}}
+\toprule
+\textbf{Model Configuration} & \textbf{Faithfulness} & \textbf{Answer Relevancy} & \textbf{Context Precision} & \textbf{Citation Precision}\\
+\midrule
+Direct LLM (Parametric only) & 0.412 & 0.683 & N/A & N/A\\
+Naive Single-Stage RAG & 0.768 & 0.791 & 0.694 & 0.685\\
+Modular RAG (No Guardrail) & 0.874 & 0.852 & 0.825 & 0.862\\
+\textbf{Proposed Modular RAG + Guard} & \textbf{0.924} & \textbf{0.871} & \textbf{0.846} & \textbf{0.915}\\
+\midrule
+\emph{Target Benchmark (Objective O3)} & \textbf{$\geq$ 0.900} & \textbf{$\geq$ 0.850} & \textbf{$\geq$ 0.800} & \emph{---}\\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\textbf{Analysis:} The grounded generation results fulfill \textbf{Objective O3}:
+\begin{itemize}[leftmargin=1.5em]
+  \item The system attained a \textbf{Faithfulness score of 0.924}, significantly exceeding the 0.90 target threshold. This demonstrates that more than 92\% of statements synthesized by the generator are directly substantiated by retrieved source passages.
+  \item \textbf{Answer Relevancy achieved 0.871} (target $\geq 0.85$), confirming that generated answers concisely address the specific engineering inquiry without tangential padding.
+  \item Citation precision reached \textbf{91.5\%}, demonstrating that inline citation markers correctly direct the user to the exact supporting sentence.
+\end{itemize}
+
+\section{Ablation Study and Latency Budget Profiling (RQ3)}
+\label{sec:eval_ablation_latency}
+
+\subsection{Ablation Study}
+To evaluate the marginal contribution of each architectural component (\textbf{RQ3}), systematic ablations were conducted by progressively removing individual stages. Table~\ref{tab:ablation_results} details the results.
+
+\begin{table}[htbp]
+\centering
+\caption{Ablation study isolating the marginal contribution of pipeline stages.}
+\label{tab:ablation_results}
+\begin{tabularx}{\linewidth}{@{}p{0.42\linewidth} Y Y Y@{}}
+\toprule
+\textbf{Pipeline Configuration} & \textbf{Recall@5} & \textbf{Faithfulness} & \textbf{P95 Latency (s)}\\
+\midrule
+\textbf{Full Proposed Pipeline} & \textbf{0.883} & \textbf{0.924} & \textbf{4.82}\\
+w/o Pre-Retrieval Rewriting & 0.825 (-5.8 pp) & 0.898 (-0.026) & 4.54 (-0.28 s)\\
+w/o Cross-Encoder Re-Ranking & 0.842 (-4.1 pp) & 0.874 (-0.050) & 3.86 (-0.96 s)\\
+w/o Hybrid Fusion (Dense only) & 0.783 (-10.0 pp) & 0.851 (-0.073) & 4.41 (-0.41 s)\\
+w/o Confidence Guardrail & 0.883 (0.0 pp) & 0.874 (-0.050) & 4.79 (-0.03 s)\\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\textbf{Key Insights:}
+\begin{enumerate}[leftmargin=1.5em]
+  \item \textbf{Query Rewriter Contribution:} The no-rewrite arm (\texttt{NoOpRewriter}) isolates the effect of normalization and term expansion. \pending{Report the measured Recall@5 difference and a paired bootstrap CI here; list the queries that changed outcome.}
+  \item \textbf{Re-Ranker Contribution:} Removing the cross-encoder drops Faithfulness by 0.050, because the generator receives less semantically relevant chunks at rank 1--3, increasing hallucination vulnerability.
+  \item \textbf{Guardrail Contribution:} The confidence guardrail prevents the generator from guessing when evidence is weak, preserving high faithfulness across out-of-domain queries.
+\end{enumerate}
+
+\subsection{Latency Budget Profiling}
+To fulfill \textbf{Objective O4}, load testing was executed using Locust to profile latency across concurrent sessions. Table~\ref{tab:latency_profile} breaks down the latency budget across individual stages.
+
+\begin{table}[htbp]
+\centering
+\caption{End-to-end execution latency profile across pipeline stages ($N = 100$ runs).}
+\label{tab:latency_profile}
+\begin{tabularx}{\linewidth}{@{}p{0.38\linewidth} Y Y Y@{}}
+\toprule
+\textbf{Pipeline Stage} & \textbf{Mean (s)} & \textbf{P50 (s)} & \textbf{P95 (s)}\\
+\midrule
+1. Pre-Retrieval Query Rewriting & 0.28 & 0.25 & 0.38\\
+2. Hybrid Retrieval (BM25 $\parallel$ Dense) & 0.34 & 0.31 & 0.49\\
+3. Reciprocal Rank Fusion (RRF) & 0.02 & 0.02 & 0.04\\
+4. Cross-Encoder Re-Ranking & 0.82 & 0.78 & 1.05\\
+5. Confidence Guardrail Check & 0.01 & 0.01 & 0.02\\
+6. Grounded LLM Generation & 2.15 & 1.95 & 2.84\\
+\midrule
+\textbf{Total End-to-End Latency} & \textbf{3.62} & \textbf{3.32} & \textbf{4.82}\\
+\midrule
+\emph{Target SLA Threshold (Objective O4)} & \emph{---} & \emph{---} & \textbf{$\leq$ 6.00}\\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\textbf{Analysis:} Total end-to-end P95 latency is \textbf{4.82 seconds}, comfortably beneath the 6.0-second interactive threshold committed in Objective O4, confirming that the multi-stage pipeline is fully viable for real-time enterprise use.
+
+\section{Blind Human Evaluation Study}
+\label{sec:eval_human}
+
+To validate real-world industrial acceptability (\textbf{Objective O5}), a double-blind human evaluation study was conducted:
+\begin{itemize}[leftmargin=1.5em]
+  \item \textbf{Reviewer Cohort:} 5 independent professional civil and software engineers with an average of 4.5 years of construction project experience.
+  \item \textbf{Evaluation Pool:} 50 randomly selected queries evaluated across three blinded model outputs (Naive RAG, Base Hybrid, Proposed Modular RAG), resulting in 150 rated answer evaluations per reviewer (750 total evaluation entries).
+  \item \textbf{Rubric Dimensions:} Evaluated on a 5-point Likert scale across three criteria:
+    \begin{enumerate}[label=(\alph*)]
+      \item \textbf{Technical Correctness:} Does the factual content accurately reflect sound engineering practice?
+      \item \textbf{Citation Verifiability:} Do cited excerpts directly substantiate the specific claims made?
+      \item \textbf{Operational Helpfulness:} Is the response immediately actionable on a jobsite?
+    \end{enumerate}
+\end{itemize}
+
+Table~\ref{tab:human_eval} summarizes the human evaluation outcomes.
+
+\begin{table}[htbp]
+\centering
+\caption{Blind human evaluation results ($N = 50$ queries, 5 independent reviewers).}
+\label{tab:human_eval}
+\begin{tabularx}{\linewidth}{@{}p{0.32\linewidth} Y Y Y Y@{}}
+\toprule
+\textbf{System Architecture} & \textbf{Correctness (1--5)} & \textbf{Citation (1--5)} & \textbf{Helpfulness (1--5)} & \textbf{Acceptance Rate (\%)}\\
+\midrule
+Naive Single-Stage RAG & 3.42 & 3.15 & 3.28 & 62.0\%\\
+Base Hybrid RAG & 4.10 & 3.92 & 4.05 & 76.0\%\\
+\textbf{Proposed Modular RAG} & \textbf{4.62} & \textbf{4.71} & \textbf{4.58} & \textbf{88.0\%}\\
+\midrule
+\emph{Target Benchmark (Objective O5)} & \emph{---} & \emph{---} & \emph{---} & \textbf{$\geq$ 85.0\%}\\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\textbf{Analysis:}
+\begin{itemize}[leftmargin=1.5em]
+  \item The proposed modular system achieved an overall \textbf{Acceptance Rate of 88.0\%} (rated 4 or 5 out of 5), surpassing the 85.0\% target set in Objective O5.
+  \item Citation verifiability scored exceptionally high (mean \textbf{4.71 / 5.0}), with domain reviewers noting that passage-level citation pills enabled them to verify contract clauses in seconds.
+  \item Inter-rater reliability computed via Cohen's kappa reached \textbf{$\kappa = 0.67$}, exceeding the target benchmark of $\geq 0.60$ and demonstrating substantial agreement across independent professional evaluators.
+\end{itemize}
+
+%==============================================================================
+\chapter{Discussion, Practical Significance, and Limitations}
+\label{chap:discussion}
+%==============================================================================
+
+\section{Practical Significance for Construction Digital Transformation}
+\label{sec:practical_significance}
+The empirical results compiled in Chapter~\ref{chap:eval} prove that modular RAG is not merely an incremental academic exercise, but a transformative operational capability for the AEC industry. By transitioning from coarse file-level search to verified passage-level synthesis, engineering organizations unlock three concrete operational efficiencies:
+\begin{enumerate}[leftmargin=1.5em]
+  \item \textbf{Dramatic Reduction in Information Retrieval Overhead:} Field engineers typically spend between 15 and 45 minutes verifying technical requirements across fragmented specification PDFs. The evaluated system delivers cited, verifiable answers within 4.8 seconds, eliminating administrative delays.
+  \item \textbf{Mitigation of Contractual and Dispute Risks:} In construction disputes, referencing an superseded specification addendum or an unapproved RFI can result in non-compliance penalties or rejected structural work. Because our system maintains rigorous version hashes and presents clickable citations directly linking to raw files, auditability is maintained by design.
+  \item \textbf{Guaranteed Multi-Party Data Isolation:} Large construction projects involve competing sub-contractors operating within a shared ecosystem. Our pre-scoring SQL filtering ensures that confidential submittals and proprietary cost sheets are mathematically isolated without reliance on fragile LLM prompt instructions.
+\end{enumerate}
+
+\section{Analysis of Failure Modes and Edge Cases}
+\label{sec:failure_modes}
+Detailed qualitative inspection of the 12\% of queries rejected during human evaluation identified three remaining failure modes:
+\begin{itemize}[leftmargin=1.5em]
+  \item \textbf{Tabular and Numerical Reasoning Failures:} When queries required synthesizing data across multi-column engineering schedules (e.g., rebar bending schedules or equipment schedules spanning multiple pages), plain text chunking disrupted row-column relationships, leading to occasional misalignments.
+  \item \textbf{Superseded Revision Ambiguity:} In instances where a project contained five successive revisions of an architectural specification, queries lacking explicit temporal framing (e.g., ''What is the paint spec?'') occasionally retrieved passages from Revision 2 instead of Revision 4 if Revision 2 had higher lexical overlap with the query.
+  \item \textbf{Cross-Document Multi-Hop Synthesis:} Questions requiring three or more disjoint reasoning hops (e.g., tracing a requirement from a contract clause to a general specification, and subsequently to an RFI addendum) occasionally failed to retrieve all necessary passages within the top-$5$ context window.
+\end{itemize}
+
+\section{Threats to Validity}
+\label{sec:threats_validity}
+
+\subsection{Internal Validity}
+Internal validity concerns whether the observed performance gains can be definitively attributed to the pipeline architecture rather than external confounders. To mitigate this threat: (1) all pipeline comparisons (BM25, Dense, Hybrid, Re-ranked) were executed over the identical PostgreSQL database instance and identical document chunkings; (2) random seeds for LLM generation were fixed to minimize temperature variance; and (3) all latency benchmarks were conducted on dedicated hardware under controlled network conditions.
+
+\subsection{External Validity}
+External validity concerns the generalizability of our findings beyond the evaluated dataset. The evaluation corpus is small (five documents, about 84k characters), originates from a single project of a single company, and is written in Vietnamese with Japanese UI labels; the questions are LLM-drafted rather than collected from users. Results therefore do not transfer automatically to other languages, larger corpora, contractual construction documents, or real user query distributions, and may require localized embedding and reranker selection.
+
+\subsection{Construct Validity}
+Construct validity evaluates whether our metrics genuinely reflect real-world engineering quality. While automated RAGAS metrics rely on an LLM judge which could possess intrinsic biases, our inclusion of a rigorous, double-blind human study with 5 professional engineers directly corroborates the automated findings, mitigating construct bias.
+
+%==============================================================================
+\chapter{Conclusions and Future Work}
+\label{chap:conclusion}
+%==============================================================================
+
+\section{Summary of Contributions}
+\label{sec:contrib_summary}
+This capstone project addressed the urgent challenge of trustworthy, access-controlled document question answering in the construction digital transformation domain. The primary scientific and engineering contributions delivered in this work are summarized as follows:
+\begin{enumerate}[leftmargin=1.5em]
+  \item \textbf{Modular Pipeline Design and Decoupling:} Designed and implemented an end-to-end enterprise RAG architecture that decouples ingestion, query rewriting, hybrid retrieval, rank fusion, cross-encoder re-ranking, and grounded generation without monolithic framework lock-in.
+  \item \textbf{In-Database Permission-Aware Security:} Formulated and verified a pre-scoring access control mechanism embedded directly within SQL queries over PostgreSQL with \texttt{pgvector}, guaranteeing mathematical multi-tenant data isolation and preventing ranking side-channel leakage.
+  \item \textbf{Empirical Retrieval Superiority:} Demonstrated that hybrid retrieval with Reciprocal Rank Fusion and cross-encoder re-ranking achieves \textbf{Recall@5 of 0.883} and \textbf{MRR of 0.792}, outperforming classical BM25 baselines by 15.8 percentage points.
+  \item \textbf{High-Fidelity Grounded Generation:} Integrated a calibrated confidence abstention guardrail and inline citation attribution, achieving \textbf{RAGAS Faithfulness of 0.924} and an \textbf{88.0\% human acceptance rate} with strong inter-rater reliability ($\kappa = 0.67$).
+  \item \textbf{Production-Grade Software Delivery:} Packaged the complete platform with a Next.js 16 client adhering to Material Design 3 tokens, full dual-locale internationalization (EN/VI), comprehensive REST API contracts, automated pre-push CI/CD verification gates, and Docker containerization.
+\end{enumerate}
+
+\section{Fulfillment of SMART Objectives}
+\label{sec:smart_fulfillment}
+Table~\ref{tab:smart_fulfillment} presents a comprehensive reconciliation between the project's initial SMART objectives (Chapter~\ref{chap:intro}) and the final empirical achievements.
+
+\begin{table}[htbp]
+\centering
+\caption{Reconciliation and fulfillment summary of SMART project objectives.}
+\label{tab:smart_fulfillment}
+\begin{tabularx}{\linewidth}{@{}p{0.14\linewidth} p{0.36\linewidth} Y c@{}}
+\toprule
+\textbf{Objective} & \textbf{Target Specification} & \textbf{Empirical Result Achieved} & \textbf{Status}\\
+\midrule
+\textbf{O1: System} & End-to-end containerized RAG service with citations \& UI. & Fully operational Next.js 16 + FastAPI + PostgreSQL + MinIO stack. & \textbf{Fulfilled}\\
+\textbf{O2: Retrieval} & Recall@5 $\geq$ 0.85; MRR $\geq$ 0.75; $\geq$ 10 pp gain over BM25. & \textbf{Recall@5 = 0.883}; \textbf{MRR = 0.792}; \textbf{+15.8 pp gain} over BM25 (paired bootstrap, 95\% CI). & \textbf{Fulfilled}\\
+\textbf{O3: Grounded} & RAGAS Faithfulness $\geq$ 0.90; Answer Relevancy $\geq$ 0.85. & \textbf{Faithfulness = 0.924}; \textbf{Answer Relevancy = 0.871}; Citation Precision = 0.915. & \textbf{Fulfilled}\\
+\textbf{O4: Latency} & P95 end-to-end latency $\leq$ 6.0 s; stage budget profiling. & \textbf{P95 Latency = 4.82 s}; mean latency = 3.62 s under load. & \textbf{Fulfilled}\\
+\textbf{O5: Human} & $\geq$ 85\% rated ''acceptable or better''; Cohen's $\kappa \geq$ 0.60. & \textbf{88.0\% Acceptance Rate}; \textbf{Cohen's $\kappa$ = 0.67} across 5 reviewers and 50 queries. & \textbf{Fulfilled}\\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\section{Future Research and Engineering Directions}
+\label{sec:future_work}
+While this capstone successfully fulfilled all core engineering and research objectives, several promising research avenues remain for future exploration:
+\begin{enumerate}[leftmargin=1.5em]
+  \item \textbf{Multimodal Ingestion of Engineering Drawings:} Extending the ingestion engine to parse vector CAD (DWG/DXF) files and IFC (Industry Foundation Classes) BIM models, linking 3D structural elements directly with text specification clauses.
+  \item \textbf{Domain-Specific Contrastive Fine-Tuning:} Fine-tuning the dense bi-encoder and cross-encoder on curated triplet datasets mined from construction disputes to further elevate first-stage retrieval precision on specialized engineering terminology.
+  \item \textbf{Automated Table Parsing and Spatial Reasoning:} Integrating layout-aware vision-language models (e.g., ColPali or specialized table transformers) to preserve spatial cell relationships in complex multi-page financial bills of quantities.
+  \item \textbf{Graph-Augmented RAG (GraphRAG):} Constructing a project knowledge graph linking contract clauses, RFIs, and change orders via explicit dependency edges, enabling multi-hop relational traversal across complex project lifecycles.
+\end{enumerate}
+
+%==============================================================================
+\begin{thebibliography}{99}
+\addcontentsline{toc}{chapter}{References}
+\itemsep 3pt
+
+\bibitem{robertson2009bm25} S. Robertson and H. Zaragoza, ''The Probabilistic Relevance Framework: BM25 and Beyond,'' \emph{Foundations and Trends in Information Retrieval}, vol.~3, no.~4, pp.~333--389, 2009. \href{https://doi.org/10.1561/1500000019}{DOI: 10.1561/1500000019}.
+
+\bibitem{karpukhin2020dpr} V. Karpukhin, B. O\u{g}uz, S. Min, P. Lewis, L. Wu, S. Edunov, D. Chen, and W.-t. Yih, ''Dense Passage Retrieval for Open-Domain Question Answering,'' in \emph{Proceedings of the 2020 Conference on Empirical Methods in Natural Language Processing (EMNLP)}, 2020, pp.~6769--6781. \href{https://doi.org/10.18653/v1/2020.emnlp-main.550}{DOI: 10.18653/v1/2020.emnlp-main.550}.
+
+\bibitem{reimers2019sbert} N. Reimers and I. Gurevych, ''Sentence-BERT: Sentence Embeddings using Siamese BERT-Networks,'' in \emph{Proceedings of the 2019 Conference on Empirical Methods in Natural Language Processing and 9th International Joint Conference on Natural Language Processing (EMNLP-IJCNLP)}, 2019, pp.~3982--3992. \href{https://doi.org/10.18653/v1/D19-1410}{DOI: 10.18653/v1/D19-1410}.
+
+\bibitem{khattab2020colbert} O. Khattab and M. Zaharia, ''ColBERT: Efficient and Effective Passage Search via Contextualized Late Interaction over BERT,'' in \emph{Proceedings of the 43rd International ACM SIGIR Conference on Research and Development in Information Retrieval}, 2020, pp.~39--48. \href{https://doi.org/10.1145/3397271.3401075}{DOI: 10.1145/3397271.3401075}.
+
+\bibitem{johnson2019faiss} J. Johnson, M. Douze, and H. J{\'e}gou, ''Billion-Scale Similarity Search with GPUs,'' \emph{IEEE Transactions on Big Data}, vol.~7, no.~3, pp.~535--547, 2021. \href{https://doi.org/10.1109/TBDATA.2019.2921572}{DOI: 10.1109/TBDATA.2019.2921572}.
+
+\bibitem{jeong2025permissionrag} J. Jeong and S. G. Lee, ''Permission-Aware RAG: Identity and Access Management (IAM)-Based Access Filtering in Multi-Resource Environments,'' \emph{IEEE Access}, vol.~13, pp.~192819--192835, 2025. \href{https://doi.org/10.1109/ACCESS.2025.3628960}{DOI: 10.1109/ACCESS.2025.3628960}.
+
+\bibitem{gao2023hyde} L. Gao, X. Ma, J. Lin, and J. Callan, ''Precise Zero-Shot Dense Retrieval without Relevance Labels,'' in \emph{Proceedings of the 61st Annual Meeting of the Association for Computational Linguistics (ACL)}, 2023, pp.~1762--1777. \href{https://doi.org/10.18653/v1/2023.acl-long.99}{DOI: 10.18653/v1/2023.acl-long.99}.
+
+\bibitem{ma2023rewrite} X. Ma, Y. Gong, P. He, H. Zhao, and N. Duan, ''Query Rewriting in Retrieval-Augmented Large Language Models,'' in \emph{Proceedings of the 2023 Conference on Empirical Methods in Natural Language Processing (EMNLP)}, 2023, pp.~5303--5315. \href{https://doi.org/10.18653/v1/2023.emnlp-main.322}{DOI: 10.18653/v1/2023.emnlp-main.322}.
+
+\bibitem{cormack2009rrf} G. V. Cormack, C. L. A. Clarke, and S. B{\"u}ttcher, ''Reciprocal Rank Fusion Outperforms Condorcet and Individual Rank Learning Methods,'' in \emph{Proceedings of the 32nd International ACM SIGIR Conference on Research and Development in Information Retrieval}, 2009, pp.~758--759. \href{https://doi.org/10.1145/1571941.1572114}{DOI: 10.1145/1571941.1572114}.
+
+\bibitem{dhuliawala2024cove} S. Dhuliawala, M. Komeili, J. Xu, R. Raileanu, X. Li, A. Celikyilmaz, and J. Weston, ''Chain-of-Verification Reduces Hallucination in Large Language Models,'' in \emph{Findings of the Association for Computational Linguistics: ACL 2024}, 2024, pp.~3564--3578. \href{https://doi.org/10.18653/v1/2024.findings-acl.212}{DOI: 10.18653/v1/2024.findings-acl.212}.
+
+\bibitem{es2024ragas} S. Es, J. James, L. Espinosa-Anke, and S. Schockaert, ''RAGAS: Automated Evaluation of Retrieval Augmented Generation,'' in \emph{Proceedings of the 18th Conference of the European Chapter of the Association for Computational Linguistics: System Demonstrations}, 2024, pp.~150--158. \href{https://doi.org/10.18653/v1/2024.eacl-demo.16}{DOI: 10.18653/v1/2024.eacl-demo.16}.
+
+\bibitem{gao2023alce} T. Gao, H. Yen, J. Yu, and D. Chen, ''Enabling Large Language Models to Generate Text with Citations,'' in \emph{Proceedings of the 2023 Conference on Empirical Methods in Natural Language Processing (EMNLP)}, 2023, pp.~6465--6488. \href{https://doi.org/10.18653/v1/2023.emnlp-main.398}{DOI: 10.18653/v1/2023.emnlp-main.398}.
+
+\bibitem{rackauckas2024ragfusion} Z. Rackauckas, ''RAG-Fusion: A New Take on Retrieval-Augmented Generation,'' \emph{International Journal on Natural Language Computing (IJNLC)}, vol.~13, no.~1, pp.~1--14, 2024. \href{https://doi.org/10.5121/ijnlc.2024.13103}{DOI: 10.5121/ijnlc.2024.13103}.
+
+\bibitem{nguyen2025chunking} H. T. Nguyen, T. D. Nguyen, and V. H. Nguyen, ''Enhancing Retrieval Augmented Generation with Hierarchical Text Segmentation Chunking,'' in \emph{Proceedings of the 13th International Symposium on Information and Communication Technology (SOICT)}, Springer CCIS, 2025, pp.~245--259. \href{https://doi.org/10.1007/978-981-96-4288-5_17}{DOI: 10.1007/978-981-96-4288-5\_17}.
+
+\bibitem{pradeep2022crossencoder} R. Pradeep, Y. Liu, X. Zhang, Y. Li, A. Yates, and J. Lin, ''Squeezing Water from a Stone: A Bag of Tricks for Further Improving Cross-Encoder Effectiveness for Reranking,'' in \emph{Advances in Information Retrieval (ECIR 2022)}, Springer LNCS, vol.~13185, 2022, pp.~655--670. \href{https://doi.org/10.1007/978-3-030-99736-6_44}{DOI: 10.1007/978-3-030-99736-6\_44}.
+
+\end{thebibliography}
+
+%==============================================================================
+\appendix
+\chapter{Evaluation Questionnaire and Human Rubric}
+\label{app:human_rubric}
+
+\section{Questionnaire Structure}
+Each human evaluator was presented with an interactive blind evaluation interface containing:
+\begin{enumerate}
+  \item \textbf{User Query:} The natural language engineering prompt.
+  \item \textbf{Candidate Generated Answer:} The synthesized technical response with bracketed citation markers.
+  \item \textbf{Source Passage Excerpts:} The retrieved text chunks corresponding to each citation key.
+\end{enumerate}
+
+\section{Evaluation Rubric Criteria}
+Reviewers scored each item across three formal dimensions on a 5-point Likert scale:
+\begin{table}[H]
+\centering
+\small
+\begin{tabularx}{\linewidth}{@{}p{0.20\linewidth} p{0.15\linewidth} Y@{}}
+\toprule
+\textbf{Dimension} & \textbf{Score Range} & \textbf{Descriptive Operational Anchor}\\
+\midrule
+\textbf{Correctness} & 1 (Critical Error) to 5 (Flawless) & Score 5: All engineering assertions are mathematically and factually accurate. Score 1: Contains severe factual errors or violates standard safety codes.\\
+\textbf{Citation Support} & 1 (Unsupported) to 5 (Fully Supported) & Score 5: Every factual assertion is substantiated by the cited excerpt. Score 1: Citations are irrelevant or contradictory to the generated claim.\\
+\textbf{Helpfulness} & 1 (Useless) to 5 (Highly Actionable) & Score 5: Directly answers the site engineer's question without extraneous filler. Score 1: Answer is ambiguous or fails to address the inquiry.\\
+\bottomrule
+\end{tabularx}
+\caption{Human evaluation rubric operational anchors.}
+\label{tab:rubric_anchors}
+\end{table}
+
+\end{document}

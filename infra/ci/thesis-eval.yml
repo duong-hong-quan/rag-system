@@ -1,0 +1,197 @@
+name: Thesis evaluation
+
+# Manual run: ingests the private evaluation corpus, runs the experiments and uploads ONE artifact
+# ("thesis-eval-bundle") containing report.md, results_tables.tex, raw JSON and logs.
+# Required secret: EVAL_CORPUS_URL  (private direct-download URL of a zip with the 5 corpus files).
+# Optional secrets: ANTHROPIC_API_KEY / OPENAI_API_KEY / GEMINI_API_KEY (generation, RAGAS judge).
+on:
+  workflow_dispatch:
+    inputs:
+      split:
+        description: "Dataset split. Use 'test' ONLY for the final run (tune on dev)."
+        type: choice
+        options: [dev, test]
+        default: dev
+      llm_provider:
+        description: "Generation provider (needs matching secret); stub = retrieval-only run"
+        type: choice
+        options: [stub, anthropic, openai, gemini]
+        default: stub
+      run_ragas:
+        description: "Score answers with RAGAS (needs OPENAI_API_KEY secret)"
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+jobs:
+  evaluate:
+    name: Ingest, evaluate, report
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    services:
+      postgres:
+        image: pgvector/pgvector:pg16
+        env:
+          POSTGRES_DB: ragapp_eval
+          POSTGRES_USER: ragapp
+          POSTGRES_PASSWORD: ragapp
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 10
+    env:
+      RAGAPP_ENVIRONMENT: development
+      RAGAPP_DATABASE_URL: postgresql+asyncpg://ragapp:ragapp@localhost:5432/ragapp_eval
+      DATABASE_URL: postgresql+asyncpg://ragapp:ragapp@localhost:5432/ragapp_eval
+      RAGAPP_S3_ENDPOINT_URL: http://localhost:9000
+      RAGAPP_S3_ACCESS_KEY_ID: ragapp
+      RAGAPP_S3_SECRET_ACCESS_KEY: ragapp-secret
+      RAGAPP_LLM_PROVIDER: ${{ inputs.llm_provider }}
+      RAGAPP_ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+      RAGAPP_OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
+      RAGAPP_GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+      OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
+      RAGAPP_PIPELINE_FIXED_K: "true"
+      RAGAPP_AGGREGATE_BOOST_ENABLED: "false"
+      RAGAPP_RERANKER: cross_encoder
+      REPORTS: ../eval/reports
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Check required secret
+        env:
+          EVAL_CORPUS_URL: ${{ secrets.EVAL_CORPUS_URL }}
+        run: |
+          if [ -z "$EVAL_CORPUS_URL" ]; then
+            echo "::error::Secret EVAL_CORPUS_URL is not set (private zip of the corpus)."; exit 1
+          fi
+
+      - name: Start MinIO
+        run: |
+          docker run -d --name minio -p 9000:9000 \
+            -e MINIO_ROOT_USER=ragapp -e MINIO_ROOT_PASSWORD=ragapp-secret \
+            minio/minio server /data
+          for i in $(seq 1 30); do
+            curl -sf http://localhost:9000/minio/health/ready && break; sleep 2
+          done
+
+      - name: System packages (LibreOffice for xlsx->pdf, CJK fonts)
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq --no-install-recommends libreoffice-calc fonts-noto-cjk fonts-dejavu-core
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - uses: astral-sh/setup-uv@v5
+        with:
+          enable-cache: true
+          cache-dependency-glob: "backend/pyproject.toml"
+
+      - name: Install backend (dev + eval extras)
+        working-directory: backend
+        run: uv pip install --system -e ".[dev,eval]"
+
+      - name: Prepare output dir
+        run: mkdir -p eval/reports
+
+      - name: Migrate database
+        working-directory: backend
+        run: alembic upgrade head 2>&1 | tee ../eval/reports/alembic.log
+
+      - name: Unit tests
+        working-directory: backend
+        continue-on-error: true
+        run: pytest tests/unit -q --junitxml=../eval/reports/pytest.xml 2>&1 | tee ../eval/reports/pytest.log
+
+      - name: Fetch corpus (private)
+        env:
+          EVAL_CORPUS_URL: ${{ secrets.EVAL_CORPUS_URL }}
+        run: |
+          curl -fsSL "$EVAL_CORPUS_URL" -o /tmp/corpus.zip
+          mkdir -p /tmp/corpus && unzip -q -o /tmp/corpus.zip -d /tmp/corpus
+          find /tmp/corpus -type f | sed 's#.*/##' | sort > eval/reports/corpus_files.txt
+          cat eval/reports/corpus_files.txt
+
+      - name: Grounding check (evidence occurs in the real files)
+        working-directory: backend
+        run: |
+          python -m ragapp.evaluation.ground_check index --corpus /tmp/corpus --out /tmp/corpus_index.json
+          python -m ragapp.evaluation.ground_check verify --index /tmp/corpus_index.json \
+            --dataset ../eval/datasets/queries_silver.jsonl 2>&1 | tee ../eval/reports/ground_check.txt
+
+      - name: Ingest corpus
+        working-directory: backend
+        run: python -m ragapp.evaluation.ingest_corpus --corpus /tmp/corpus --out ../eval/reports/ingest.json
+
+      - name: Resolve gold evidence to chunk ids
+        working-directory: backend
+        continue-on-error: true
+        run: |
+          python -m ragapp.evaluation.resolve_gold --dataset ../eval/datasets/${{ inputs.split }}.jsonl \
+            --out ../eval/reports/queries_resolved.jsonl --from-db --report ../eval/reports/resolve_report.json
+
+      - name: Keep resolved rows only
+        run: |
+          python - <<'PY'
+          import json
+          rows=[json.loads(l) for l in open("eval/reports/queries_resolved.jsonl",encoding="utf-8") if l.strip()]
+          keep=[r for r in rows if r.get("resolution")!="unresolved"]
+          open("eval/reports/queries_eval.jsonl","w",encoding="utf-8").write("".join(json.dumps(r,ensure_ascii=False)+"\n" for r in keep))
+          print(f"evaluating {len(keep)}/{len(rows)} rows ({len(rows)-len(keep)} unresolved answerable rows excluded)")
+          PY
+
+      - name: Dataset validation (resolved)
+        working-directory: backend
+        continue-on-error: true
+        run: python -m ragapp.evaluation.dataset_tools validate --dataset ../eval/reports/queries_eval.jsonl --min-n 1 --require-resolved 2>&1 | tee ../eval/reports/dataset_validate.txt
+
+      - name: Retrieval experiments
+        working-directory: backend
+        run: |
+          python -m ragapp.evaluation.run_experiments --dataset ../eval/reports/queries_eval.jsonl \
+            --k 5 --rerank --out ../eval/reports/retrieval.json 2>&1 | tee ../eval/reports/retrieval.log
+
+      - name: End-to-end answers (ablations)
+        if: ${{ inputs.llm_provider != 'stub' }}
+        working-directory: backend
+        run: |
+          python -m ragapp.evaluation.run_experiments --dataset ../eval/reports/queries_eval.jsonl \
+            --k 5 --answers-out ../eval/reports/answers.jsonl --verify lexical 2>&1 | tee ../eval/reports/answers.log
+
+      - name: Abstention sweep
+        if: ${{ inputs.llm_provider != 'stub' }}
+        working-directory: backend
+        continue-on-error: true
+        run: python -m ragapp.evaluation.abstention --answers ../eval/reports/answers.jsonl > ../eval/reports/abstention.json
+
+      - name: RAGAS
+        if: ${{ inputs.llm_provider != 'stub' && inputs.run_ragas }}
+        working-directory: backend
+        continue-on-error: true
+        run: python -m ragapp.evaluation.ragas_run --answers ../eval/reports/answers.jsonl --out ../eval/reports/ragas.json
+
+      - name: Build report bundle
+        if: ${{ always() }}
+        working-directory: backend
+        run: |
+          python -m ragapp.evaluation.make_report --reports ../eval/reports --out ../eval/reports/bundle
+          cat ../eval/reports/bundle/report.md >> "$GITHUB_STEP_SUMMARY"
+
+      - name: List artifact contents
+        if: ${{ always() }}
+        run: |
+          ls -la eval/reports
+
+      - uses: actions/upload-artifact@v4
+        if: ${{ always() }}
+        with:
+          name: thesis-eval-bundle
+          path: eval/reports/
+          retention-days: 30

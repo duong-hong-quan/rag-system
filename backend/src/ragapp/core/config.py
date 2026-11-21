@@ -3,9 +3,9 @@ model names) live here so they are never hardcoded inside a pipeline stage."""
 
 import json
 from functools import lru_cache
-from typing import Any, Literal
+from typing import Any, Literal, Self
 
-from pydantic import field_validator
+from pydantic import field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -85,6 +85,16 @@ class Settings(BaseSettings):
 
     # --- Reranking ---
     reranker: Literal["cross_encoder", "colbert", "identity"] = "identity"
+    cross_encoder_model: str = "cross-encoder/ms-marco-MiniLM-L-6-v2"
+    rewriter: Literal["prompt", "llm", "none"] = "prompt"
+    # Pipeline k policy: fixed_k=True uses retrieval_top_k/rerank_top_k exactly (eval, k-sweeps);
+    # False keeps the intent-based widening used in production.
+    pipeline_fixed_k: bool = False
+    # Post-generation citation verification: off | lexical (free, weak) | llm (judge model).
+    citation_verify: Literal["off", "lexical", "llm"] = "off"
+    citation_verify_action: Literal["flag", "strip"] = "flag"
+    # Corpus-specific "Master Summary" boost for aggregate-list queries (disable in eval).
+    aggregate_boost_enabled: bool = True
     rerank_top_k: int = 15
 
     # Default set to 0.01 to match RRF score scale (~0.033 max score)
@@ -106,7 +116,8 @@ class Settings(BaseSettings):
     env: Literal["development", "production", "test"] = "development"
     google_client_id: str | None = None
     google_client_secret: str | None = None
-    auth_jwt_secret: str = "ragapp-tgl-solutions-secret-key-production"
+    # Dev-only default. Production refuses to start with it (see _check_production_secrets).
+    auth_jwt_secret: str = "dev-only-insecure-secret-change-me"
     auth_jwt_expire_minutes: int = 15  # 15 minutes for access token
     auth_jwt_access_expire_minutes: int = 15
     auth_jwt_refresh_expire_days: int = 7
@@ -121,6 +132,17 @@ class Settings(BaseSettings):
     # the backend delegates OpenProject API calls to that service.
     openproject_sync_service_url: str | None = None
 
+
+    @model_validator(mode="after")
+    def _check_production_secrets(self) -> Self:
+        if self.env == "production" and (
+            self.auth_jwt_secret.startswith("dev-only") or len(self.auth_jwt_secret) < 32
+        ):
+            raise ValueError(
+                "RAGAPP_AUTH_JWT_SECRET must be set to a random value of at least 32 "
+                "characters when RAGAPP_ENV=production"
+            )
+        return self
 
 
 @lru_cache

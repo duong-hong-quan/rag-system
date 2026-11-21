@@ -42,3 +42,6 @@ eval/reports/*
 
 # OS
 .DS_Store
+eval/datasets/private/
+*.map.json
+eval/datasets/annotator_*.jsonl
