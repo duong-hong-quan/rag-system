@@ -168,8 +168,17 @@ async def collect_answers(args, rows: list[dict]) -> None:
             if args.verify == "llm"
             else None
         )
-        with out.open("w", encoding="utf-8") as f:
+        done: set[tuple[str, str]] = set()
+        if args.resume and out.exists():
+            for line in out.read_text(encoding="utf-8").splitlines():
+                if line.strip():
+                    prev = json.loads(line)
+                    done.add((prev["ablation"], prev["query"]))
+        stop_reason: str | None = None
+        with out.open("a" if args.resume else "w", encoding="utf-8") as f:
             for ab in chosen:
+                if stop_reason:
+                    break
                 pipe = build_ablation_pipeline(
                     ab.name,
                     hybrid_retriever=hybrid,
@@ -182,7 +191,14 @@ async def collect_answers(args, rows: list[dict]) -> None:
                     rerank_top_k=settings.rerank_top_k,
                 )
                 for row in rows:
-                    res = await pipe.run(row["query"], access)
+                    if (ab.name, row["query"]) in done:
+                        continue
+                    res = await pipe.run(row["query"], access, row.get("history") or None)
+                    provider_error = getattr(provider, "last_error", None)
+                    if not res.abstained and provider_error:
+                        # Never record a provider error message as an answer; resume later.
+                        stop_reason = provider_error
+                        break
                     verification = None
                     if judge is not None and not res.abstained:
                         evidence = {c.marker_index: c.snippet for c in res.citations}
@@ -197,14 +213,25 @@ async def collect_answers(args, rows: list[dict]) -> None:
                                 "answer": res.answer,
                                 "abstained": res.abstained,
                                 "confidence": res.confidence,
-                                "contexts": [c.snippet if hasattr(c, "snippet") else str(c) for c in res.citations],
+                                # Everything the generator saw (RAGAS); cited snippets kept apart.
+                                "contexts": res.context_passages,
+                                "cited_snippets": [
+                                    c.snippet if hasattr(c, "snippet") else str(c) for c in res.citations
+                                ],
+                                "qtype": row.get("qtype"),
                                 "stage_timings_ms": res.stage_timings_ms,
+                                "generator_model": None
+                                if res.abstained
+                                else getattr(provider, "last_model", None) or settings.llm_model,
                                 "verification": verification,
                             },
                             ensure_ascii=False,
                         )
                         + "\n"
                     )
+                    f.flush()
+    if stop_reason:
+        print(f"stopped early (provider error, re-run with --resume): {stop_reason}")
     print(f"wrote answers for {[a.name for a in chosen]} to {out}")
 
 
@@ -226,6 +253,7 @@ async def main() -> None:
     ap.add_argument("--access-tags", nargs="*", default=["public", "internal", "confidential"])
     ap.add_argument("--out", type=Path, default=None)
     ap.add_argument("--answers-out", type=Path, default=None)
+    ap.add_argument("--resume", action="store_true", help="append to --answers-out, skipping rows already written")
     ap.add_argument("--ablations", nargs="*", default=[a.name for a in ABLATIONS])
     args = ap.parse_args()
 

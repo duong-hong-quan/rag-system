@@ -1,0 +1,13 @@
+{
+ "split": "test",
+ "arm": "full_pipeline",
+ "tau": 0.51,
+ "tau_source": "dev calibration",
+ "n": 77,
+ "n_unanswerable": 18,
+ "abstained": 18,
+ "precision": 0.7222222222222222,
+ "recall": 0.7222222222222222,
+ "answered_recall": 0.9152542372881356,
+ "f1": 0.7222222222222222
+}

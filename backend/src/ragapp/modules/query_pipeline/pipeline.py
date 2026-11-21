@@ -21,6 +21,8 @@ class QueryPipelineResult:
     cache_hit: bool = False
     stage_timings_ms: dict[str, float] = field(default_factory=dict)
     verification: dict[str, float] | None = None
+    # Texts of the passages handed to the generator (evaluation: RAGAS contexts).
+    context_passages: list[str] = field(default_factory=list)
 
 
 class QueryPipeline:
@@ -167,6 +169,7 @@ class QueryPipeline:
             cache_hit=False,
             stage_timings_ms=timings,
             verification=result.verification,
+            context_passages=[p.text for p in reranked],
         )
 
     async def run_stream(

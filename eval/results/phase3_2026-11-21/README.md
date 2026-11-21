@@ -14,7 +14,7 @@ git-ignored `eval/reports/phase3_2026-11-21/` and are converted with
 | Table 5.2 rows 2–3 (Okapi BM25 in fusion, dense-weight sweep, MiniLM) | `minilm_sweep_k60_wd*.json`, `minilm_sweep_k20_wd*.json` |
 | Table 5.2 row 4 (bge-m3, xlsx via PDF) | `bge_sweep_k60_wd1.0.json`, `bge_sweep_k60_wd0.7.json` |
 | Table 5.2 row 5, fusion-constant selection (native xlsx) | `native_dev_k*_wd*.json` (best: k=20, w_dense=0.5) |
-| Table 5.2 row 6, Table 5.4 (cross-encoders, dev) | `rerank_dev_bge-reranker-v2-m3.json`, `rerank_dev_mmarco-mMiniLMv2-L12-H384-v1.json` |
+| Table 5.2 row 6, Table 5.5 (cross-encoders, dev) | `rerank_dev_bge-reranker-v2-m3.json`, `rerank_dev_mmarco-mMiniLMv2-L12-H384-v1.json` |
 | ms-marco cross-encoder on the original configuration | `retrieval_dev.json`, `retrieval_test.json` (arm `hybrid_rerank`) |
 | Test run of the hybrid arm before re-ranking was added | `native_test_final.json` (identical hybrid numbers to `final_test_rerank.json`) |
 | Rewriter effect on BM25 vs dense (§5.4, Ch. 7) | `diag_rewrite_dev.txt` |
@@ -22,6 +22,9 @@ git-ignored `eval/reports/phase3_2026-11-21/` and are converted with
 | Failure analysis (Ch. 6) | `failure_analysis_dev_hybrid.json` |
 | Gold resolution counts (87 dev / 56 test, unresolved sources) | `native_resolve_dev.json`, `native_resolve_test.json`; PDF-mode: `resolve_gold.json` |
 | Ingested files and access tags | `ingest.json` |
+| Guardrail threshold selection, dev (§5.3, Table 5.3) | `tau_calibration_dev.json` |
+| Abstention on test with the selected threshold (Table 5.3) | `abstention_test.json` |
+| RQ2 RAGAs on the 20-question sample (Table 5.4) | `rq2_ragas_sample20.json`, `rq2_per_sample.json` (written by `eval/scripts/rq2_daily.sh`) |
 
 `INVALID_minilm_sweep_k20_wd0.3.json` was dropped: it ran while migration 0018 had set all
 embeddings to NULL (dense recall 0.000).
@@ -44,6 +47,15 @@ Intel Core i5-12400F (6 cores / 12 threads), 32 GB RAM, no usable GPU. Backend i
 rank_bm25 0.2.2, SQLAlchemy 2.1.9, PostgreSQL 16.16, pgvector 0.8.7.
 Evaluation flags: `RAGAPP_PIPELINE_FIXED_K=true`, `RAGAPP_AGGREGATE_BOOST_ENABLED=false`.
 Bootstrap: 1,000 resamples, seed 13. Dev/test split: 60/40 stratified, seed 42.
+
+## RQ2 on the Gemini free tier
+
+The free tier allows 20 requests per day per model, so RQ2 runs on a fixed sample
+(`eval/datasets/rq2_sample20.jsonl`, seed 13) over several days: run
+`eval/scripts/rq2_daily.sh` once a day until it reports `20/20 answered, 20 scored`.
+Generator `gemini-3-flash-preview` (fallback disabled), judge `gemini-3.5-flash`,
+metrics faithfulness and answer relevancy. Answers and per-sample scores with text stay
+in `eval/reports/phase3_2026-11-21/rq2/` (git-ignored).
 
 ## Scripts
 

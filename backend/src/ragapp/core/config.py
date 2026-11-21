@@ -70,6 +70,9 @@ class Settings(BaseSettings):
     anthropic_api_key: str | None = None
     openai_api_key: str | None = None
     gemini_api_key: str | None = None
+    # Try other Gemini models on 429/503 (production availability). Disable for evaluation so
+    # every answer comes from the configured model.
+    gemini_fallback: bool = True
 
     # --- Embedding ---
     # Multilingual (VI/JA/EN corpus). all-MiniLM-L6-v2 is English-only and truncates at 256
@@ -117,9 +120,12 @@ class Settings(BaseSettings):
     aggregate_boost_enabled: bool = True
     rerank_top_k: int = 15
 
-    # On the RRF score scale. Max score is (w_bm25 + w_dense) / (rrf_k + 1): 0.033 at k=60/1.0/1.0,
-    # 0.071 at k=20/1.0/0.5. 0.01 predates the retune; recalibrate with evaluation.abstention.
-    guardrail_tau: float = 0.01
+    # Calibrated on the dev split (Phase 3) for the default bge-reranker-v2-m3: max F1 with
+    # >= 90 % of answerable questions still answered (eval/results/.../tau_calibration_dev.json).
+    # Scale note: CrossEncoder.predict already returns sigmoid probabilities and the guardrail
+    # applies a second sigmoid, so confidences live in [0.5, 0.73]; tau is on that scale.
+    # With RAGAPP_RERANKER=identity the guard reads normalised RRF scores and needs its own tau.
+    guardrail_tau: float = 0.51
 
     # --- Ingestion ---
     chunk_size_tokens: int = 384
