@@ -1,6 +1,6 @@
 """RAGAS integration (proposal §evalmethod, O3/RQ2: faithfulness >= 0.90,
 answer relevancy >= 0.85, context precision >= 0.80). Usable against
-mock-generator output early (see generation/llm_providers/stub_provider.py)
+mock-generator output early (see modules/generation/stub_provider.py)
 and real pipeline output once available — same call shape either way.
 
 Requires the `eval` extra: `pip install -e ".[eval]"`.

@@ -3,7 +3,7 @@ from collections.abc import AsyncIterator
 from openai import AsyncOpenAI
 
 from ragapp.core.config import get_settings
-from ragapp.generation.llm_providers.base import int_opt
+from ragapp.modules.generation.base import int_opt
 
 
 class OpenAIProvider:

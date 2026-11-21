@@ -1,6 +1,6 @@
 from typing import Protocol
 
-from ragapp.retrieval.base import ScoredPassage
+from ragapp.modules.retrieval.base import ScoredPassage
 
 
 class Reranker(Protocol):

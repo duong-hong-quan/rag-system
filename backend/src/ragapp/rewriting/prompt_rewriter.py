@@ -139,3 +139,10 @@ class PromptRewriter:
         return final_query
 
 
+
+
+class NoOpRewriter:
+    """Returns the query untouched; the true "no rewrite" ablation arm."""
+
+    async def rewrite(self, query: str, history: list[dict] | None = None) -> str:
+        return query

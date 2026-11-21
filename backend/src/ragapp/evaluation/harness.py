@@ -32,6 +32,10 @@ def load_labelled_queries(path: Path) -> list[LabelledQuery]:
             if not line:
                 continue
             row = json.loads(line)
+            # Unanswerable rows have no gold passages; they are scored by abstention
+            # (see abstention.py), not by recall/MRR.
+            if row.get("answerable", True) is False or not row["relevant_passage_ids"]:
+                continue
             queries.append(
                 LabelledQuery(
                     query=row["query"], relevant_passage_ids=set(row["relevant_passage_ids"])

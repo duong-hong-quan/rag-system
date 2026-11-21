@@ -3,7 +3,7 @@
 typically configured with a cheaper/faster model (`llm_rewrite_model`) since
 this sits on the ~0.3s slice of the latency budget."""
 
-from ragapp.generation.llm_providers.base import LLMProvider
+from ragapp.modules.generation.base import LLMProvider
 from ragapp.rewriting.prompt_rewriter import expand_query_dates
 
 _REWRITE_PROMPT = (

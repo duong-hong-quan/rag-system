@@ -5,7 +5,7 @@ Protocol so the query pipeline and the evaluation harness can swap backends
 from dataclasses import dataclass, field
 from typing import Protocol
 
-from ragapp.retrieval.access_filter import AccessFilter
+from ragapp.modules.retrieval.access_filter import AccessFilter
 
 
 @dataclass(frozen=True)
