@@ -1,0 +1,212 @@
+{
+ "judge": "Claude Opus 5.5 (LLM-as-judge, RAGAs metric definitions)",
+ "generator": "gemini-3-flash-preview",
+ "answers": "test split rows 0-19, full pipeline (bge-reranker, tau 0.51)",
+ "embeddings_for_relevancy": "BAAI/bge-m3",
+ "n_questions": 20,
+ "n_abstained": 1,
+ "n_scored": 19,
+ "claims_total": 110,
+ "claims_supported": 106,
+ "faithfulness_mean_ci": "0.957 [0.905, 1.000]",
+ "faithfulness_claim_level": 0.9636,
+ "answers_fully_faithful": 16,
+ "answer_relevancy_mean_ci": "0.820 [0.795, 0.843]",
+ "rows": [
+  {
+   "row": 0,
+   "qtype": "aggregate",
+   "abstained": false,
+   "claims": 12,
+   "supported": 12,
+   "faithfulness": 1.0,
+   "answer_relevancy": 0.8209,
+   "unsupported_note": ""
+  },
+  {
+   "row": 1,
+   "qtype": "aggregate",
+   "abstained": false,
+   "claims": 12,
+   "supported": 12,
+   "faithfulness": 1.0,
+   "answer_relevancy": 0.8458,
+   "unsupported_note": ""
+  },
+  {
+   "row": 2,
+   "qtype": "aggregate",
+   "abstained": false,
+   "claims": 11,
+   "supported": 11,
+   "faithfulness": 1.0,
+   "answer_relevancy": 0.8188,
+   "unsupported_note": ""
+  },
+  {
+   "row": 3,
+   "qtype": "aggregate",
+   "abstained": false,
+   "claims": 5,
+   "supported": 5,
+   "faithfulness": 1.0,
+   "answer_relevancy": 0.7942,
+   "unsupported_note": ""
+  },
+  {
+   "row": 4,
+   "qtype": "aggregate",
+   "abstained": false,
+   "claims": 7,
+   "supported": 5,
+   "faithfulness": 0.7143,
+   "answer_relevancy": 0.7116,
+   "unsupported_note": "'shown in the delivery-address field No.10' and 'editable after auto-fill' not in context"
+  },
+  {
+   "row": 5,
+   "qtype": "aggregate",
+   "abstained": false,
+   "claims": 2,
+   "supported": 2,
+   "faithfulness": 1.0,
+   "answer_relevancy": 0.7925,
+   "unsupported_note": ""
+  },
+  {
+   "row": 6,
+   "qtype": "aggregate",
+   "abstained": false,
+   "claims": 13,
+   "supported": 13,
+   "faithfulness": 1.0,
+   "answer_relevancy": 0.7314,
+   "unsupported_note": ""
+  },
+  {
+   "row": 7,
+   "qtype": "aggregate",
+   "abstained": false,
+   "claims": 5,
+   "supported": 4,
+   "faithfulness": 0.8,
+   "answer_relevancy": 0.8656,
+   "unsupported_note": "'SCREEN-008 item 3 opens the history tab' contradicts the context (item 3 opens 発注先・納品情報)"
+  },
+  {
+   "row": 8,
+   "qtype": "date",
+   "abstained": false,
+   "claims": 3,
+   "supported": 2,
+   "faithfulness": 0.6667,
+   "answer_relevancy": 0.7856,
+   "unsupported_note": "'added to the automatically displayed status list' not in context"
+  },
+  {
+   "row": 9,
+   "qtype": "date",
+   "abstained": false,
+   "claims": 5,
+   "supported": 5,
+   "faithfulness": 1.0,
+   "answer_relevancy": 0.7986,
+   "unsupported_note": ""
+  },
+  {
+   "row": 10,
+   "qtype": "date",
+   "abstained": false,
+   "claims": 1,
+   "supported": 1,
+   "faithfulness": 1.0,
+   "answer_relevancy": 0.8157,
+   "unsupported_note": ""
+  },
+  {
+   "row": 11,
+   "qtype": "date",
+   "abstained": false,
+   "claims": 1,
+   "supported": 1,
+   "faithfulness": 1.0,
+   "answer_relevancy": 0.75,
+   "unsupported_note": ""
+  },
+  {
+   "row": 12,
+   "qtype": "lookup",
+   "abstained": false,
+   "claims": 4,
+   "supported": 4,
+   "faithfulness": 1.0,
+   "answer_relevancy": 0.8651,
+   "unsupported_note": ""
+  },
+  {
+   "row": 13,
+   "qtype": "lookup",
+   "abstained": true
+  },
+  {
+   "row": 14,
+   "qtype": "lookup",
+   "abstained": false,
+   "claims": 5,
+   "supported": 5,
+   "faithfulness": 1.0,
+   "answer_relevancy": 0.8177,
+   "unsupported_note": ""
+  },
+  {
+   "row": 15,
+   "qtype": "lookup",
+   "abstained": false,
+   "claims": 5,
+   "supported": 5,
+   "faithfulness": 1.0,
+   "answer_relevancy": 0.8978,
+   "unsupported_note": ""
+  },
+  {
+   "row": 16,
+   "qtype": "lookup",
+   "abstained": false,
+   "claims": 3,
+   "supported": 3,
+   "faithfulness": 1.0,
+   "answer_relevancy": 0.9091,
+   "unsupported_note": ""
+  },
+  {
+   "row": 17,
+   "qtype": "lookup",
+   "abstained": false,
+   "claims": 8,
+   "supported": 8,
+   "faithfulness": 1.0,
+   "answer_relevancy": 0.8267,
+   "unsupported_note": ""
+  },
+  {
+   "row": 18,
+   "qtype": "lookup",
+   "abstained": false,
+   "claims": 5,
+   "supported": 5,
+   "faithfulness": 1.0,
+   "answer_relevancy": 0.8326,
+   "unsupported_note": ""
+  },
+  {
+   "row": 19,
+   "qtype": "lookup",
+   "abstained": false,
+   "claims": 3,
+   "supported": 3,
+   "faithfulness": 1.0,
+   "answer_relevancy": 0.8912,
+   "unsupported_note": ""
+  }
+ ]
+}
