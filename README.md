@@ -1,6 +1,6 @@
 # Modular RAG System for Grounded, Citation-Verified Enterprise Document QA
 
-MSE capstone implementation. Architecture and evaluation methodology are specified in [`../proposal.tex`](../proposal.tex) (thesis root, one level up); the coding implementation plan (UI/UX + main flows) is tracked as a Claude Code plan file (`zippy-napping-cosmos.md`).
+MSE capstone implementation. Thesis sources: [`docs/thesis/proposal.tex`](docs/thesis/proposal.tex), [`docs/thesis/report.tex`](docs/thesis/report.tex); audit against code: [`docs/THESIS_VS_CODE.md`](docs/THESIS_VS_CODE.md); the coding implementation plan (UI/UX + main flows) is tracked as a Claude Code plan file (`zippy-napping-cosmos.md`).
 
 ## Layout
 
@@ -12,7 +12,10 @@ MSE capstone implementation. Architecture and evaluation methodology are specifi
 
 ## Status
 
-Scaffold stage: Protocol interfaces and stub implementations are wired end-to-end (fake retrieval/generation, mock frontend API) so ingestion, retrieval, evaluation, and UI work can proceed in parallel. See open risks in the implementation plan before building real retrievers (BM25 engine choice, pgvector index type, model hosting for rewrite/re-rank).
+Implemented end to end (ingestion, hybrid retrieval, optional cross-encoder rerank, guarded
+generation with citations, evaluation tooling). See `docs/EVAL_PROTOCOL.md` for how results are
+produced, `docs/REPRODUCE.md` to rerun them and `docs/LEGACY_MODULE_MAP.md` for the code layout
+(`modules/*` is canonical). Open work is listed in the evaluation protocol, section 3.
 
 ## Local development
 
