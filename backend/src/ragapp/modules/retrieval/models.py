@@ -23,7 +23,10 @@ class Chunk(Base):
     chunk_index: Mapped[int] = mapped_column(Integer)
     text: Mapped[str] = mapped_column(Text)
     access_tag: Mapped[str] = mapped_column(String(64), index=True)
-    embedding: Mapped[list[float]] = mapped_column(Vector(get_settings().embedding_dim))
+    # Nullable: chunks keep their text while awaiting re-embedding after a model change.
+    embedding: Mapped[list[float] | None] = mapped_column(
+        Vector(get_settings().embedding_dim), nullable=True
+    )
     # Structured provenance computed at ingestion (see ragapp.modules.citations):
     # {"locator": {...}, "section_path": [...], "sheet_context": {...},
     #  "table": {"headers", "rows", "row_numbers"}, "deprecated": bool, "confidence": float}

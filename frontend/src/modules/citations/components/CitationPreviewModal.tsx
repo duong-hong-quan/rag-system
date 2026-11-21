@@ -1,9 +1,9 @@
 "use client";
 
-import { useEffect, useState } from "react";
-import { message } from "antd";
+import { useEffect, useId, useState } from "react";
+import { App } from "antd";
 import { useTranslation } from "react-i18next";
-import { getVersionUrl } from "@/modules/projects/api/documentApi";
+import { useSourceFileActions } from "@/modules/citations/hooks/useSourceFileActions";
 import {
   citationTitle,
   isExcelCitation,
@@ -19,14 +19,19 @@ import { SheetPreview } from "@/modules/citations/components/SheetPreview";
 interface CitationPreviewModalProps {
   citation: NormalizedCitation;
   onClose: () => void;
+  /** Phrases of the answer that cite this source, highlighted in the excerpt. */
+  highlightTerms?: string[];
 }
 
 /**
  * Detail view of one citation. Mount with `key={passage_id}` so the view mode
  * resets when another citation is opened.
  */
-export function CitationPreviewModal({ citation: c, onClose }: CitationPreviewModalProps) {
+export function CitationPreviewModal({ citation: c, onClose, highlightTerms }: CitationPreviewModalProps) {
   const { t } = useTranslation();
+  const { message } = App.useApp();
+  const titleId = useId();
+  const { opening, openOriginal: openSource, downloadOriginal } = useSourceFileActions();
   const isExcel = isExcelCitation(c);
   const { document_id: documentId, version_id: versionId } = c.document;
   const canOpenOriginal = Boolean(documentId && versionId);
@@ -46,7 +51,6 @@ export function CitationPreviewModal({ citation: c, onClose }: CitationPreviewMo
   );
   const [excelMode, setExcelMode] = useState<"sheet" | "pdf">(hasSheetGrid ? "sheet" : "pdf");
   const [viewMode, setViewMode] = useState<"markdown" | "raw">("markdown");
-  const [opening, setOpening] = useState(false);
   const { icon, label, sublabel } = describeCitation(c, t);
   const title = citationTitle(c) ?? t("citations.detailTitle", "Chi tiết trích dẫn");
   const snippetTable = c.snippet_table;
@@ -56,7 +60,13 @@ export function CitationPreviewModal({ citation: c, onClose }: CitationPreviewMo
       if (e.key === "Escape") onClose();
     };
     window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
+    // Lock background scroll while the dialog is open.
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    return () => {
+      window.removeEventListener("keydown", onKey);
+      document.body.style.overflow = prevOverflow;
+    };
   }, [onClose]);
 
   const copy = (text: string, successMsg: string) => {
@@ -64,34 +74,8 @@ export function CitationPreviewModal({ citation: c, onClose }: CitationPreviewMo
     message.success(successMsg);
   };
 
-  const handleDownloadExcel = async () => {
-    if (!documentId || !versionId) return;
-    try {
-      const { url } = await getVersionUrl(documentId, versionId, "attachment", "original");
-      const a = document.createElement("a");
-      a.href = url;
-      a.download = c.document.file_name || "document.xlsx";
-      document.body.appendChild(a);
-      a.click();
-      document.body.removeChild(a);
-    } catch {
-      message.error(t("citations.downloadFailed", "Không thể tải xuống tệp"));
-    }
-  };
-
-  const openOriginal = async () => {
-    if (!documentId || !versionId) return;
-    setOpening(true);
-    try {
-      const format = isExcel ? "pdf" : undefined;
-      const { url } = await getVersionUrl(documentId, versionId, "inline", format);
-      if (url) window.open(url, "_blank", "noopener,noreferrer");
-    } catch {
-      message.error(t("citations.openOriginalFailed", "Không thể mở tài liệu gốc"));
-    } finally {
-      setOpening(false);
-    }
-  };
+  const handleDownloadExcel = () => void downloadOriginal(c);
+  const openOriginal = () => void openSource(c);
 
   const renderExcerpt = () => {
     if (viewMode === "raw") {
@@ -102,11 +86,11 @@ export function CitationPreviewModal({ citation: c, onClose }: CitationPreviewMo
       );
     }
     if (c.snippet_table) {
-      return <SnippetTable table={c.snippet_table} />;
+      return <SnippetTable table={c.snippet_table} highlightTerms={highlightTerms} />;
     }
     return (
       <div className="p-4 rounded-xl bg-surface-container-lowest border-l-4 border-tertiary border border-outline-variant/30 overflow-x-auto">
-        <SnippetMarkdown snippet={c.snippet} size="full" />
+        <SnippetMarkdown snippet={c.snippet} size="full" highlightTerms={highlightTerms} />
       </div>
     );
   };
@@ -164,7 +148,7 @@ export function CitationPreviewModal({ citation: c, onClose }: CitationPreviewMo
                     }`}
                   >
                     <span className="material-symbols-outlined text-[14px]">picture_as_pdf</span>
-                    <span>PDF</span>
+                    <span>{t("citations.pdfMode", "PDF")}</span>
                   </button>
                 </div>
               )}
@@ -211,6 +195,7 @@ export function CitationPreviewModal({ citation: c, onClose }: CitationPreviewMo
       onClick={onClose}
       role="dialog"
       aria-modal="true"
+      aria-labelledby={titleId}
     >
       <div
         className="bg-surface-container-lowest rounded-2xl shadow-xl border border-outline-variant/30 w-[94vw] max-w-5xl xl:max-w-6xl max-h-[90vh] flex flex-col overflow-hidden"
@@ -227,7 +212,7 @@ export function CitationPreviewModal({ citation: c, onClose }: CitationPreviewMo
                 <span className="px-2 py-0.5 rounded bg-tertiary-fixed text-on-tertiary-fixed border border-tertiary/40 font-mono text-xs font-bold shadow-2xs">
                   [{c.marker_index}]
                 </span>
-                <h3 className="font-headline-sm text-sm font-bold text-on-surface truncate max-w-md lg:max-w-xl" title={title}>
+                <h3 id={titleId} className="font-headline-sm text-sm font-bold text-on-surface truncate max-w-md lg:max-w-xl" title={title}>
                   {title}
                 </h3>
                 {c.access_tag && (
@@ -268,7 +253,8 @@ export function CitationPreviewModal({ citation: c, onClose }: CitationPreviewMo
                     key={mode}
                     type="button"
                     onClick={() => setViewMode(mode)}
-                    className={`px-2.5 py-1 rounded-md transition-colors font-medium flex items-center gap-1 ${
+                    aria-pressed={viewMode === mode}
+                    className={`px-2.5 py-1 rounded-md transition-colors font-medium flex items-center gap-1 cursor-pointer ${
                       viewMode === mode
                         ? "bg-surface-container-lowest text-primary font-bold shadow-2xs"
                         : "text-on-surface-variant hover:text-on-surface"
@@ -376,7 +362,7 @@ export function CitationPreviewModal({ citation: c, onClose }: CitationPreviewMo
                   disabled={opening}
                   className="px-3.5 py-1.5 rounded-lg border border-outline-variant/30 bg-surface-container-lowest hover:bg-surface-container-high text-primary font-label-md text-xs font-semibold transition-colors flex items-center gap-1.5 disabled:opacity-50 cursor-pointer"
                 >
-                  <span className="material-symbols-outlined text-[16px]">
+                  <span className={`material-symbols-outlined text-[16px] ${opening ? "animate-spin" : ""}`}>
                     {opening ? "progress_activity" : isExcel ? "picture_as_pdf" : "open_in_new"}
                   </span>
                   <span>

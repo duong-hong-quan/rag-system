@@ -21,6 +21,8 @@ class QueryPipelineResult:
     cache_hit: bool = False
     stage_timings_ms: dict[str, float] = field(default_factory=dict)
     verification: dict[str, float] | None = None
+    # Texts of the passages handed to the generator (evaluation: RAGAS contexts).
+    context_passages: list[str] = field(default_factory=list)
 
 
 class QueryPipeline:
@@ -35,6 +37,7 @@ class QueryPipeline:
         cache: TenantScopedQueryCache | None = None,
         fixed_k: bool = False,
         aggregate_boost: bool = True,
+        rerank_query: str = "rewritten",
     ) -> None:
         # `fixed_k=True` uses retrieval_top_k / rerank_top_k exactly as configured
         # (required for k-sweeps and ablations); the default keeps the production
@@ -42,6 +45,8 @@ class QueryPipeline:
         # "Master Summary" query expansion/reordering heuristic.
         self._fixed_k = fixed_k
         self._aggregate_boost = aggregate_boost
+        # "raw": cross-encoder scores the user's question; "rewritten": the retrieval query.
+        self._rerank_query = rerank_query
         self._rewriter = rewriter
         self._retriever = retriever
         self._reranker = reranker
@@ -50,6 +55,9 @@ class QueryPipeline:
         self._rerank_top_k = rerank_top_k
         self._intent_classifier = IntentClassifier()
         self._cache = cache if cache is not None else query_result_cache
+
+    def _rerank_text(self, query: str, search_query: str) -> str:
+        return query if self._rerank_query == "raw" else search_query
 
     def _effective_k(self, intent: QueryIntent) -> tuple[int, int]:
         if self._fixed_k:
@@ -131,7 +139,9 @@ class QueryPipeline:
         reranked = await _timed(
             timings,
             "rerank",
-            self._reranker.rerank(search_query, candidates, effective_rerank_k),
+            self._reranker.rerank(
+                self._rerank_text(query, search_query), candidates, effective_rerank_k
+            ),
         )
 
         # 5. Grounded Generation
@@ -159,6 +169,7 @@ class QueryPipeline:
             cache_hit=False,
             stage_timings_ms=timings,
             verification=result.verification,
+            context_passages=[p.text for p in reranked],
         )
 
     async def run_stream(
@@ -230,7 +241,9 @@ class QueryPipeline:
         reranked = await _timed(
             timings,
             "rerank",
-            self._reranker.rerank(search_query, candidates, effective_rerank_k),
+            self._reranker.rerank(
+                self._rerank_text(query, search_query), candidates, effective_rerank_k
+            ),
         )
 
         # Candidate sources, numbered exactly as in the prompt, so the UI can show

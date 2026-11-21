@@ -17,17 +17,30 @@ import { submitFeedback } from "@/modules/chat/api/queryApi";
 import { AbstentionNotice } from "@/modules/chat/components/AbstentionNotice";
 import { ConfidenceBadge } from "@/modules/chat/components/ConfidenceBadge";
 import type { ConversationItem } from "@/modules/shared/types/api";
-import { prepareAnswerMarkdown, parseCitationHref } from "@/modules/citations/markers";
+import { prepareAnswerMarkdown, parseCitationHrefGroup } from "@/modules/citations/markers";
 import {
   citationTitle,
   isExcelCitation,
   normalizeCitations,
   type NormalizedCitation,
 } from "@/modules/citations/normalizeCitation";
+import {
+  citationLocatorLabel,
+  dedupeCitations,
+  groupCitationsByDocument,
+  orderCitationsByAnswer,
+} from "@/modules/citations/hooks/useSourceFileActions";
+import { describeCitation } from "@/modules/citations/registry";
 import { CitationMarker } from "@/modules/citations/components/CitationMarker";
+import { citationHighlightTerms } from "@/modules/citations/highlight";
 import { CitationPanel } from "@/modules/citations/components/CitationPanel";
 import { CitationPreviewModal } from "@/modules/citations/components/CitationPreviewModal";
 import { ExportBundleModal } from "@/modules/citations/components/ExportBundleModal";
+
+const SPLIT_STORAGE_KEY = "chat.splitChatWidthPct";
+const DEFAULT_CHAT_WIDTH_PCT = 58;
+const MIN_CHAT_WIDTH_PCT = 35;
+const MAX_CHAT_WIDTH_PCT = 75;
 
 function ChatPlaygroundContent() {
   const { message } = App.useApp();
@@ -41,8 +54,12 @@ function ChatPlaygroundContent() {
   const [modalCitation, setModalCitation] = useState<NormalizedCitation | null>(null);
   const [showHistory, setShowHistory] = useState(false);
   const [historySearch, setHistorySearch] = useState("");
+  const [expandedSources, setExpandedSources] = useState<Record<string, boolean>>({});
   const [mobileActiveTab, setMobileActiveTab] = useState<"chat" | "inspector">("chat");
   const appliedConvParamRef = useRef<string | null>(null);
+  const splitRef = useRef<HTMLDivElement>(null);
+  const [chatWidthPct, setChatWidthPct] = useState(DEFAULT_CHAT_WIDTH_PCT);
+  const [inspectorCollapsed, setInspectorCollapsed] = useState(false);
 
   const {
     conversations,
@@ -70,6 +87,49 @@ function ChatPlaygroundContent() {
     }, 0);
     return () => clearTimeout(timer);
   }, []);
+
+  // Restore the viewer's preferred chat/sources split (per-browser convenience only).
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      try {
+        const saved = Number(window.localStorage.getItem(SPLIT_STORAGE_KEY));
+        if (saved >= MIN_CHAT_WIDTH_PCT && saved <= MAX_CHAT_WIDTH_PCT) setChatWidthPct(saved);
+      } catch {
+        // Storage unavailable (private mode): keep the default split.
+      }
+    }, 0);
+    return () => clearTimeout(timer);
+  }, []);
+
+  const commitChatWidth = useCallback((pct: number) => {
+    const clamped = Math.round(Math.min(MAX_CHAT_WIDTH_PCT, Math.max(MIN_CHAT_WIDTH_PCT, pct)));
+    setChatWidthPct(clamped);
+    try {
+      window.localStorage.setItem(SPLIT_STORAGE_KEY, String(clamped));
+    } catch {
+      // Ignore storage failures.
+    }
+  }, []);
+
+  const handleSplitPointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
+    const container = splitRef.current;
+    if (!container) return;
+    e.preventDefault();
+    const handle = e.currentTarget;
+    handle.setPointerCapture(e.pointerId);
+    const rect = container.getBoundingClientRect();
+    const onMove = (ev: PointerEvent) => {
+      commitChatWidth(((ev.clientX - rect.left) / rect.width) * 100);
+    };
+    const onUp = () => {
+      handle.removeEventListener("pointermove", onMove);
+      handle.removeEventListener("pointerup", onUp);
+      handle.removeEventListener("pointercancel", onUp);
+    };
+    handle.addEventListener("pointermove", onMove);
+    handle.addEventListener("pointerup", onUp);
+    handle.addEventListener("pointercancel", onUp);
+  };
 
   // Support deep-linking to a specific conversation via /chat?conv=<id>
   useEffect(() => {
@@ -100,21 +160,57 @@ function ChatPlaygroundContent() {
       (!inspectorMessage?.citations || inspectorMessage.citations.length === 0) &&
       (inspectorMessage?.pending_sources?.length ?? 0) > 0,
   );
-  const inspectorCitations = useMemo(
-    () => normalizeCitations(rawCitations),
-    [rawCitations],
-  );
   const inspectorMessageId = inspectorMessage?.id ?? null;
+  const inspectorCitationsRaw = useMemo(() => normalizeCitations(rawCitations), [rawCitations]);
   const activeMarker =
     activeCitation && activeCitation.messageId === inspectorMessageId ? activeCitation.marker : null;
 
   const handleSelectCitation = (messageId: string, marker: number, openInspector = false) => {
     selectCitation({ messageId, marker });
+    setInspectorCollapsed(false);
     if (openInspector) setMobileActiveTab("inspector");
     if (typeof window !== "undefined" && window.innerWidth < 1536) {
       setShowHistory(false);
     }
   };
+
+  // Normalize + de-duplicate each message's citations once instead of once per marker/chip.
+  const normalizedByMessage = useMemo(() => {
+    const map = new Map<
+      string,
+      { list: NormalizedCitation[]; alias: Map<number, number>; citedCount: number }
+    >();
+    messages.forEach((m, i) => {
+      if (m.role === "assistant" && m.citations?.length) {
+        const { unique, alias } = dedupeCitations(normalizeCitations(m.citations));
+        const { ordered, citedCount } = orderCitationsByAnswer(unique, m.content, alias);
+        map.set(m.id || `${i}`, { list: ordered, alias, citedCount });
+      }
+    });
+    return map;
+  }, [messages]);
+
+  // Inspector shows the same de-duplicated, answer-ordered list as the message footer.
+  const inspectorCitations =
+    (inspectorMessageId && !isCandidateSources
+      ? normalizedByMessage.get(inspectorMessageId)?.list
+      : undefined) ?? inspectorCitationsRaw;
+
+  const highlightTermsFor = useCallback(
+    (messageId: string | null, c: NormalizedCitation): string[] => {
+      if (!messageId) return [];
+      const msg = messages.find((m) => m.id === messageId);
+      const entry = normalizedByMessage.get(messageId);
+      if (!msg?.content) return [];
+      const markers = entry
+        ? Array.from(entry.alias.entries())
+            .filter(([, canonical]) => canonical === c.marker_index)
+            .map(([m]) => m)
+        : [c.marker_index];
+      return citationHighlightTerms(msg.content, c.snippet, markers);
+    },
+    [messages, normalizedByMessage],
+  );
 
   const closeModal = useCallback(() => setModalCitation(null), []);
 
@@ -234,11 +330,19 @@ function ChatPlaygroundContent() {
           </button>
         </div>
 
-        {/* Main 2-Column Split: 60% Playground + 40% Retrieval Inspector */}
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-space-md items-start">
-          {/* Left Column: Chat Playground (Span 7) */}
+        {/* Main split: chat playground | drag handle | retrieval inspector (resizable on lg+) */}
+        <div
+          ref={splitRef}
+          className="flex flex-col lg:flex-row gap-space-md lg:gap-0 items-stretch"
+          style={
+            {
+              "--chat-w": inspectorCollapsed ? "calc(100% - 1rem)" : `${chatWidthPct}%`,
+            } as React.CSSProperties
+          }
+        >
+          {/* Left Column: Chat Playground */}
           <div
-            className={`lg:col-span-7 flex-col bg-surface-container-lowest rounded-xl shadow-xs border border-outline-variant/30 h-[calc(100dvh-14.5rem)] min-h-[500px] max-h-[820px] overflow-hidden ${
+            className={`lg:w-[var(--chat-w)] lg:shrink-0 min-w-0 flex-col bg-surface-container-lowest rounded-xl shadow-xs border border-outline-variant/30 h-[calc(100dvh-14.5rem)] min-h-[500px] max-h-[820px] overflow-hidden ${
               mobileActiveTab === "chat" ? "flex" : "hidden lg:flex"
             }`}
           >
@@ -489,7 +593,17 @@ function ChatPlaygroundContent() {
                   )}
 
                   {/* Real-time Message Stream */}
-                  {messages.map((msg, idx) => (
+                  {messages.map((msg, idx) => {
+                    const msgEntry = normalizedByMessage.get(msg.id || `${idx}`);
+                    const msgCitations = msgEntry?.list ?? [];
+                    const resolveMarker = (m: number) => msgEntry?.alias.get(m) ?? m;
+                    const msgKey = msg.id || `${idx}`;
+                    const citedCount = msgEntry?.citedCount ?? 0;
+                    const hiddenCount =
+                      citedCount > 0 && !expandedSources[msgKey] ? msgCitations.length - citedCount : 0;
+                    const visibleCitations =
+                      hiddenCount > 0 ? msgCitations.slice(0, citedCount) : msgCitations;
+                    return (
                     <div key={msg.id || idx}>
                       {msg.role === "user" ? (
                         <div data-testid="user-message-bubble" className="flex items-start justify-end gap-3">
@@ -702,29 +816,26 @@ function ChatPlaygroundContent() {
                                           );
                                         },
                                         a: ({ href, children }) => {
-                                          const marker = parseCitationHref(href);
-                                          if (marker != null) {
-                                            const normList = normalizeCitations(msg.citations);
-                                            const targetCit = normList.find((c) => c.marker_index === marker);
-                                            const docTitle = targetCit ? citationTitle(targetCit) : null;
-                                            const pageNum =
-                                              targetCit && targetCit.locator.kind === "page"
-                                                ? targetCit.locator.page_start
-                                                : 1;
-                                            const isXls = targetCit ? isExcelCitation(targetCit) : false;
-
+                                          const group = parseCitationHrefGroup(href);
+                                          if (group) {
+                                            const markers = Array.from(new Set(group.map(resolveMarker)));
                                             return (
-                                              <CitationMarker
-                                                marker={marker}
-                                                selected={
-                                                  activeCitation?.messageId === msg.id &&
-                                                  activeCitation.marker === marker
-                                                }
-                                                onSelect={(m) => handleSelectCitation(msg.id, m, true)}
-                                                documentTitle={docTitle}
-                                                pageNumber={pageNum}
-                                                isExcel={isXls}
-                                              />
+                                              <span className="inline-flex items-baseline gap-px whitespace-nowrap">
+                                                {markers.map((marker) => (
+                                                  <CitationMarker
+                                                    key={marker}
+                                                    marker={marker}
+                                                    selected={
+                                                      activeCitation?.messageId === msg.id &&
+                                                      activeCitation.marker === marker
+                                                    }
+                                                    onSelect={(m) => handleSelectCitation(msg.id, m, true)}
+                                                    citation={
+                                                      msgCitations.find((c) => c.marker_index === marker) ?? null
+                                                    }
+                                                  />
+                                                ))}
+                                              </span>
                                             );
                                           }
                                           return (
@@ -768,41 +879,90 @@ function ChatPlaygroundContent() {
                                       fact_check
                                     </span>
                                     <span>
-                                      {t("playground.citations_heading", { count: msg.citations.length })}
+                                      {t("playground.citations_heading", { count: msgCitations.length })}
                                     </span>
                                   </div>
-                                  <div className="flex flex-wrap gap-1.5 max-h-36 overflow-y-auto pr-1">
-                                    {normalizeCitations(msg.citations).map((c) => {
-                                      const isSelected =
-                                        activeCitation?.messageId === msg.id &&
-                                        activeCitation.marker === c.marker_index;
-                                      const chipTitle =
-                                        citationTitle(c) ??
+                                  <div className="space-y-1.5 max-h-44 overflow-y-auto pr-1">
+                                    {groupCitationsByDocument(visibleCitations).map((group) => {
+                                      const groupTitle =
+                                        citationTitle(group.items[0]!) ??
                                         t("citations.untitledDocument", "Untitled document");
+                                      const groupIcon = describeCitation(group.items[0]!, t).icon;
                                       return (
-                                        <button
-                                          key={`${c.passage_id}-${c.marker_index}`}
-                                          type="button"
-                                          data-testid={`citation-chip-${c.marker_index}`}
-                                          onClick={() => handleSelectCitation(msg.id, c.marker_index)}
-                                          title={chipTitle}
-                                          className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg transition-all font-mono text-[11px] font-medium border shadow-2xs group cursor-pointer ${
-                                            isSelected
-                                              ? "bg-tertiary-fixed text-on-tertiary-fixed border-tertiary ring-2 ring-tertiary/50 font-bold"
-                                              : "bg-surface-container-low text-on-surface hover:bg-surface-container-high border-outline-variant/30"
-                                          }`}
+                                        <div
+                                          key={group.key}
+                                          className="flex flex-col sm:flex-row sm:items-center gap-1.5 sm:gap-2.5 px-2.5 py-1.5 rounded-lg bg-surface-container-low border border-outline-variant/20"
                                         >
-                                          <span className="px-1 py-0.2 rounded bg-tertiary-fixed text-on-tertiary-fixed font-bold text-[10px] shadow-2xs">
-                                            [{c.marker_index}]
-                                          </span>
-                                          <span className="truncate max-w-[160px]">{chipTitle}</span>
-                                          <span className="material-symbols-outlined text-[12px] opacity-70 group-hover:translate-x-0.5 transition-transform">
-                                            arrow_outward
-                                          </span>
-                                        </button>
+                                          <div className="flex items-center gap-1.5 min-w-0 sm:max-w-[45%] shrink-0">
+                                            <span className="material-symbols-outlined text-[16px] text-primary shrink-0">
+                                              {groupIcon}
+                                            </span>
+                                            <span
+                                              className="font-label-md text-xs font-semibold text-on-surface truncate"
+                                              title={groupTitle}
+                                            >
+                                              {groupTitle}
+                                            </span>
+                                          </div>
+                                          <div className="flex flex-wrap items-center gap-1 min-w-0">
+                                            {group.items.map((c) => {
+                                              const isSelected =
+                                                activeCitation?.messageId === msg.id &&
+                                                activeCitation.marker === c.marker_index;
+                                              const chipLocator = citationLocatorLabel(c, t);
+                                              const showLocator =
+                                                chipLocator != null &&
+                                                (!isExcelCitation(c) || c.locator.kind === "sheet");
+                                              return (
+                                                <button
+                                                  key={`${c.passage_id}-${c.marker_index}`}
+                                                  type="button"
+                                                  data-testid={`citation-chip-${c.marker_index}`}
+                                                  onClick={() => handleSelectCitation(msg.id, c.marker_index, true)}
+                                                  title={chipLocator ? `${groupTitle} · ${chipLocator}` : groupTitle}
+                                                  aria-pressed={isSelected}
+                                                  className={`inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md text-[11px] font-semibold tabular-nums transition-colors cursor-pointer ${
+                                                    isSelected
+                                                      ? "bg-tertiary-fixed text-on-tertiary-fixed ring-2 ring-tertiary/50"
+                                                      : "bg-surface-container-lowest text-on-surface-variant border border-outline-variant/30 hover:bg-tertiary-fixed/40 hover:text-on-surface"
+                                                  }`}
+                                                >
+                                                  <span>{c.marker_index}</span>
+                                                  {showLocator && chipLocator && (
+                                                    <span className="font-normal opacity-80 max-w-[90px] truncate">
+                                                      · {chipLocator}
+                                                    </span>
+                                                  )}
+                                                </button>
+                                              );
+                                            })}
+                                          </div>
+                                        </div>
                                       );
                                     })}
                                   </div>
+                                  {citedCount > 0 && citedCount < msgCitations.length && (
+                                    <button
+                                      type="button"
+                                      onClick={() =>
+                                        setExpandedSources((prev) => ({ ...prev, [msgKey]: !prev[msgKey] }))
+                                      }
+                                      aria-expanded={Boolean(expandedSources[msgKey])}
+                                      className="mt-1.5 inline-flex items-center gap-1 text-[11px] font-semibold text-on-surface-variant hover:text-primary transition-colors cursor-pointer"
+                                    >
+                                      <span className="material-symbols-outlined text-[14px]">
+                                        {expandedSources[msgKey] ? "expand_less" : "expand_more"}
+                                      </span>
+                                      <span>
+                                        {expandedSources[msgKey]
+                                          ? t("citations.hideUncited", "Ẩn nguồn không được trích trong câu trả lời")
+                                          : t("citations.showUncited", {
+                                              count: hiddenCount,
+                                              defaultValue: `+${hiddenCount} nguồn tham khảo khác`,
+                                            })}
+                                      </span>
+                                    </button>
+                                  )}
                                 </div>
                               )}
                             </div>
@@ -888,7 +1048,8 @@ function ChatPlaygroundContent() {
                         </div>
                       )}
                     </div>
-                  ))}
+                    );
+                  })}
                   <div ref={chatBottomRef} />
                 </div>
 
@@ -954,12 +1115,57 @@ function ChatPlaygroundContent() {
             </div>
           </div>
 
-          {/* Right Column: Retrieval Inspector (Span 5) */}
+          {/* Drag handle (lg+): drag or use arrow keys to resize; button collapses the sources panel */}
+          <div className="hidden lg:flex flex-col items-center justify-center w-space-md shrink-0 relative group">
+            {!inspectorCollapsed && (
+              <div
+                role="separator"
+                aria-orientation="vertical"
+                aria-label={t("playground.resize_split", "Kéo để đổi độ rộng khung chat và khung nguồn")}
+                aria-valuenow={chatWidthPct}
+                aria-valuemin={MIN_CHAT_WIDTH_PCT}
+                aria-valuemax={MAX_CHAT_WIDTH_PCT}
+                tabIndex={0}
+                title={t("playground.resize_split", "Kéo để đổi độ rộng khung chat và khung nguồn")}
+                onPointerDown={handleSplitPointerDown}
+                onDoubleClick={() => commitChatWidth(DEFAULT_CHAT_WIDTH_PCT)}
+                onKeyDown={(e) => {
+                  if (e.key === "ArrowLeft") commitChatWidth(chatWidthPct - 2);
+                  else if (e.key === "ArrowRight") commitChatWidth(chatWidthPct + 2);
+                }}
+                className="absolute inset-y-0 left-1/2 -translate-x-1/2 w-3 cursor-col-resize flex items-center justify-center touch-none focus:outline-none"
+              >
+                <span className="h-12 w-1 rounded-full bg-outline-variant/60 group-hover:bg-primary/60 transition-colors" />
+              </div>
+            )}
+            <button
+              type="button"
+              onClick={() => setInspectorCollapsed((v) => !v)}
+              className="relative z-10 mt-auto mb-3 w-6 h-6 rounded-full bg-surface-container-lowest border border-outline-variant/30 shadow-xs text-on-surface-variant hover:text-primary flex items-center justify-center cursor-pointer"
+              title={
+                inspectorCollapsed
+                  ? t("playground.show_sources_panel", "Hiện khung nguồn")
+                  : t("playground.hide_sources_panel", "Ẩn khung nguồn")
+              }
+              aria-label={
+                inspectorCollapsed
+                  ? t("playground.show_sources_panel", "Hiện khung nguồn")
+                  : t("playground.hide_sources_panel", "Ẩn khung nguồn")
+              }
+              aria-expanded={!inspectorCollapsed}
+            >
+              <span className="material-symbols-outlined text-[16px]">
+                {inspectorCollapsed ? "left_panel_open" : "right_panel_close"}
+              </span>
+            </button>
+          </div>
+
+          {/* Right Column: Retrieval Inspector */}
           <div
             data-testid="citation-inspector-panel"
-            className={`lg:col-span-5 flex-col bg-surface-container-lowest rounded-xl shadow-xs border border-outline-variant/30 h-[calc(100dvh-14.5rem)] min-h-[500px] max-h-[820px] overflow-hidden ${
-              mobileActiveTab === "inspector" ? "flex" : "hidden lg:flex"
-            }`}
+            className={`flex-1 min-w-0 flex-col bg-surface-container-lowest rounded-xl shadow-xs border border-outline-variant/30 h-[calc(100dvh-14.5rem)] min-h-[500px] max-h-[820px] overflow-hidden ${
+              mobileActiveTab === "inspector" ? "flex" : "hidden"
+            } ${inspectorCollapsed ? "lg:hidden" : "lg:flex"}`}
           >
             <CitationPanel
               messageId={inspectorMessageId}
@@ -969,6 +1175,7 @@ function ChatPlaygroundContent() {
                 if (inspectorMessageId) handleSelectCitation(inspectorMessageId, marker);
               }}
               onOpenDetail={setModalCitation}
+              getHighlightTerms={(c) => highlightTermsFor(inspectorMessageId, c)}
               isCandidateSources={isCandidateSources}
             />
           </div>
@@ -979,12 +1186,15 @@ function ChatPlaygroundContent() {
             key={modalCitation.passage_id}
             citation={modalCitation}
             onClose={closeModal}
+            highlightTerms={highlightTermsFor(inspectorMessageId, modalCitation)}
           />
         )}
         {exportBundleMsg && (
           <ExportBundleModal
             messageContent={exportBundleMsg.content}
-            citations={normalizeCitations(exportBundleMsg.citations)}
+            citations={
+              normalizedByMessage.get(exportBundleMsg.id)?.list ?? normalizeCitations(exportBundleMsg.citations)
+            }
             onClose={() => setExportBundleMsg(null)}
           />
         )}

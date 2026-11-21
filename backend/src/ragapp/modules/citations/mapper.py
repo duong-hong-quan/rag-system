@@ -12,11 +12,13 @@ from typing import Any
 from ragapp.modules.citations.formatter import breadcrumb, legacy_flat_fields, resolve_locator
 from ragapp.modules.citations.schemas import CitationDocument, CitationFlag, CitationOut, TableData
 from ragapp.modules.retrieval.base import ScoredPassage
+from ragapp.modules.retrieval.fusion import configured_max_fused_score
 
 # Accepts [1], [1, 2], [#1], [^1], [#1, #2] — LLMs drift between these styles.
 _BRACKET_CITATION_PATTERN = re.compile(r"\[(?:\^|#)?(\d+(?:\s*,\s*(?:\^|#)?\d+)*)\]")
 _MEDIA_URL_PATTERN = re.compile(r"/api/documents/[^/]+/media/([^\s\)\"]+)")
 
+# Legacy constant (k=60, unit weights); kept for import compatibility only.
 MAX_RRF_SCORE = 2.0 / 61.0
 
 
@@ -28,10 +30,11 @@ def normalize_score(score: float | None) -> float | None:
     if score < 0.0 or score > 1.0:
         clamped = max(-20.0, min(20.0, score))
         return round(1.0 / (1.0 + math.exp(-clamped)), 4)
-    # Unnormalised RRF fusion score (<= 0.05 with k=60): scale against the
-    # maximum possible two-retriever RRF score.
-    if 0.0 < score <= 0.05:
-        return round(min(1.0, score / MAX_RRF_SCORE), 4)
+    # Unnormalised RRF fusion score: scale against the maximum reachable with the
+    # configured k and weights (see fusion.configured_max_fused_score).
+    max_rrf = configured_max_fused_score()
+    if 0.0 < score <= max_rrf:
+        return round(min(1.0, score / max_rrf), 4)
     return round(min(1.0, max(0.0, score)), 4)
 
 

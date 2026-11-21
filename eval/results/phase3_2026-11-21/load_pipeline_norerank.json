@@ -1,0 +1,54 @@
+{
+ "config": {
+  "llm_provider": "stub",
+  "reranker": "identity",
+  "cross_encoder_model": "BAAI/bge-reranker-v2-m3",
+  "rerank_candidates": 20,
+  "rrf_k": 20,
+  "dense_weight": 0.5,
+  "duration_s": 120.0,
+  "dataset": "test.jsonl",
+  "cache": "bypassed (unique questions)"
+ },
+ "levels": [
+  {
+   "workers": 1,
+   "requests": 467,
+   "errors": 0,
+   "error_examples": [],
+   "wall_s": 120.2,
+   "throughput_rps": 3.885,
+   "latency_ms": {
+    "p50": 232,
+    "p95": 333,
+    "max": 488
+   }
+  },
+  {
+   "workers": 5,
+   "requests": 1436,
+   "errors": 0,
+   "error_examples": [],
+   "wall_s": 120.5,
+   "throughput_rps": 11.921,
+   "latency_ms": {
+    "p50": 551,
+    "p95": 850,
+    "max": 1173
+   }
+  },
+  {
+   "workers": 10,
+   "requests": 920,
+   "errors": 0,
+   "error_examples": [],
+   "wall_s": 120.9,
+   "throughput_rps": 7.611,
+   "latency_ms": {
+    "p50": 1250,
+    "p95": 1699,
+    "max": 2141
+   }
+  }
+ ]
+}

@@ -1,0 +1,56 @@
+{
+ "full_pipeline_gemini_test": {
+  "n": 39,
+  "stages_ms": {
+   "rewrite": {
+    "p50": 0,
+    "p95": 0,
+    "mean": 0
+   },
+   "hybrid_retrieval": {
+    "p50": 320,
+    "p95": 470,
+    "mean": 336
+   },
+   "rerank": {
+    "p50": 22750,
+    "p95": 38010,
+    "mean": 24552
+   },
+   "generation": {
+    "p50": 8583,
+    "p95": 40004,
+    "mean": 20334
+   },
+   "total": {
+    "p50": 34524,
+    "p95": 58266,
+    "mean": 45221
+   }
+  }
+ },
+ "no_rerank_retrieval_dev": {
+  "n": 117,
+  "retrieval_total_ms": {
+   "p50": 30,
+   "p95": 41
+  }
+ },
+ "no_rerank_end_to_end_estimate_ms": {
+  "note": "no-rerank retrieval P95 (dev, stub run) + Gemini generation P95 (test); not measured in one run",
+  "p95_upper_bound": 40045
+ },
+ "conditions": "single client, sequential requests, CPU-only Docker backend (12 threads), Gemini free tier over the internet, answers from gemini-3-flash-preview and fallback models; not under concurrent load",
+ "first20_before_quota": {
+  "n": 19,
+  "note": "rows answered before the free-tier quota was reached (no fallback retries); generator gemini-3-flash-preview",
+  "generation_ms": {
+   "p50": 5357,
+   "p95": 8343
+  },
+  "total_ms": {
+   "p50": 33261,
+   "p95": 44314
+  }
+ }
+}
