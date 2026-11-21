@@ -26,7 +26,9 @@ git-ignored `eval/reports/phase3_2026-11-21/` and are converted with
 | Abstention on test with the selected threshold (Table 5.3) | `abstention_test.json` |
 | Per-stage latency, sequential (Table 5.6) | `latency_sequential.json` (from stage timings of the Gemini test answers; generation from the 19 answers before the quota was hit) |
 | Concurrent load on the pipeline, stub generator (Table 5.7) | `load_pipeline_norerank.json`, `load_pipeline_rerank.json` (`eval/scripts/load_pipeline.py`) |
-| RQ2 RAGAs on the 20-question sample (Table 5.4) | `rq2_ragas_sample20.json`, `rq2_per_sample.json` (written by `eval/scripts/rq2_daily.sh`) |
+| RQ2 faithfulness / answer relevancy, LLM judge Claude Opus 5.5 (Table 5.4) | `rq2_claude_judge.json` (verdicts and generated questions in `eval/scripts/rq2_claude_judgments.py`; evidence aid `eval/scripts/claim_evidence.py`) |
+| Optional Gemini-judge run on the seeded 20-question sample | `rq2_ragas_sample20.json`, `rq2_per_sample.json` (written by `eval/scripts/rq2_daily.sh`, not used in the report) |
+| Label audit of the 77 test questions (§5.1) | `eval/datasets/annotations/` |
 
 `INVALID_minilm_sweep_k20_wd0.3.json` was dropped: it ran while migration 0018 had set all
 embeddings to NULL (dense recall 0.000).
