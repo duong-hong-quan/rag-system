@@ -1,0 +1,72 @@
+{
+ "meta": {
+  "git": "unknown",
+  "dataset": "test_resolved.jsonl",
+  "n_queries": 56,
+  "k": 5,
+  "seed": 13
+ },
+ "results": {
+  "bm25_fts": {
+   "recall@5": "0.737 [0.621, 0.848]",
+   "mrr": "0.645 [0.543, 0.762]",
+   "latency_ms_p50": 68.7,
+   "latency_ms_p95": 106.1,
+   "recall@5_diff_vs_bm25": {
+    "mean_diff_pp": -11.16,
+    "ci": "-0.112 [-0.205, -0.022]",
+    "p_value": 0.006
+   }
+  },
+  "bm25": {
+   "recall@5": "0.848 [0.759, 0.938]",
+   "mrr": "0.677 [0.580, 0.776]",
+   "latency_ms_p50": 0.9,
+   "latency_ms_p95": 1.2
+  },
+  "dense": {
+   "recall@5": "0.783 [0.670, 0.881]",
+   "mrr": "0.602 [0.498, 0.709]",
+   "latency_ms_p50": 169.0,
+   "latency_ms_p95": 397.2,
+   "recall@5_diff_vs_bm25": {
+    "mean_diff_pp": -6.55,
+    "ci": "-0.065 [-0.185, 0.054]",
+    "p_value": 0.252
+   }
+  },
+  "hybrid": {
+   "recall@5": "0.902 [0.821, 0.973]",
+   "mrr": "0.707 [0.613, 0.807]",
+   "latency_ms_p50": 31.5,
+   "latency_ms_p95": 40.4,
+   "recall@5_diff_vs_bm25": {
+    "mean_diff_pp": 5.36,
+    "ci": "0.054 [0.000, 0.125]",
+    "p_value": 0.112
+   }
+  },
+  "hybrid_rerank": {
+   "recall@5": "0.897 [0.821, 0.964]",
+   "mrr": "0.798 [0.704, 0.885]",
+   "latency_ms_p50": 20018.9,
+   "latency_ms_p95": 25312.2,
+   "recall@5_diff_vs_bm25": {
+    "mean_diff_pp": 4.91,
+    "ci": "0.049 [-0.040, 0.143]",
+    "p_value": 0.376
+   }
+  },
+  "hybrid_rerank_rawq": {
+   "recall@5": "0.866 [0.777, 0.946]",
+   "mrr": "0.789 [0.691, 0.875]",
+   "latency_ms_p50": 20718.4,
+   "latency_ms_p95": 27076.3,
+   "recall@5_diff_vs_bm25": {
+    "mean_diff_pp": 1.79,
+    "ci": "0.018 [-0.085, 0.121]",
+    "p_value": 0.81
+   }
+  }
+ }
+}

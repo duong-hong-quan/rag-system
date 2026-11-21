@@ -1,4 +1,4 @@
-> Cập nhật 21/11/2026: corpus (5 tệp OPEN EX MOS) và bộ câu hỏi silver 194 dòng đã có, xem docs/DATASET.md. Còn thiếu: gán nhãn người, ingest + resolve_gold, chạy thí nghiệm.
+> Cập nhật 21/11/2026: corpus (5 tệp OPEN EX MOS) và bộ câu hỏi silver 194 dòng đã có, xem docs/DATASET.md. Quyền sử dụng corpus: công ty đã cho phép (xác nhận 21/11/2026). Còn thiếu: gán nhãn người (2 annotator). Ingest, resolve_gold và thí nghiệm retrieval đã chạy, xem `eval/results/phase3_2026-11-21/`.
 
 # Phase 3 – Dữ liệu cần cung cấp
 
