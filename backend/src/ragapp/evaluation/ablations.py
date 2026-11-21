@@ -8,8 +8,8 @@ from dataclasses import dataclass
 from typing import Literal
 
 from ragapp.evaluation.stats import CI  # noqa: F401  (re-exported for report code)
-from ragapp.modules.generation.base import LLMProvider
 from ragapp.generation.service import GroundedGenerationService
+from ragapp.modules.generation.base import LLMProvider
 from ragapp.modules.query_pipeline.cache import NullQueryCache
 from ragapp.modules.query_pipeline.pipeline import QueryPipeline
 from ragapp.modules.retrieval.base import Retriever
