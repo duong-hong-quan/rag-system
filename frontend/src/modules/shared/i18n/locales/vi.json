@@ -476,7 +476,10 @@
     "stage_starting": "Đang khởi tạo chu trình truy vấn...",
     "query_failed": "Rất tiếc, đã xảy ra lỗi trong quá trình xử lý câu hỏi. Vui lòng kiểm tra kết nối mạng và thử lại.",
     "copied_snippet": "Đã sao chép nội dung đoạn trích!",
-    "delete_thread": "Xóa phiên hội thoại"
+    "delete_thread": "Xóa phiên hội thoại",
+    "resize_split": "Kéo để đổi độ rộng khung chat và khung nguồn",
+    "show_sources_panel": "Hiện khung nguồn",
+    "hide_sources_panel": "Ẩn khung nguồn"
   },
   "members": {
     "breadcrumb_home": "Trang chủ",
@@ -1080,7 +1083,19 @@
     "exportMdTimestamp": "Thời gian xuất",
     "exportMdMatrixTitle": "Bảng đối chiếu nguồn gốc",
     "exportAuditVerified": "Đã xác thực",
-    "recordNumber": "Bản ghi #{{index}}"
+    "recordNumber": "Bản ghi #{{index}}",
+    "viewInInspector": "Xem trong khung nguồn",
+    "prevSource": "Nguồn trước",
+    "nextSource": "Nguồn tiếp theo",
+    "sourcePosition": "{{current}}/{{total}}",
+    "collapseExcerpt": "Thu gọn đoạn trích",
+    "expandExcerpt": "Mở rộng đoạn trích",
+    "sourcesCount": "{{count}} nguồn",
+    "pdfMode": "PDF",
+    "excelExcerptHint": "Hiển thị nội dung ô được trích dẫn từ bảng tính",
+    "excelPdfHint": "Bản PDF chuyển đổi từ bảng tính — có thể khó đọc",
+    "hideUncited": "Ẩn nguồn không được trích trong câu trả lời",
+    "showUncited": "+{{count}} nguồn tham khảo khác"
   },
   "rbac": {
     "access_denied_title": "Không đủ quyền truy cập phân hệ này",

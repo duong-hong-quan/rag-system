@@ -476,7 +476,10 @@
     "stage_starting": "Initializing retrieval pipeline...",
     "query_failed": "An error occurred while processing your question. Please check your connection and try again.",
     "copied_snippet": "Excerpt copied to clipboard!",
-    "delete_thread": "Delete conversation"
+    "delete_thread": "Delete conversation",
+    "resize_split": "Drag to resize the chat and sources panels",
+    "show_sources_panel": "Show sources panel",
+    "hide_sources_panel": "Hide sources panel"
   },
   "members": {
     "breadcrumb_home": "Home",
@@ -1080,7 +1083,21 @@
     "exportMdTimestamp": "Exported at",
     "exportMdMatrixTitle": "Source Traceability Matrix",
     "exportAuditVerified": "Verified",
-    "recordNumber": "Record #{{index}}"
+    "recordNumber": "Record #{{index}}",
+    "viewInInspector": "View in sources panel",
+    "prevSource": "Previous source",
+    "nextSource": "Next source",
+    "sourcePosition": "{{current}}/{{total}}",
+    "collapseExcerpt": "Collapse excerpt",
+    "expandExcerpt": "Expand excerpt",
+    "sourcesCount": "{{count}} sources",
+    "sourcesCount_one": "{{count}} source",
+    "sourcesCount_other": "{{count}} sources",
+    "pdfMode": "PDF",
+    "excelExcerptHint": "Showing the cited cells from the spreadsheet",
+    "excelPdfHint": "PDF converted from the spreadsheet — may be hard to read",
+    "hideUncited": "Hide sources not cited in the answer",
+    "showUncited": "+{{count}} other retrieved sources"
   },
   "rbac": {
     "access_denied_title": "Insufficient permissions to access this module",

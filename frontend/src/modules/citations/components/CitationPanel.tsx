@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { App } from "antd";
 import { useTranslation } from "react-i18next";
 import type { NormalizedCitation } from "@/modules/citations/normalizeCitation";
@@ -9,7 +9,8 @@ import { CitationCard } from "@/modules/citations/components/CitationCard";
 import { PdfPreview } from "@/modules/citations/components/PdfPreview";
 import { SheetPreview } from "@/modules/citations/components/SheetPreview";
 import { SnippetMarkdown } from "@/modules/citations/components/SnippetMarkdown";
-import { getVersionUrl } from "@/modules/projects/api/documentApi";
+import { SnippetTable } from "@/modules/citations/components/SnippetTable";
+import { useSourceFileActions } from "@/modules/citations/hooks/useSourceFileActions";
 
 interface CitationPanelProps {
   /** Assistant message whose citations are displayed. */
@@ -20,6 +21,8 @@ interface CitationPanelProps {
   onSelect: (marker: number) => void;
   onOpenDetail: (citation: NormalizedCitation) => void;
   isCandidateSources?: boolean;
+  /** Phrases of the answer that cite `c`, used to highlight its excerpt. */
+  getHighlightTerms?: (c: NormalizedCitation) => string[];
 }
 
 export function citationCardDomId(messageId: string | null, marker: number): string {
@@ -34,6 +37,7 @@ export function CitationPanel({
   onSelect,
   onOpenDetail,
   isCandidateSources = false,
+  getHighlightTerms,
 }: CitationPanelProps) {
   const { message } = App.useApp();
   const { t } = useTranslation();
@@ -52,10 +56,14 @@ export function CitationPanel({
   const [prevMessageId, setPrevMessageId] = useState(messageId);
   const [prevActiveMarker, setPrevActiveMarker] = useState(activeMarker);
   const [showExcerptDrawer, setShowExcerptDrawer] = useState(false);
-  const [openingOriginal, setOpeningOriginal] = useState(false);
+  // Excel → PDF conversions render whole sheets as tiny pages; default to the readable excerpt.
+  const [excelPdfMode, setExcelPdfMode] = useState(false);
+  const { opening: openingOriginal, openOriginal, downloadOriginal } = useSourceFileActions();
+  const pillsRef = useRef<HTMLDivElement>(null);
 
   if (messageId !== prevMessageId) {
     setPrevMessageId(messageId);
+    setExcelPdfMode(false);
     if (hasAnyVisual && viewMode !== "visual") {
       setViewMode("visual");
     }
@@ -79,6 +87,7 @@ export function CitationPanel({
     citations[0];
 
   const activeHasVisual = canPreviewVisually(activeCitation);
+  const activeTerms = activeCitation && getHighlightTerms ? getHighlightTerms(activeCitation) : [];
   const activeIsExcel = isExcelCitation(activeCitation);
   const activeSheetName =
     activeCitation?.locator?.kind === "sheet"
@@ -90,44 +99,32 @@ export function CitationPanel({
     activeCitation?.locator?.kind === "sheet" ? activeCitation.locator.range : null;
   const activeHeaderRange =
     activeCitation?.locator?.kind === "sheet" ? activeCitation.locator.header_range : null;
+  const activeHasSheetGrid = Boolean(
+    activeIsExcel &&
+      activeSheetName &&
+      activeCitation?.document.document_id &&
+      activeCitation.document.version_id,
+  );
+  // Excel source without a sheet grid: show the excerpt as the main view unless the user asks for PDF.
+  const showExcelExcerpt = activeIsExcel && !activeHasSheetGrid && !excelPdfMode;
 
-  const handleOpenOriginal = async (c: NormalizedCitation) => {
-    if (!c.document.document_id || !c.document.version_id) return;
-    setOpeningOriginal(true);
-    try {
-      const { url } = await getVersionUrl(
-        c.document.document_id,
-        c.document.version_id,
-        "inline",
-        isExcelCitation(c) ? "pdf" : undefined,
-      );
-      if (url) window.open(url, "_blank", "noopener,noreferrer");
-    } catch {
-      message.error(t("citations.openOriginalFailed", "Không thể mở tài liệu gốc"));
-    } finally {
-      setOpeningOriginal(false);
-    }
+  const activeIndex = activeCitation
+    ? citations.findIndex((c) => c.marker_index === activeCitation.marker_index)
+    : -1;
+  const goTo = (offset: number) => {
+    if (citations.length < 2 || activeIndex < 0) return;
+    const next = citations[(activeIndex + offset + citations.length) % citations.length];
+    if (next) onSelect(next.marker_index);
   };
 
-  const handleDownloadOriginal = async (c: NormalizedCitation) => {
-    if (!c.document.document_id || !c.document.version_id) return;
-    try {
-      const { url } = await getVersionUrl(
-        c.document.document_id,
-        c.document.version_id,
-        "attachment",
-        "original",
-      );
-      const a = document.createElement("a");
-      a.href = url;
-      a.download = c.document.file_name || "document.xlsx";
-      document.body.appendChild(a);
-      a.click();
-      document.body.removeChild(a);
-    } catch {
-      message.error(t("citations.downloadFailed", "Không thể tải xuống tệp"));
-    }
-  };
+  // Keep the active source pill visible when the selection comes from the chat column.
+  useEffect(() => {
+    if (viewMode !== "visual" || !activeCitation) return;
+    const pill = pillsRef.current?.querySelector<HTMLElement>(
+      `[data-marker="${activeCitation.marker_index}"]`,
+    );
+    pill?.scrollIntoView({ behavior: "smooth", block: "nearest", inline: "center" });
+  }, [viewMode, activeCitation]);
 
   const copyExcerpt = (text: string) => {
     navigator.clipboard.writeText(text);
@@ -215,7 +212,12 @@ export function CitationPanel({
         <div className="flex-1 flex flex-col min-h-0 overflow-hidden bg-surface-container-lowest">
           {/* Multiple Citation Switcher Pills */}
           {citations.length > 1 && (
-            <div className="px-3 py-1.5 bg-surface-container-low/70 border-b border-outline-variant/20 flex items-center gap-1.5 overflow-x-auto shrink-0 scrollbar-none">
+            <div
+              ref={pillsRef}
+              role="tablist"
+              aria-label={t("citations.switch_source", "Nguồn:")}
+              className="px-3 py-1.5 bg-surface-container-low/70 border-b border-outline-variant/20 flex items-center gap-1.5 overflow-x-auto shrink-0 scrollbar-none"
+            >
               <span className="text-[10px] font-bold text-on-surface-variant uppercase tracking-wider shrink-0 mr-0.5">
                 {t("citations.switch_source", "Nguồn:")}
               </span>
@@ -228,6 +230,10 @@ export function CitationPanel({
                   <button
                     key={`${c.passage_id}-${c.marker_index}`}
                     type="button"
+                    role="tab"
+                    aria-selected={isSelected}
+                    data-marker={c.marker_index}
+                    title={citationTitle(c) ?? undefined}
                     onClick={() => onSelect(c.marker_index)}
                     className={`flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-semibold transition-all shrink-0 cursor-pointer ${
                       isSelected
@@ -237,17 +243,45 @@ export function CitationPanel({
                   >
                     <span className="font-mono">[{c.marker_index}]</span>
                     {isXls ? (
-                      <span className="text-[10px] px-1 rounded bg-secondary-container/35 text-secondary font-bold border border-secondary/30 max-w-[100px] truncate">
-                        {sheet || "Excel"}
-                      </span>
+                      sheet && <span className="text-[10px] font-medium opacity-85 max-w-[100px] truncate">{sheet}</span>
                     ) : (
-                      <span className="text-[10px] opacity-85">
+                      <span className="text-[10px] font-medium opacity-85">
                         {t("citations.page_short", { page: pageNum, defaultValue: `Tr.${pageNum}` })}
                       </span>
                     )}
                   </button>
                 );
               })}
+              <div className="flex items-center rounded-lg border border-outline-variant/30 bg-surface-container-lowest shrink-0 ml-auto sticky right-0 shadow-2xs">
+                <button
+                  type="button"
+                  onClick={() => goTo(-1)}
+                  className="p-1 rounded-l-lg text-on-surface-variant hover:text-primary hover:bg-surface-container-high transition-colors cursor-pointer"
+                  title={t("citations.prevSource", "Nguồn trước")}
+                  aria-label={t("citations.prevSource", "Nguồn trước")}
+                >
+                  <span className="material-symbols-outlined text-[16px]">chevron_left</span>
+                </button>
+                <span
+                  className="px-1 font-code-sm text-[10px] text-on-surface-variant tabular-nums select-none"
+                  aria-live="polite"
+                >
+                  {t("citations.sourcePosition", {
+                    current: activeIndex + 1,
+                    total: citations.length,
+                    defaultValue: `${activeIndex + 1}/${citations.length}`,
+                  })}
+                </span>
+                <button
+                  type="button"
+                  onClick={() => goTo(1)}
+                  className="p-1 rounded-r-lg text-on-surface-variant hover:text-primary hover:bg-surface-container-high transition-colors cursor-pointer"
+                  title={t("citations.nextSource", "Nguồn tiếp theo")}
+                  aria-label={t("citations.nextSource", "Nguồn tiếp theo")}
+                >
+                  <span className="material-symbols-outlined text-[16px]">chevron_right</span>
+                </button>
+              </div>
             </div>
           )}
 
@@ -307,7 +341,8 @@ export function CitationPanel({
               {activeIsExcel && (
                 <button
                   type="button"
-                  onClick={() => handleDownloadOriginal(activeCitation)}
+                  onClick={() => downloadOriginal(activeCitation)}
+                  aria-label={t("citations.downloadOriginalExcel", "Tải về tệp Excel gốc (.xlsx)")}
                   className="px-2 py-1 rounded-lg bg-secondary-container/30 hover:bg-secondary-container/45 text-secondary transition-colors border border-secondary/30 cursor-pointer flex items-center gap-1 text-[11px] font-semibold whitespace-nowrap"
                   title={t("citations.downloadOriginalExcel", "Tải về tệp Excel gốc (.xlsx)")}
                 >
@@ -317,22 +352,30 @@ export function CitationPanel({
               )}
               <button
                 type="button"
-                onClick={() => handleOpenOriginal(activeCitation)}
+                onClick={() => openOriginal(activeCitation)}
                 disabled={openingOriginal}
-                className="p-1.5 rounded-lg bg-surface-container-low hover:bg-surface-container-high text-on-surface-variant hover:text-primary transition-colors border border-outline-variant/30 cursor-pointer"
+                className="p-1.5 rounded-lg bg-surface-container-low hover:bg-surface-container-high text-on-surface-variant hover:text-primary transition-colors border border-outline-variant/30 cursor-pointer disabled:opacity-60 disabled:cursor-wait"
                 title={
                   activeIsExcel
                     ? t("citations.openConvertedPdfTab", "Mở bản PDF chuẩn hóa trong tab mới")
                     : t("citations.openOriginalTab", "Mở tệp gốc trong tab mới")
                 }
+                aria-label={
+                  activeIsExcel
+                    ? t("citations.openConvertedPdfTab", "Mở bản PDF chuẩn hóa trong tab mới")
+                    : t("citations.openOriginalTab", "Mở tệp gốc trong tab mới")
+                }
               >
-                <span className="material-symbols-outlined text-[15px]">open_in_new</span>
+                <span className={`material-symbols-outlined text-[15px] ${openingOriginal ? "animate-spin" : ""}`}>
+                  {openingOriginal ? "progress_activity" : "open_in_new"}
+                </span>
               </button>
               <button
                 type="button"
                 onClick={() => onOpenDetail(activeCitation)}
                 className="p-1.5 rounded-lg bg-surface-container-low hover:bg-surface-container-high text-on-surface-variant hover:text-primary transition-colors border border-outline-variant/30 cursor-pointer"
                 title={t("citations.openInModal", "Phóng to toàn màn hình")}
+                aria-label={t("citations.openInModal", "Phóng to toàn màn hình")}
               >
                 <span className="material-symbols-outlined text-[15px]">open_in_full</span>
               </button>
@@ -341,7 +384,54 @@ export function CitationPanel({
 
           {/* Embedded Sheet Grid or PDF Canvas Viewer */}
           <div className="flex-1 min-h-0 flex flex-col overflow-auto relative">
-            {activeIsExcel && activeSheetName && activeCitation.document.document_id && activeCitation.document.version_id ? (
+            {activeIsExcel && !activeHasSheetGrid && (
+              <div className="px-3 py-1.5 border-b border-outline-variant/20 bg-surface-container-low flex items-center justify-between gap-2 shrink-0">
+                <span className="text-[11px] text-on-surface-variant truncate">
+                  {showExcelExcerpt
+                    ? t("citations.excelExcerptHint", "Hiển thị nội dung ô được trích dẫn từ bảng tính")
+                    : t("citations.excelPdfHint", "Bản PDF chuyển đổi từ bảng tính — có thể khó đọc")}
+                </span>
+                <div className="inline-flex rounded-lg bg-surface-container-high p-0.5 border border-outline-variant/30 text-[11px] shrink-0">
+                  <button
+                    type="button"
+                    onClick={() => setExcelPdfMode(false)}
+                    aria-pressed={!excelPdfMode}
+                    className={`px-2 py-0.5 rounded-md font-semibold flex items-center gap-1 transition-colors cursor-pointer ${
+                      !excelPdfMode
+                        ? "bg-surface-container-lowest text-primary shadow-2xs"
+                        : "text-on-surface-variant hover:text-on-surface"
+                    }`}
+                  >
+                    <span className="material-symbols-outlined text-[14px]">table_rows</span>
+                    <span>{t("citations.tabExcerpt", "Đoạn trích")}</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setExcelPdfMode(true)}
+                    aria-pressed={excelPdfMode}
+                    className={`px-2 py-0.5 rounded-md font-semibold flex items-center gap-1 transition-colors cursor-pointer ${
+                      excelPdfMode
+                        ? "bg-surface-container-lowest text-primary shadow-2xs"
+                        : "text-on-surface-variant hover:text-on-surface"
+                    }`}
+                  >
+                    <span className="material-symbols-outlined text-[14px]">picture_as_pdf</span>
+                    <span>{t("citations.pdfMode", "PDF")}</span>
+                  </button>
+                </div>
+              </div>
+            )}
+            {showExcelExcerpt ? (
+              <div className="p-3 flex-1 min-h-0 overflow-auto">
+                <div className="p-3 rounded-xl bg-surface-container-lowest border border-outline-variant/30 border-l-4 border-l-tertiary text-sm text-on-surface">
+                  {activeCitation.snippet_table ? (
+                    <SnippetTable table={activeCitation.snippet_table} highlightTerms={activeTerms} />
+                  ) : (
+                    <SnippetMarkdown snippet={activeCitation.snippet} size="full" highlightTerms={activeTerms} />
+                  )}
+                </div>
+              </div>
+            ) : activeHasSheetGrid && activeSheetName && activeCitation.document.document_id && activeCitation.document.version_id ? (
               <div className="p-2.5 flex-1 min-h-0 overflow-auto">
                 <SheetPreview
                   documentId={activeCitation.document.document_id}
@@ -376,39 +466,56 @@ export function CitationPanel({
             )}
           </div>
 
-          {/* Collapsible Text Snippet Drawer */}
-          <div className="border-t border-outline-variant/20 bg-surface-container-low shrink-0">
-            <div
-              onClick={() => setShowExcerptDrawer((prev) => !prev)}
-              className="px-3 py-1.5 flex items-center justify-between gap-2 cursor-pointer hover:bg-surface-container-high transition-colors"
-            >
-              <div className="flex items-center gap-1.5 text-xs text-on-surface font-semibold">
-                <span className="material-symbols-outlined text-[16px] text-tertiary">
+          {/* Collapsible Text Snippet Drawer (hidden when the excerpt is already the main view) */}
+          <div hidden={showExcelExcerpt} className="border-t border-outline-variant/20 bg-surface-container-low shrink-0">
+            <div className="px-3 py-1.5 flex items-center justify-between gap-2 hover:bg-surface-container-high transition-colors">
+              <button
+                type="button"
+                onClick={() => setShowExcerptDrawer((prev) => !prev)}
+                aria-expanded={showExcerptDrawer}
+                aria-controls="citation-excerpt-drawer"
+                className="flex-1 min-w-0 flex items-center gap-1.5 text-xs text-on-surface font-semibold cursor-pointer text-left"
+              >
+                <span className="material-symbols-outlined text-[16px] text-tertiary shrink-0">
                   description
                 </span>
-                <span>{t("citations.textExcerpt", "Đoạn trích văn bản")}</span>
-              </div>
-              <div className="flex items-center gap-2">
+                <span className="shrink-0">{t("citations.textExcerpt", "Đoạn trích văn bản")}</span>
+                {!showExcerptDrawer && activeCitation.snippet && (
+                  <span className="min-w-0 truncate font-normal text-[11px] text-on-surface-variant">
+                    — {activeCitation.snippet.replace(/\s+/g, " ").trim()}
+                  </span>
+                )}
+              </button>
+              <div className="flex items-center gap-1 shrink-0">
                 <button
                   type="button"
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    copyExcerpt(activeCitation.snippet);
-                  }}
+                  onClick={() => copyExcerpt(activeCitation.snippet)}
                   className="p-1 rounded text-on-surface-variant hover:text-primary transition-colors cursor-pointer"
                   title={t("common.copy", "Sao chép")}
+                  aria-label={t("common.copy", "Sao chép")}
                 >
                   <span className="material-symbols-outlined text-[14px]">content_copy</span>
                 </button>
-                <span className="material-symbols-outlined text-[16px] text-on-surface-variant transition-transform">
-                  {showExcerptDrawer ? "expand_more" : "expand_less"}
-                </span>
+                <button
+                  type="button"
+                  onClick={() => setShowExcerptDrawer((prev) => !prev)}
+                  className="p-1 rounded text-on-surface-variant hover:text-primary transition-colors cursor-pointer"
+                  aria-label={
+                    showExcerptDrawer
+                      ? t("citations.collapseExcerpt", "Thu gọn đoạn trích")
+                      : t("citations.expandExcerpt", "Mở rộng đoạn trích")
+                  }
+                >
+                  <span className="material-symbols-outlined text-[16px]">
+                    {showExcerptDrawer ? "expand_more" : "expand_less"}
+                  </span>
+                </button>
               </div>
             </div>
 
             {showExcerptDrawer && (
-              <div className="p-3 max-h-48 overflow-y-auto bg-surface-container-lowest border-t border-outline-variant/20 text-xs text-on-surface">
-                <SnippetMarkdown snippet={activeCitation.snippet} size="compact" />
+              <div id="citation-excerpt-drawer" className="p-3 max-h-48 overflow-y-auto bg-surface-container-lowest border-t border-outline-variant/20 text-xs text-on-surface">
+                <SnippetMarkdown snippet={activeCitation.snippet} size="compact" highlightTerms={activeTerms} />
               </div>
             )}
           </div>
@@ -424,6 +531,7 @@ export function CitationPanel({
               selected={activeMarker === c.marker_index}
               onSelect={onSelect}
               onOpenDetail={onOpenDetail}
+              highlightTerms={getHighlightTerms?.(c)}
               onViewPdf={(target) => {
                 onSelect(target.marker_index);
                 setViewMode("visual");
@@ -446,7 +554,10 @@ export function CitationPanel({
           </span>
         </span>
         <span className="text-primary font-semibold font-mono shrink-0 whitespace-nowrap">
-          {citations.length} {t("playground.sources_count", "nguồn")}
+          {t("citations.sourcesCount", {
+            count: citations.length,
+            defaultValue: `${citations.length} nguồn`,
+          })}
         </span>
       </div>
     </div>

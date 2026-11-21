@@ -3,11 +3,14 @@
 import { useState, useMemo, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import type { TableData } from "@/modules/shared/types/api";
+import { splitByPhrases } from "@/modules/citations/highlight";
 
 interface SnippetTableProps {
   table: TableData;
   /** Compact mode caps the height for inline cards in inspector. */
   compact?: boolean;
+  /** Phrases shared with the citing answer sentence; matching rows are tinted. */
+  highlightTerms?: string[];
 }
 
 function columnLetter(index: number): string {
@@ -103,7 +106,7 @@ function renderCellValue(val: string | undefined): ReactNode {
   return trimmed;
 }
 
-export function SnippetTable({ table, compact = false }: SnippetTableProps) {
+export function SnippetTable({ table, compact = false, highlightTerms }: SnippetTableProps) {
   const { t } = useTranslation();
   const columnCount = Math.max(table.headers.length, ...table.rows.map((r) => r.length), 0);
   const columns = useMemo(() => Array.from({ length: columnCount }, (_, i) => i), [columnCount]);
@@ -118,6 +121,15 @@ export function SnippetTable({ table, compact = false }: SnippetTableProps) {
         row.some((cell) => cell && cell.trim().length > 0 && cell.trim() !== "-")
       );
   }, [table.rows]);
+
+  const hitRows = useMemo(() => {
+    const hits = new Set<number>();
+    if (!highlightTerms || highlightTerms.length === 0) return hits;
+    for (const { row, origIdx } of validRows) {
+      if (splitByPhrases(row.join(" | "), highlightTerms)) hits.add(origIdx);
+    }
+    return hits;
+  }, [validRows, highlightTerms]);
 
   const canToggleView = columnCount >= 3;
   const [viewMode, setViewMode] = useState<"table" | "cards">("table");
@@ -327,7 +339,15 @@ export function SnippetTable({ table, compact = false }: SnippetTableProps) {
             )}
             <tbody className="text-xs divide-y divide-outline-variant/20 text-on-surface">
               {validRows.map(({ row, origIdx }) => (
-                <tr key={origIdx} className="hover:bg-surface-container-high/40 transition-colors">
+                <tr
+                  key={origIdx}
+                  data-highlighted={hitRows.has(origIdx) || undefined}
+                  className={`transition-colors ${
+                    hitRows.has(origIdx)
+                      ? "bg-tertiary-fixed/30 hover:bg-tertiary-fixed/40"
+                      : "hover:bg-surface-container-high/40"
+                  }`}
+                >
                   {hasRowNumbers && (
                     <td
                       className={`${cellPad} sticky left-0 z-[5] bg-surface-container-low font-code-sm text-on-surface-variant whitespace-nowrap align-top border-r border-outline-variant/20 font-semibold`}

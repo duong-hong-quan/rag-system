@@ -10,7 +10,7 @@ import { describeCitation } from "@/modules/citations/registry";
 import { CitationBadges, CitationBreadcrumb } from "@/modules/citations/components/CitationBadges";
 import { SnippetMarkdown } from "@/modules/citations/components/SnippetMarkdown";
 import { SnippetTable } from "@/modules/citations/components/SnippetTable";
-import { getVersionUrl } from "@/modules/projects/api/documentApi";
+import { useSourceFileActions } from "@/modules/citations/hooks/useSourceFileActions";
 
 interface CitationCardProps {
   citation: NormalizedCitation;
@@ -19,20 +19,42 @@ interface CitationCardProps {
   onSelect: (marker: number) => void;
   onOpenDetail: (citation: NormalizedCitation) => void;
   onViewPdf?: (citation: NormalizedCitation) => void;
+  highlightTerms?: string[];
 }
 
 /** The single citation card used by the inspector; all labels come from the registry. */
-export function CitationCard({ citation: c, domId, selected, onSelect, onOpenDetail, onViewPdf }: CitationCardProps) {
+export function CitationCard({
+  citation: c,
+  domId,
+  selected,
+  onSelect,
+  onOpenDetail,
+  onViewPdf,
+  highlightTerms,
+}: CitationCardProps) {
   const { t } = useTranslation();
   const { icon, label, sublabel } = describeCitation(c, t);
   const title = citationTitle(c) ?? t("citations.untitledDocument", "Untitled document");
   const isExcel = isExcelCitation(c);
+  const { downloadOriginal } = useSourceFileActions();
 
   return (
     <div
       id={domId}
+      role="button"
+      tabIndex={0}
+      aria-pressed={selected}
+      aria-label={`[${c.marker_index}] ${title}`}
       onClick={() => onSelect(c.marker_index)}
-      className={`bg-surface-container-lowest rounded-xl p-space-md shadow-xs border transition-all space-y-3 cursor-pointer scroll-mt-20 ${
+      onKeyDown={(e) => {
+        if (e.target !== e.currentTarget) return;
+        if (e.key === "Enter") onOpenDetail(c);
+        else if (e.key === " ") {
+          e.preventDefault();
+          onSelect(c.marker_index);
+        }
+      }}
+      className={`bg-surface-container-lowest rounded-xl p-space-md shadow-xs border transition-all space-y-3 cursor-pointer scroll-mt-20 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary ${
         selected
           ? "border-tertiary ring-2 ring-tertiary/45 shadow-md bg-tertiary-fixed/15"
           : "border-outline-variant/30 hover:border-tertiary/50"
@@ -75,9 +97,9 @@ export function CitationCard({ citation: c, domId, selected, onSelect, onOpenDet
         }`}
       >
         {c.snippet_table ? (
-          <SnippetTable table={c.snippet_table} compact />
+          <SnippetTable table={c.snippet_table} compact highlightTerms={highlightTerms} />
         ) : (
-          <SnippetMarkdown snippet={c.snippet} size="compact" />
+          <SnippetMarkdown snippet={c.snippet} size="compact" highlightTerms={highlightTerms} />
         )}
       </div>
 
@@ -89,24 +111,9 @@ export function CitationCard({ citation: c, domId, selected, onSelect, onOpenDet
           {isExcel && c.document.document_id && c.document.version_id && (
             <button
               type="button"
-              onClick={async (e) => {
+              onClick={(e) => {
                 e.stopPropagation();
-                try {
-                  const { url } = await getVersionUrl(
-                    c.document.document_id!,
-                    c.document.version_id!,
-                    "attachment",
-                    "original",
-                  );
-                  const a = document.createElement("a");
-                  a.href = url;
-                  a.download = c.document.file_name || "document.xlsx";
-                  document.body.appendChild(a);
-                  a.click();
-                  document.body.removeChild(a);
-                } catch {
-                  // Fallback
-                }
+                void downloadOriginal(c);
               }}
               className="font-code-sm text-[11px] text-secondary bg-secondary-container/30 hover:bg-secondary-container/45 px-2 py-0.5 rounded border border-secondary/30 font-semibold flex items-center gap-1 transition-colors cursor-pointer whitespace-nowrap"
               title={t("citations.downloadOriginalExcel", "Tải về tệp Excel gốc (.xlsx)")}
