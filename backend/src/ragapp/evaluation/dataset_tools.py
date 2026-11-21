@@ -29,6 +29,7 @@ import random
 import re
 import sys
 from collections import Counter, defaultdict
+from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
@@ -184,12 +185,20 @@ def _placeholder(kind: str, value: str, mapping: dict[str, str]) -> str:
 def anonymize_text(text: str, mapping: dict[str, str], blocklist: list[str]) -> str:
     """Replace emails/URLs/phones/IPs and blocklisted terms with stable placeholders.
     Personal names / project codenames cannot be detected reliably: list them in `blocklist`."""
+    def _repl(kind: str) -> Callable[[re.Match[str]], str]:
+        def _f(m: re.Match[str]) -> str:
+            return _placeholder(kind, m.group(0), mapping)
+
+        return _f
+
     for kind, pat in _PATTERNS:
-        text = pat.sub(lambda m, k=kind: _placeholder(k, m.group(0), mapping), text)
+        text = pat.sub(_repl(kind), text)
+
+    def _term(m: re.Match[str]) -> str:
+        return _placeholder("TERM", m.group(0).lower(), mapping)
+
     for term in sorted((t for t in blocklist if t), key=len, reverse=True):
-        text = re.sub(
-            re.escape(term), lambda m: _placeholder("TERM", m.group(0).lower(), mapping), text, flags=re.I
-        )
+        text = re.sub(re.escape(term), _term, text, flags=re.IGNORECASE)
     return text
 
 

@@ -22,8 +22,8 @@ import asyncio
 import json
 from pathlib import Path
 
-from ragapp.embedding.sbert_embedder import get_embedder
 from ragapp.core.db import session_scope
+from ragapp.embedding.sbert_embedder import get_embedder
 from ragapp.modules.retrieval.access_filter import AccessFilter
 from ragapp.modules.retrieval.base import Retriever
 from ragapp.modules.retrieval.bm25_retriever import BM25Retriever

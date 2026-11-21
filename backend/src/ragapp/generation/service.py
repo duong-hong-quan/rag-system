@@ -6,9 +6,9 @@ from collections.abc import AsyncIterator
 from dataclasses import dataclass
 
 from ragapp.generation.guardrail import evaluate_guardrail
-from ragapp.modules.generation.base import LLMProvider
 from ragapp.modules.citations import Citation, map_citations, normalize_answer_markers
 from ragapp.modules.citations.verifier import SupportJudge, strip_unsupported, verify_answer
+from ragapp.modules.generation.base import LLMProvider
 from ragapp.modules.generation.prompt_builder import build_prompt
 from ragapp.modules.retrieval.base import ScoredPassage
 
