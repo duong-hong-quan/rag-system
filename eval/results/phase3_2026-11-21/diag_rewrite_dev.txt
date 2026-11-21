@@ -1,0 +1,6 @@
+dense raw 0.646
+dense rewritten 0.621
+dense rewritten+history 0.621
+bm25 raw 0.768
+bm25 rewritten 0.803
+bm25 rewritten+history 0.803
