@@ -2,6 +2,7 @@ import math
 from dataclasses import dataclass
 
 from ragapp.modules.retrieval.base import ScoredPassage
+from ragapp.modules.retrieval.fusion import configured_max_fused_score
 
 
 @dataclass(frozen=True)
@@ -10,6 +11,7 @@ class GuardrailDecision:
     confidence: float
 
 
+# Legacy constant (k=60, unit weights); kept for import compatibility only.
 MAX_RRF_SCORE = 2.0 / 61.0
 
 
@@ -29,9 +31,11 @@ def evaluate_guardrail(passages: list[ScoredPassage], tau: float) -> GuardrailDe
         should_abstain = normalized_confidence < effective_tau
         return GuardrailDecision(should_abstain=should_abstain, confidence=normalized_confidence)
 
-    # Standard RRF score normalization (< 0.05 scale)
-    if 0.0 <= top_score <= 0.05:
-        normalized_confidence = min(1.0, max(0.0, top_score / MAX_RRF_SCORE))
+    # RRF fusion score: normalise against the maximum reachable with the configured k/weights
+    # (0.033 at k=60 with unit weights, 0.071 at k=20 with weights 1.0/0.5).
+    max_rrf = configured_max_fused_score()
+    if 0.0 <= top_score <= max_rrf:
+        normalized_confidence = min(1.0, max(0.0, top_score / max_rrf))
     else:
         normalized_confidence = min(1.0, max(0.0, top_score))
 

@@ -1,5 +1,6 @@
 from ragapp.modules.citations import map_citations, normalize_answer_markers
 from ragapp.modules.retrieval.base import ScoredPassage
+from ragapp.modules.retrieval.fusion import configured_max_fused_score
 
 
 def _passage(pid: str, text: str) -> ScoredPassage:
@@ -51,8 +52,8 @@ def test_extracts_rich_metadata_and_score():
 
 
 def test_normalizes_rrf_scores():
-    # An exact match at rank 1 across 2 retrievers gives 2 / 61 ≈ 0.0327869
-    raw_rrf_score = 2.0 / 61.0
+    # Rank 1 in both retrievers gives the configured maximum, (w_bm25 + w_dense) / (k + 1)
+    raw_rrf_score = configured_max_fused_score()
     passage = ScoredPassage(
         passage_id="p1",
         document_id="doc1",

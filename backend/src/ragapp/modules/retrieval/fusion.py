@@ -3,6 +3,19 @@ from ragapp.modules.retrieval.base import ScoredPassage
 DEFAULT_RRF_K = 60
 
 
+def max_fused_score(k: int, weights: list[float]) -> float:
+    """Upper bound of a weighted RRF score: rank 1 in every list."""
+    return sum(weights) / (k + 1)
+
+
+def configured_max_fused_score() -> float:
+    """`max_fused_score` for the deployed hybrid settings (RAGAPP_RRF_K, RAGAPP_HYBRID_*_WEIGHT)."""
+    from ragapp.core.config import get_settings
+
+    s = get_settings()
+    return max_fused_score(s.rrf_k, [s.hybrid_bm25_weight, s.hybrid_dense_weight])
+
+
 def reciprocal_rank_fusion(
     ranked_lists: list[list[ScoredPassage]],
     k: int = DEFAULT_RRF_K,
