@@ -291,22 +291,11 @@ Auto-generated — do not edit by hand.
 │   │       │   │   └── security.py
 │   │       │   ├── routes/
 │   │       │   │   ├── __init__.py
-│   │       │   │   ├── conversations.py
-│   │       │   │   ├── documents.py
-│   │       │   │   ├── export.py
-│   │       │   │   ├── feedback.py
-│   │       │   │   ├── health.py
-│   │       │   │   ├── ingest.py
-│   │       │   │   ├── projects.py
-│   │       │   │   └── query.py
+│   │       │   │   └── health.py
 │   │       │   ├── schemas/
 │   │       │   │   ├── __init__.py
-│   │       │   │   ├── conversation.py
-│   │       │   │   ├── document.py
 │   │       │   │   ├── export.py
 │   │       │   │   ├── feedback.py
-│   │       │   │   ├── ingest.py
-│   │       │   │   ├── project.py
 │   │       │   │   └── query.py
 │   │       │   ├── __init__.py
 │   │       │   └── deps.py
@@ -326,14 +315,21 @@ Auto-generated — do not edit by hand.
 │   │       │   ├── human_eval/
 │   │       │   │   ├── __init__.py
 │   │       │   │   ├── kappa.py
-│   │       │   │   └── rubric.py
+│   │       │   │   ├── rubric.py
+│   │       │   │   └── sampler.py
 │   │       │   ├── __init__.py
 │   │       │   ├── ablations.py
+│   │       │   ├── abstention.py
 │   │       │   ├── citation_eval.py
 │   │       │   ├── dataset_builder.py
 │   │       │   ├── harness.py
+│   │       │   ├── injection_eval.py
 │   │       │   ├── ragas_eval.py
-│   │       │   └── retrieval_metrics.py
+│   │       │   ├── ragas_run.py
+│   │       │   ├── retrieval_metrics.py
+│   │       │   ├── run_experiments.py
+│   │       │   ├── stats.py
+│   │       │   └── synthesize_queries.py
 │   │       ├── export/
 │   │       │   ├── __init__.py
 │   │       │   └── service.py
@@ -341,39 +337,9 @@ Auto-generated — do not edit by hand.
 │   │       │   ├── __init__.py
 │   │       │   └── service.py
 │   │       ├── generation/
-│   │       │   ├── llm_providers/
-│   │       │   │   ├── __init__.py
-│   │       │   │   ├── anthropic_provider.py
-│   │       │   │   ├── base.py
-│   │       │   │   ├── factory.py
-│   │       │   │   ├── gemini_provider.py
-│   │       │   │   ├── openai_provider.py
-│   │       │   │   └── stub_provider.py
 │   │       │   ├── __init__.py
-│   │       │   ├── citation_mapper.py
 │   │       │   ├── guardrail.py
-│   │       │   ├── prompt_builder.py
 │   │       │   └── service.py
-│   │       ├── ingestion/
-│   │       │   ├── chunking/
-│   │       │   │   ├── base.py
-│   │       │   │   ├── fixed_window.py
-│   │       │   │   └── hierarchical_semantic.py
-│   │       │   ├── metadata/
-│   │       │   │   ├── __init__.py
-│   │       │   │   ├── access_tags.py
-│   │       │   │   └── extractor.py
-│   │       │   ├── parsers/
-│   │       │   │   ├── base.py
-│   │       │   │   ├── docx_parser.py
-│   │       │   │   ├── markdown_parser.py
-│   │       │   │   ├── pdf_parser.py
-│   │       │   │   ├── registry.py
-│   │       │   │   ├── text_parser.py
-│   │       │   │   └── xlsx_parser.py
-│   │       │   ├── __init__.py
-│   │       │   ├── jobs.py
-│   │       │   └── pipeline.py
 │   │       ├── modules/
 │   │       │   ├── auth/
 │   │       │   │   ├── __init__.py
@@ -392,7 +358,8 @@ Auto-generated — do not edit by hand.
 │   │       │   │   ├── locator.py
 │   │       │   │   ├── mapper.py
 │   │       │   │   ├── schemas.py
-│   │       │   │   └── sheet_grid.py
+│   │       │   │   ├── sheet_grid.py
+│   │       │   │   └── verifier.py
 │   │       │   ├── conversations/
 │   │       │   │   ├── __init__.py
 │   │       │   │   ├── models.py
@@ -483,14 +450,15 @@ Auto-generated — do not edit by hand.
 │   │       │       ├── dense_retriever.py
 │   │       │       ├── fusion.py
 │   │       │       ├── hybrid_retriever.py
+│   │       │       ├── lexical_bm25.py
 │   │       │       ├── models.py
 │   │       │       ├── passage_factory.py
 │   │       │       ├── repository.py
-│   │       │       └── stub_retriever.py
+│   │       │       ├── stub_retriever.py
+│   │       │       └── tokenizer.py
 │   │       ├── orchestration/
 │   │       │   ├── __init__.py
-│   │       │   ├── factory.py
-│   │       │   └── query_pipeline.py
+│   │       │   └── factory.py
 │   │       ├── persistence/
 │   │       │   ├── models/
 │   │       │   │   ├── __init__.py
@@ -503,12 +471,7 @@ Auto-generated — do not edit by hand.
 │   │       │   │   └── project.py
 │   │       │   ├── repositories/
 │   │       │   │   ├── __init__.py
-│   │       │   │   ├── chunk_repo.py
-│   │       │   │   ├── conversation_repo.py
-│   │       │   │   ├── document_repo.py
-│   │       │   │   ├── document_version_repo.py
-│   │       │   │   ├── feedback_repo.py
-│   │       │   │   └── project_repo.py
+│   │       │   │   └── feedback_repo.py
 │   │       │   ├── __init__.py
 │   │       │   └── db.py
 │   │       ├── reranking/
@@ -517,15 +480,6 @@ Auto-generated — do not edit by hand.
 │   │       │   ├── colbert_reranker.py
 │   │       │   ├── cross_encoder_reranker.py
 │   │       │   └── identity_reranker.py
-│   │       ├── retrieval/
-│   │       │   ├── __init__.py
-│   │       │   ├── access_filter.py
-│   │       │   ├── base.py
-│   │       │   ├── bm25_retriever.py
-│   │       │   ├── dense_retriever.py
-│   │       │   ├── fusion.py
-│   │       │   ├── hybrid_retriever.py
-│   │       │   └── stub_retriever.py
 │   │       ├── rewriting/
 │   │       │   ├── __init__.py
 │   │       │   ├── base.py
@@ -555,16 +509,22 @@ Auto-generated — do not edit by hand.
 │   │       ├── test_auth.py
 │   │       ├── test_auth_tokens_and_security.py
 │   │       ├── test_citation_mapper.py
+│   │       ├── test_citation_verifier.py
+│   │       ├── test_config_security.py
+│   │       ├── test_eval_stats.py
 │   │       ├── test_excel_to_pdf.py
 │   │       ├── test_fixed_window_chunker.py
 │   │       ├── test_fusion.py
 │   │       ├── test_gemini_provider.py
 │   │       ├── test_guardrail.py
+│   │       ├── test_human_eval_sampler.py
 │   │       ├── test_ingestion_jobs.py
+│   │       ├── test_injection_eval.py
 │   │       ├── test_intent_classifier.py
 │   │       ├── test_notifications.py
 │   │       ├── test_openproject_sync.py
 │   │       ├── test_pdf_docx_structure.py
+│   │       ├── test_pipeline_k_policy.py
 │   │       ├── test_policy_resource.py
 │   │       ├── test_project_permissions.py
 │   │       ├── test_project_tags_and_members.py
@@ -581,18 +541,23 @@ Auto-generated — do not edit by hand.
 │   ├── openapi/
 │   │   └── README.md
 │   ├── CODING_RULES.md
+│   ├── EVAL_PROTOCOL.md
 │   ├── KNOWLEDGE_TREE.md
-│   ├── VPS_DEPLOYMENT_GUIDE.md
-│   ├── report.pdf
-│   └── report.tex
+│   ├── LEGACY_MODULE_MAP.md
+│   ├── REPRODUCE.md
+│   ├── THREAT_MODEL.md
+│   └── VPS_DEPLOYMENT_GUIDE.md
 ├── eval/
 │   ├── ci_mini_corpus/
 │   │   ├── README.md
 │   │   └── sample_policy.md
 │   ├── datasets/
 │   │   ├── build_dataset.py
+│   │   ├── injection_cases.jsonl
 │   │   ├── queries.jsonl
 │   │   └── queries_seed.example.jsonl
+│   ├── loadtest/
+│   │   └── locustfile.py
 │   └── reports/
 │       └── .gitkeep
 ├── frontend/
@@ -824,42 +789,6 @@ Auto-generated — do not edit by hand.
 │       ├── pyproject.toml
 │       ├── requirements.txt
 │       └── schemas.py
-├── test-results/
-│   ├── frontend-e2e-auth-and-star-366c1-le-and-blocks-Open-Redirect/
-│   │   └── error-context.md
-│   ├── frontend-e2e-auth-and-star-69b60-and-loads-Dashboard-cleanly/
-│   │   └── error-context.md
-│   ├── frontend-e2e-chat-and-cita-48a7e-indices-into-citation-pills/
-│   │   └── error-context.md
-│   ├── frontend-e2e-chat-and-cita-76e85--playground-to-chat-cleanly/
-│   │   └── error-context.md
-│   ├── frontend-e2e-chat-and-cita-caa44-s-cache-hit-badge-on-repeat/
-│   │   └── error-context.md
-│   ├── frontend-e2e-documents-and-61e81-ow-s-exact-document-version/
-│   │   └── error-context.md
-│   ├── frontend-e2e-documents-and-82a35-nly-to-documents-tab-upload/
-│   │   └── error-context.md
-│   ├── frontend-e2e-ingest-to-rag-75922-plicates-SHA-256-re-uploads/
-│   │   └── error-context.md
-│   ├── frontend-e2e-members-and-a-4877d-tab-without-fabricated-rows/
-│   │   └── error-context.md
-│   ├── frontend-e2e-members-and-a-927cf--mobile-overflow-at-390x844/
-│   │   └── error-context.md
-│   ├── frontend-e2e-rbac-route-gu-08f10-d-admin-via-PageAccessGuard/
-│   │   └── error-context.md
-│   ├── frontend-e2e-rbac-route-gu-13f78-cuments-and-chat-accessible/
-│   │   └── error-context.md
-│   ├── frontend-e2e-resilience-an-180f4-lure-and-recovers-via-retry/
-│   │   └── error-context.md
-│   ├── frontend-e2e-resilience-an-4ab25--on-documents-upload-studio/
-│   │   └── error-context.md
-│   ├── frontend-e2e-resilience-an-52cbd--Light-theme-and-VI-EN-i18n/
-│   │   └── error-context.md
-│   ├── frontend-e2e-resilience-an-ff725-hout-locking-the-chat-input/
-│   │   └── error-context.md
-│   ├── frontend-e2e-shell-theme-i-c3187-t-Antd-deprecation-warnings/
-│   │   └── error-context.md
-│   └── .last-run.json
 ├── .dockerignore
 ├── .env.example
 ├── .env.production.example
@@ -867,7 +796,6 @@ Auto-generated — do not edit by hand.
 ├── AGENTS.md
 ├── GEMINI.md
 ├── README.md
-├── docker-compose.yml
-└── report.pdf
+└── docker-compose.yml
 ```
 <!-- TREE:END -->
