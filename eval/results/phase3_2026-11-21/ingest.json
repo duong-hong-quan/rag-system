@@ -1,0 +1,25 @@
+{
+ "project": "thesis-eval",
+ "files": [
+  {
+   "file": "BÁO CÁO TASK TỐI ƯU PERFORMANCE ORDER.xlsx",
+   "access_tag": "internal"
+  },
+  {
+   "file": "Bản sao của Transfer MOS BE.docx",
+   "access_tag": "confidential"
+  },
+  {
+   "file": "EVIDENCE SECURITY RISK OPEN-EX ECO SYSTEM.docx",
+   "access_tag": "confidential"
+  },
+  {
+   "file": "Task tối ưu trang order.docx",
+   "access_tag": "internal"
+  },
+  {
+   "file": "[OPEN EX MOS] Spec.xlsx",
+   "access_tag": "internal"
+  }
+ ]
+}

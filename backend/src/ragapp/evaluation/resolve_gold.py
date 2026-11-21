@@ -35,13 +35,18 @@ def _norm(s: str) -> str:
     return re.sub(r"\s+", " ", s).strip()
 
 
+def _squash(s: str) -> str:
+    """Drop all whitespace: extractors split/merge spaces around CJK text and cell breaks."""
+    return re.sub(r"\s+", "", s)
+
+
 def resolve_rows(rows: list[dict[str, Any]], chunks: list[dict[str, Any]]):
     """Return (resolved_rows, report). chunk: {id, filename, text, metadata}."""
     by_key: dict[str, list[dict[str, Any]]] = {}
     for c in chunks:
         key = FILE_KEYS.get(Path(c.get("filename", "")).name)
         if key:
-            by_key.setdefault(key, []).append({**c, "_n": _norm(c["text"]),
+            by_key.setdefault(key, []).append({**c, "_n": _squash(c["text"]),
                                                "_meta": json.dumps(c.get("metadata") or {}, ensure_ascii=False)})
     out, unresolved, ambiguous = [], [], 0
     for r in rows:
@@ -51,7 +56,7 @@ def resolve_rows(rows: list[dict[str, Any]], chunks: list[dict[str, Any]]):
         for e in r.get("gold_evidence") or []:
             key, _, sheet = e["source"].partition("::")
             frag = _norm(e["text"])
-            hits = [c for c in by_key.get(key, []) if frag in c["_n"]]
+            hits = [c for c in by_key.get(key, []) if _squash(frag) in c["_n"]]
             pref = [c for c in hits if sheet and sheet in c["_meta"]]
             use = pref or hits
             if not use:

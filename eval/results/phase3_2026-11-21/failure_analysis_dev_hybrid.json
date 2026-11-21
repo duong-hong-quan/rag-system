@@ -1,0 +1,42 @@
+{
+ "split": "dev",
+ "arm": "hybrid (no re-ranking)",
+ "retrieval_config": {
+  "rrf_k": 20,
+  "w_dense": 0.5,
+  "top_k": 50
+ },
+ "n": 87,
+ "first_gold_rank": {
+  "rank1": 47,
+  "rank2_5": 28,
+  "rank_gt5": 12,
+  "not_in_top50": 0
+ },
+ "by_qtype": {
+  "aggregate": {
+   "n": 12,
+   "recall5_full": 10,
+   "recall5_zero": 1,
+   "recall5_partial": 1,
+   "rank1": 8,
+   "multi_gold": 3
+  },
+  "lookup": {
+   "n": 57,
+   "recall5_full": 48,
+   "recall5_zero": 7,
+   "recall5_partial": 2,
+   "rank1": 30,
+   "multi_gold": 8
+  },
+  "multiturn": {
+   "n": 18,
+   "recall5_full": 13,
+   "recall5_zero": 4,
+   "recall5_partial": 1,
+   "rank1": 9,
+   "multi_gold": 4
+  }
+ }
+}

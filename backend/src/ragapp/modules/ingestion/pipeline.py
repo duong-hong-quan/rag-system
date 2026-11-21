@@ -9,6 +9,7 @@ from typing import Any
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from ragapp.core.config import get_settings
 from ragapp.embedding.base import EmbeddingModel
 from ragapp.modules.ingestion.chunking.base import Chunker, TextChunk
 from ragapp.modules.ingestion.chunking.structure_aware import (
@@ -21,6 +22,7 @@ from ragapp.modules.ingestion.jobs import JobStage
 from ragapp.modules.ingestion.metadata.access_tags import validate_access_tag
 from ragapp.modules.ingestion.metadata.extractor import extract_metadata
 from ragapp.modules.ingestion.models import Document, DocumentVersion
+from ragapp.modules.ingestion.parsers.base import ParsedDocument
 from ragapp.modules.ingestion.parsers.registry import detect_format, get_parser
 from ragapp.modules.ingestion.repository import DocumentRepository, DocumentVersionRepository
 from ragapp.modules.query_pipeline.cache import invalidate_project_query_cache
@@ -29,6 +31,19 @@ from ragapp.modules.retrieval.repository import ChunkRepository
 from ragapp.storage.s3_storage import get_storage
 
 ProgressCallback = Callable[[int, JobStage | str, str, int, int], Any]
+
+
+def _parse_xlsx_for_index(xlsx_bytes: bytes, pdf_bytes: bytes) -> ParsedDocument:
+    """Parse what gets indexed for an xlsx upload (see `Settings.xlsx_index_mode`)."""
+    if get_settings().xlsx_index_mode == "pdf":
+        return get_parser("pdf").parse(pdf_bytes)
+    return get_parser("xlsx").parse(xlsx_bytes)
+
+
+def _chunk_format(source_format: str) -> str:
+    if source_format == "xlsx" and get_settings().xlsx_index_mode == "pdf":
+        return "pdf"
+    return source_format
 
 
 def _guess_content_type(filename: str) -> str:
@@ -131,8 +146,7 @@ class IngestionPipeline:
                     0,
                 )
             pdf_bytes = await asyncio.to_thread(convert_xlsx_to_pdf, file_bytes)
-            parser = get_parser("pdf")
-            parsed = await asyncio.to_thread(parser.parse, pdf_bytes)
+            parsed = await asyncio.to_thread(_parse_xlsx_for_index, file_bytes, pdf_bytes)
         else:
             parser = get_parser(source_format)
             parsed = await asyncio.to_thread(parser.parse, file_bytes)
@@ -180,7 +194,7 @@ class IngestionPipeline:
                 50, JobStage.CHUNKING, "Đang phân đoạn ngữ nghĩa văn bản...", 0, 0
             )
 
-        chunk_format = "pdf" if source_format == "xlsx" else source_format
+        chunk_format = _chunk_format(source_format)
         text_chunks = self._build_chunks(parsed.text, parsed.blocks, chunk_format, str(document.id))
         total_chunks = len(text_chunks)
 
@@ -323,9 +337,8 @@ class IngestionPipeline:
             await asyncio.to_thread(
                 storage.upload, pdf_storage_key, pdf_bytes, "application/pdf"
             )
-            parser = get_parser("pdf")
-            parsed = await asyncio.to_thread(parser.parse, pdf_bytes)
-            chunk_format = "pdf"
+            parsed = await asyncio.to_thread(_parse_xlsx_for_index, file_bytes, pdf_bytes)
+            chunk_format = _chunk_format(source_format)
         else:
             parser = get_parser(source_format)
             parsed = await asyncio.to_thread(parser.parse, file_bytes)

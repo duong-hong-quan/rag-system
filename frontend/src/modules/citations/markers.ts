@@ -1,11 +1,23 @@
 /** Href prefix used to turn `[n]` markers into custom-rendered markdown links. */
 export const CITATION_HREF_PREFIX = "#citation-";
 
-/** Returns the marker number of a citation link href, or null for normal links. */
-export function parseCitationHref(href: string | null | undefined): number | null {
+/**
+ * Returns the marker numbers of a citation link href (`#citation-1,4,13`), or null
+ * for normal links. Adjacent markers are merged into one href by `prepareAnswerMarkdown`.
+ */
+export function parseCitationHrefGroup(href: string | null | undefined): number[] | null {
   if (!href || !href.startsWith(CITATION_HREF_PREFIX)) return null;
-  const marker = Number.parseInt(href.slice(CITATION_HREF_PREFIX.length), 10);
-  return Number.isFinite(marker) ? marker : null;
+  const markers = href
+    .slice(CITATION_HREF_PREFIX.length)
+    .split(",")
+    .map((n) => Number.parseInt(n, 10))
+    .filter((n) => Number.isFinite(n));
+  return markers.length > 0 ? markers : null;
+}
+
+/** Returns the first marker number of a citation link href, or null for normal links. */
+export function parseCitationHref(href: string | null | undefined): number | null {
+  return parseCitationHrefGroup(href)?.[0] ?? null;
 }
 
 /**
@@ -48,8 +60,15 @@ export function prepareAnswerMarkdown(content: string): string {
     .replace(/^((?:\[\d+\]\s*)+)(\d+\.\s+.*)$/gm, "$2 $1")
     .replace(/^((?:\[\d+\]\s*)+)(\|.*)$/gm, "$2 $1");
 
-  // Do not touch markers that already are link texts, e.g. "[1](http://...)".
-  const linked = sanitized.replace(/\[(\d+)\](?!\()/g, `[[$1]](${CITATION_HREF_PREFIX}$1)`);
+  // Merge runs of adjacent markers ("[1][2]", "[1], [13]", "[4] [4]") into one de-duplicated
+  // cluster link. Markers that already are link texts, e.g. "[1](http://...)", are left alone.
+  const linked = sanitized.replace(
+    /\[\d+\](?:[ \t]*,?[ \t]*\[\d+\])*(?!\()/g,
+    (run) => {
+      const markers = Array.from(new Set((run.match(/\d+/g) ?? []).map(Number)));
+      return `[[${markers.join(",")}]](${CITATION_HREF_PREFIX}${markers.join(",")})`;
+    },
+  );
 
   return linked.replace(/\u0000CODE(\d+)\u0000/g, (_m, idxStr: string) => {
     return codeStash[Number(idxStr)] ?? "";

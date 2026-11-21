@@ -1,0 +1,12 @@
+{
+ "rows": 117,
+ "rows_unresolved": 7,
+ "unresolved_evidence": 8,
+ "ambiguous_sheet_matches": 0,
+ "unresolved_sources": [
+  "spec::Cover",
+  "spec::Nội dung Message",
+  "spec::SCREEN-000",
+  "spec::Update"
+ ]
+}

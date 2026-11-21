@@ -52,9 +52,16 @@ class GeminiProvider:
             max_retries=2,
         )
         self._model = model or settings.llm_model
+        self._fallback = settings.gemini_fallback
+        # Set by complete(): which model answered, and the error if none did (evaluation uses
+        # these to record provenance and to avoid scoring an error message as an answer).
+        self.last_model: str | None = None
+        self.last_error: str | None = None
 
     def _get_candidate_models(self) -> list[str]:
         candidates = [self._model]
+        if not self._fallback:
+            return candidates
         for m in FALLBACK_GEMINI_MODELS:
             if m not in candidates:
                 candidates.append(m)
@@ -64,6 +71,8 @@ class GeminiProvider:
         models = self._get_candidate_models()
         last_exc: Exception | None = None
         max_tokens = int_opt(opts, "max_tokens", 4096)
+        self.last_model = None
+        self.last_error = None
 
         for model in models:
             # Try model up to 2 times for transient errors
@@ -76,6 +85,7 @@ class GeminiProvider:
                     )
                     content = response.choices[0].message.content or ""
                     if content:
+                        self.last_model = model
                         return content
                     logger.warning("Gemini model '%s' returned empty content, retrying/falling back...", model)
                     break
@@ -107,13 +117,17 @@ class GeminiProvider:
                         )
                         break
                     logger.error("Gemini API fatal error: %s", e)
+                    self.last_error = f"{type(e).__name__}: {e}"[:300]
                     return _format_friendly_error(e)
                 except Exception as e:
                     last_exc = e
                     logger.error("Unexpected error in Gemini complete: %s", e)
+                    self.last_error = f"{type(e).__name__}: {e}"[:300]
                     return _format_friendly_error(e)
 
-        return _format_friendly_error(last_exc or Exception("All Gemini models exhausted"))
+        final = last_exc or Exception("All Gemini models exhausted")
+        self.last_error = f"{type(final).__name__}: {final}"[:300]
+        return _format_friendly_error(final)
 
     async def stream(self, prompt: str, **opts: object) -> AsyncIterator[str]:
         models = self._get_candidate_models()

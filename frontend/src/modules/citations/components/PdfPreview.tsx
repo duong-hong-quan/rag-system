@@ -538,6 +538,7 @@ export function PdfPreview({
               onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
               className="p-1 rounded text-on-surface-variant hover:text-on-surface disabled:opacity-30 transition-colors cursor-pointer"
               title={t("citations.prevPage", "Trang trước")}
+              aria-label={t("citations.prevPage", "Trang trước")}
             >
               <span className="material-symbols-outlined text-[18px]">navigate_before</span>
             </button>
@@ -550,6 +551,7 @@ export function PdfPreview({
               onClick={() => setCurrentPage((p) => Math.min(numPages, p + 1))}
               className="p-1 rounded text-on-surface-variant hover:text-on-surface disabled:opacity-30 transition-colors cursor-pointer"
               title={t("citations.nextPage", "Trang sau")}
+              aria-label={t("citations.nextPage", "Trang sau")}
             >
               <span className="material-symbols-outlined text-[18px]">navigate_next</span>
             </button>
@@ -566,6 +568,7 @@ export function PdfPreview({
               }}
               className="p-1 rounded text-on-surface-variant hover:text-on-surface disabled:opacity-30 transition-colors cursor-pointer"
               title={t("citations.zoomOut", "Thu nhỏ")}
+              aria-label={t("citations.zoomOut", "Thu nhỏ")}
             >
               <span className="material-symbols-outlined text-[16px]">zoom_out</span>
             </button>
@@ -581,6 +584,7 @@ export function PdfPreview({
               }}
               className="p-1 rounded text-on-surface-variant hover:text-on-surface disabled:opacity-30 transition-colors cursor-pointer"
               title={t("citations.zoomIn", "Phóng to")}
+              aria-label={t("citations.zoomIn", "Phóng to")}
             >
               <span className="material-symbols-outlined text-[16px]">zoom_in</span>
             </button>
@@ -589,6 +593,7 @@ export function PdfPreview({
               onClick={fitToWidth}
               className="p-1 rounded text-on-surface-variant hover:text-on-surface transition-colors cursor-pointer"
               title={t("citations.fitWidth", "Khớp chiều rộng")}
+              aria-label={t("citations.fitWidth", "Khớp chiều rộng")}
             >
               <span className="material-symbols-outlined text-[16px]">fit_screen</span>
             </button>
@@ -600,6 +605,7 @@ export function PdfPreview({
               onClick={onOpenModal}
               className="p-1 rounded bg-surface-container-high border border-outline-variant/30 text-on-surface-variant hover:text-primary transition-colors cursor-pointer"
               title={t("citations.openInModal", "Phóng to toàn màn hình")}
+              aria-label={t("citations.openInModal", "Phóng to toàn màn hình")}
             >
               <span className="material-symbols-outlined text-[16px]">open_in_full</span>
             </button>

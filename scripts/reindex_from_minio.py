@@ -23,6 +23,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "backend" / "src
 
 from sqlalchemy import select  # noqa: E402
 
+import ragapp.persistence  # noqa: E402,F401  (registers every ORM mapper)
 from ragapp.core.db import session_scope  # noqa: E402
 from ragapp.embedding.sbert_embedder import get_embedder  # noqa: E402
 from ragapp.modules.ingestion.chunking.fixed_window import (  # noqa: E402
