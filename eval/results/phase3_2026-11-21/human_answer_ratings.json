@@ -1,0 +1,139 @@
+{
+ "rater": "one independent human annotator",
+ "answers": "test rows 0-19 (row 13 abstained), full pipeline, gemini-3-flash-preview",
+ "ratings": [
+  {
+   "row": 0,
+   "correct": 1,
+   "citation_support": 1,
+   "helpfulness": 5,
+   "note": ""
+  },
+  {
+   "row": 1,
+   "correct": 1,
+   "citation_support": 1,
+   "helpfulness": 5,
+   "note": ""
+  },
+  {
+   "row": 2,
+   "correct": 1,
+   "citation_support": 0,
+   "helpfulness": 4,
+   "note": "Hình ảnh minh họa cho câu trả lời hiện có thể không xem được."
+  },
+  {
+   "row": 3,
+   "correct": 1,
+   "citation_support": 1,
+   "helpfulness": 5,
+   "note": ""
+  },
+  {
+   "row": 4,
+   "correct": 1,
+   "citation_support": 1,
+   "helpfulness": 5,
+   "note": ""
+  },
+  {
+   "row": 5,
+   "correct": 1,
+   "citation_support": 1,
+   "helpfulness": 5,
+   "note": ""
+  },
+  {
+   "row": 6,
+   "correct": 1,
+   "citation_support": 1,
+   "helpfulness": 5,
+   "note": ""
+  },
+  {
+   "row": 7,
+   "correct": 1,
+   "citation_support": 1,
+   "helpfulness": 4,
+   "note": "Hình ảnh minh họa cho câu trả lời hiện có thể không xem được."
+  },
+  {
+   "row": 8,
+   "correct": 1,
+   "citation_support": 1,
+   "helpfulness": 5,
+   "note": ""
+  },
+  {
+   "row": 9,
+   "correct": 1,
+   "citation_support": 1,
+   "helpfulness": 5,
+   "note": ""
+  },
+  {
+   "row": 10,
+   "correct": 1,
+   "citation_support": 1,
+   "helpfulness": 5,
+   "note": ""
+  },
+  {
+   "row": 11,
+   "correct": 1,
+   "citation_support": 1,
+   "helpfulness": 5,
+   "note": ""
+  },
+  {
+   "row": 12,
+   "correct": 1,
+   "citation_support": 1,
+   "helpfulness": 5,
+   "note": ""
+  },
+  {
+   "row": 14,
+   "correct": 1,
+   "citation_support": 1,
+   "helpfulness": 5,
+   "note": ""
+  },
+  {
+   "row": 15,
+   "correct": 1,
+   "citation_support": 1,
+   "helpfulness": 5,
+   "note": ""
+  },
+  {
+   "row": 16,
+   "correct": 1,
+   "citation_support": 1,
+   "helpfulness": 5,
+   "note": ""
+  },
+  {
+   "row": 17,
+   "correct": 1,
+   "citation_support": 1,
+   "helpfulness": 5,
+   "note": ""
+  },
+  {
+   "row": 18,
+   "correct": 1,
+   "citation_support": 1,
+   "helpfulness": 5,
+   "note": ""
+  },
+  {
+   "row": 19,
+   "correct": 1,
+   "citation_support": 1,
+   "helpfulness": 5,
+   "note": ""
+  }
+ ]
+}

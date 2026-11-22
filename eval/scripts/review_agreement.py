@@ -1,9 +1,9 @@
-"""Compare the author's filled review workbooks with the LLM judgments.
+"""Compare the filled review workbooks (one independent human annotator) with the LLM judgments.
 
     backend/.venv/bin/python eval/scripts/review_agreement.py \
         eval/reports/phase3_2026-11-21/human_review eval/results/phase3_2026-11-21/review_agreement.json
 
-Reads 1_label_audit_77.xlsx and 2_answer_rating_19.xlsx (filled by the author), the LLM audit
+Reads 1_label_audit_77.xlsx and 2_answer_rating_19.xlsx (filled by the human annotator), the LLM audit
 (eval/datasets/annotations/test_annotator1_claude-opus-5.5.jsonl) and the LLM judge results
 (eval/results/phase3_2026-11-21/rq2_claude_judge.json). Writes metrics only (no text).
 """
@@ -73,7 +73,9 @@ def main(sheet_dir: str, out_path: str) -> None:
             "n": len(pairs), "raw_agreement": round(sum(x == y for x, y in pairs) / len(pairs), 3) if pairs else None,
             "cohen_kappa": kappa([p[0] for p in pairs], [p[1] for p in pairs])},
     }
-    report = {"rater": "author (one human rater)", "label_audit": audit_report, "answer_rating": answer_report}
+    report = {"rater": "one independent human annotator", "label_audit": audit_report, "answer_rating": answer_report,
+              "note": "kappa is uninformative when one rater gives nearly or exactly one value (U: 15/16 positive for "
+                      "both; answer correctness: 19/19 for the human); read raw agreement there"}
     Path(out_path).write_text(json.dumps(report, indent=1) + "\n", encoding="utf-8")
     print(json.dumps(report, indent=1))
 

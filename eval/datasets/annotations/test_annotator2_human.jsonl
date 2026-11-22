@@ -1,0 +1,77 @@
+{"idx": 0, "answerable": true, "L1_evidence_answers": 0, "L2_reference_supported": 1, "note": "Evidence chưa đủ các bước, còn thiếu việc truy cập server (như ssh, cd)"}
+{"idx": 1, "answerable": true, "L1_evidence_answers": 1, "L2_reference_supported": 1, "note": ""}
+{"idx": 2, "answerable": true, "L1_evidence_answers": 0, "L2_reference_supported": 0, "note": "Evidence chỉ đủ 3/9 trạng thái"}
+{"idx": 3, "answerable": true, "L1_evidence_answers": 0, "L2_reference_supported": 0, "note": "Thiếu evidence cho case 50 và 100"}
+{"idx": 4, "answerable": true, "L1_evidence_answers": 0, "L2_reference_supported": 0, "note": "Thiếu evidence cho 自社住所 (địa chỉ nhà phân phối)"}
+{"idx": 5, "answerable": true, "L1_evidence_answers": 1, "L2_reference_supported": 1, "note": ""}
+{"idx": 6, "answerable": true, "L1_evidence_answers": 1, "L2_reference_supported": 1, "note": ""}
+{"idx": 7, "answerable": true, "L1_evidence_answers": 1, "L2_reference_supported": 1, "note": ""}
+{"idx": 8, "answerable": true, "L1_evidence_answers": 1, "L2_reference_supported": 1, "note": ""}
+{"idx": 9, "answerable": true, "L1_evidence_answers": 1, "L2_reference_supported": 1, "note": ""}
+{"idx": 10, "answerable": true, "L1_evidence_answers": 1, "L2_reference_supported": 1, "note": ""}
+{"idx": 11, "answerable": true, "L1_evidence_answers": 1, "L2_reference_supported": 1, "note": ""}
+{"idx": 12, "answerable": true, "L1_evidence_answers": 1, "L2_reference_supported": 1, "note": ""}
+{"idx": 13, "answerable": true, "L1_evidence_answers": 1, "L2_reference_supported": 0, "note": "Evidence không có số lượng, đơn giá và trường disable"}
+{"idx": 14, "answerable": true, "L1_evidence_answers": 1, "L2_reference_supported": 1, "note": ""}
+{"idx": 15, "answerable": true, "L1_evidence_answers": 1, "L2_reference_supported": 1, "note": ""}
+{"idx": 16, "answerable": true, "L1_evidence_answers": 1, "L2_reference_supported": 1, "note": ""}
+{"idx": 17, "answerable": true, "L1_evidence_answers": 1, "L2_reference_supported": 1, "note": ""}
+{"idx": 18, "answerable": true, "L1_evidence_answers": 1, "L2_reference_supported": 1, "note": ""}
+{"idx": 19, "answerable": true, "L1_evidence_answers": 1, "L2_reference_supported": 1, "note": ""}
+{"idx": 20, "answerable": true, "L1_evidence_answers": 1, "L2_reference_supported": 1, "note": ""}
+{"idx": 21, "answerable": true, "L1_evidence_answers": 1, "L2_reference_supported": 0, "note": "Đáp án nói về \"Entity Framework\" là tên framework thêm vào."}
+{"idx": 22, "answerable": true, "L1_evidence_answers": 0, "L2_reference_supported": 0, "note": "Evidence chỉ có \"Không làm\", không nói gì về quên mật khẩu."}
+{"idx": 23, "answerable": true, "L1_evidence_answers": 1, "L2_reference_supported": 1, "note": ""}
+{"idx": 24, "answerable": true, "L1_evidence_answers": 1, "L2_reference_supported": 1, "note": ""}
+{"idx": 25, "answerable": true, "L1_evidence_answers": 1, "L2_reference_supported": 0, "note": "Evidence không có case 50 và 100"}
+{"idx": 26, "answerable": true, "L1_evidence_answers": 1, "L2_reference_supported": 1, "note": ""}
+{"idx": 27, "answerable": true, "L1_evidence_answers": 1, "L2_reference_supported": 1, "note": ""}
+{"idx": 28, "answerable": true, "L1_evidence_answers": 1, "L2_reference_supported": 1, "note": ""}
+{"idx": 29, "answerable": true, "L1_evidence_answers": 1, "L2_reference_supported": 1, "note": ""}
+{"idx": 30, "answerable": true, "L1_evidence_answers": 1, "L2_reference_supported": 1, "note": ""}
+{"idx": 31, "answerable": true, "L1_evidence_answers": 1, "L2_reference_supported": 1, "note": ""}
+{"idx": 32, "answerable": true, "L1_evidence_answers": 1, "L2_reference_supported": 1, "note": ""}
+{"idx": 33, "answerable": true, "L1_evidence_answers": 1, "L2_reference_supported": 1, "note": ""}
+{"idx": 34, "answerable": true, "L1_evidence_answers": 1, "L2_reference_supported": 1, "note": ""}
+{"idx": 35, "answerable": true, "L1_evidence_answers": 1, "L2_reference_supported": 1, "note": ""}
+{"idx": 36, "answerable": true, "L1_evidence_answers": 1, "L2_reference_supported": 1, "note": ""}
+{"idx": 37, "answerable": true, "L1_evidence_answers": 1, "L2_reference_supported": 1, "note": ""}
+{"idx": 38, "answerable": true, "L1_evidence_answers": 1, "L2_reference_supported": 1, "note": ""}
+{"idx": 39, "answerable": true, "L1_evidence_answers": 1, "L2_reference_supported": 1, "note": ""}
+{"idx": 40, "answerable": true, "L1_evidence_answers": 1, "L2_reference_supported": 1, "note": ""}
+{"idx": 41, "answerable": true, "L1_evidence_answers": 1, "L2_reference_supported": 1, "note": ""}
+{"idx": 42, "answerable": true, "L1_evidence_answers": 1, "L2_reference_supported": 1, "note": ""}
+{"idx": 43, "answerable": true, "L1_evidence_answers": 1, "L2_reference_supported": 1, "note": ""}
+{"idx": 44, "answerable": true, "L1_evidence_answers": 1, "L2_reference_supported": 1, "note": ""}
+{"idx": 45, "answerable": true, "L1_evidence_answers": 1, "L2_reference_supported": 1, "note": ""}
+{"idx": 46, "answerable": true, "L1_evidence_answers": 1, "L2_reference_supported": 1, "note": ""}
+{"idx": 47, "answerable": true, "L1_evidence_answers": 1, "L2_reference_supported": 1, "note": ""}
+{"idx": 48, "answerable": true, "L1_evidence_answers": 1, "L2_reference_supported": 1, "note": ""}
+{"idx": 49, "answerable": true, "L1_evidence_answers": 1, "L2_reference_supported": 1, "note": ""}
+{"idx": 50, "answerable": false, "U_valid_unanswerable": 1, "note": ""}
+{"idx": 51, "answerable": true, "L1_evidence_answers": 1, "L2_reference_supported": 1, "note": ""}
+{"idx": 52, "answerable": true, "L1_evidence_answers": 1, "L2_reference_supported": 1, "note": ""}
+{"idx": 53, "answerable": true, "L1_evidence_answers": 1, "L2_reference_supported": 1, "note": ""}
+{"idx": 54, "answerable": true, "L1_evidence_answers": 1, "L2_reference_supported": 1, "note": ""}
+{"idx": 55, "answerable": false, "U_valid_unanswerable": 1, "note": ""}
+{"idx": 56, "answerable": true, "L1_evidence_answers": 1, "L2_reference_supported": 1, "note": ""}
+{"idx": 57, "answerable": true, "L1_evidence_answers": 1, "L2_reference_supported": 1, "note": ""}
+{"idx": 58, "answerable": false, "U_valid_unanswerable": 1, "note": ""}
+{"idx": 59, "answerable": true, "L1_evidence_answers": 1, "L2_reference_supported": 1, "note": ""}
+{"idx": 60, "answerable": true, "L1_evidence_answers": 1, "L2_reference_supported": 0, "note": "Evidence không có nói về download PDF"}
+{"idx": 61, "answerable": true, "L1_evidence_answers": 1, "L2_reference_supported": 1, "note": ""}
+{"idx": 62, "answerable": false, "U_valid_unanswerable": 1, "note": ""}
+{"idx": 63, "answerable": false, "U_valid_unanswerable": 1, "note": ""}
+{"idx": 64, "answerable": false, "U_valid_unanswerable": 1, "note": ""}
+{"idx": 65, "answerable": false, "U_valid_unanswerable": 1, "note": ""}
+{"idx": 66, "answerable": false, "U_valid_unanswerable": 1, "note": ""}
+{"idx": 67, "answerable": false, "U_valid_unanswerable": 0, "note": "Đáp án chỉ nói chức năng quên mật khẩu không làm, không thể khẳng định không có SMTP"}
+{"idx": 68, "answerable": false, "U_valid_unanswerable": 1, "note": ""}
+{"idx": 69, "answerable": false, "U_valid_unanswerable": 1, "note": ""}
+{"idx": 70, "answerable": false, "U_valid_unanswerable": 1, "note": ""}
+{"idx": 71, "answerable": false, "U_valid_unanswerable": 1, "note": ""}
+{"idx": 72, "answerable": false, "U_valid_unanswerable": 1, "note": ""}
+{"idx": 73, "answerable": false, "U_valid_unanswerable": 1, "note": ""}
+{"idx": 74, "answerable": false, "U_valid_unanswerable": 1, "note": ""}
+{"idx": 75, "answerable": false, "U_valid_unanswerable": null, "note": ""}
+{"idx": 76, "answerable": false, "U_valid_unanswerable": null, "note": ""}
