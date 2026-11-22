@@ -160,7 +160,7 @@ I thank my supervisor, \textbf{Dr.~Huynh Cong Viet Ngu}, for his guidance and fe
 
 I also thank the faculty and staff of the Master of Software Engineering program for their teaching and support during my studies.
 
-I thank the company that owns the OPEN EX documentation for permission to use it as the evaluation corpus. I am grateful to my family and colleagues for their encouragement during the implementation and evaluation work.
+I thank the company that owns the OPEN EX documentation for permission to use it as the evaluation corpus, and \textbf{Le Thanh Vinh}, Software Engineer at SP1, TGL Solutions, who audited the test labels and rated the system's answers. I am grateful to my family and colleagues for their encouragement during the implementation and evaluation work.
 
 \newpage
 % --------------------------------- ABSTRACT -----------------------------------
@@ -816,7 +816,7 @@ This chapter reports the evaluation. Retrieval (RQ1), abstention and the retriev
 
 \textbf{Question set.} The benchmark has 194 questions: 95 lookup, 21 aggregate, 10 date, 31 multi-turn and 37 unanswerable. Four of the multi-turn questions are also unanswerable, so 41 questions (21.1\%) require abstention. Each answerable question carries a reference answer and one or more evidence fragments copied verbatim from a named source (file and sheet). Questions, answers and evidence were drafted with an LLM and then checked by script: every evidence fragment occurs in exactly the named source (194/194 rows pass \texttt{ground\_check}). The set is therefore a \emph{silver} standard. Instead of the planned review by two human annotators with adjudication, it was audited by one independent human annotator and by an LLM (below). The set was split 60/40 into development (117) and test (77) questions, stratified by question type with seed 42 (\texttt{dataset\_tools split}).
 
-\textbf{Label audit.} The 77 test questions were audited independently by one human annotator and by an LLM (Claude Opus 5.5), using the same written guidelines and the same spreadsheet (\texttt{eval/datasets/annotations/GUIDELINES.md}). For answerable questions, the audit records whether the evidence answers the question (L1) and whether every claim of the reference answer is supported by the evidence (L2). For unanswerable questions, it records whether the corpus indeed lacks the answer (U); both auditors could consult the source documents. Table~\ref{tab:audit} summarises the result.
+\textbf{Label audit.} The 77 test questions were audited independently by one human annotator, a software engineer at TGL Solutions, and by an LLM (Claude Opus 5.5), using the same written guidelines and the same spreadsheet (\texttt{eval/datasets/annotations/GUIDELINES.md}). For answerable questions, the audit records whether the evidence answers the question (L1) and whether every claim of the reference answer is supported by the evidence (L2). For unanswerable questions, it records whether the corpus indeed lacks the answer (U); both auditors could consult the source documents. Table~\ref{tab:audit} summarises the result.
 
 \begin{table}[htbp]
 \centering
@@ -1049,7 +1049,7 @@ No request failed at any level. Without re-ranking, throughput peaks at about 12
 
 \section{Human Evaluation}
 \label{sec:eval_human}
-Objective O5 called for a blind study in which at least five practitioners rate at least 50 answers. A reduced version was carried out: one independent annotator rated the 19 answers of Table~\ref{tab:ragas_results}, blind to the LLM judge's verdicts, using the rubric of Appendix~\ref{app:human_rubric}. For each answer, the annotator recorded whether it is correct (yes/no) against the source documents, whether its cited passages support it (yes/no), and how helpful it is (1--5). An answer is \emph{acceptable or better} if it is correct, supported and rated at least 3 for helpfulness (\texttt{human\_eval/rubric.py}).
+Objective O5 called for a blind study in which at least five practitioners rate at least 50 answers. A reduced version was carried out: one annotator, a software engineer at TGL Solutions (the company that produced the specification), rated the 19 answers of Table~\ref{tab:ragas_results}, blind to the LLM judge's verdicts, using the rubric of Appendix~\ref{app:human_rubric}. For each answer, the annotator recorded whether it is correct (yes/no) against the source documents, whether its cited passages support it (yes/no), and how helpful it is (1--5). An answer is \emph{acceptable or better} if it is correct, supported and rated at least 3 for helpfulness (\texttt{human\_eval/rubric.py}).
 
 \begin{table}[htbp]
 \centering
@@ -1113,7 +1113,7 @@ Arms compared within one run share the same database state, chunks, gold mapping
 The corpus is small (about 84k characters), comes from a single project, and mixes Vietnamese, Japanese and English. The questions were generated rather than collected from users. The findings about encoder language coverage, true-BM25 fusion and native spreadsheet indexing are likely to matter for other mixed-language technical documentation, but the specific numbers and tuned constants should not be expected to transfer.
 
 \subsection{Construct Validity}
-Recall@5 and MRR measure whether a listed gold chunk is retrieved, not whether the final answer is right. Generation-level metrics rely on an LLM judge and inherit its biases. The human rating of the same 19 answers agrees with the judge on 84\% of them and is, if anything, more lenient, but one rater on 19 answers cannot establish the judge's validity in general.
+Recall@5 and MRR measure whether a listed gold chunk is retrieved, not whether the final answer is right. The human annotator works at the company that wrote the specification. This makes the judgements well informed, but the annotator may read intended meanings into the documents more readily than an outside reader would, and may be inclined to rate the documentation, and an assistant built on it, favourably. Generation-level metrics rely on an LLM judge and inherit its biases. The human rating of the same 19 answers agrees with the judge on 84\% of them and is, if anything, more lenient, but one rater on 19 answers cannot establish the judge's validity in general.
 
 \section{Ethics and Data Handling}
 \label{sec:ethics}
