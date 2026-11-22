@@ -1,0 +1,40 @@
+{
+ "rater": "one independent human annotator",
+ "label_audit": {
+  "L1": {
+   "n": 59,
+   "author_positive": 54,
+   "llm_positive": 51,
+   "raw_agreement": 0.915,
+   "cohen_kappa": 0.571
+  },
+  "L2": {
+   "n": 59,
+   "author_positive": 51,
+   "llm_positive": 47,
+   "raw_agreement": 0.932,
+   "cohen_kappa": 0.761
+  },
+  "U": {
+   "n": 16,
+   "author_positive": 15,
+   "llm_positive": 15,
+   "raw_agreement": 0.875,
+   "cohen_kappa": -0.067
+  }
+ },
+ "answer_rating": {
+  "n_rated": 19,
+  "n_total": 19,
+  "correct_rate": 1.0,
+  "supported_rate": 0.947,
+  "helpfulness_mean": 4.89,
+  "acceptable_rate": 0.947,
+  "agreement_author_correct_vs_llm_fully_faithful": {
+   "n": 19,
+   "raw_agreement": 0.842,
+   "cohen_kappa": 0.0
+  }
+ },
+ "note": "kappa is uninformative when one rater gives nearly or exactly one value (U: 15/16 positive for both; answer correctness: 19/19 for the human); read raw agreement there"
+}

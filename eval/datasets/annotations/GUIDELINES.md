@@ -3,9 +3,9 @@
 Purpose: check the LLM-drafted silver labels of `eval/datasets/test.jsonl` (77 questions)
 before they are used as gold. Annotators work independently and label every row.
 
-**Annotators in this project are LLMs, not people.** Annotator 1 is Claude Opus 5.5 and
-annotator 2 is a Gemini model. Agreement between them is reported as agreement between two
-automated annotators. It does not replace the two-human annotation planned in the proposal.
+Two independent auditors labelled the rows with these guidelines (the human left two U labels blank): one human annotator
+(`test_annotator2_human.jsonl`) and an LLM, Claude Opus 5.5 (`test_annotator1_claude-opus-5.5.jsonl`).
+Agreement between them is in `eval/results/phase3_2026-11-21/review_agreement.json`.
 
 ## Labels
 
@@ -29,6 +29,6 @@ Give a one-line reason for every 0.
 
 ## Files
 
-- `test_annotator1_claude-opus-5.5.jsonl`: annotator 1.
-- `test_annotator2_<model>.jsonl`: annotator 2.
-- `agreement.json`: Cohen's kappa and raw agreement per label (`eval/scripts/annotation_agreement.py`).
+- `test_annotator1_claude-opus-5.5.jsonl`: annotator 1 (LLM).
+- `test_annotator2_human.jsonl`: annotator 2 (human); labels and short notes only.
+- Agreement: `eval/scripts/review_agreement.py` -> `eval/results/phase3_2026-11-21/review_agreement.json`.
