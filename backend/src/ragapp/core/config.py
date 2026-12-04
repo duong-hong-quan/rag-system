@@ -157,6 +157,10 @@ class Settings(BaseSettings):
     auth_cookie_domain: str | None = None
     auth_allowed_domains: list[str] = ["tgl-sol.com", "tgl-sol.net"]
     auth_admin_emails: list[str] = ["admin@tgl-sol.com", "admin@tgl-sol.net"]
+    # Header-based identity (x-user-id / x-access-tags without a Bearer token) is a
+    # development and test convenience. None = allowed unless env == "production";
+    # production refuses to start with it forced on (see _check_production_secrets).
+    auth_allow_header_identity: bool | None = None
 
     # --- OpenProject Sync Remote Service ---
     # When set to an HTTP URL (e.g. "http://openproject-sync:8001" or a remote machine with a whitelisted IP),
@@ -173,7 +177,18 @@ class Settings(BaseSettings):
                 "RAGAPP_AUTH_JWT_SECRET must be set to a random value of at least 32 "
                 "characters when RAGAPP_ENV=production"
             )
+        if self.env == "production" and self.auth_allow_header_identity:
+            raise ValueError(
+                "RAGAPP_AUTH_ALLOW_HEADER_IDENTITY must not be enabled when RAGAPP_ENV=production"
+            )
         return self
+
+    @property
+    def header_identity_enabled(self) -> bool:
+        """Whether x-user-id / x-access-tags may identify a caller without a token."""
+        if self.auth_allow_header_identity is None:
+            return self.env != "production"
+        return self.auth_allow_header_identity
 
 
 @lru_cache

@@ -279,7 +279,8 @@ Auto-generated — do not edit by hand.
 │   │   │   ├── 0014_resource_policies.py
 │   │   │   ├── 0015_add_created_by_email.py
 │   │   │   ├── 0016_access_tags_table.py
-│   │   │   └── 0017_refresh_tokens_table.py
+│   │   │   ├── 0017_refresh_tokens_table.py
+│   │   │   └── 0018_embedding_dim_hnsw.py
 │   │   ├── env.py
 │   │   └── script.py.mako
 │   ├── src/
@@ -322,10 +323,15 @@ Auto-generated — do not edit by hand.
 │   │       │   ├── abstention.py
 │   │       │   ├── citation_eval.py
 │   │       │   ├── dataset_builder.py
+│   │       │   ├── dataset_tools.py
+│   │       │   ├── ground_check.py
 │   │       │   ├── harness.py
+│   │       │   ├── ingest_corpus.py
 │   │       │   ├── injection_eval.py
+│   │       │   ├── make_report.py
 │   │       │   ├── ragas_eval.py
 │   │       │   ├── ragas_run.py
+│   │       │   ├── resolve_gold.py
 │   │       │   ├── retrieval_metrics.py
 │   │       │   ├── run_experiments.py
 │   │       │   ├── stats.py
@@ -451,6 +457,7 @@ Auto-generated — do not edit by hand.
 │   │       │       ├── fusion.py
 │   │       │       ├── hybrid_retriever.py
 │   │       │       ├── lexical_bm25.py
+│   │       │       ├── lexical_factory.py
 │   │       │       ├── models.py
 │   │       │       ├── passage_factory.py
 │   │       │       ├── repository.py
@@ -511,16 +518,22 @@ Auto-generated — do not edit by hand.
 │   │       ├── test_citation_mapper.py
 │   │       ├── test_citation_verifier.py
 │   │       ├── test_config_security.py
+│   │       ├── test_cross_encoder_head.py
+│   │       ├── test_dataset_tools.py
 │   │       ├── test_eval_stats.py
 │   │       ├── test_excel_to_pdf.py
 │   │       ├── test_fixed_window_chunker.py
 │   │       ├── test_fusion.py
+│   │       ├── test_gemini_fallback_switch.py
 │   │       ├── test_gemini_provider.py
 │   │       ├── test_guardrail.py
+│   │       ├── test_header_identity.py
 │   │       ├── test_human_eval_sampler.py
 │   │       ├── test_ingestion_jobs.py
 │   │       ├── test_injection_eval.py
 │   │       ├── test_intent_classifier.py
+│   │       ├── test_lexical_factory.py
+│   │       ├── test_make_report.py
 │   │       ├── test_notifications.py
 │   │       ├── test_openproject_sync.py
 │   │       ├── test_pdf_docx_structure.py
@@ -530,8 +543,12 @@ Auto-generated — do not edit by hand.
 │   │       ├── test_project_tags_and_members.py
 │   │       ├── test_prompt_rewriter.py
 │   │       ├── test_query_cache_and_resilience.py
+│   │       ├── test_rerank_query.py
+│   │       ├── test_resolve_gold_and_ground_check.py
+│   │       ├── test_sbert_embedder_prefix.py
 │   │       ├── test_sheet_grid.py
 │   │       ├── test_superadmin_auth.py
+│   │       ├── test_xlsx_index_mode.py
 │   │       ├── test_xlsx_layout.py
 │   │       └── test_xlsx_parser.py
 │   ├── .env.example
@@ -540,11 +557,27 @@ Auto-generated — do not edit by hand.
 ├── docs/
 │   ├── openapi/
 │   │   └── README.md
+│   ├── thesis/
+│   │   ├── figures/
+│   │   │   ├── ui_abstain.png
+│   │   │   └── ui_chat_citation.png
+│   │   ├── DEFENSE_SLIDES.pptx
+│   │   ├── PRESENTATION_OUTLINE.md
+│   │   ├── STUDY_GUIDE.md
+│   │   ├── STUDY_GUIDE.pdf
+│   │   ├── STUDY_GUIDE_DEEP.md
+│   │   ├── STUDY_GUIDE_DEEP.pdf
+│   │   ├── proposal.tex
+│   │   ├── report.pdf
+│   │   └── report.tex
 │   ├── CODING_RULES.md
+│   ├── DATASET.md
+│   ├── DATA_INTAKE.md
 │   ├── EVAL_PROTOCOL.md
 │   ├── KNOWLEDGE_TREE.md
 │   ├── LEGACY_MODULE_MAP.md
 │   ├── REPRODUCE.md
+│   ├── THESIS_VS_CODE.md
 │   ├── THREAT_MODEL.md
 │   └── VPS_DEPLOYMENT_GUIDE.md
 ├── eval/
@@ -552,14 +585,78 @@ Auto-generated — do not edit by hand.
 │   │   ├── README.md
 │   │   └── sample_policy.md
 │   ├── datasets/
+│   │   ├── annotations/
+│   │   │   ├── GUIDELINES.md
+│   │   │   ├── test_annotator1_claude-opus-5.5.jsonl
+│   │   │   └── test_annotator2_human.jsonl
+│   │   ├── authoring/
+│   │   │   └── author_silver.py
 │   │   ├── build_dataset.py
+│   │   ├── corpus_manifest.json
+│   │   ├── dev.jsonl
 │   │   ├── injection_cases.jsonl
 │   │   ├── queries.jsonl
-│   │   └── queries_seed.example.jsonl
+│   │   ├── queries_seed.example.jsonl
+│   │   ├── queries_silver.jsonl
+│   │   ├── rq2_sample20.jsonl
+│   │   └── test.jsonl
 │   ├── loadtest/
 │   │   └── locustfile.py
-│   └── reports/
-│       └── .gitkeep
+│   ├── reports/
+│   │   └── .gitkeep
+│   ├── results/
+│   │   └── phase3_2026-11-21/
+│   │       ├── scripts/
+│   │       │   ├── diag_rewrite.py
+│   │       │   ├── dump_candidates.py
+│   │       │   ├── probe.py
+│   │       │   ├── probe2.py
+│   │       │   ├── rerank_dev.sh
+│   │       │   ├── rerank_gpu.py
+│   │       │   └── sweep_native.sh
+│   │       ├── README.md
+│   │       ├── abstention_test.json
+│   │       ├── bge_sweep_k60_wd0.7.json
+│   │       ├── bge_sweep_k60_wd1.0.json
+│   │       ├── diag_rewrite_dev.txt
+│   │       ├── failure_analysis_dev_hybrid.json
+│   │       ├── final_test_rerank.json
+│   │       ├── human_answer_ratings.json
+│   │       ├── ingest.json
+│   │       ├── latency_sequential.json
+│   │       ├── load_pipeline_norerank.json
+│   │       ├── load_pipeline_rerank.json
+│   │       ├── minilm_sweep_k20_wd0.5.json
+│   │       ├── minilm_sweep_k20_wd1.0.json
+│   │       ├── minilm_sweep_k60_wd0.2.json
+│   │       ├── minilm_sweep_k60_wd0.3.json
+│   │       ├── minilm_sweep_k60_wd0.5.json
+│   │       ├── minilm_sweep_k60_wd1.0.json
+│   │       ├── native_dev_k20_wd0.5.json
+│   │       ├── native_dev_k20_wd1.0.json
+│   │       ├── native_dev_k60_wd0.3.json
+│   │       ├── native_dev_k60_wd0.5.json
+│   │       ├── native_dev_k60_wd0.7.json
+│   │       ├── native_dev_k60_wd1.0.json
+│   │       ├── native_resolve_dev.json
+│   │       ├── native_resolve_test.json
+│   │       ├── native_test_final.json
+│   │       ├── rerank_dev_bge-reranker-v2-m3.json
+│   │       ├── rerank_dev_mmarco-mMiniLMv2-L12-H384-v1.json
+│   │       ├── resolve_gold.json
+│   │       ├── retrieval_dev.json
+│   │       ├── retrieval_test.json
+│   │       ├── review_agreement.json
+│   │       ├── rq2_claude_judge.json
+│   │       └── tau_calibration_dev.json
+│   └── scripts/
+│       ├── claim_evidence.py
+│       ├── export_results.py
+│       ├── load_pipeline.py
+│       ├── make_review_sheets.py
+│       ├── review_agreement.py
+│       ├── rq2_claude_judgments.py
+│       └── rq2_daily.sh
 ├── frontend/
 │   ├── e2e/
 │   │   ├── helpers/
@@ -644,6 +741,9 @@ Auto-generated — do not edit by hand.
 │   │   │   │   │   ├── SheetPreview.tsx
 │   │   │   │   │   ├── SnippetMarkdown.tsx
 │   │   │   │   │   └── SnippetTable.tsx
+│   │   │   │   ├── hooks/
+│   │   │   │   │   └── useSourceFileActions.ts
+│   │   │   │   ├── highlight.ts
 │   │   │   │   ├── markers.ts
 │   │   │   │   ├── normalizeCitation.ts
 │   │   │   │   └── registry.ts
@@ -760,7 +860,8 @@ Auto-generated — do not edit by hand.
 │   └── tsconfig.json
 ├── infra/
 │   ├── ci/
-│   │   └── README.md
+│   │   ├── README.md
+│   │   └── thesis-eval.yml
 │   ├── docker/
 │   │   ├── upstreams/
 │   │   │   ├── backend.conf
@@ -789,6 +890,42 @@ Auto-generated — do not edit by hand.
 │       ├── pyproject.toml
 │       ├── requirements.txt
 │       └── schemas.py
+├── test-results/
+│   ├── frontend-e2e-auth-and-star-366c1-le-and-blocks-Open-Redirect/
+│   │   └── error-context.md
+│   ├── frontend-e2e-auth-and-star-69b60-and-loads-Dashboard-cleanly/
+│   │   └── error-context.md
+│   ├── frontend-e2e-chat-and-cita-48a7e-indices-into-citation-pills/
+│   │   └── error-context.md
+│   ├── frontend-e2e-chat-and-cita-76e85--playground-to-chat-cleanly/
+│   │   └── error-context.md
+│   ├── frontend-e2e-chat-and-cita-caa44-s-cache-hit-badge-on-repeat/
+│   │   └── error-context.md
+│   ├── frontend-e2e-documents-and-61e81-ow-s-exact-document-version/
+│   │   └── error-context.md
+│   ├── frontend-e2e-documents-and-82a35-nly-to-documents-tab-upload/
+│   │   └── error-context.md
+│   ├── frontend-e2e-ingest-to-rag-75922-plicates-SHA-256-re-uploads/
+│   │   └── error-context.md
+│   ├── frontend-e2e-members-and-a-4877d-tab-without-fabricated-rows/
+│   │   └── error-context.md
+│   ├── frontend-e2e-members-and-a-927cf--mobile-overflow-at-390x844/
+│   │   └── error-context.md
+│   ├── frontend-e2e-rbac-route-gu-08f10-d-admin-via-PageAccessGuard/
+│   │   └── error-context.md
+│   ├── frontend-e2e-rbac-route-gu-13f78-cuments-and-chat-accessible/
+│   │   └── error-context.md
+│   ├── frontend-e2e-resilience-an-180f4-lure-and-recovers-via-retry/
+│   │   └── error-context.md
+│   ├── frontend-e2e-resilience-an-4ab25--on-documents-upload-studio/
+│   │   └── error-context.md
+│   ├── frontend-e2e-resilience-an-52cbd--Light-theme-and-VI-EN-i18n/
+│   │   └── error-context.md
+│   ├── frontend-e2e-resilience-an-ff725-hout-locking-the-chat-input/
+│   │   └── error-context.md
+│   ├── frontend-e2e-shell-theme-i-c3187-t-Antd-deprecation-warnings/
+│   │   └── error-context.md
+│   └── .last-run.json
 ├── .dockerignore
 ├── .env.example
 ├── .env.production.example
