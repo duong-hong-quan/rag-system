@@ -525,6 +525,7 @@ Auto-generated — do not edit by hand.
 │   │       ├── test_eval_stats.py
 │   │       ├── test_excel_to_pdf.py
 │   │       ├── test_fixed_window_chunker.py
+│   │       ├── test_followup_context.py
 │   │       ├── test_fusion.py
 │   │       ├── test_gemini_fallback_switch.py
 │   │       ├── test_gemini_provider.py
@@ -561,7 +562,17 @@ Auto-generated — do not edit by hand.
 │   ├── openapi/
 │   │   └── README.md
 │   ├── thesis/
+│   │   ├── figures/
+│   │   │   ├── ui_abstain.png
+│   │   │   └── ui_chat_citation.png
+│   │   ├── DEFENSE_SLIDES.pptx
+│   │   ├── PRESENTATION_OUTLINE.md
+│   │   ├── STUDY_GUIDE.md
+│   │   ├── STUDY_GUIDE.pdf
+│   │   ├── STUDY_GUIDE_DEEP.md
+│   │   ├── STUDY_GUIDE_DEEP.pdf
 │   │   ├── proposal.tex
+│   │   ├── report.pdf
 │   │   └── report.tex
 │   ├── CODING_RULES.md
 │   ├── DATASET.md
