@@ -3,11 +3,13 @@ import json
 import uuid
 from collections.abc import AsyncIterator
 
-from fastapi import APIRouter, Response
+from fastapi import APIRouter, HTTPException, Response
 from fastapi.responses import StreamingResponse
 
 from ragapp.api.deps import Caller, DbSession, QueryPipelineDep
 from ragapp.core.db import session_scope
+from ragapp.core.security import may_query_all_projects, verify_project_access
+from ragapp.modules.conversations.access import can_access_conversation
 from ragapp.modules.conversations.repository import ConversationRepository
 from ragapp.modules.query_pipeline.schemas import CitationOut, QueryRequest, QueryResponse
 from ragapp.modules.retrieval.access_filter import AccessFilter
@@ -35,6 +37,18 @@ async def _resolve_conversation_and_history(
         except ValueError:
             project_uuid = None
 
+    # Authorise before anything is read from or written to the conversation.
+    if conv and not can_access_conversation(conv, caller):
+        raise HTTPException(status_code=404, detail="Conversation not found")
+
+    effective_project_id = project_uuid or (conv.project_id if conv else None)
+    if effective_project_id:
+        effective_tags = await verify_project_access(effective_project_id, caller, repo._session)
+    elif may_query_all_projects(caller):
+        effective_tags = caller.access_tags
+    else:
+        raise HTTPException(status_code=400, detail="Vui lòng chọn dự án trước khi đặt câu hỏi")
+
     history: list[dict[str, str]] = []
     if conv and conv.messages:
         history = [
@@ -56,14 +70,6 @@ async def _resolve_conversation_and_history(
     # Save user prompt and commit immediately
     await repo.add_message(conversation_id=conv.id, role="user", content=request.query)
     await repo._session.commit()
-
-    effective_project_id = project_uuid or (conv.project_id if conv else None)
-    if effective_project_id:
-        from ragapp.core.security import verify_project_access
-
-        effective_tags = await verify_project_access(effective_project_id, caller, repo._session)
-    else:
-        effective_tags = caller.access_tags
 
     access_filter = AccessFilter.from_tags(effective_tags, project_id=effective_project_id)
     return conv, history, access_filter
