@@ -2,9 +2,11 @@
 
 import uuid
 
-from fastapi import APIRouter, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, status
 
 from ragapp.api.deps import Caller, DbSession
+from ragapp.modules.auth.schemas import UserProfile
+from ragapp.modules.auth.security import require_super_admin
 from ragapp.modules.notifications.models import Notification
 from ragapp.modules.notifications.repository import NotificationRepository
 from ragapp.modules.notifications.schemas import (
@@ -46,10 +48,11 @@ async def list_notifications(
 
 @router.patch("/{notification_id}/read", response_model=dict)
 async def mark_notification_read(
-    notification_id: uuid.UUID, session: DbSession
+    notification_id: uuid.UUID, caller: Caller, session: DbSession
 ) -> dict:
     repo = NotificationRepository(session)
-    updated = await repo.mark_as_read(notification_id)
+    email = caller.email or (caller.user_id if "@" in caller.user_id else None)
+    updated = await repo.mark_as_read(notification_id, user_email=email)
     if not updated:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
@@ -72,7 +75,9 @@ async def mark_all_notifications_read(
 
 @router.post("", response_model=NotificationOut, status_code=201)
 async def create_notification(
-    request: NotificationCreateRequest, session: DbSession
+    request: NotificationCreateRequest,
+    session: DbSession,
+    current_user: UserProfile = Depends(require_super_admin),
 ) -> NotificationOut:
     repo = NotificationRepository(session)
     notif = Notification(

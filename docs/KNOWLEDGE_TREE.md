@@ -526,6 +526,8 @@ Auto-generated — do not edit by hand.
 │   │       ├── test_content_disposition.py
 │   │       ├── test_cross_encoder_head.py
 │   │       ├── test_dataset_tools.py
+│   │       ├── test_document_tag_access.py
+│   │       ├── test_endpoint_auth.py
 │   │       ├── test_eval_stats.py
 │   │       ├── test_excel_pdf_engines.py
 │   │       ├── test_excel_to_pdf.py

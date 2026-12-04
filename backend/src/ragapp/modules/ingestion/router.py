@@ -10,11 +10,19 @@ from fastapi.responses import StreamingResponse
 from ragapp.api.deps import DbSession
 from ragapp.core.config import get_settings
 from ragapp.core.db import session_scope
-from ragapp.core.rbac import ADMIN_ROLES, EDITOR_ROLES, check_project_membership, is_global_admin
+from ragapp.core.rbac import (
+    ADMIN_ROLES,
+    EDITOR_ROLES,
+    can_read_tags,
+    check_project_membership,
+    is_global_admin,
+    readable_tags,
+)
 from ragapp.embedding.sbert_embedder import get_embedder
 from ragapp.modules.auth.schemas import UserProfile
-from ragapp.modules.auth.security import get_current_user, get_optional_user
+from ragapp.modules.auth.security import get_current_user
 from ragapp.modules.citations.sheet_grid import SheetGridOut, build_sheet_grid, workbook_cache
+from ragapp.modules.identity_project.repository import ProjectMemberRepository
 from ragapp.modules.ingestion.chunking.fixed_window import FixedWindowChunker
 from ragapp.modules.ingestion.converters.excel_to_pdf import convert_xlsx_to_pdf
 from ragapp.modules.ingestion.jobs import (
@@ -58,17 +66,75 @@ def _content_disposition(disposition: str, filename: str) -> str:
 
 router = APIRouter()
 
+_DOWNLOAD_ROLES = ADMIN_ROLES | {"Reviewer", "Member", "Developer"}
+
+
+async def _require_document_read(
+    doc: Any,
+    user: UserProfile,
+    session: Any,
+    allowed_roles: set[str] | None = None,
+    tags: tuple[str, ...] = (),
+) -> set[str] | None:
+    """Only members of the owning project (or global admins) may read a document, and only
+    the access tags their membership grants. Returns the readable tags (None = all)."""
+    if doc is None or doc.project_id is None:
+        if not is_global_admin(user):
+            raise HTTPException(status_code=404, detail="Document not found")
+        return None
+    member = await check_project_membership(
+        project_id=doc.project_id,
+        user=user,
+        session=session,
+        allowed_roles=allowed_roles,
+        action="document:read",
+    )
+    allowed = readable_tags(member)
+    if not can_read_tags(allowed, tags):
+        raise HTTPException(status_code=403, detail="Not allowed to read documents with this tag")
+    return allowed
+
+
+async def _require_job_access(
+    project_id: str,
+    user: UserProfile,
+    allowed_roles: set[str] | None = None,
+) -> None:
+    """Ingestion jobs are visible to members of the project they belong to."""
+    if is_global_admin(user):
+        return
+    try:
+        project_uuid = uuid.UUID(project_id)
+    except ValueError:
+        raise HTTPException(status_code=403, detail="Not allowed to access this job") from None
+    async with session_scope() as session:
+        await check_project_membership(
+            project_id=project_uuid,
+            user=user,
+            session=session,
+            allowed_roles=allowed_roles,
+        )
+
 # --- Documents Endpoints ---
 documents_router = APIRouter(prefix="/documents", tags=["documents"])
 
 
 @documents_router.get("/{document_id}/versions", response_model=list[DocumentVersionOut])
-async def list_versions(document_id: uuid.UUID, session: DbSession) -> list[DocumentVersionOut]:
+async def list_versions(
+    document_id: uuid.UUID, session: DbSession,
+    current_user: UserProfile = Depends(get_current_user),
+) -> list[DocumentVersionOut]:
     """Version history of one document, newest first."""
-    if await DocumentRepository(session).get(document_id) is None:
+    doc = await DocumentRepository(session).get(document_id)
+    if doc is None:
         raise HTTPException(status_code=404, detail="Unknown document_id")
+    allowed = await _require_document_read(doc, current_user, session)
 
-    versions = await DocumentVersionRepository(session).list_by_document(document_id)
+    versions = [
+        v
+        for v in await DocumentVersionRepository(session).list_by_document(document_id)
+        if can_read_tags(allowed, [v.access_tag])
+    ]
     return [
         DocumentVersionOut(
             id=str(v.id),
@@ -90,7 +156,7 @@ async def download_version_file(
     session: DbSession,
     disposition: Annotated[FileDisposition, Query()] = "attachment",
     target_format: Annotated[str | None, Query(alias="format")] = None,
-    current_user: UserProfile | None = Depends(get_optional_user),
+    current_user: UserProfile = Depends(get_current_user),
 ) -> StreamingResponse:
     """Streams original file or converted PDF directly from storage through the API gateway.
     This guarantees 100% reliability regardless of host IP, localhost vs domain, or SSL."""
@@ -99,14 +165,9 @@ async def download_version_file(
         raise HTTPException(status_code=404, detail="Unknown document_id/version_id")
 
     doc = await DocumentRepository(session).get(document_id)
-    if doc is not None and doc.project_id is not None and current_user is not None:
-        await check_project_membership(
-            project_id=doc.project_id,
-            user=current_user,
-            session=session,
-            allowed_roles=ADMIN_ROLES | {"Reviewer", "Member", "Developer"},
-            action="document:read",
-        )
+    await _require_document_read(
+        doc, current_user, session, _DOWNLOAD_ROLES, tags=(version.access_tag,)
+    )
 
     storage = get_storage()
 
@@ -163,7 +224,7 @@ async def get_version_file_url(
     session: DbSession,
     disposition: Annotated[FileDisposition, Query()] = "attachment",
     target_format: Annotated[str | None, Query(alias="format")] = None,
-    current_user: UserProfile | None = Depends(get_optional_user),
+    current_user: UserProfile = Depends(get_current_user),
 ) -> FileUrlOut:
     """Presigned URL or direct gateway URL for viewing (`inline`) or downloading (`attachment`) one
     version's original file or converted PDF."""
@@ -172,14 +233,9 @@ async def get_version_file_url(
         raise HTTPException(status_code=404, detail="Unknown document_id/version_id")
 
     doc = await DocumentRepository(session).get(document_id)
-    if doc is not None and doc.project_id is not None and current_user is not None:
-        await check_project_membership(
-            project_id=doc.project_id,
-            user=current_user,
-            session=session,
-            allowed_roles=ADMIN_ROLES | {"Reviewer", "Member", "Developer"},
-            action="document:read",
-        )
+    await _require_document_read(
+        doc, current_user, session, _DOWNLOAD_ROLES, tags=(version.access_tag,)
+    )
 
     settings = get_settings()
     public_url = (settings.s3_public_endpoint_url or "").strip().rstrip("/")
@@ -211,11 +267,16 @@ async def get_document_media(
     document_id: uuid.UUID,
     media_name: str,
     session: DbSession,
+    current_user: UserProfile = Depends(get_current_user),
 ) -> StreamingResponse:
     """Streams extracted media/images associated with a document directly from storage."""
     doc = await DocumentRepository(session).get(document_id)
     if doc is None:
         raise HTTPException(status_code=404, detail="Document not found")
+    versions = await DocumentVersionRepository(session).list_by_document(document_id)
+    await _require_document_read(
+        doc, current_user, session, tags=tuple(v.access_tag for v in versions)
+    )
 
     storage_key = f"{doc.project_id}/{doc.id}/media/{media_name}"
     storage = get_storage()
@@ -229,7 +290,7 @@ async def get_document_media(
         content_type = guessed or "image/png"
 
     headers = {
-        "Cache-Control": "public, max-age=86400",
+        "Cache-Control": "private, max-age=86400",
         "Content-Disposition": _content_disposition("inline", media_name),
     }
 
@@ -251,11 +312,14 @@ async def get_sheet_grid(
     range: Annotated[str | None, Query(max_length=32)] = None,  # noqa: A002
     header_range: Annotated[str | None, Query(max_length=32)] = None,
     padding: Annotated[int, Query(ge=0, le=20)] = 3,
+    current_user: UserProfile = Depends(get_current_user),
 ) -> SheetGridOut:
     """Window of the original worksheet around a cited cell range (citation preview)."""
     version = await DocumentVersionRepository(session).get(version_id)
     if version is None or version.document_id != document_id:
         raise HTTPException(status_code=404, detail="Unknown document_id/version_id")
+    doc = await DocumentRepository(session).get(document_id)
+    await _require_document_read(doc, current_user, session, tags=(version.access_tag,))
     if version.source_format != "xlsx":
         raise HTTPException(status_code=415, detail="Sheet preview is only available for xlsx")
 
@@ -602,8 +666,18 @@ async def ingest_document(
 async def list_ingestion_jobs(
     project_id: Annotated[str | None, Query()] = None,
     limit: Annotated[int, Query(ge=1, le=100)] = 50,
+    current_user: UserProfile = Depends(get_current_user),
 ) -> IngestJobListResponse:
+    if project_id is not None:
+        await _require_job_access(project_id, current_user)
     jobs = list_jobs(project_id=project_id, limit=limit)
+    if project_id is None and not is_global_admin(current_user):
+        async with session_scope() as session:
+            allowed = await ProjectMemberRepository(session).list_project_ids_for_email(
+                current_user.email.strip().lower()
+            )
+        allowed_ids = {str(i) for i in allowed}
+        jobs = [j for j in jobs if j.project_id in allowed_ids]
     items = [
         IngestJobStatusResponse(
             job_id=j.job_id,
@@ -627,10 +701,14 @@ async def list_ingestion_jobs(
 
 
 @ingest_router.get("/jobs/{job_id}", response_model=IngestJobStatusResponse)
-async def get_ingestion_job_status(job_id: str) -> IngestJobStatusResponse:
+async def get_ingestion_job_status(
+    job_id: str,
+    current_user: UserProfile = Depends(get_current_user),
+) -> IngestJobStatusResponse:
     job = get_job(job_id)
     if job is None:
         raise HTTPException(status_code=404, detail="Unknown job_id")
+    await _require_job_access(job.project_id, current_user)
     return IngestJobStatusResponse(
         job_id=job.job_id,
         status=job.status,
@@ -650,10 +728,14 @@ async def get_ingestion_job_status(job_id: str) -> IngestJobStatusResponse:
 
 
 @ingest_router.post("/jobs/{job_id}/cancel")
-async def cancel_ingestion_job(job_id: str) -> dict[str, Any]:
+async def cancel_ingestion_job(
+    job_id: str,
+    current_user: UserProfile = Depends(get_current_user),
+) -> dict[str, Any]:
     job = get_job(job_id)
     if job is None:
         raise HTTPException(status_code=404, detail="Unknown job_id")
+    await _require_job_access(job.project_id, current_user, EDITOR_ROLES)
     cancelled = cancel_job(job_id)
     if not cancelled:
         raise HTTPException(
@@ -664,9 +746,12 @@ async def cancel_ingestion_job(job_id: str) -> dict[str, Any]:
 
 
 @ingest_router.get("/{job_id}", response_model=IngestJobStatusResponse)
-async def get_ingestion_status(job_id: str) -> IngestJobStatusResponse:
+async def get_ingestion_status(
+    job_id: str,
+    current_user: UserProfile = Depends(get_current_user),
+) -> IngestJobStatusResponse:
     """Backward compatibility endpoint for getting job status."""
-    return await get_ingestion_job_status(job_id)
+    return await get_ingestion_job_status(job_id, current_user)
 
 
 router.include_router(documents_router)
