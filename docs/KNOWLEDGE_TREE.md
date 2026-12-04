@@ -515,6 +515,7 @@ Auto-generated — do not edit by hand.
 │   │       ├── test_access_filter.py
 │   │       ├── test_auth.py
 │   │       ├── test_auth_tokens_and_security.py
+│   │       ├── test_bm25_cache.py
 │   │       ├── test_citation_mapper.py
 │   │       ├── test_citation_verifier.py
 │   │       ├── test_config_security.py

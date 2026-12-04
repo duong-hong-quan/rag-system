@@ -3,7 +3,7 @@ import uuid
 from dataclasses import dataclass
 from typing import Any
 
-from sqlalchemy import Row, delete, func, select
+from sqlalchemy import Row, Select, delete, func, select
 from sqlalchemy import text as sql_text
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -53,6 +53,18 @@ def _sanitize_null_bytes(val: Any) -> Any:
     return val
 
 
+def _visible(stmt: Select, access_filter: AccessFilter) -> Select:
+    """Joins the document tables and applies the caller's tag and project scope."""
+    stmt = (
+        stmt.join(DocumentVersion, Chunk.document_version_id == DocumentVersion.id)
+        .join(Document, DocumentVersion.document_id == Document.id)
+        .where(Chunk.access_tag.in_(access_filter.allowed_tags))
+    )
+    if access_filter.project_id is not None:
+        stmt = stmt.where(Document.project_id == access_filter.project_id)
+    return stmt
+
+
 class ChunkRepository:
     def __init__(self, session: AsyncSession) -> None:
         self._session = session
@@ -79,17 +91,23 @@ class ChunkRepository:
         """All chunks visible to the caller along with their document fields (score=0)."""
         if not access_filter.allowed_tags:
             return []
-        stmt = (
-            select(Chunk, *_DOC_COLUMNS)
-            .join(DocumentVersion, Chunk.document_version_id == DocumentVersion.id)
-            .join(Document, DocumentVersion.document_id == Document.id)
-            .where(Chunk.access_tag.in_(access_filter.allowed_tags))
-        )
-        if access_filter.project_id is not None:
-            stmt = stmt.where(Document.project_id == access_filter.project_id)
-        stmt = stmt.limit(limit)
+        stmt = _visible(select(Chunk, *_DOC_COLUMNS), access_filter).limit(limit)
         result = await self._session.execute(stmt)
         return [_hit(row, 0.0) for row in result.all()]
+
+    async def fetch_allowed_signature(self, access_filter: AccessFilter) -> list[tuple]:
+        """Identity of every chunk `fetch_allowed` can see, without text or embeddings.
+
+        One `(chunk id, access_tag, title, file name, source format)` row per chunk, so a
+        cache can tell whether what the caller may see has changed."""
+        if not access_filter.allowed_tags:
+            return []
+        stmt = _visible(select(Chunk.id, Chunk.access_tag, *_DOC_COLUMNS), access_filter)
+        result = await self._session.execute(stmt)
+        return [
+            (r.id, r.access_tag, r.document_title, r.file_name, r.source_format)
+            for r in result.all()
+        ]
 
     async def search_by_text(
         self, query: str, access_filter: AccessFilter, top_k: int
