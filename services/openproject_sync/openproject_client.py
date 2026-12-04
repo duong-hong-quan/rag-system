@@ -2,13 +2,24 @@
 
 import asyncio
 import json
+import os
 import re
+import ssl
 import unicodedata
 import urllib.parse
 import uuid
 from typing import Any
 
 import httpx
+
+
+def tls_verify() -> ssl.SSLContext | bool:
+    """TLS setting for calls to OpenProject: verified unless explicitly switched off."""
+    if os.getenv("OPENPROJECT_VERIFY_TLS", "true").strip().lower() in {"0", "false", "no"}:
+        return False
+    ca_bundle = os.getenv("OPENPROJECT_CA_BUNDLE")
+    return ssl.create_default_context(cafile=ca_bundle) if ca_bundle else True
+
 
 KNOWN_DEPT_PATTERNS = [
     r"Cloud\s+Solutions\s+Department",
@@ -97,7 +108,7 @@ class OpenProjectClient:
         )
 
         try:
-            async with httpx.AsyncClient(timeout=10.0, verify=False, follow_redirects=True) as client:
+            async with httpx.AsyncClient(timeout=10.0, verify=tls_verify(), follow_redirects=True) as client:
                 resp = await client.get(target_url, auth=self.auth, headers=self.headers)
                 if resp.status_code == 200:
                     data = resp.json()
@@ -140,7 +151,7 @@ class OpenProjectClient:
             f"?offset={offset}&pageSize={page_size}"
         )
 
-        async with httpx.AsyncClient(timeout=30.0, verify=False, follow_redirects=True) as client:
+        async with httpx.AsyncClient(timeout=30.0, verify=tls_verify(), follow_redirects=True) as client:
             try:
                 while current_url:
                     response = await client.get(current_url, auth=self.auth, headers=self.headers)
@@ -363,7 +374,7 @@ class OpenProjectClient:
                 "5": "Developer",
             }
         roles_map: dict[str, str] = {}
-        async with httpx.AsyncClient(timeout=15.0, verify=False, follow_redirects=True) as client:
+        async with httpx.AsyncClient(timeout=15.0, verify=tls_verify(), follow_redirects=True) as client:
             try:
                 url = f"{self.base_url}/api/v3/roles"
                 response = await client.get(url, auth=self.auth, headers=self.headers)
@@ -390,7 +401,7 @@ class OpenProjectClient:
         system_roles = await self.fetch_system_roles()
         members: list[dict[str, Any]] = []
 
-        async with httpx.AsyncClient(timeout=25.0, verify=False, follow_redirects=True) as client:
+        async with httpx.AsyncClient(timeout=25.0, verify=tls_verify(), follow_redirects=True) as client:
             try:
                 page_size = 100
 

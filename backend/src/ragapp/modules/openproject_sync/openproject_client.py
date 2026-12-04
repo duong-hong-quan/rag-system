@@ -4,6 +4,7 @@ import asyncio
 import json
 import logging
 import re
+import ssl
 import unicodedata
 import urllib.parse
 import uuid
@@ -14,6 +15,16 @@ import httpx
 from ragapp.core.config import get_settings
 
 logger = logging.getLogger(__name__)
+
+
+def tls_verify() -> ssl.SSLContext | bool:
+    """TLS setting for calls to OpenProject: verified unless explicitly switched off."""
+    settings = get_settings()
+    if not settings.openproject_verify_tls:
+        return False
+    if settings.openproject_ca_bundle:
+        return ssl.create_default_context(cafile=settings.openproject_ca_bundle)
+    return True
 
 KNOWN_DEPT_PATTERNS = [
     r"Cloud\s+Solutions\s+Department",
@@ -133,7 +144,7 @@ class OpenProjectClient:
         )
 
         try:
-            async with httpx.AsyncClient(timeout=10.0, verify=False, follow_redirects=True) as client:
+            async with httpx.AsyncClient(timeout=10.0, verify=tls_verify(), follow_redirects=True) as client:
                 resp = await client.get(target_url, auth=self.auth, headers=self.headers)
                 if resp.status_code == 200:
                     data = resp.json()
@@ -216,7 +227,7 @@ class OpenProjectClient:
             f"?offset={offset}&pageSize={page_size}"
         )
 
-        async with httpx.AsyncClient(timeout=30.0, verify=False, follow_redirects=True) as client:
+        async with httpx.AsyncClient(timeout=30.0, verify=tls_verify(), follow_redirects=True) as client:
             try:
                 while current_url:
                     response = await client.get(current_url, auth=self.auth, headers=self.headers)
@@ -326,7 +337,7 @@ class OpenProjectClient:
             }
 
         url = f"{self.base_url}/api/v3/work_packages/{work_package_id}"
-        async with httpx.AsyncClient(timeout=25.0, verify=False, follow_redirects=True) as client:
+        async with httpx.AsyncClient(timeout=25.0, verify=tls_verify(), follow_redirects=True) as client:
             try:
                 response = await client.get(url, auth=self.auth, headers=self.headers)
                 if response.status_code != 200:
@@ -487,7 +498,7 @@ class OpenProjectClient:
                 "5": "Developer",
             }
         roles_map: dict[str, str] = {}
-        async with httpx.AsyncClient(timeout=15.0, verify=False, follow_redirects=True) as client:
+        async with httpx.AsyncClient(timeout=15.0, verify=tls_verify(), follow_redirects=True) as client:
             try:
                 url = f"{self.base_url}/api/v3/roles"
                 response = await client.get(url, auth=self.auth, headers=self.headers)
@@ -547,7 +558,7 @@ class OpenProjectClient:
         system_roles = await self.fetch_system_roles()
         members: list[dict[str, Any]] = []
 
-        async with httpx.AsyncClient(timeout=25.0, verify=False, follow_redirects=True) as client:
+        async with httpx.AsyncClient(timeout=25.0, verify=tls_verify(), follow_redirects=True) as client:
             try:
                 page_size = 100
 

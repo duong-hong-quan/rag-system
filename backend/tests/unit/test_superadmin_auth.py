@@ -7,6 +7,7 @@ from unittest.mock import AsyncMock, MagicMock, patch
 import pytest
 from fastapi import HTTPException
 
+from ragapp.core.config import Settings, get_settings
 from ragapp.modules.auth.admin_router import (
     approve_user,
     get_system_settings,
@@ -25,7 +26,6 @@ from ragapp.modules.auth.schemas import (
 )
 from ragapp.modules.auth.security import hash_password, require_super_admin, verify_password
 from ragapp.modules.auth.seed import (
-    DEFAULT_SUPERADMIN_PASSWORD,
     DEFAULT_SUPERADMIN_USERNAME,
     ensure_superadmin_seeded,
 )
@@ -33,7 +33,7 @@ from ragapp.modules.identity_project.models import Project, ProjectMember  # noq
 
 
 def test_password_hashing_and_verification():
-    raw_pwd = "123456aA@"
+    raw_pwd = "unit-test-password"
     hashed = hash_password(raw_pwd)
     assert hashed.startswith("pbkdf2:sha256:")
     assert verify_password(raw_pwd, hashed) is True
@@ -41,7 +41,8 @@ def test_password_hashing_and_verification():
 
 
 @pytest.mark.asyncio
-async def test_ensure_superadmin_seeded():
+async def test_ensure_superadmin_seeded(monkeypatch):
+    monkeypatch.setattr(get_settings(), "superadmin_password", "unit-test-password")
     mock_session = AsyncMock()
     with patch("ragapp.modules.auth.repository.UserRepository.get_by_username_or_email", return_value=None), \
          patch("ragapp.modules.auth.repository.UserRepository.create") as mock_create:
@@ -51,7 +52,21 @@ async def test_ensure_superadmin_seeded():
         assert seeded.username == DEFAULT_SUPERADMIN_USERNAME
         assert seeded.system_role == "Super Admin"
         assert seeded.approval_status == "approved"
-        assert verify_password(DEFAULT_SUPERADMIN_PASSWORD, seeded.password_hash) is True
+        assert verify_password("unit-test-password", seeded.password_hash) is True
+
+
+@pytest.mark.asyncio
+async def test_superadmin_is_not_seeded_without_a_configured_password(monkeypatch):
+    monkeypatch.setattr(get_settings(), "superadmin_password", None)
+    with patch("ragapp.modules.auth.repository.UserRepository.get_by_username_or_email", return_value=None), \
+         patch("ragapp.modules.auth.repository.UserRepository.create") as mock_create:
+        assert await ensure_superadmin_seeded(AsyncMock()) is None
+        mock_create.assert_not_called()
+
+
+def test_production_rejects_a_short_superadmin_password():
+    with pytest.raises(ValueError, match="RAGAPP_SUPERADMIN_PASSWORD"):
+        Settings(env="production", auth_jwt_secret="x" * 40, superadmin_password="short")
 
 
 @pytest.mark.asyncio
@@ -79,7 +94,7 @@ async def test_login_local_success():
         email="superadmin@tgl-sol.com",
         username="superadmin",
         name="Super Administrator",
-        password_hash=hash_password("123456aA@"),
+        password_hash=hash_password("unit-test-password"),
         auth_provider="local",
         system_role="Super Admin",
         approval_status="approved",
@@ -89,7 +104,7 @@ async def test_login_local_success():
          patch("ragapp.modules.auth.repository.UserRepository.get_by_username_or_email", return_value=test_user), \
          patch("ragapp.modules.auth.repository.UserRepository.update"), \
          patch("ragapp.modules.auth.repository.AuditLogRepository.create"):
-        req = LocalLoginRequest(username="superadmin", password="123456aA@")
+        req = LocalLoginRequest(username="superadmin", password="unit-test-password")
         mock_req = MagicMock()
         mock_resp = MagicMock()
         resp = await login_local(req, mock_req, mock_resp, mock_session)
@@ -107,7 +122,7 @@ async def test_login_local_wrong_password():
         email="superadmin@tgl-sol.com",
         username="superadmin",
         name="Super Administrator",
-        password_hash=hash_password("123456aA@"),
+        password_hash=hash_password("unit-test-password"),
         auth_provider="local",
         system_role="Super Admin",
         approval_status="approved",
