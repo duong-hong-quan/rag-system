@@ -258,7 +258,7 @@ async def test_media_is_read_from_the_documents_project_folder(env, name, stored
 
     assert await _read(response) == b"IMG"
     assert response.media_type == expected
-    assert response.headers["cache-control"] == "public, max-age=86400"
+    assert response.headers["cache-control"] == "private, max-age=86400"
 
 
 async def test_media_missing_object_or_document_is_404(env):
@@ -567,23 +567,24 @@ async def test_upload_rejections_queue_nothing(env, worker, name, data, status, 
 
 
 async def test_job_listing_status_and_cancel(env):
+    admin = _user(role="Admin")
     mine = jobs.create_job("p1", "a.txt")
     jobs.create_job("p2", "b.txt")
 
-    listed = await r.list_ingestion_jobs(project_id="p1", limit=10)
+    listed = await r.list_ingestion_jobs(project_id="p1", limit=10, current_user=admin)
     assert (listed.total, listed.jobs[0].job_id) == (1, mine.job_id)
-    assert (await r.get_ingestion_status(mine.job_id)).filename == "a.txt"
+    assert (await r.get_ingestion_status(mine.job_id, admin)).filename == "a.txt"
 
-    assert await r.cancel_ingestion_job(mine.job_id) == {"status": "cancelled", "job_id": mine.job_id}
-    assert (await r.get_ingestion_job_status(mine.job_id)).status == jobs.JobStatus.CANCELLED
+    assert await r.cancel_ingestion_job(mine.job_id, admin) == {"status": "cancelled", "job_id": mine.job_id}
+    assert (await r.get_ingestion_job_status(mine.job_id, admin)).status == jobs.JobStatus.CANCELLED
 
     finished = jobs.create_job()
     jobs.mark_done(finished.job_id, "d", "v")
     with pytest.raises(HTTPException) as exc:
-        await r.cancel_ingestion_job(finished.job_id)
+        await r.cancel_ingestion_job(finished.job_id, admin)
     assert _status(exc) == 400
 
     for call in (r.cancel_ingestion_job, r.get_ingestion_job_status):
         with pytest.raises(HTTPException) as exc:
-            await call("missing")
+            await call("missing", admin)
         assert _status(exc) == 404

@@ -36,12 +36,16 @@ class NotificationRepository:
         result = await self._session.execute(stmt)
         return result.scalar_one() or 0
 
-    async def mark_as_read(self, notification_id: uuid.UUID) -> bool:
-        stmt = (
-            update(Notification)
-            .where(Notification.id == notification_id)
-            .values(is_read=True)
-        )
+    async def mark_as_read(
+        self, notification_id: uuid.UUID, user_email: str | None = None
+    ) -> bool:
+        """Mark one notification read; with `user_email`, only that user's or a global one."""
+        stmt = update(Notification).where(Notification.id == notification_id)
+        if user_email:
+            stmt = stmt.where(
+                or_(Notification.user_email == user_email, Notification.user_email.is_(None))
+            )
+        stmt = stmt.values(is_read=True)
         result = await self._session.execute(stmt)
         return result.rowcount > 0
 

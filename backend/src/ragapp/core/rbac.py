@@ -1,6 +1,7 @@
 """Role-Based Access Control (RBAC) and project permission utilities."""
 
 import uuid
+from collections.abc import Iterable
 
 from fastapi import HTTPException, status
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -130,3 +131,19 @@ async def check_project_membership(
 
     return member
 
+
+# Tags every signed-in member can read; anything else must be granted on the membership.
+# Mirrors the filter that retrieval applies (see core.security.verify_project_access).
+DEFAULT_MEMBER_TAGS: frozenset[str] = frozenset({"public", "internal"})
+
+
+def readable_tags(member: ProjectMember | None) -> set[str] | None:
+    """Access tags readable through a membership. None means unrestricted (global admin,
+    for whom check_project_membership returns no membership row)."""
+    if member is None:
+        return None
+    return set(DEFAULT_MEMBER_TAGS) | set(member.tags or [])
+
+
+def can_read_tags(allowed: set[str] | None, required: Iterable[str]) -> bool:
+    return allowed is None or set(required) <= allowed
