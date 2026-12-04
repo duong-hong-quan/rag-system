@@ -517,6 +517,9 @@ Auto-generated — do not edit by hand.
 │   │       ├── test_auth.py
 │   │       ├── test_auth_tokens_and_security.py
 │   │       ├── test_bm25_cache.py
+│   │       ├── test_chunk_and_document_repositories.py
+│   │       ├── test_chunking_edges.py
+│   │       ├── test_citation_formatting.py
 │   │       ├── test_citation_mapper.py
 │   │       ├── test_citation_verifier.py
 │   │       ├── test_config_security.py
@@ -524,6 +527,7 @@ Auto-generated — do not edit by hand.
 │   │       ├── test_cross_encoder_head.py
 │   │       ├── test_dataset_tools.py
 │   │       ├── test_eval_stats.py
+│   │       ├── test_excel_pdf_engines.py
 │   │       ├── test_excel_to_pdf.py
 │   │       ├── test_fixed_window_chunker.py
 │   │       ├── test_followup_context.py
@@ -535,12 +539,16 @@ Auto-generated — do not edit by hand.
 │   │       ├── test_health_ready.py
 │   │       ├── test_human_eval_sampler.py
 │   │       ├── test_ingestion_jobs.py
+│   │       ├── test_ingestion_pipeline_flow.py
+│   │       ├── test_ingestion_router_endpoints.py
 │   │       ├── test_injection_eval.py
 │   │       ├── test_intent_classifier.py
 │   │       ├── test_lexical_factory.py
+│   │       ├── test_llm_provider_adapters.py
 │   │       ├── test_make_report.py
 │   │       ├── test_notifications.py
 │   │       ├── test_openproject_sync.py
+│   │       ├── test_parsers_and_job_tracker.py
 │   │       ├── test_pdf_docx_structure.py
 │   │       ├── test_pipeline_k_policy.py
 │   │       ├── test_policy_resource.py
@@ -548,14 +556,17 @@ Auto-generated — do not edit by hand.
 │   │       ├── test_project_tags_and_members.py
 │   │       ├── test_prompt_rewriter.py
 │   │       ├── test_query_cache_and_resilience.py
+│   │       ├── test_query_router_flow.py
 │   │       ├── test_rerank_query.py
 │   │       ├── test_resolve_gold_and_ground_check.py
+│   │       ├── test_retrievers_and_tokenizer.py
 │   │       ├── test_sbert_embedder_prefix.py
 │   │       ├── test_security_hardening.py
 │   │       ├── test_sheet_grid.py
 │   │       ├── test_superadmin_auth.py
 │   │       ├── test_xlsx_index_mode.py
 │   │       ├── test_xlsx_layout.py
+│   │       ├── test_xlsx_media_extraction.py
 │   │       ├── test_xlsx_parser.py
 │   │       └── test_xlsx_xml_safety.py
 │   ├── .env.example
