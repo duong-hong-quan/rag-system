@@ -53,26 +53,27 @@ Một bảng duy nhất: hướng → công trình đại diện → hạn chế
 
 | RQ | Kết quả (test) |
 |---|---|
-| RQ1 | BM25 0.848 / 0.677 → hybrid+rerank 0.866 / 0.789 (Recall@5 / MRR). Recall chỉ +1.8 pt (p=0.81), MRR +0.11. Hơn FTS +16.5 pt. |
-| RQ2 | Từ chối đúng 13/18; trả lời 91.5% câu có đáp án; faithfulness 0.957 (106/110); relevancy 0.820 (dưới mục tiêu 0.85); người chấm 19/19 đúng. |
-| RQ3 | Rewrite giúp BM25 +3.5 pt nhưng hại dense −2.5 pt; rerank thêm +0.08–0.12 MRR; ablation mức câu trả lời **chưa chạy** (hết quota). |
+| RQ1 | BM25 0.848 / 0.677 → hybrid+rerank 0.866 / 0.789 (Recall@5 / MRR). Recall chỉ +1.8 pt (p=0.81), MRR +0.11. Hơn RAG một tầng (0.734) khoảng +13 pt. |
+| RQ2 | Từ chối đúng 13/18; trả lời 91.5% câu có đáp án; faithfulness 0.957 (106/110); relevancy 0.820 trên 19 câu, 0.781 trên 43 câu (dưới mục tiêu 0.85); context precision 0.794, sau khi sửa truy hồi câu nối tiếp 0.833; người chấm 19/19 đúng. |
+| RQ3 | Rewrite giúp BM25 +3.5 pt nhưng hại dense −2.5 pt; rerank thêm +0.08–0.12 MRR và ≈4.9 s (GPU laptop); so với RAG một tầng ở 19 câu trả lời: faithfulness, relevancy ngang nhau, đủ ý 19 so với 17; ablation từng thành phần ở mức câu trả lời chưa chạy. |
 
-- **Nói thẳng:** mục tiêu +10 pt không đạt, mẫu nhỏ, một judge, nên kết luận mang tính định hướng.
+- **Nói thẳng:** +10 pt như proposal không đạt (chỉ tiêu đã điều chỉnh sau khi có kết quả), mẫu nhỏ, một judge, nên kết luận mang tính định hướng.
 
 ## V. Kết quả triển khai hệ thống (3 phút, 3 slide, chủ yếu hình ảnh)
 - **Giao diện (1–2 slide):** ảnh chụp dual-pane: chat bên trái, bản gốc bên phải, bấm [n] nhảy đến đúng sheet/trang và tô vùng; ảnh câu hỏi bị từ chối.
-- **Triển khai (nửa slide):** Docker Compose (backend, Postgres+pgvector, frontend), cổng chất lượng ruff/mypy/192 unit test.
-- **Hiệu năng (1 slide):** độ trễ P50 33.3 s / P95 44.3 s có rerank trên CPU (rerank chiếm 22.8 s); không rerank P95 ≈ 8.8 s; tải 3.9 / 11.9 / 7.6 req/s ở 1 / 5 / 10 worker. Mục tiêu P95 ≤ 6 s chưa đạt.
+- **Triển khai (nửa slide):** Docker Compose (backend, Postgres+pgvector, frontend), cổng chất lượng ruff/mypy/213 unit test.
+- **Hiệu năng (1 slide):** độ trễ P50 33.3 s / P95 44.3 s có rerank trên CPU (rerank chiếm 22.8 s); không rerank P95 ≈ 8.8 s; tải 3.9 / 11.9 / 7.6 req/s ở 1 / 5 / 10 worker. Ngưỡng P95 ≤ 6 s của proposal không đạt; chỉ tiêu đã điều chỉnh thành đo và giải thích.
 
 ## VI. Kết luận & hạn chế (0.8 phút, 1 slide)
 - **Kết luận theo RQ:** RQ1 xếp hạng tốt hơn nhưng không tìm thêm; RQ2 trung thực, ghi nhận trên mẫu nhỏ; RQ3 chỉ đo mức truy hồi.
-- **Hạn chế:** nhãn bạc; một judge, một người chấm; 56 câu test; chưa có ablation cuối; độ trễ trên CPU.
-- **Hướng tiếp:** chạy ablation đầy đủ, người chấm thứ hai, GPU cho rerank.
+- **Hạn chế:** nhãn bạc; một judge, một người chấm (19/50 câu); 56 câu test; relevancy dưới ngưỡng; chưa có ablation cuối; độ trễ trên CPU; chưa có model tự host; một số endpoint chưa yêu cầu đăng nhập.
+- **Hướng tiếp:** chạy ablation đầy đủ, chấm đủ 50 câu và thêm người chấm, GPU cho rerank.
+- **Mức đạt mục tiêu (đã điều chỉnh):** O1, O2, O4 đạt; O3, O5 một phần.
 
 ---
 
 ## Gợi ý dùng khi bảo vệ
 - Bỏ hết công thức ở slide chính; để dành cho slide phụ (backup) và trả lời khi hỏi.
 - Thứ tự nhấn: **Phần III (8 phút)** là nơi hội đồng chấm nhiều nhất, đừng để IV–V ăn thời gian của nó.
-- Chuẩn bị 3 slide phụ: bảng CI/p-value, đường cong chọn τ, lỗi cấu hình ban đầu.
-- Câu hỏi nên tập trả lời trước: sao recall chỉ +1.8 pt? nhãn bạc có đáng tin không? ai chấm file Excel?
+- 5 slide phụ: mục tiêu O1–O5, chỉ tiêu đã điều chỉnh, cam kết khác của proposal, bảng CI/p-value, abstention và cách chọn cấu hình.
+- Câu hỏi nên tập trả lời trước: sao recall chỉ +1.8 pt? sao chỉ tiêu bị điều chỉnh sau khi có kết quả? sao relevancy chưa đạt? nhãn bạc có đáng tin không? ai chấm file Excel?
