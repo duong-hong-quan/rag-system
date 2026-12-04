@@ -68,8 +68,14 @@ class GroundedGenerationService:
             answer = strip_unsupported(answer, report)
         return answer, report.summary()
 
-    async def generate(self, query: str, passages: list[ScoredPassage]) -> GenerationResult:
-        decision = evaluate_guardrail(passages, self._tau)
+    async def generate(
+        self,
+        query: str,
+        passages: list[ScoredPassage],
+        gate_passages: list[ScoredPassage] | None = None,
+    ) -> GenerationResult:
+        """`gate_passages`, when given, decide whether to answer; `passages` ground the answer."""
+        decision = evaluate_guardrail(passages if gate_passages is None else gate_passages, self._tau)
         if decision.should_abstain:
             msg = _get_abstention_message(query)
             return GenerationResult(
@@ -92,10 +98,13 @@ class GroundedGenerationService:
         )
 
     async def stream_generate(
-        self, query: str, passages: list[ScoredPassage]
+        self,
+        query: str,
+        passages: list[ScoredPassage],
+        gate_passages: list[ScoredPassage] | None = None,
     ) -> AsyncIterator[tuple[str | None, GenerationResult | None]]:
         """Streams response tokens and yields (token, None) then (None, final_result)."""
-        decision = evaluate_guardrail(passages, self._tau)
+        decision = evaluate_guardrail(passages if gate_passages is None else gate_passages, self._tau)
         if decision.should_abstain:
             msg = _get_abstention_message(query)
             result = GenerationResult(
