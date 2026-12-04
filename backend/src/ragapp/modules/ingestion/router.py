@@ -44,6 +44,18 @@ from ragapp.modules.ingestion.schemas import (
 from ragapp.modules.query_pipeline.cache import invalidate_project_query_cache
 from ragapp.storage.s3_storage import get_storage
 
+
+def _content_disposition(disposition: str, filename: str) -> str:
+    """Build a Content-Disposition value that is latin-1 safe (HTTP headers) for any filename.
+
+    The plain `filename` is an ASCII fallback; the real (possibly Vietnamese/Japanese) name
+    travels in the RFC 5987 `filename*` parameter."""
+    ascii_name = filename.encode("ascii", "ignore").decode("ascii").replace('"', "").strip()
+    ascii_name = ascii_name or "download"
+    quoted = urllib.parse.quote(filename)
+    return f"{disposition}; filename=\"{ascii_name}\"; filename*=UTF-8''{quoted}"
+
+
 router = APIRouter()
 
 # --- Documents Endpoints ---
@@ -113,9 +125,8 @@ async def download_version_file(
 
         base_name = version.original_filename.rsplit(".", 1)[0]
         pdf_filename = f"{base_name}.pdf"
-        quoted_filename = urllib.parse.quote(pdf_filename)
         headers = {
-            "Content-Disposition": f'{disposition}; filename="{pdf_filename}"; filename*=UTF-8\'\'{quoted_filename}',
+            "Content-Disposition": _content_disposition(disposition, pdf_filename),
             "Cache-Control": "private, max-age=86400, immutable",
             "ETag": f'"{version.content_hash}"',
         }
@@ -134,9 +145,8 @@ async def download_version_file(
         guessed, _ = mimetypes.guess_type(version.original_filename)
         content_type = guessed or "application/octet-stream"
 
-    quoted_filename = urllib.parse.quote(version.original_filename)
     headers = {
-        "Content-Disposition": f'{disposition}; filename="{version.original_filename}"; filename*=UTF-8\'\'{quoted_filename}',
+        "Content-Disposition": _content_disposition(disposition, version.original_filename),
     }
 
     return StreamingResponse(
@@ -218,10 +228,9 @@ async def get_document_media(
         guessed, _ = mimetypes.guess_type(media_name)
         content_type = guessed or "image/png"
 
-    quoted = urllib.parse.quote(media_name)
     headers = {
         "Cache-Control": "public, max-age=86400",
-        "Content-Disposition": f'inline; filename="{media_name}"; filename*=UTF-8\'\'{quoted}',
+        "Content-Disposition": _content_disposition("inline", media_name),
     }
 
     return StreamingResponse(
@@ -465,7 +474,6 @@ async def reindex_all_documents_endpoint(
     return responses
 
 
-
 # --- Ingest Endpoints ---
 ingest_router = APIRouter(prefix="/ingest", tags=["ingest"])
 
@@ -565,7 +573,9 @@ async def ingest_document(
 
     # Protection against decompression bombs: enforce a 50MB payload limit
     if len(file_bytes) > 50 * 1024 * 1024:
-        raise HTTPException(status_code=413, detail="Tập tin tải lên vượt quá dung lượng tối đa cho phép (50MB)")
+        raise HTTPException(
+            status_code=413, detail="Tập tin tải lên vượt quá dung lượng tối đa cho phép (50MB)"
+        )
 
     job = create_job(project_id=str(project_id), filename=file.filename)
     background_tasks.add_task(
@@ -661,4 +671,3 @@ async def get_ingestion_status(job_id: str) -> IngestJobStatusResponse:
 
 router.include_router(documents_router)
 router.include_router(ingest_router)
-
