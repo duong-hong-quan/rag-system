@@ -1,4 +1,4 @@
-"""Build the two review workbooks for the author's own rating (blind: no LLM labels included).
+"""Build the two review workbooks for rating by an independent human annotator (blind: no LLM labels included).
 
     backend/.venv/bin/python eval/scripts/make_review_sheets.py \
         eval/datasets/test.jsonl eval/reports/phase3_2026-11-21/test_answers_gemini.jsonl \

@@ -37,9 +37,9 @@ def _int(v) -> int | None:
 def main(sheet_dir: str, out_path: str) -> None:
     d = Path(sheet_dir)
     audit = load_workbook(d / "1_label_audit_77.xlsx")["Audit"]
-    author = {}
+    human = {}
     for row in audit.iter_rows(min_row=2, values_only=True):
-        author[int(row[0])] = {"L1": _int(row[7]), "L2": _int(row[8]), "U": _int(row[9])}
+        human[int(row[0])] = {"L1": _int(row[7]), "L2": _int(row[8]), "U": _int(row[9])}
     llm = {}
     with open(REPO / "eval/datasets/annotations/test_annotator1_claude-opus-5.5.jsonl", encoding="utf-8") as fh:
         for line in fh:
@@ -48,9 +48,9 @@ def main(sheet_dir: str, out_path: str) -> None:
                              "U": r.get("U_valid_unanswerable")}
     audit_report = {}
     for lab in ("L1", "L2", "U"):
-        pairs = [(author[i][lab], llm[i][lab]) for i in author if author[i][lab] is not None and llm[i][lab] is not None]
+        pairs = [(human[i][lab], llm[i][lab]) for i in human if human[i][lab] is not None and llm[i][lab] is not None]
         a, b = [p[0] for p in pairs], [p[1] for p in pairs]
-        audit_report[lab] = {"n": len(pairs), "author_positive": sum(a), "llm_positive": sum(b),
+        audit_report[lab] = {"n": len(pairs), "human_positive": sum(a), "llm_positive": sum(b),
                              "raw_agreement": round(sum(x == y for x, y in pairs) / len(pairs), 3) if pairs else None,
                              "cohen_kappa": kappa(a, b)}
 
@@ -69,7 +69,7 @@ def main(sheet_dir: str, out_path: str) -> None:
         "supported_rate": round(sum(r["supported"] for r in done) / len(done), 3) if done else None,
         "helpfulness_mean": round(sum(r["helpful"] for r in done) / len(done), 2) if done else None,
         "acceptable_rate": round(sum(acceptable) / len(done), 3) if done else None,
-        "agreement_author_correct_vs_llm_fully_faithful": {
+        "agreement_human_correct_vs_llm_fully_faithful": {
             "n": len(pairs), "raw_agreement": round(sum(x == y for x, y in pairs) / len(pairs), 3) if pairs else None,
             "cohen_kappa": kappa([p[0] for p in pairs], [p[1] for p in pairs])},
     }
