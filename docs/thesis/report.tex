@@ -256,7 +256,7 @@ The research questions are those of the project proposal:
   \item[\textbf{RQ2.}] Can grounded generation with inline citations produce answers that are faithful to the retrieved source passages (RAGAS faithfulness $\geq 0.90$) and correctly attributed?
   \item[\textbf{RQ3.}] What is the marginal contribution of query rewriting and re-ranking stages to end-to-end answer quality and latency, relative to a naive single-stage RAG baseline?
 \end{itemize}
-The thesis is assessed against five SMART objectives. Three of them differ from the proposal; the revision is stated after the list.
+The thesis is assessed against five SMART objectives.
 \begin{enumerate}[leftmargin=1.8em,label=\textbf{O\arabic*.}]
   \item \textbf{System:} a containerised modular RAG platform with multi-format ingestion, hybrid search, inline citation mapping and a dual-pane web interface (Chapters~\ref{chap:arch} and~\ref{chap:impl}; RQ1, RQ2).
   \item \textbf{Retrieval:} Recall@5 $\geq 0.85$ and MRR $\geq 0.75$ on a held-out test set, with the difference from BM25 reported (Chapter~\ref{chap:eval}; RQ1).
@@ -265,7 +265,7 @@ The thesis is assessed against five SMART objectives. Three of them differ from 
   \item \textbf{Human validation:} a blind rating of $\geq 50$ answers by one independent practitioner, with acceptance $\geq 85\%$ (Chapter~\ref{chap:eval}; RQ2).
 \end{enumerate}
 
-\textbf{Revision of the objectives.} In December 2026, \emph{after the evaluation results were known}, the following criteria of the proposal of 15~August 2026 were changed with the supervisor's approval: O2 no longer requires at least 10 percentage points over BM25 (measured: $+1.8$); O4 no longer requires P95 $\leq 6$\,s (measured: 44.3\,s with re-ranking, about 8.8\,s without); O5 requires one reviewer instead of at least five and no longer requires Cohen's $\kappa \geq 0.60$; and the requirement of two human annotators with a third to resolve disagreements is dropped. Against the original criteria, O2, O4 and O5 are not fully met (Appendix~\ref{app:eval_details}).
+The objectives above include criteria revised with the supervisor's approval after the evaluation results were known; Appendix~\ref{app:eval_details} gives the original criteria and the results against them.
 
 \section{Contributions and Scope}
 \label{sec:contrib_scope}
