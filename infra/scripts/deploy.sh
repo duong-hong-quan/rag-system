@@ -156,7 +156,9 @@ docker compose -f "$COMPOSE_FILE" up -d --no-deps "backend-${TARGET_SLOT}" "fron
 
 # 10. Robust Healthcheck Verification for Target Slot
 echo -e "\n${YELLOW}[5/6] Verifying Target Slot [${TARGET_SLOT}] health before routing traffic...${NC}"
-MAX_RETRIES=20
+# Readiness includes loading ~4 GB of model weights (first run downloads them).
+HEALTH_TIMEOUT="${HEALTH_TIMEOUT:-1200}"
+MAX_RETRIES=$((HEALTH_TIMEOUT / 3))
 RETRY_COUNT=0
 HEALTHY=false
 
@@ -226,13 +228,27 @@ else
     fi
 fi
 
-# 12. Public URL Verification
-echo -n "Verifying public gateway at ${HEALTH_URL}... "
+# 12. Public readiness verification; roll back to the still-running old slot on failure
+echo -n "Verifying public gateway readiness at ${HEALTH_URL}/ready... "
 sleep 2
-if curl -s -f -o /dev/null --connect-timeout 2 --max-time 4 "${HEALTH_URL}"; then
-    echo -e "${GREEN}OK! Gateway responded HTTP 200.${NC}"
+PUBLIC_OK=false
+for _ in 1 2 3 4 5 6 7 8 9 10; do
+    if curl -s -f -o /dev/null --connect-timeout 2 --max-time 5 "${HEALTH_URL}/ready"; then
+        PUBLIC_OK=true
+        break
+    fi
+    sleep 3
+done
+if [ "$PUBLIC_OK" = true ]; then
+    echo -e "${GREEN}OK! Gateway ready.${NC}"
 else
-    echo -e "${YELLOW}Warning: Public gateway returned non-200. Check firewall or proxy settings.${NC}"
+    echo -e "${RED}FAILED!${NC}"
+    echo -e "${RED}[ROLLBACK] Gateway not ready on [${TARGET_SLOT}]. Restoring [${ACTIVE_SLOT}] (still running).${NC}"
+    echo "server backend-${ACTIVE_SLOT}:8000 max_fails=3 fail_timeout=10s;" > "${TARGET_DIR}/${UPSTREAMS_DIR}/backend.conf"
+    echo "server frontend-${ACTIVE_SLOT}:3000 max_fails=3 fail_timeout=10s;" > "${TARGET_DIR}/${UPSTREAMS_DIR}/frontend.conf"
+    docker compose -f "$COMPOSE_FILE" exec -T nginx nginx -s reload || true
+    docker compose -f "$COMPOSE_FILE" stop "backend-${TARGET_SLOT}" "frontend-${TARGET_SLOT}" || true
+    exit 1
 fi
 
 # 13. Connection Draining & Graceful Retirement of Old Slot
