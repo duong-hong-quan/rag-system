@@ -1,11 +1,11 @@
 import io
 import logging
 import re
-import xml.etree.ElementTree as ET
 import zipfile
 from typing import Any
 
 import openpyxl
+from defusedxml import ElementTree as ET
 
 from ragapp.modules.ingestion.ir import Block
 from ragapp.modules.ingestion.parsers.base import ParsedDocument
