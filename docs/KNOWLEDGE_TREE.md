@@ -357,7 +357,8 @@ Auto-generated — do not edit by hand.
 │   │       │   │   ├── schemas.py
 │   │       │   │   ├── security.py
 │   │       │   │   ├── security_repository.py
-│   │       │   │   └── seed.py
+│   │       │   │   ├── seed.py
+│   │       │   │   └── set_password.py
 │   │       │   ├── citations/
 │   │       │   │   ├── __init__.py
 │   │       │   │   ├── formatter.py
@@ -549,11 +550,13 @@ Auto-generated — do not edit by hand.
 │   │       ├── test_rerank_query.py
 │   │       ├── test_resolve_gold_and_ground_check.py
 │   │       ├── test_sbert_embedder_prefix.py
+│   │       ├── test_security_hardening.py
 │   │       ├── test_sheet_grid.py
 │   │       ├── test_superadmin_auth.py
 │   │       ├── test_xlsx_index_mode.py
 │   │       ├── test_xlsx_layout.py
-│   │       └── test_xlsx_parser.py
+│   │       ├── test_xlsx_parser.py
+│   │       └── test_xlsx_xml_safety.py
 │   ├── .env.example
 │   ├── alembic.ini
 │   └── pyproject.toml
@@ -561,7 +564,17 @@ Auto-generated — do not edit by hand.
 │   ├── openapi/
 │   │   └── README.md
 │   ├── thesis/
+│   │   ├── figures/
+│   │   │   ├── ui_abstain.png
+│   │   │   └── ui_chat_citation.png
+│   │   ├── DEFENSE_SLIDES.pptx
+│   │   ├── PRESENTATION_OUTLINE.md
+│   │   ├── STUDY_GUIDE.md
+│   │   ├── STUDY_GUIDE.pdf
+│   │   ├── STUDY_GUIDE_DEEP.md
+│   │   ├── STUDY_GUIDE_DEEP.pdf
 │   │   ├── proposal.tex
+│   │   ├── report.pdf
 │   │   └── report.tex
 │   ├── CODING_RULES.md
 │   ├── DATASET.md

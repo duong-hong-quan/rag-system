@@ -160,6 +160,9 @@ class Settings(BaseSettings):
     auth_cookie_domain: str | None = None
     auth_allowed_domains: list[str] = ["tgl-sol.com", "tgl-sol.net"]
     auth_admin_emails: list[str] = ["admin@tgl-sol.com", "admin@tgl-sol.net"]
+    # Initial password of the local "superadmin" account. Unset: the account is not created.
+    # There is deliberately no default. Change it later with `python -m ragapp.modules.auth.set_password`.
+    superadmin_password: str | None = None
     # Header-based identity (x-user-id / x-access-tags without a Bearer token) is a
     # development and test convenience. None = allowed unless env == "production";
     # production refuses to start with it forced on (see _check_production_secrets).
@@ -169,6 +172,10 @@ class Settings(BaseSettings):
     # When set to an HTTP URL (e.g. "http://openproject-sync:8001" or a remote machine with a whitelisted IP),
     # the backend delegates OpenProject API calls to that service.
     openproject_sync_service_url: str | None = None
+    # TLS certificate verification for OpenProject. For a private CA, point the bundle at its
+    # PEM file instead of switching verification off.
+    openproject_verify_tls: bool = True
+    openproject_ca_bundle: str | None = None
 
     @model_validator(mode="after")
     def _check_production_secrets(self) -> Self:
@@ -178,6 +185,10 @@ class Settings(BaseSettings):
             raise ValueError(
                 "RAGAPP_AUTH_JWT_SECRET must be set to a random value of at least 32 "
                 "characters when RAGAPP_ENV=production"
+            )
+        if self.env == "production" and self.superadmin_password and len(self.superadmin_password) < 12:
+            raise ValueError(
+                "RAGAPP_SUPERADMIN_PASSWORD must be at least 12 characters when RAGAPP_ENV=production"
             )
         if self.env == "production" and self.auth_allow_header_identity:
             raise ValueError(
