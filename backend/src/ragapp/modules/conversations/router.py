@@ -3,6 +3,7 @@ import uuid
 from fastapi import APIRouter, HTTPException, status
 
 from ragapp.api.deps import Caller, DbSession
+from ragapp.modules.conversations.access import SIMULATION_USERS, can_access_conversation
 from ragapp.modules.conversations.repository import ConversationRepository
 from ragapp.modules.conversations.schemas import (
     ChatMessageOut,
@@ -82,9 +83,6 @@ async def create_conversation(
     )
 
 
-SIMULATION_USERS = {"demo-user", "demo-admin", "admin", "u1", "u2", "u3", "u4"}
-
-
 @router.get("/{conversation_id}", response_model=ConversationDetailOut)
 async def get_conversation(
     conversation_id: uuid.UUID, caller: Caller, session: DbSession
@@ -94,11 +92,7 @@ async def get_conversation(
     if not c:
         raise HTTPException(status_code=404, detail="Conversation not found")
 
-    is_owner = c.user_id == caller.user_id
-    is_admin = caller.user_id in ("admin", "demo-admin")
-    is_sim_match = caller.user_id in SIMULATION_USERS and c.user_id in SIMULATION_USERS
-
-    if not is_owner and not is_admin and not is_sim_match:
+    if not can_access_conversation(c, caller):
         raise HTTPException(status_code=404, detail="Conversation not found")
 
     messages_out = []
@@ -139,11 +133,7 @@ async def delete_conversation(
     if not c:
         raise HTTPException(status_code=404, detail="Conversation not found")
 
-    is_owner = c.user_id == caller.user_id
-    is_admin = caller.user_id in ("admin", "demo-admin")
-    is_sim_match = caller.user_id in SIMULATION_USERS and c.user_id in SIMULATION_USERS
-
-    if not is_owner and not is_admin and not is_sim_match:
+    if not can_access_conversation(c, caller):
         raise HTTPException(status_code=404, detail="Conversation not found")
 
     await repo.delete(conversation_id)

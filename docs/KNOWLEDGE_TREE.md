@@ -369,6 +369,7 @@ Auto-generated — do not edit by hand.
 │   │       │   │   └── verifier.py
 │   │       │   ├── conversations/
 │   │       │   │   ├── __init__.py
+│   │       │   │   ├── access.py
 │   │       │   │   ├── models.py
 │   │       │   │   ├── repository.py
 │   │       │   │   ├── router.py
@@ -559,6 +560,7 @@ Auto-generated — do not edit by hand.
 │   │       ├── test_prompt_rewriter.py
 │   │       ├── test_query_cache_and_resilience.py
 │   │       ├── test_query_router_flow.py
+│   │       ├── test_query_scope.py
 │   │       ├── test_rerank_query.py
 │   │       ├── test_resolve_gold_and_ground_check.py
 │   │       ├── test_retrievers_and_tokenizer.py

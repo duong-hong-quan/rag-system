@@ -24,6 +24,9 @@ _USER_ACCESS_TAGS: dict[str, list[str]] = {
 }
 
 
+_GLOBAL_ADMIN_IDS = ("demo-admin", "admin@tgl-sol.com", "admin@tgl-sol.net")
+
+
 @dataclass(frozen=True)
 class CallerIdentity:
     user_id: str
@@ -112,7 +115,7 @@ async def verify_project_access(
     - Raises HTTPException 403 Forbidden if the user is unauthorized.
     """
     # 1. Global Admin bypass
-    if caller.role == "Admin" or caller.user_id in ("demo-admin", "admin@tgl-sol.com", "admin@tgl-sol.net"):
+    if caller.role == "Admin" or caller.user_id in _GLOBAL_ADMIN_IDS:
         return caller.access_tags
 
     # 2. Check project existence
@@ -150,4 +153,12 @@ async def verify_project_access(
     return list(effective_tags)
 
 
+def may_query_all_projects(caller: CallerIdentity) -> bool:
+    """Whether a query may run without a project, i.e. search every project's documents.
 
+    Only global admins may. Everyone else must name a project, so that membership is checked.
+    `demo-user` keeps working where header identity is enabled (development/test only).
+    """
+    if caller.role == "Admin" or caller.user_id in _GLOBAL_ADMIN_IDS:
+        return True
+    return caller.user_id == "demo-user" and get_settings().header_identity_enabled
