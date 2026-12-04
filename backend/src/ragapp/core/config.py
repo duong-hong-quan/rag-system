@@ -79,6 +79,9 @@ class Settings(BaseSettings):
     # wordpieces (66 % of thesis chunks); bge-m3 handles 8k tokens. Changing the model or dim
     # needs `alembic upgrade head` + re-embedding (scripts/reindex_from_minio.py).
     embedding_model_name: str = "BAAI/bge-m3"
+    # Load embedder/reranker in a background thread at startup so the first request does not
+    # block the event loop (and /health) while weights load or download.
+    warmup_models_on_startup: bool = False
     embedding_dim: int = 1024
     # Instruction prefixes for models that need them (e5: "query: " / "passage: "); bge-m3: none.
     embedding_query_prefix: str = ""
@@ -166,7 +169,6 @@ class Settings(BaseSettings):
     # When set to an HTTP URL (e.g. "http://openproject-sync:8001" or a remote machine with a whitelisted IP),
     # the backend delegates OpenProject API calls to that service.
     openproject_sync_service_url: str | None = None
-
 
     @model_validator(mode="after")
     def _check_production_secrets(self) -> Self:
