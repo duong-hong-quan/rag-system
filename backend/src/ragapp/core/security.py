@@ -11,6 +11,8 @@ from dataclasses import dataclass
 from fastapi import Header, HTTPException
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from ragapp.core.config import get_settings
+
 # Identity->access-tag directory for default users and simulation personas.
 _USER_ACCESS_TAGS: dict[str, list[str]] = {
     "demo-user": ["public", "internal"],
@@ -37,8 +39,10 @@ async def resolve_caller_identity(
 ) -> CallerIdentity:
     """FastAPI dependency: resolves the caller's allowed access tags.
 
-    Supports JWT Bearer token via `Authorization` header, explicit `x-access-tags` header,
-    known user directory, or falls back to safe default tags (`public`, `internal`).
+    A valid JWT Bearer token is authoritative: its tags come from the token (or the role
+    default) and `x-access-tags` can only narrow them. Without a token, `x-user-id` /
+    `x-access-tags` and the static user directory are honoured only when header identity is
+    enabled (development/test); in production the request is rejected with 401.
     """
     if authorization and authorization.lower().startswith("bearer "):
         token = authorization[7:].strip()
@@ -57,14 +61,21 @@ async def resolve_caller_identity(
                     else:
                         tags = ["public", "internal"]
                 if x_access_tags:
-                    override_tags = [t.strip() for t in x_access_tags.split(",") if t.strip()]
-                    if override_tags:
-                        tags = override_tags
+                    # The header may only NARROW what the token grants (e.g. to preview a
+                    # lower-privileged view); it can never add tags the token does not carry.
+                    requested = {t.strip() for t in x_access_tags.split(",") if t.strip()}
+                    if requested:
+                        tags = [t for t in tags if t in requested]
                 return CallerIdentity(user_id=user_id, access_tags=tags, email=email, role=role)
             except HTTPException:
                 raise
             except Exception as e:
                 raise HTTPException(status_code=401, detail=f"Invalid authentication token: {e}") from e
+
+    # No valid Bearer token: header identity is a dev/test convenience only. In production
+    # an unauthenticated caller must not be able to name its own user or access tags.
+    if not get_settings().header_identity_enabled:
+        raise HTTPException(status_code=401, detail="Authentication required")
 
     if x_access_tags:
         tags = [t.strip() for t in x_access_tags.split(",") if t.strip()]
