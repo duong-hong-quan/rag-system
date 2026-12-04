@@ -24,3 +24,13 @@ def test_production_accepts_strong_secret():
 
 def test_development_allows_default_secret():
     assert _make(env="development").auth_jwt_secret.startswith("dev-only")
+
+
+def test_production_rejects_forced_header_identity():
+    with pytest.raises(ValueError, match="HEADER_IDENTITY"):
+        _make(env="production", auth_jwt_secret="x" * 48, auth_allow_header_identity=True)
+
+
+def test_header_identity_default_follows_env():
+    assert _make(env="development").header_identity_enabled is True
+    assert _make(env="production", auth_jwt_secret="x" * 48).header_identity_enabled is False
