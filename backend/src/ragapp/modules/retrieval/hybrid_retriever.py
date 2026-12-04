@@ -1,5 +1,3 @@
-import asyncio
-
 from ragapp.modules.retrieval.access_filter import AccessFilter
 from ragapp.modules.retrieval.base import Retriever, ScoredPassage
 from ragapp.modules.retrieval.fusion import DEFAULT_RRF_K, reciprocal_rank_fusion
@@ -24,10 +22,10 @@ class HybridRetriever:
     ) -> list[ScoredPassage]:
         # Oversample candidate pool before fusion to maximize mutual reciprocal agreement
         candidate_k = max(top_k * 2, 50)
-        bm25_results, dense_results = await asyncio.gather(
-            self._bm25.search(query, access_filter, candidate_k),
-            self._dense.search(query, access_filter, candidate_k),
-        )
+        # Sequential on purpose: both retrievers share one AsyncSession, which does not
+        # allow concurrent statements.
+        bm25_results = await self._bm25.search(query, access_filter, candidate_k)
+        dense_results = await self._dense.search(query, access_filter, candidate_k)
         fused = reciprocal_rank_fusion(
             [bm25_results, dense_results], k=self._rrf_k, weights=self._weights
         )
