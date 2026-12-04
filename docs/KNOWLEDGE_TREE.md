@@ -518,6 +518,7 @@ Auto-generated — do not edit by hand.
 │   │       ├── test_citation_mapper.py
 │   │       ├── test_citation_verifier.py
 │   │       ├── test_config_security.py
+│   │       ├── test_content_disposition.py
 │   │       ├── test_cross_encoder_head.py
 │   │       ├── test_dataset_tools.py
 │   │       ├── test_eval_stats.py
@@ -559,17 +560,7 @@ Auto-generated — do not edit by hand.
 │   ├── openapi/
 │   │   └── README.md
 │   ├── thesis/
-│   │   ├── figures/
-│   │   │   ├── ui_abstain.png
-│   │   │   └── ui_chat_citation.png
-│   │   ├── DEFENSE_SLIDES.pptx
-│   │   ├── PRESENTATION_OUTLINE.md
-│   │   ├── STUDY_GUIDE.md
-│   │   ├── STUDY_GUIDE.pdf
-│   │   ├── STUDY_GUIDE_DEEP.md
-│   │   ├── STUDY_GUIDE_DEEP.pdf
 │   │   ├── proposal.tex
-│   │   ├── report.pdf
 │   │   └── report.tex
 │   ├── CODING_RULES.md
 │   ├── DATASET.md
@@ -891,42 +882,6 @@ Auto-generated — do not edit by hand.
 │       ├── pyproject.toml
 │       ├── requirements.txt
 │       └── schemas.py
-├── test-results/
-│   ├── frontend-e2e-auth-and-star-366c1-le-and-blocks-Open-Redirect/
-│   │   └── error-context.md
-│   ├── frontend-e2e-auth-and-star-69b60-and-loads-Dashboard-cleanly/
-│   │   └── error-context.md
-│   ├── frontend-e2e-chat-and-cita-48a7e-indices-into-citation-pills/
-│   │   └── error-context.md
-│   ├── frontend-e2e-chat-and-cita-76e85--playground-to-chat-cleanly/
-│   │   └── error-context.md
-│   ├── frontend-e2e-chat-and-cita-caa44-s-cache-hit-badge-on-repeat/
-│   │   └── error-context.md
-│   ├── frontend-e2e-documents-and-61e81-ow-s-exact-document-version/
-│   │   └── error-context.md
-│   ├── frontend-e2e-documents-and-82a35-nly-to-documents-tab-upload/
-│   │   └── error-context.md
-│   ├── frontend-e2e-ingest-to-rag-75922-plicates-SHA-256-re-uploads/
-│   │   └── error-context.md
-│   ├── frontend-e2e-members-and-a-4877d-tab-without-fabricated-rows/
-│   │   └── error-context.md
-│   ├── frontend-e2e-members-and-a-927cf--mobile-overflow-at-390x844/
-│   │   └── error-context.md
-│   ├── frontend-e2e-rbac-route-gu-08f10-d-admin-via-PageAccessGuard/
-│   │   └── error-context.md
-│   ├── frontend-e2e-rbac-route-gu-13f78-cuments-and-chat-accessible/
-│   │   └── error-context.md
-│   ├── frontend-e2e-resilience-an-180f4-lure-and-recovers-via-retry/
-│   │   └── error-context.md
-│   ├── frontend-e2e-resilience-an-4ab25--on-documents-upload-studio/
-│   │   └── error-context.md
-│   ├── frontend-e2e-resilience-an-52cbd--Light-theme-and-VI-EN-i18n/
-│   │   └── error-context.md
-│   ├── frontend-e2e-resilience-an-ff725-hout-locking-the-chat-input/
-│   │   └── error-context.md
-│   ├── frontend-e2e-shell-theme-i-c3187-t-Antd-deprecation-warnings/
-│   │   └── error-context.md
-│   └── .last-run.json
 ├── .dockerignore
 ├── .env.example
 ├── .env.production.example
