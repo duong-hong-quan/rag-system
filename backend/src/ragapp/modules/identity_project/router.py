@@ -8,11 +8,13 @@ from ragapp.api.deps import DbSession
 from ragapp.core.rbac import (
     ADMIN_ROLES,
     ROLE_OWNER,
+    can_read_tags,
     check_project_membership,
     is_global_admin,
+    readable_tags,
 )
 from ragapp.modules.auth.schemas import UserProfile
-from ragapp.modules.auth.security import get_current_user, get_optional_user
+from ragapp.modules.auth.security import get_current_user
 from ragapp.modules.identity_project.models import AccessTag, Project, ProjectMember
 from ragapp.modules.identity_project.repository import (
     AccessTagRepository,
@@ -124,10 +126,10 @@ async def create_project(
 @router.get("", response_model=list[ProjectOut])
 async def list_projects(
     session: DbSession,
-    current_user: UserProfile | None = Depends(get_optional_user),
+    current_user: UserProfile = Depends(get_current_user),
 ) -> list[ProjectOut]:
     project_repo = ProjectRepository(session)
-    if current_user is None or is_global_admin(current_user):
+    if is_global_admin(current_user):
         projects = await project_repo.list_all()
         return [_to_project_out(p) for p in projects]
 
@@ -144,7 +146,10 @@ async def list_projects(
 
 
 @router.get("/stats/summary", response_model=ProjectStatsOut)
-async def get_global_stats(session: DbSession) -> ProjectStatsOut:
+async def get_global_stats(
+    session: DbSession,
+    current_user: UserProfile = Depends(get_current_user),
+) -> ProjectStatsOut:
     """Returns global totals across all projects for chunks, documents, and members."""
     from sqlalchemy import func, select
 
@@ -169,8 +174,12 @@ async def get_global_stats(session: DbSession) -> ProjectStatsOut:
 
 
 @router.get("/{project_id}/stats", response_model=ProjectStatsOut)
-async def get_project_stats(project_id: uuid.UUID, session: DbSession) -> ProjectStatsOut:
+async def get_project_stats(
+    project_id: uuid.UUID, session: DbSession,
+    current_user: UserProfile = Depends(get_current_user),
+) -> ProjectStatsOut:
     """Returns totals for a specific project: chunks, documents, and members."""
+    await check_project_membership(project_id, current_user, session)
     from sqlalchemy import func, select
 
     from ragapp.modules.ingestion.models import Document, DocumentVersion
@@ -202,7 +211,11 @@ async def get_project_stats(project_id: uuid.UUID, session: DbSession) -> Projec
 
 
 @router.get("/{project_id}", response_model=ProjectOut)
-async def get_project(project_id: uuid.UUID, session: DbSession) -> ProjectOut:
+async def get_project(
+    project_id: uuid.UUID, session: DbSession,
+    current_user: UserProfile = Depends(get_current_user),
+) -> ProjectOut:
+    await check_project_membership(project_id, current_user, session)
     project = await ProjectRepository(session).get(project_id)
     if project is None:
         raise HTTPException(status_code=404, detail="Unknown project_id")
@@ -211,22 +224,28 @@ async def get_project(project_id: uuid.UUID, session: DbSession) -> ProjectOut:
 
 @router.get("/{project_id}/documents", response_model=list[DocumentSummaryOut])
 async def list_project_documents(
-    project_id: uuid.UUID, session: DbSession
+    project_id: uuid.UUID, session: DbSession,
+    current_user: UserProfile = Depends(get_current_user),
 ) -> list[DocumentSummaryOut]:
     """One row per logical document with its latest version's metadata —
     the "document history" view for a project."""
+    member = await check_project_membership(project_id, current_user, session)
     if await ProjectRepository(session).get(project_id) is None:
         raise HTTPException(status_code=404, detail="Unknown project_id")
 
+    allowed = readable_tags(member)
     documents = await DocumentRepository(session).list_by_project(project_id)
     summaries = []
     for document in documents:
-        latest = document.versions[-1] if document.versions else None
+        visible = [v for v in document.versions if can_read_tags(allowed, [v.access_tag])]
+        if document.versions and not visible:
+            continue
+        latest = visible[-1] if visible else None
         summaries.append(
             DocumentSummaryOut(
                 id=str(document.id),
                 title=document.title,
-                version_count=len(document.versions),
+                version_count=len(visible),
                 latest_version_number=latest.version_number if latest else None,
                 latest_access_tag=latest.access_tag if latest else None,
                 latest_uploaded_at=latest.created_at if latest else None,
@@ -237,8 +256,10 @@ async def list_project_documents(
 
 @router.get("/{project_id}/members", response_model=list[ProjectMemberOut])
 async def list_project_members(
-    project_id: uuid.UUID, session: DbSession
+    project_id: uuid.UUID, session: DbSession,
+    current_user: UserProfile = Depends(get_current_user),
 ) -> list[ProjectMemberOut]:
+    await check_project_membership(project_id, current_user, session)
     if await ProjectRepository(session).get(project_id) is None:
         raise HTTPException(status_code=404, detail="Unknown project_id")
 
@@ -654,8 +675,10 @@ async def list_available_users_for_project(
 async def list_project_tags(
     project_id: uuid.UUID,
     session: DbSession,
+    current_user: UserProfile = Depends(get_current_user),
 ) -> list[AccessTagOut]:
     """List all access tags (system defaults + project custom tags) with usage stats."""
+    await check_project_membership(project_id, current_user, session)
     tag_repo = AccessTagRepository(session)
     tags = await tag_repo.list_for_project(project_id)
 
@@ -746,6 +769,19 @@ async def get_system_documents_catalog(
     proj_repo = ProjectRepository(session)
     proj_map = {p.id: p.name for p in await proj_repo.list_all()}
 
+    access: dict[uuid.UUID, set[str] | None] = {}
+    if not is_global_admin(current_user):
+        email = current_user.email.strip().lower()
+        member_repo = ProjectMemberRepository(session)
+        for pid in await member_repo.list_project_ids_for_email(email):
+            access[pid] = readable_tags(await member_repo.get_by_project_and_email(pid, email))
+        docs = [
+            d
+            for d in docs
+            if d.project_id in access
+            and can_read_tags(access[d.project_id], [v.access_tag for v in d.versions])
+        ]
+
     items = []
     for d in docs:
         latest = d.versions[-1] if d.versions else None
@@ -796,6 +832,18 @@ async def import_documents_to_project(
         # If document is already in this project, skip
         if orig.project_id == project_id:
             continue
+
+        # Copying a document must not widen access to it
+        if not is_global_admin(current_user):
+            if orig.project_id is None:
+                raise HTTPException(status_code=403, detail="Không được phép sao chép tài liệu này")
+            source_member = await check_project_membership(
+                orig.project_id, current_user, session, action="document:read"
+            )
+            if not can_read_tags(
+                readable_tags(source_member), [v.access_tag for v in orig.versions]
+            ):
+                raise HTTPException(status_code=403, detail="Không được phép sao chép tài liệu này")
 
         # Clone logical document
         new_doc = Document(project_id=project_id, title=orig.title)
