@@ -78,7 +78,10 @@ async def test_list_project_tags():
             return_value=[],
         ),
     ):
-        results = await list_project_tags(project_id, mock_session)
+        admin = UserProfile(
+            id="usr-1", email="admin@tgl-sol.com", name="Admin", role="Admin", domain="tgl-sol.com"
+        )
+        results = await list_project_tags(project_id, mock_session, admin)
         assert len(results) == 2
         assert results[0].name == "public"
         assert results[0].members_count == 1

@@ -51,7 +51,9 @@ router = APIRouter(prefix="/openproject", tags=["openproject"])
 
 
 @router.get("/service-status", response_model=OpenProjectServiceStatusResponse)
-async def get_openproject_service_status() -> OpenProjectServiceStatusResponse:
+async def get_openproject_service_status(
+    current_user: UserProfile = Depends(get_current_user),
+) -> OpenProjectServiceStatusResponse:
     """Checks the health and connectivity of the remote OpenProject sync microservice on the permitted IP."""
     sync_service_url = get_settings().openproject_sync_service_url
     if not sync_service_url:
@@ -100,6 +102,7 @@ async def get_openproject_service_status() -> OpenProjectServiceStatusResponse:
 @router.post("/test-connection", response_model=OpenProjectTestConnectionResponse)
 async def test_openproject_connection(
     request: OpenProjectTestConnectionRequest,
+    current_user: UserProfile = Depends(get_current_user),
 ) -> OpenProjectTestConnectionResponse:
     """Verifies connection and credentials with the specified OpenProject instance."""
     base_url = request.base_url.strip() if request.base_url and request.base_url.strip() else "https://community.openproject.org"
@@ -467,11 +470,18 @@ async def trigger_manual_sync(
 
 
 @router.get("/sync/jobs/{job_id}", response_model=SyncJobStatusResponse)
-async def get_sync_job_status(job_id: str) -> SyncJobStatusResponse:
+async def get_sync_job_status(
+    job_id: str,
+    session: DbSession,
+    current_user: UserProfile = Depends(get_current_user),
+) -> SyncJobStatusResponse:
     """Polls status, progress percentage, and message of a specific synchronization job."""
     job = get_sync_job(job_id)
     if not job:
         raise HTTPException(status_code=404, detail=f"Job {job_id} not found")
+    await check_project_membership(
+        project_id=uuid.UUID(job.project_id), user=current_user, session=session
+    )
 
     return SyncJobStatusResponse(
         job_id=job.job_id,
@@ -489,8 +499,13 @@ async def get_sync_job_status(job_id: str) -> SyncJobStatusResponse:
 
 
 @router.get("/sync/status/{project_id}", response_model=SyncJobStatusResponse)
-async def get_latest_sync_status(project_id: uuid.UUID) -> SyncJobStatusResponse:
+async def get_latest_sync_status(
+    project_id: uuid.UUID,
+    session: DbSession,
+    current_user: UserProfile = Depends(get_current_user),
+) -> SyncJobStatusResponse:
     """Returns the latest synchronization job status for a project."""
+    await check_project_membership(project_id=project_id, user=current_user, session=session)
     job = get_latest_project_job(str(project_id))
     if not job:
         return SyncJobStatusResponse(
