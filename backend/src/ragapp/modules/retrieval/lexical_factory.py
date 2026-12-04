@@ -2,8 +2,8 @@
 
 `fts` is Postgres full-text search (`ts_rank`), cheap at any corpus size but not BM25.
 `bm25_full` is true Okapi BM25 over every chunk visible to the caller (project + access
-tags), rebuilt per retriever instance; on the thesis corpus it is ~15 pp Recall@5 better
-than FTS, at the cost of loading the project's chunks for each request.
+tags), cached per access scope and rebuilt when the visible chunks change; on the thesis
+corpus it is ~15 pp Recall@5 better than FTS.
 """
 
 from typing import Literal
