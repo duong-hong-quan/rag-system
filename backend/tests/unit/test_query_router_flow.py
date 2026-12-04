@@ -10,11 +10,13 @@ from unittest.mock import AsyncMock, MagicMock
 import pytest
 from fastapi import Response
 
+from ragapp.core.security import CallerIdentity
 from ragapp.modules.citations.schemas import CitationOut
 from ragapp.modules.query_pipeline import router as r
 from ragapp.modules.query_pipeline.schemas import QueryRequest
 
-CALLER = SimpleNamespace(user_id="u1", access_tags=["public"])
+# An admin may query without a project; member restrictions are covered in test_query_scope.
+CALLER = CallerIdentity(user_id="u1", access_tags=["public"], role="Admin")
 CITATION = CitationOut(
     marker_index=1, passage_id="p", document_id="d", snippet="s", access_tag="public"
 )
@@ -54,7 +56,7 @@ def env(monkeypatch):
     verify = AsyncMock(return_value=["public", "confidential"])
     timings = MagicMock()
     monkeypatch.setattr(r, "ConversationRepository", lambda s: repo)
-    monkeypatch.setattr("ragapp.core.security.verify_project_access", verify)
+    monkeypatch.setattr(r, "verify_project_access", verify)
     monkeypatch.setattr(r, "record_query_timings", timings)
     return SimpleNamespace(session=session, repo=repo, verify=verify, timings=timings)
 
@@ -102,7 +104,9 @@ async def test_existing_conversation_supplies_history_and_project_tags(env):
         SimpleNamespace(role="system", content="hidden"),
         SimpleNamespace(role="assistant", content=""),
     ]
-    conversation = SimpleNamespace(id=conversation_id, project_id=None, messages=messages)
+    conversation = SimpleNamespace(
+        id=conversation_id, user_id="u1", project_id=None, messages=messages
+    )
     env.repo.get.return_value = conversation
     pipeline = SimpleNamespace(run=AsyncMock(return_value=_result(cache_hit=True)))
     response = Response()
@@ -128,7 +132,9 @@ async def test_existing_conversation_supplies_history_and_project_tags(env):
 
 async def test_conversation_project_is_enforced_when_request_omits_it(env):
     project_id = uuid.uuid4()
-    env.repo.get.return_value = SimpleNamespace(id=uuid.uuid4(), project_id=project_id, messages=[])
+    env.repo.get.return_value = SimpleNamespace(
+        id=uuid.uuid4(), user_id="u1", project_id=project_id, messages=[]
+    )
     env.verify.side_effect = PermissionError("not a member")
     pipeline = SimpleNamespace(run=AsyncMock())
 
