@@ -528,6 +528,7 @@ Auto-generated — do not edit by hand.
 │   │       ├── test_gemini_provider.py
 │   │       ├── test_guardrail.py
 │   │       ├── test_header_identity.py
+│   │       ├── test_health_ready.py
 │   │       ├── test_human_eval_sampler.py
 │   │       ├── test_ingestion_jobs.py
 │   │       ├── test_injection_eval.py

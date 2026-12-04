@@ -1,3 +1,8 @@
+import asyncio
+import logging
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
+
 from fastapi import APIRouter, FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
@@ -17,6 +22,47 @@ from ragapp.modules.notifications.router import router as notifications_router
 from ragapp.modules.openproject_sync.router import router as openproject_router
 from ragapp.modules.query_pipeline.router import router as query_router
 
+logger = logging.getLogger(__name__)
+
+
+def _warmup_models() -> bool:
+    """Load and exercise embedder (and cross-encoder if configured) once.
+
+    Returns True only when every model is loaded and ran one inference, so readiness
+    can gate traffic on fully warm weights."""
+    settings = get_settings()
+    try:
+        from ragapp.embedding.sbert_embedder import get_embedder
+
+        get_embedder().embed_query("warmup")
+        if settings.reranker == "cross_encoder":
+            from ragapp.reranking.cross_encoder_reranker import _get_model
+
+            model = _get_model(settings.cross_encoder_model, settings.cross_encoder_max_length)
+            model.predict([("warmup", "warmup")])
+        logger.info("model warmup finished")
+        return True
+    except Exception:
+        logger.exception("model warmup failed; instance stays not-ready")
+        return False
+
+
+async def _run_warmup(app: FastAPI) -> None:
+    app.state.models_ready = await asyncio.to_thread(_warmup_models)
+
+
+@asynccontextmanager
+async def _lifespan(app: FastAPI) -> AsyncIterator[None]:
+    task = None
+    if get_settings().warmup_models_on_startup:
+        app.state.models_ready = False
+        task = asyncio.create_task(_run_warmup(app))
+    else:
+        app.state.models_ready = True
+    yield
+    if task is not None and not task.done():
+        task.cancel()
+
 
 def create_app() -> FastAPI:
     configure_logging()
@@ -24,7 +70,7 @@ def create_app() -> FastAPI:
 
     # Production JWT-secret validation lives in Settings (core/config.py) and fails at load.
 
-    app = FastAPI(title=settings.api_title)
+    app = FastAPI(title=settings.api_title, lifespan=_lifespan)
 
     app.add_middleware(
         CORSMiddleware,
@@ -68,4 +114,3 @@ def create_app() -> FastAPI:
 
 
 app = create_app()
-
