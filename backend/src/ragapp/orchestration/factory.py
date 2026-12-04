@@ -81,4 +81,5 @@ def build_query_pipeline(session: AsyncSession) -> QueryPipeline:
         fixed_k=settings.pipeline_fixed_k,
         aggregate_boost=settings.aggregate_boost_enabled,
         rerank_query=settings.rerank_query,
+        followup_context=settings.followup_context,
     )

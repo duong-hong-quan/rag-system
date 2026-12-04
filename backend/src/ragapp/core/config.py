@@ -112,6 +112,10 @@ class Settings(BaseSettings):
     # Text the cross-encoder scores: the user's question ("raw") or the PromptRewriter output.
     # The rewriter strips stop words, which helps BM25 but removes context a cross-encoder uses.
     rerank_query: Literal["raw", "rewritten"] = "raw"
+    # Follow-up questions: retrieve the answer's passages with the previous user turn prefixed
+    # (a second retrieval and re-ranking). Abstention is still decided on the question alone.
+    # The thesis' headline evaluation ran without it; set false to reproduce that configuration.
+    followup_context: bool = True
     rewriter: Literal["prompt", "llm", "none"] = "prompt"
     # Pipeline k policy: fixed_k=True uses retrieval_top_k/rerank_top_k exactly (eval, k-sweeps);
     # False keeps the intent-based widening used in production.

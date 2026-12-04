@@ -6,7 +6,7 @@ from ragapp.modules.citations import Citation, build_citation
 from ragapp.modules.query_pipeline.cache import TenantScopedQueryCache, query_result_cache
 from ragapp.modules.query_pipeline.intent_classifier import IntentClassifier, QueryIntent
 from ragapp.modules.retrieval.access_filter import AccessFilter
-from ragapp.modules.retrieval.base import Retriever
+from ragapp.modules.retrieval.base import Retriever, ScoredPassage
 from ragapp.reranking.base import Reranker
 from ragapp.rewriting.base import QueryRewriter
 
@@ -38,6 +38,7 @@ class QueryPipeline:
         fixed_k: bool = False,
         aggregate_boost: bool = True,
         rerank_query: str = "rewritten",
+        followup_context: bool = False,
     ) -> None:
         # `fixed_k=True` uses retrieval_top_k / rerank_top_k exactly as configured
         # (required for k-sweeps and ablations); the default keeps the production
@@ -47,6 +48,9 @@ class QueryPipeline:
         self._aggregate_boost = aggregate_boost
         # "raw": cross-encoder scores the user's question; "rewritten": the retrieval query.
         self._rerank_query = rerank_query
+        # Follow-ups: choose the generator's passages with the previous user turn prefixed.
+        # The answer/abstain decision still comes from the question alone.
+        self._followup_context = followup_context
         self._rewriter = rewriter
         self._retriever = retriever
         self._reranker = reranker
@@ -79,6 +83,35 @@ class QueryPipeline:
             return candidates
         summary = [c for c in candidates if "Master Summary" in c.text or "Báo Cáo Tổng Hợp" in c.text]
         return summary + [c for c in candidates if c not in summary]
+
+    async def _followup_passages(
+        self,
+        intent: QueryIntent,
+        query: str,
+        history: list[dict[str, str]] | None,
+        access_filter: AccessFilter,
+        retrieval_k: int,
+        rerank_k: int,
+        timings: dict[str, float],
+    ) -> list[ScoredPassage] | None:
+        """Passages retrieved with the previous user turn prefixed, or None when the
+        feature is off, there is no previous user turn, or nothing was found."""
+        previous = _previous_user_turn(history)
+        if not (self._followup_context and previous):
+            return None
+        combined = f"{previous} {query}"
+
+        async def retrieve() -> list[ScoredPassage]:
+            rewritten = await self._rewriter.rewrite(combined)
+            rewritten_query = rewritten if isinstance(rewritten, str) else rewritten[0]
+            search_query = self._build_search_query(intent, rewritten_query)
+            candidates = await self._retriever.search(search_query, access_filter, retrieval_k)
+            candidates = self._prioritize_summaries(intent, candidates)
+            return await self._reranker.rerank(
+                self._rerank_text(combined, search_query), candidates, rerank_k
+            )
+
+        return await _timed(timings, "followup_retrieval", retrieve()) or None
 
     def has_cached_result(
         self,
@@ -144,10 +177,19 @@ class QueryPipeline:
             ),
         )
 
-        # 5. Grounded Generation
-        result = await _timed(
-            timings, "generation", self._generation.generate(query, reranked)
+        followup = await self._followup_passages(
+            intent, query, conversation_history, access_filter,
+            effective_retrieval_k, effective_rerank_k, timings,
         )
+
+        # 5. Grounded Generation
+        if followup is None:
+            passages = reranked
+            generation = self._generation.generate(query, reranked)
+        else:
+            passages = followup
+            generation = self._generation.generate(query, followup, gate_passages=reranked)
+        result = await _timed(timings, "generation", generation)
 
         self._cache.set(
             query,
@@ -169,7 +211,7 @@ class QueryPipeline:
             cache_hit=False,
             stage_timings_ms=timings,
             verification=result.verification,
-            context_passages=[p.text for p in reranked],
+            context_passages=[p.text for p in passages],
         )
 
     async def run_stream(
@@ -246,13 +288,19 @@ class QueryPipeline:
             ),
         )
 
+        followup = await self._followup_passages(
+            intent, query, conversation_history, access_filter,
+            effective_retrieval_k, effective_rerank_k, timings,
+        )
+        passages = reranked if followup is None else followup
+
         # Candidate sources, numbered exactly as in the prompt, so the UI can show
         # (and resolve [n] markers against) evidence before generation finishes.
         yield {
             "type": "sources",
             "sources": [
                 build_citation(i, passage).model_dump(mode="json")
-                for i, passage in enumerate(reranked, start=1)
+                for i, passage in enumerate(passages, start=1)
             ],
         }
 
@@ -261,7 +309,11 @@ class QueryPipeline:
         t_gen_start = time.perf_counter()
         final_gen_result = None
 
-        async for token, res in self._generation.stream_generate(query, reranked):
+        if followup is None:
+            stream = self._generation.stream_generate(query, reranked)
+        else:
+            stream = self._generation.stream_generate(query, followup, gate_passages=reranked)
+        async for token, res in stream:
             if token is not None:
                 yield {"type": "token", "content": token}
             if res is not None:
@@ -291,6 +343,14 @@ class QueryPipeline:
                 "stage_timings_ms": timings,
             }
 
+
+
+def _previous_user_turn(history: list[dict[str, str]] | None) -> str:
+    for message in reversed(history or []):
+        content = (message.get("content") or "").strip()
+        if message.get("role") == "user" and content:
+            return content
+    return ""
 
 
 async def _timed(timings: dict[str, float], stage: str, coro):
