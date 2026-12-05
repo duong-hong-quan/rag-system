@@ -1,4 +1,5 @@
 import asyncio
+import logging
 import os
 import uuid
 from datetime import UTC, datetime
@@ -37,6 +38,8 @@ from ragapp.modules.openproject_sync.schemas import (
     WireGuardConfigResponse,
 )
 from ragapp.modules.openproject_sync.sync_service import OpenProjectSyncService
+
+logger = logging.getLogger(__name__)
 
 
 def _mask_api_key(key: str | None) -> str:
@@ -245,9 +248,10 @@ def _write_wg_conf_to_disk(conf_content: str) -> bool:
             try:
                 os.chmod(target_path, 0o600)
             except Exception:
-                pass
+                logger.debug("Could not restrict permissions of the config file", exc_info=True)
             return True
         except Exception:
+            logger.warning("Could not write the config file; trying the next path", exc_info=True)
             continue
     return False
 

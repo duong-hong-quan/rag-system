@@ -1,3 +1,4 @@
+import logging
 import uuid
 from datetime import UTC, datetime
 
@@ -41,6 +42,8 @@ from ragapp.modules.openproject_sync.openproject_client import (
     parse_member_name_and_department,
     sanitize_to_ascii_email,
 )
+
+logger = logging.getLogger(__name__)
 
 router = APIRouter(prefix="/projects", tags=["projects"])
 
@@ -363,7 +366,7 @@ async def create_project_member(
         )
         await session.commit()
     except Exception:
-        pass
+        logger.warning("Could not create the member role notification", exc_info=True)
 
     return _to_member_out(member)
 
@@ -432,7 +435,7 @@ async def create_project_members_batch(
                 link="/members",
             )
         except Exception:
-            pass
+            logger.warning("Could not create the member added notification", exc_info=True)
 
     await session.commit()
     return [_to_member_out(m) for m in created_members]

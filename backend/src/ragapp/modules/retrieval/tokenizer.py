@@ -6,9 +6,12 @@ Postgres `simple` config give no Vietnamese word segmentation).
 ("công việc") are kept as single tokens; otherwise it silently falls back to the
 plain word split, so the function never fails in minimal environments."""
 
+import logging
 import re
 import unicodedata
 from functools import lru_cache
+
+logger = logging.getLogger(__name__)
 
 _WORD = re.compile(r"\w+", re.UNICODE)
 
@@ -20,7 +23,7 @@ def _segmenter():
 
         return lambda t: ViTokenizer.tokenize(t).split()
     except Exception:
-        pass
+        logger.debug("pyvi is not available", exc_info=True)
     try:
         from underthesea import word_tokenize  # type: ignore[import-not-found]
 

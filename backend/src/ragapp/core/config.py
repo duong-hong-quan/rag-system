@@ -2,11 +2,14 @@
 model names) live here so they are never hardcoded inside a pipeline stage."""
 
 import json
+import logging
 from functools import lru_cache
 from typing import Any, Literal, Self
 
 from pydantic import field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
+
+logger = logging.getLogger(__name__)
 
 
 class Settings(BaseSettings):
@@ -38,7 +41,7 @@ class Settings(BaseSettings):
                     if isinstance(parsed, list):
                         return [str(x).strip() for x in parsed]
                 except Exception:
-                    pass
+                    logger.debug("CORS origins are not a JSON list; reading them as comma-separated", exc_info=True)
             # Comma-separated list or single origin
             return [x.strip() for x in val.split(",") if x.strip()]
         return ["http://localhost:3000"]

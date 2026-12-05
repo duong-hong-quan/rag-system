@@ -8,6 +8,7 @@ boto3 is synchronous, so every call site awaits these methods via
 `asyncio.to_thread` rather than blocking the event loop directly.
 """
 
+import logging
 from functools import lru_cache
 from typing import Any, Literal
 
@@ -15,6 +16,8 @@ import boto3
 from botocore.exceptions import ClientError
 
 from ragapp.core.config import get_settings
+
+logger = logging.getLogger(__name__)
 
 
 class S3Storage:
@@ -57,7 +60,7 @@ class S3Storage:
         try:
             self._client.delete_object(Bucket=self._bucket, Key=key)
         except Exception:
-            pass
+            logger.warning("Could not delete an object from storage", exc_info=True)
 
     def object_exists(self, key: str) -> bool:
         """Checks if an object exists in the S3 bucket without fetching its body."""

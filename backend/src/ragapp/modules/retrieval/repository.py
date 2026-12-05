@@ -1,3 +1,4 @@
+import logging
 import re
 import uuid
 from dataclasses import dataclass
@@ -10,6 +11,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from ragapp.modules.ingestion.models import Document, DocumentVersion
 from ragapp.modules.retrieval.access_filter import AccessFilter
 from ragapp.modules.retrieval.models import Chunk
+
+logger = logging.getLogger(__name__)
 
 
 @dataclass(frozen=True)
@@ -165,7 +168,7 @@ class ChunkRepository:
                     return or_rows
         except Exception:
             # Fallback for dialects without native tsvector (e.g. SQLite in unit tests)
-            pass
+            logger.debug("Full-text search failed; using the fallback search", exc_info=True)
         return []
 
     async def search_by_vector(

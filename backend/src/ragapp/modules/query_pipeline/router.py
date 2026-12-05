@@ -1,5 +1,6 @@
 import asyncio
 import json
+import logging
 import uuid
 from collections.abc import AsyncIterator
 
@@ -14,6 +15,8 @@ from ragapp.modules.conversations.repository import ConversationRepository
 from ragapp.modules.query_pipeline.schemas import CitationOut, QueryRequest, QueryResponse
 from ragapp.modules.retrieval.access_filter import AccessFilter
 from ragapp.telemetry.metrics import record_query_timings
+
+logger = logging.getLogger(__name__)
 
 router = APIRouter(prefix="/query", tags=["query"])
 
@@ -178,7 +181,7 @@ async def run_query_stream(
                             await session.commit()
                             msg_id = str(msg.id)
                         except Exception:
-                            pass
+                            logger.warning("Could not store the streamed assistant message", exc_info=True)
 
                     done_payload = {
                         "type": "done",

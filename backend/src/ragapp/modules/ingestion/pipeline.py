@@ -1,6 +1,7 @@
 import asyncio
 import hashlib
 import json
+import logging
 import mimetypes
 import unicodedata
 import uuid
@@ -29,6 +30,8 @@ from ragapp.modules.query_pipeline.cache import invalidate_project_query_cache
 from ragapp.modules.retrieval.models import Chunk
 from ragapp.modules.retrieval.repository import ChunkRepository
 from ragapp.storage.s3_storage import get_storage
+
+logger = logging.getLogger(__name__)
 
 ProgressCallback = Callable[[int, JobStage | str, str, int, int], Any]
 
@@ -271,7 +274,7 @@ class IngestionPipeline:
             )
             await self._session.commit()
         except Exception:
-            pass
+            logger.warning("Could not create the ingestion notification", exc_info=True)
 
         if progress_callback:
             progress_callback(
