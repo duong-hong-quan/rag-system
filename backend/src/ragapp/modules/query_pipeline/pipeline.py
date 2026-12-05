@@ -11,6 +11,17 @@ from ragapp.reranking.base import Reranker
 from ragapp.rewriting.base import QueryRewriter
 
 
+def effective_k(
+    intent: QueryIntent, retrieval_top_k: int, rerank_top_k: int, fixed_k: bool
+) -> tuple[int, int]:
+    """The (retrieval, rerank) k actually used for a query of this intent."""
+    if fixed_k:
+        return retrieval_top_k, rerank_top_k
+    if intent == QueryIntent.AGGREGATE_LIST:
+        return max(retrieval_top_k, 60), max(rerank_top_k, 25)
+    return max(retrieval_top_k, 50), min(max(rerank_top_k, 8), 15)
+
+
 @dataclass(frozen=True)
 class QueryPipelineResult:
     answer: str
@@ -64,11 +75,7 @@ class QueryPipeline:
         return query if self._rerank_query == "raw" else search_query
 
     def _effective_k(self, intent: QueryIntent) -> tuple[int, int]:
-        if self._fixed_k:
-            return self._retrieval_top_k, self._rerank_top_k
-        if intent == QueryIntent.AGGREGATE_LIST:
-            return max(self._retrieval_top_k, 60), max(self._rerank_top_k, 25)
-        return max(self._retrieval_top_k, 50), min(max(self._rerank_top_k, 8), 15)
+        return effective_k(intent, self._retrieval_top_k, self._rerank_top_k, self._fixed_k)
 
     def _build_search_query(self, intent: QueryIntent, rewritten_query: str) -> str:
         if self._aggregate_boost and intent == QueryIntent.AGGREGATE_LIST:

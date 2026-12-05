@@ -5,6 +5,7 @@ import { useTranslation } from "react-i18next";
 import { AppShell } from "@/modules/shared/components/AppShell";
 import { PageAccessGuard } from "@/modules/shared/components/PageAccessGuard";
 import { Breadcrumb } from "@/modules/shared/components/Breadcrumb";
+import { PipelineConfigCard } from "@/modules/projects/components/PipelineConfigCard";
 import { useProjects } from "@/modules/projects/hooks/useProjects";
 import { listProjectDocuments, getProjectStats } from "@/modules/projects/api/projectApi";
 import { OpenProjectSyncCard } from "@/modules/openproject/components/OpenProjectSyncCard";
@@ -152,93 +153,8 @@ export default function SettingsPage() {
                 </div>
               </div>
 
-              {/* Real Pipeline Configuration Specifications */}
-              <div className="bg-surface-container-lowest p-space-md sm:p-space-lg rounded-xl shadow-xs border border-outline-variant/30 space-y-4">
-                <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-surface-container-high">
-                  <div className="flex items-center gap-2">
-                    <span className="material-symbols-outlined text-primary text-[22px]">tune</span>
-                    <h2 className="font-headline-sm text-sm font-bold text-on-surface">
-                      {t(
-                        "settings.pipeline_config_title",
-                        "Thông số Cấu hình RAG Pipeline (Áp dụng theo Source Code)"
-                      )}
-                    </h2>
-                  </div>
-                  <span className="text-[11px] px-2 py-0.5 rounded bg-primary/10 text-primary font-semibold font-code-sm">
-                    core.config.Settings
-                  </span>
-                </div>
-
-                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-space-md">
-                  <div className="p-3 bg-surface-container-low rounded-lg space-y-1 border border-outline-variant/20">
-                    <span className="text-[11px] text-on-surface-variant font-medium">
-                      {t("settings.spec_embedding_model", "Mô hình Nhúng (Embedding)")}
-                    </span>
-                    <p className="text-xs font-bold text-primary font-code-sm">
-                      sentence-transformers/all-MiniLM-L6-v2
-                    </p>
-                    <p className="text-[10px] text-on-surface-variant">
-                      {t("settings.spec_vector_dim", "Số chiều Vector: 384 dims (Cosine)")}
-                    </p>
-                  </div>
-
-                  <div className="p-3 bg-surface-container-low rounded-lg space-y-1 border border-outline-variant/20">
-                    <span className="text-[11px] text-on-surface-variant font-medium">
-                      {t("settings.spec_chunking_strategy", "Chiến lược Cắt đoạn (Chunking)")}
-                    </span>
-                    <p className="text-xs font-bold text-on-surface">
-                      {t("settings.spec_chunking_name", "Fixed Window & Structure-Aware")}
-                    </p>
-                    <p className="text-[10px] text-on-surface-variant">
-                      {t("settings.spec_chunk_window", "Cửa sổ: 384 tokens · Gối đầu: 15% (~57 tokens)")}
-                    </p>
-                  </div>
-
-                  <div className="p-3 bg-surface-container-low rounded-lg space-y-1 border border-outline-variant/20">
-                    <span className="text-[11px] text-on-surface-variant font-medium">
-                      {t("settings.spec_retrieval_strategy", "Chiến lược Truy xuất (Retrieval)")}
-                    </span>
-                    <p className="text-xs font-bold text-on-surface">
-                      {t("settings.spec_retrieval_name", "Hybrid Search (Vector kNN + BM25 FTS)")}
-                    </p>
-                    <p className="text-[10px] text-on-surface-variant">
-                      {t("settings.spec_topk_candidates", "Top-k: 50 chunks ứng viên")}
-                    </p>
-                  </div>
-
-                  <div className="p-3 bg-surface-container-low rounded-lg space-y-1 border border-outline-variant/20">
-                    <span className="text-[11px] text-on-surface-variant font-medium">
-                      {t("settings.spec_rank_fusion", "Hợp nhất Thứ hạng (Rank Fusion)")}
-                    </span>
-                    <p className="text-xs font-bold text-on-surface">Reciprocal Rank Fusion (RRF)</p>
-                    <p className="text-[10px] text-on-surface-variant">
-                      {t("settings.spec_smooth_constant", "Hằng số làm mịn k: 60")}
-                    </p>
-                  </div>
-
-                  <div className="p-3 bg-surface-container-low rounded-lg space-y-1 border border-outline-variant/20">
-                    <span className="text-[11px] text-on-surface-variant font-medium">
-                      {t("settings.spec_reranker_module", "Mô đun Sắp xếp lại (Reranker)")}
-                    </span>
-                    <p className="text-xs font-bold text-on-surface">
-                      {t("settings.spec_reranker_name", "RRF Score Reranker")}
-                    </p>
-                    <p className="text-[10px] text-on-surface-variant">
-                      {t("settings.spec_topk_llm", "Top-k trả về LLM: 15 passages")}
-                    </p>
-                  </div>
-
-                  <div className="p-3 bg-surface-container-low rounded-lg space-y-1 border border-outline-variant/20">
-                    <span className="text-[11px] text-on-surface-variant font-medium">
-                      {t("settings.spec_guardrail", "Ngưỡng Chống Ảo giác (Guardrail)")}
-                    </span>
-                    <p className="text-xs font-bold text-primary font-code-sm">τ = 0.01</p>
-                    <p className="text-[10px] text-on-surface-variant">
-                      {t("settings.spec_guardrail_desc", "Từ chối trả lời nếu độ tự tin thấp")}
-                    </p>
-                  </div>
-                </div>
-              </div>
+              {/* Running pipeline configuration, read from the backend */}
+              <PipelineConfigCard />
 
               {/* OpenProject Integration Card */}
               {activeProjectId && <OpenProjectSyncCard projectId={activeProjectId} />}

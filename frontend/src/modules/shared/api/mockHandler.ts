@@ -557,6 +557,29 @@ export async function handleMockApiFetch(input: string, init?: RequestInit): Pro
       support_email: "support@tgl-sol.com",
     });
   }
+  if (path === "/system/pipeline-config") {
+    return jsonResponse({
+      embedding_model: "BAAI/bge-m3",
+      embedding_dim: 1024,
+      flat_chunk_words: 384,
+      flat_chunk_overlap_words: 57,
+      structured_chunk_max_words: 300,
+      retrieval_backend: "hybrid",
+      lexical_backend: "bm25_full",
+      retrieval_top_k: 50,
+      aggregate_retrieval_top_k: 60,
+      rrf_k: 20,
+      bm25_weight: 1.0,
+      dense_weight: 0.5,
+      reranker: "cross_encoder",
+      reranker_model: "BAAI/bge-reranker-v2-m3",
+      rerank_candidates: 20,
+      rerank_top_k: 15,
+      aggregate_rerank_top_k: 25,
+      guardrail_tau: 0.51,
+      guardrail_score_effective: true,
+    });
+  }
   if (path === "/admin/security/matrix") {
     return jsonResponse({ roles: [], actions: [], matrix: {} });
   }

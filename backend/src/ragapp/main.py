@@ -21,6 +21,7 @@ from ragapp.modules.ingestion.router import router as ingestion_router
 from ragapp.modules.notifications.router import router as notifications_router
 from ragapp.modules.openproject_sync.router import router as openproject_router
 from ragapp.modules.query_pipeline.router import router as query_router
+from ragapp.modules.system_config.router import router as system_config_router
 
 logger = logging.getLogger(__name__)
 
@@ -95,6 +96,7 @@ def create_app() -> FastAPI:
     api_router.include_router(export_router)
     api_router.include_router(notifications_router)
     api_router.include_router(admin_router)
+    api_router.include_router(system_config_router)
     app.include_router(api_router)
 
     # Root routers for direct access & backward compatibility

@@ -60,6 +60,14 @@ class FixedWindowChunker:
         self._chunk_size = chunk_size_tokens
         self._overlap = int(chunk_size_tokens * overlap_ratio)
 
+    @property
+    def chunk_size(self) -> int:
+        return self._chunk_size
+
+    @property
+    def overlap(self) -> int:
+        return self._overlap
+
     def chunk(self, text: str) -> list[TextChunk]:
         clean_text = text.strip()
         if not clean_text:

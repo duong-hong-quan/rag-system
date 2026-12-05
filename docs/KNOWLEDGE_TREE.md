@@ -450,21 +450,24 @@ Auto-generated — do not edit by hand.
 │   │       │   │   ├── pipeline.py
 │   │       │   │   ├── router.py
 │   │       │   │   └── schemas.py
-│   │       │   └── retrieval/
+│   │       │   ├── retrieval/
+│   │       │   │   ├── __init__.py
+│   │       │   │   ├── access_filter.py
+│   │       │   │   ├── base.py
+│   │       │   │   ├── bm25_retriever.py
+│   │       │   │   ├── dense_retriever.py
+│   │       │   │   ├── fusion.py
+│   │       │   │   ├── hybrid_retriever.py
+│   │       │   │   ├── lexical_bm25.py
+│   │       │   │   ├── lexical_factory.py
+│   │       │   │   ├── models.py
+│   │       │   │   ├── passage_factory.py
+│   │       │   │   ├── repository.py
+│   │       │   │   ├── stub_retriever.py
+│   │       │   │   └── tokenizer.py
+│   │       │   └── system_config/
 │   │       │       ├── __init__.py
-│   │       │       ├── access_filter.py
-│   │       │       ├── base.py
-│   │       │       ├── bm25_retriever.py
-│   │       │       ├── dense_retriever.py
-│   │       │       ├── fusion.py
-│   │       │       ├── hybrid_retriever.py
-│   │       │       ├── lexical_bm25.py
-│   │       │       ├── lexical_factory.py
-│   │       │       ├── models.py
-│   │       │       ├── passage_factory.py
-│   │       │       ├── repository.py
-│   │       │       ├── stub_retriever.py
-│   │       │       └── tokenizer.py
+│   │       │       └── router.py
 │   │       ├── orchestration/
 │   │       │   ├── __init__.py
 │   │       │   └── factory.py
@@ -553,6 +556,7 @@ Auto-generated — do not edit by hand.
 │   │       ├── test_openproject_sync.py
 │   │       ├── test_parsers_and_job_tracker.py
 │   │       ├── test_pdf_docx_structure.py
+│   │       ├── test_pipeline_config_endpoint.py
 │   │       ├── test_pipeline_k_policy.py
 │   │       ├── test_policy_resource.py
 │   │       ├── test_project_permissions.py
@@ -807,10 +811,12 @@ Auto-generated — do not edit by hand.
 │   │   │   ├── projects/
 │   │   │   │   ├── api/
 │   │   │   │   │   ├── documentApi.ts
+│   │   │   │   │   ├── pipelineConfigApi.ts
 │   │   │   │   │   └── projectApi.ts
 │   │   │   │   ├── components/
 │   │   │   │   │   ├── DocumentHistoryList.tsx
 │   │   │   │   │   ├── DocumentVersionList.tsx
+│   │   │   │   │   ├── PipelineConfigCard.tsx
 │   │   │   │   │   ├── ProjectDropdown.tsx
 │   │   │   │   │   ├── ProjectModal.tsx
 │   │   │   │   │   └── ProjectSelector.tsx

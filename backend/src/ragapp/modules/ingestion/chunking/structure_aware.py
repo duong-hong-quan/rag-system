@@ -57,6 +57,10 @@ class StructureAwareChunker:
     def __init__(self, max_tokens: int = 300) -> None:
         self._max_tokens = max_tokens
 
+    @property
+    def max_tokens(self) -> int:
+        return self._max_tokens
+
     def chunk_blocks(self, blocks: list[Block]) -> list[TextChunk]:
         drafts: list[tuple[str, dict[str, Any]]] = []
         pending: list[Block] = []
