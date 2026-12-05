@@ -34,10 +34,7 @@ async def list_conversations(
     if caller.user_id in SIMULATION_USERS:
         allowed_ids.extend(list(SIMULATION_USERS))
 
-    is_admin = (
-        caller.role == "Admin"
-        or caller.user_id in ("admin", "demo-admin", "admin@tgl-sol.com", "admin@tgl-sol.net")
-    )
+    is_admin = caller.is_global_admin or caller.user_id == "admin"
 
     conversations = await repo.list_by_user(
         caller.user_id,
