@@ -581,8 +581,11 @@ Auto-generated — do not edit by hand.
 │   │   └── README.md
 │   ├── thesis/
 │   │   ├── figures/
+│   │   │   ├── fpt_logo.png
 │   │   │   ├── ui_abstain.png
-│   │   │   └── ui_chat_citation.png
+│   │   │   ├── ui_abstain_crop.png
+│   │   │   ├── ui_chat_citation.png
+│   │   │   └── ui_chat_citation_crop.png
 │   │   ├── DEFENSE_SLIDES.pptx
 │   │   ├── PRESENTATION_OUTLINE.md
 │   │   ├── STUDY_GUIDE.md
