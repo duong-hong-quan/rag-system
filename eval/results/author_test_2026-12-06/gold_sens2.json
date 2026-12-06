@@ -1,0 +1,52 @@
+{
+ "naive_dense_raw": {
+  "k5": {
+   "recall": 0.715,
+   "all_gold": 0.673,
+   "any_gold": 0.788
+  },
+  "k15": {
+   "recall": 0.868,
+   "all_gold": 0.788,
+   "any_gold": 0.942
+  }
+ },
+ "hybrid_norerank": {
+  "k5": {
+   "recall": 0.776,
+   "all_gold": 0.692,
+   "any_gold": 0.865
+  },
+  "k15": {
+   "recall": 0.929,
+   "all_gold": 0.865,
+   "any_gold": 0.981
+  }
+ },
+ "full_pipeline": {
+  "k5": {
+   "recall": 0.855,
+   "all_gold": 0.788,
+   "any_gold": 0.942
+  },
+  "k15": {
+   "recall": 0.932,
+   "all_gold": 0.865,
+   "any_gold": 0.981
+  }
+ },
+ "latency_s": {
+  "naive_dense": [
+   1.95,
+   5.456
+  ],
+  "hybrid": [
+   0.222,
+   0.39
+  ],
+  "hybrid_rerank": [
+   10.815,
+   23.649
+  ]
+ }
+}

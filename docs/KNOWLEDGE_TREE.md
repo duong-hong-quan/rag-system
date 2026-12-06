@@ -648,6 +648,8 @@ Auto-generated — do not edit by hand.
 │   │   └── .gitkeep
 │   ├── results/
 │   │   ├── author_test_2026-12-06/
+│   │   │   ├── gold_sens.json
+│   │   │   ├── gold_sens2.json
 │   │   │   ├── ragas_judge.json
 │   │   │   └── summary.json
 │   │   └── phase3_2026-11-21/
