@@ -1432,4 +1432,31 @@ Security and quality gates & \texttt{docs/THREAT\_MODEL.md}, \texttt{scripts/ver
 \end{tabularx}
 \end{table}
 
+\Needspace{10cm}
+\section{Source Code and Data Availability}
+\label{app:availability}
+The source code, evaluation data and result files behind this report are in one Git repository (\texttt{github.com/duong-hong-quan/rag-system}). Table~\ref{tab:availability}\onpage{tab:availability} lists where each part is.
+
+\begin{table}[H]
+\centering
+\caption{Repository contents behind the reported results.}
+\label{tab:availability}
+\footnotesize
+\begin{tabularx}{\linewidth}{@{}P{0.30\linewidth} >{\raggedright\arraybackslash}X@{}}
+\toprule
+\textbf{Item} & \textbf{Location and notes}\\
+\midrule
+Evaluated system (retrieval, generation) & Commit \texttt{38e3d33}\\
+Coverage, security scans, access-control fixes & Commit \texttt{7474104}, and later commits of the \texttt{main} branch\\
+Benchmark questions and splits & \texttt{eval/datasets/} (\texttt{queries\_silver.jsonl}, \texttt{dev.jsonl}, \texttt{test.jsonl}, \texttt{injection\_cases.jsonl}); corpus listed in \texttt{corpus\_manifest.json}; description in \texttt{docs/DATASET.md}\\
+Result files & \texttt{eval/results/phase3\_2026-11-21/}; reports in \texttt{eval/reports/}\\
+Evaluation and rating scripts & \texttt{eval/scripts/}; protocol in \texttt{docs/EVAL\_PROTOCOL.md}\\
+Reproduction steps & \texttt{docs/REPRODUCE.md}: set up PostgreSQL with \texttt{pgvector} and MinIO, ingest the corpus, apply the evaluation settings, run the commands of the protocol\\
+Threat model & \texttt{docs/THREAT\_MODEL.md}\\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+Re-running the evaluation requires the source documents of the corpus and a key for the language-model provider; results from a hosted model may differ slightly between runs (Section~\ref{sec:prompt_experiment}\onpage{sec:prompt_experiment}).
+
 \end{document}
