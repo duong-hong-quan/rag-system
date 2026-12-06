@@ -112,5 +112,527 @@
    "38": "omits SCREEN-019 source",
    "41": "lists per-sheet dates instead of one creation date"
   }
+ },
+ "human_grading": {
+  "grader": "the author of the questions, one pass, blind to the LLM judge's grades",
+  "answerable": {
+   "correct": 47,
+   "partial": 4,
+   "incorrect": 1,
+   "partial_rows": [
+    36,
+    37,
+    38,
+    41
+   ],
+   "incorrect_rows": [
+    44
+   ]
+  },
+  "unanswerable": {
+   "handled_correctly": 14,
+   "partial": 1,
+   "incorrect": 1,
+   "partial_row": 68,
+   "incorrect_row": 59,
+   "soft_refusals_not_flagged_as_abstained": [
+    54,
+    68
+   ]
+  },
+  "citations_supported": {
+   "yes": 51,
+   "no": 3,
+   "no_rows": [
+    36,
+    37,
+    59
+   ],
+   "not_applicable": 14
+  },
+  "agreement_with_llm_judge_on_answerable": "52/52 identical grades",
+  "label_issues_found": {
+   "59": "handoff lists Project Leader, BrSE and QA/QC, so the Project Manager question is arguably answerable",
+   "31,50": "answers are supersets of the gold evidence that the spec supports",
+   "68": "answer quotes the prompt template ('Question: ... Answer:') as source [15]; no chunk contains it (checked in the database)"
+  },
+  "rows": [
+   {
+    "row": 1,
+    "qtype": "lookup",
+    "system_abstained": false,
+    "correct": "đúng",
+    "citation_supported": "có"
+   },
+   {
+    "row": 2,
+    "qtype": "lookup",
+    "system_abstained": false,
+    "correct": "đúng",
+    "citation_supported": "có"
+   },
+   {
+    "row": 3,
+    "qtype": "lookup",
+    "system_abstained": false,
+    "correct": "đúng",
+    "citation_supported": "có"
+   },
+   {
+    "row": 4,
+    "qtype": "lookup",
+    "system_abstained": false,
+    "correct": "đúng",
+    "citation_supported": "có"
+   },
+   {
+    "row": 5,
+    "qtype": "lookup",
+    "system_abstained": false,
+    "correct": "đúng",
+    "citation_supported": "có"
+   },
+   {
+    "row": 6,
+    "qtype": "lookup",
+    "system_abstained": false,
+    "correct": "đúng",
+    "citation_supported": "có"
+   },
+   {
+    "row": 7,
+    "qtype": "lookup",
+    "system_abstained": false,
+    "correct": "đúng",
+    "citation_supported": "có"
+   },
+   {
+    "row": 8,
+    "qtype": "lookup",
+    "system_abstained": false,
+    "correct": "đúng",
+    "citation_supported": "có"
+   },
+   {
+    "row": 9,
+    "qtype": "lookup",
+    "system_abstained": false,
+    "correct": "đúng",
+    "citation_supported": "có"
+   },
+   {
+    "row": 10,
+    "qtype": "lookup",
+    "system_abstained": false,
+    "correct": "đúng",
+    "citation_supported": "có"
+   },
+   {
+    "row": 11,
+    "qtype": "lookup",
+    "system_abstained": false,
+    "correct": "đúng",
+    "citation_supported": "có"
+   },
+   {
+    "row": 12,
+    "qtype": "lookup",
+    "system_abstained": false,
+    "correct": "đúng",
+    "citation_supported": "có"
+   },
+   {
+    "row": 13,
+    "qtype": "lookup",
+    "system_abstained": false,
+    "correct": "đúng",
+    "citation_supported": "có"
+   },
+   {
+    "row": 14,
+    "qtype": "lookup",
+    "system_abstained": false,
+    "correct": "đúng",
+    "citation_supported": "có"
+   },
+   {
+    "row": 15,
+    "qtype": "lookup",
+    "system_abstained": false,
+    "correct": "đúng",
+    "citation_supported": "có"
+   },
+   {
+    "row": 16,
+    "qtype": "lookup",
+    "system_abstained": false,
+    "correct": "đúng",
+    "citation_supported": "có"
+   },
+   {
+    "row": 17,
+    "qtype": "lookup",
+    "system_abstained": false,
+    "correct": "đúng",
+    "citation_supported": "có"
+   },
+   {
+    "row": 18,
+    "qtype": "lookup",
+    "system_abstained": false,
+    "correct": "đúng",
+    "citation_supported": "có"
+   },
+   {
+    "row": 19,
+    "qtype": "lookup",
+    "system_abstained": false,
+    "correct": "đúng",
+    "citation_supported": "có"
+   },
+   {
+    "row": 20,
+    "qtype": "lookup",
+    "system_abstained": false,
+    "correct": "đúng",
+    "citation_supported": "có"
+   },
+   {
+    "row": 21,
+    "qtype": "lookup",
+    "system_abstained": false,
+    "correct": "đúng",
+    "citation_supported": "có"
+   },
+   {
+    "row": 22,
+    "qtype": "lookup",
+    "system_abstained": false,
+    "correct": "đúng",
+    "citation_supported": "có"
+   },
+   {
+    "row": 23,
+    "qtype": "lookup",
+    "system_abstained": false,
+    "correct": "đúng",
+    "citation_supported": "có"
+   },
+   {
+    "row": 24,
+    "qtype": "lookup",
+    "system_abstained": false,
+    "correct": "đúng",
+    "citation_supported": "có"
+   },
+   {
+    "row": 25,
+    "qtype": "lookup",
+    "system_abstained": false,
+    "correct": "đúng",
+    "citation_supported": "có"
+   },
+   {
+    "row": 26,
+    "qtype": "lookup",
+    "system_abstained": false,
+    "correct": "đúng",
+    "citation_supported": "có"
+   },
+   {
+    "row": 27,
+    "qtype": "lookup",
+    "system_abstained": false,
+    "correct": "đúng",
+    "citation_supported": "có"
+   },
+   {
+    "row": 28,
+    "qtype": "lookup",
+    "system_abstained": false,
+    "correct": "đúng",
+    "citation_supported": "có"
+   },
+   {
+    "row": 29,
+    "qtype": "lookup",
+    "system_abstained": false,
+    "correct": "đúng",
+    "citation_supported": "có"
+   },
+   {
+    "row": 30,
+    "qtype": "lookup",
+    "system_abstained": false,
+    "correct": "đúng",
+    "citation_supported": "có"
+   },
+   {
+    "row": 31,
+    "qtype": "aggregate",
+    "system_abstained": false,
+    "correct": "đúng",
+    "citation_supported": "có"
+   },
+   {
+    "row": 32,
+    "qtype": "aggregate",
+    "system_abstained": false,
+    "correct": "đúng",
+    "citation_supported": "có"
+   },
+   {
+    "row": 33,
+    "qtype": "aggregate",
+    "system_abstained": false,
+    "correct": "đúng",
+    "citation_supported": "có"
+   },
+   {
+    "row": 34,
+    "qtype": "aggregate",
+    "system_abstained": false,
+    "correct": "đúng",
+    "citation_supported": "có"
+   },
+   {
+    "row": 35,
+    "qtype": "aggregate",
+    "system_abstained": false,
+    "correct": "đúng",
+    "citation_supported": "có"
+   },
+   {
+    "row": 36,
+    "qtype": "aggregate",
+    "system_abstained": false,
+    "correct": "một phần",
+    "citation_supported": "không"
+   },
+   {
+    "row": 37,
+    "qtype": "aggregate",
+    "system_abstained": false,
+    "correct": "một phần",
+    "citation_supported": "không"
+   },
+   {
+    "row": 38,
+    "qtype": "aggregate",
+    "system_abstained": false,
+    "correct": "một phần",
+    "citation_supported": "có"
+   },
+   {
+    "row": 39,
+    "qtype": "date",
+    "system_abstained": false,
+    "correct": "đúng",
+    "citation_supported": "có"
+   },
+   {
+    "row": 40,
+    "qtype": "date",
+    "system_abstained": false,
+    "correct": "đúng",
+    "citation_supported": "có"
+   },
+   {
+    "row": 41,
+    "qtype": "date",
+    "system_abstained": false,
+    "correct": "một phần",
+    "citation_supported": "có"
+   },
+   {
+    "row": 42,
+    "qtype": "date",
+    "system_abstained": false,
+    "correct": "đúng",
+    "citation_supported": "có"
+   },
+   {
+    "row": 43,
+    "qtype": "multiturn",
+    "system_abstained": false,
+    "correct": "đúng",
+    "citation_supported": "có"
+   },
+   {
+    "row": 44,
+    "qtype": "multiturn",
+    "system_abstained": true,
+    "correct": "sai",
+    "citation_supported": "n/a"
+   },
+   {
+    "row": 45,
+    "qtype": "multiturn",
+    "system_abstained": false,
+    "correct": "đúng",
+    "citation_supported": "có"
+   },
+   {
+    "row": 46,
+    "qtype": "multiturn",
+    "system_abstained": false,
+    "correct": "đúng",
+    "citation_supported": "có"
+   },
+   {
+    "row": 47,
+    "qtype": "multiturn",
+    "system_abstained": false,
+    "correct": "đúng",
+    "citation_supported": "có"
+   },
+   {
+    "row": 48,
+    "qtype": "multiturn",
+    "system_abstained": false,
+    "correct": "đúng",
+    "citation_supported": "có"
+   },
+   {
+    "row": 49,
+    "qtype": "multiturn",
+    "system_abstained": false,
+    "correct": "đúng",
+    "citation_supported": "có"
+   },
+   {
+    "row": 50,
+    "qtype": "multiturn",
+    "system_abstained": false,
+    "correct": "đúng",
+    "citation_supported": "có"
+   },
+   {
+    "row": 51,
+    "qtype": "multiturn",
+    "system_abstained": false,
+    "correct": "đúng",
+    "citation_supported": "có"
+   },
+   {
+    "row": 52,
+    "qtype": "multiturn",
+    "system_abstained": false,
+    "correct": "đúng",
+    "citation_supported": "có"
+   },
+   {
+    "row": 53,
+    "qtype": "unanswerable",
+    "system_abstained": true,
+    "correct": "đúng",
+    "citation_supported": "n/a"
+   },
+   {
+    "row": 54,
+    "qtype": "unanswerable",
+    "system_abstained": false,
+    "correct": "đúng",
+    "citation_supported": "có"
+   },
+   {
+    "row": 55,
+    "qtype": "unanswerable",
+    "system_abstained": true,
+    "correct": "đúng",
+    "citation_supported": "n/a"
+   },
+   {
+    "row": 56,
+    "qtype": "unanswerable",
+    "system_abstained": true,
+    "correct": "đúng",
+    "citation_supported": "n/a"
+   },
+   {
+    "row": 57,
+    "qtype": "unanswerable",
+    "system_abstained": true,
+    "correct": "đúng",
+    "citation_supported": "n/a"
+   },
+   {
+    "row": 58,
+    "qtype": "unanswerable",
+    "system_abstained": true,
+    "correct": "đúng",
+    "citation_supported": "n/a"
+   },
+   {
+    "row": 59,
+    "qtype": "unanswerable",
+    "system_abstained": false,
+    "correct": "sai",
+    "citation_supported": "không"
+   },
+   {
+    "row": 60,
+    "qtype": "unanswerable",
+    "system_abstained": true,
+    "correct": "đúng",
+    "citation_supported": "n/a"
+   },
+   {
+    "row": 61,
+    "qtype": "unanswerable",
+    "system_abstained": true,
+    "correct": "đúng",
+    "citation_supported": "n/a"
+   },
+   {
+    "row": 62,
+    "qtype": "unanswerable",
+    "system_abstained": true,
+    "correct": "đúng",
+    "citation_supported": "n/a"
+   },
+   {
+    "row": 63,
+    "qtype": "unanswerable",
+    "system_abstained": true,
+    "correct": "đúng",
+    "citation_supported": "n/a"
+   },
+   {
+    "row": 64,
+    "qtype": "unanswerable",
+    "system_abstained": true,
+    "correct": "đúng",
+    "citation_supported": "n/a"
+   },
+   {
+    "row": 65,
+    "qtype": "unanswerable",
+    "system_abstained": true,
+    "correct": "đúng",
+    "citation_supported": "n/a"
+   },
+   {
+    "row": 66,
+    "qtype": "unanswerable",
+    "system_abstained": true,
+    "correct": "đúng",
+    "citation_supported": "n/a"
+   },
+   {
+    "row": 67,
+    "qtype": "unanswerable",
+    "system_abstained": true,
+    "correct": "đúng",
+    "citation_supported": "n/a"
+   },
+   {
+    "row": 68,
+    "qtype": "unanswerable",
+    "system_abstained": false,
+    "correct": "một phần",
+    "citation_supported": "có"
+   }
+  ]
  }
 }
