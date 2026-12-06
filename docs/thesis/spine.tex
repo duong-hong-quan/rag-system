@@ -1,0 +1,14 @@
+% Spine of the hard cover. Set the width to the thickness of the bound book.
+% Compile with: xelatex spine.tex
+\documentclass{article}
+\usepackage[paperwidth=30mm,paperheight=297mm,margin=0mm]{geometry}
+\usepackage{fontspec,graphicx,amssymb}
+\setmainfont{Times New Roman}
+\pagestyle{empty}
+\setlength{\parindent}{0pt}
+\begin{document}
+\vbox to \textheight{\vss
+  \centerline{\rotatebox{-90}{\fontsize{16}{20}\selectfont
+    $\bigstar$~~2026~~$\bigstar$~~MASTER OF SOFTWARE ENGINEERING~~$\bigstar$~~DUONG HONG QUAN}}
+\vss}
+\end{document}
