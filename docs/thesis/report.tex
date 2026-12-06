@@ -951,6 +951,38 @@ The annotator judged every answer correct and rated all of them 4 or 5 for helpf
 
 \textbf{Conditions of the second round.} The 31 answers were generated on 4~December 2026, after the other evaluations, with the unchanged prompt and generation model. Their cited passages were shown from a rebuilt retrieval context rather than from the original evaluation run. For four of them the annotator noted that the illustrating images might not be viewable and rated helpfulness 4. One annotator gives no agreement between humans.
 
+\section{Author-Written Held-Out Test Set}
+\label{sec:eval_author}
+The silver test split was scored several times (Section~\ref{sec:limitations}\onpage{sec:limitations}). To check the results on questions that played no part in design decisions, the author wrote a new set of 68 questions by hand, without an LLM, reading the five source documents only. It has 30 lookup, 8 aggregate, 4 date and 10 multi-turn questions that the corpus answers, and 16 it does not answer (three of them multi-turn). Every answerable row carries a reference answer and evidence copied from the named source. A script checked that each fragment occurs in one line of that source (68/68 rows pass \texttt{ground\_check}) and \texttt{resolve\_gold} mapped all evidence to chunks (52/52 answerable rows resolved, against 56 of 77 on the silver test split). The labels were committed before any system run (commit \texttt{364b369}). Three unanswerable questions were replaced before the first run, because the grounding check found that the corpus answers them, and the time part of four date fragments was removed so that they match the chunk text (commit \texttt{840d3fa}); no label was changed after seeing a result. The system is the final one of Chapter~\ref{chap:arch} with follow-up passage selection on; the generator is \texttt{gemini-3-flash-preview}, each question run once.
+
+\begin{table}[htbp]
+\centering
+\caption{Retrieval on the author-written set ($N = 52$ answerable questions; single run).}
+\label{tab:author_retrieval}
+\small
+\begin{tabularx}{\linewidth}{@{}P{0.30\linewidth} Y Y Y@{}}
+\toprule
+\textbf{Arm} & \textbf{Recall@5 [95\% CI]} & \textbf{MRR [95\% CI]} & \textbf{$\Delta$Recall@5 vs.\ BM25 [95\% CI]}\\
+\midrule
+(1) PostgreSQL FTS & 0.669 [0.547, 0.782] & 0.522 [0.426, 0.626] & $-8.7$ pp [$-18.7$, $1.4$], $p = 0.08$\\
+(2) Okapi BM25 (baseline) & 0.755 [0.649, 0.859] & 0.646 [0.547, 0.748] & ---\\
+(3) Dense (bge-m3) & 0.680 [0.568, 0.792] & 0.596 [0.495, 0.713] & $-7.5$ pp [$-18.0$, $2.9$], $p = 0.17$\\
+(4) Hybrid RRF & 0.776 [0.681, 0.870] & 0.657 [0.565, 0.758] & $+2.1$ pp [$-1.8$, $7.1$], $p = 0.41$\\
+\textbf{(5) Hybrid + re-ranking (selected)} & \textbf{0.860} [0.774, 0.939] & \textbf{0.770} [0.682, 0.863] & $+10.5$ pp [$0.5$, $21.4$], $p = 0.046$\\
+(6) Hybrid + re-ranking, rewritten query & 0.855 [0.770, 0.934] & 0.771 [0.680, 0.861] & $+10.0$ pp [$0.0$, $20.5$], $p = 0.048$\\
+\bottomrule
+\end{tabularx}
+
+\smallskip
+{\footnotesize The retrieval arms use the current question only, as in Table~\ref{tab:retrieval_results}\onpage{tab:retrieval_results}; the ten multi-turn questions are therefore scored without the follow-up step. The full pipeline below does use it. Retrieval ran on a laptop, so latencies are not comparable with Table~\ref{tab:retrieval_results}\onpage{tab:retrieval_results}.}
+\end{table}
+
+\textbf{Retrieval.} The ordering of the arms is the same as on the silver split: full-text search and dense search are below BM25, the hybrid arm is level with it, and re-ranking raises MRR (0.657 to 0.770) and Recall@5 (0.776 to 0.860). On this set re-ranking is also measurably better than BM25 for Recall@5 ($+10.5$ points, interval $[0.5, 21.4]$), which the silver split did not show ($+1.8$ points). With 52 questions the interval is wide, and the lower end is close to zero. The point estimates meet the targets of Objective O2 (0.850 and 0.750).
+
+\textbf{Abstention.} Of the 16 unanswerable questions, the guardrail abstained on 13 (81.3\%). Of the three answered, two stated that the document gives no such information (a calendar library, SMS notification) and one answered a ``Project Manager'' question with the project's Project Leader, BrSE and QA staff, which is a wrong answer to the question as written. Of the 52 answerable questions, one was refused (a multi-turn question, 1.9\%). No answerable lookup, aggregate or date question was refused.
+
+\textbf{Answer correctness.} The answers to the 52 answerable questions were read against the reference answers once by an LLM judge (Claude) that could see them; they are not blind and not a human rating. 47 of 52 (90.4\%) were judged correct, four partly correct and one incorrect (the refusal). The partial answers were an aggregate question that denied that one screen has a sort dropdown, an aggregate question that omitted one of four source screens, a question about changes after ordering that mixed two screens' rules, and a date question answered with per-sheet dates instead of one date. All 30 lookup and 9 of the 10 multi-turn questions were judged correct. The result supports the order of magnitude of the silver results; it does not replace the human rating of Section~\ref{sec:eval_human}\onpage{sec:eval_human}. Faithfulness and context precision were not recomputed on this set.
+
 %==============================================================================
 \chapter{System Deployment Results}
 \label{chap:impl}
@@ -1166,7 +1198,7 @@ These are the bounds of what the study set out to do; shortfalls against its own
 \begin{itemize}[leftmargin=1.5em]
   \item \textbf{One corpus, one project.} All results come from five documents of one system. Tuned constants should not be expected to transfer to other corpora, languages or domains.
   \item \textbf{Small samples.} With 56 scored test questions, differences of a few points are not distinguishable. Ten answerable questions, date questions among them, could not be mapped to gold chunks and are not scored. Generation quality rests on a few dozen answers and a single human rater, who works at the company that wrote the specification, so agreement between raters cannot be estimated.
-  \item \textbf{Silver labels and an LLM judge.} Questions, answers and evidence were drafted with an LLM and audited by one human and an LLM. Faithfulness and relevancy are scored by an LLM judge, which can share failure modes with the generator.
+  \item \textbf{Silver labels and an LLM judge.} Questions, answers and evidence were drafted with an LLM and audited by one human and an LLM. The author-written set of Section~\ref{sec:eval_author}\onpage{sec:eval_author} avoids this for retrieval and abstention, but it has 68 questions, one author, and its answers were judged by an LLM that saw the references. Faithfulness and relevancy are scored by an LLM judge, which can share failure modes with the generator.
   \item \textbf{Test split reuse.} Tuning used the development split only. The test split was scored three times before the final results (original configuration, hybrid fusion without re-ranking, selected configuration), with no setting changed in response, and again for the follow-up and prompt experiments. The follow-up step was designed from a test result, so its gain is exploratory and not part of the headline results.
   \item \textbf{Revised objectives.} The proposal was revised after the evaluation, with the supervisors' approval. The revision removed, among other items, a gain of 10 points of Recall@5 over BM25 (measured $+1.8$), an end-to-end P95 of 6\,s (measured 44.3\,s with re-ranking) and rating by five reviewers (one took part). Against the criteria of the first proposal, only O1 would be fully met.
   \item \textbf{Latency scope.} Latency holds for the measured corpus size, concurrency and hardware only: one CPU-only desktop machine calling a hosted LLM. The naive-baseline timing comes from a laptop with a GPU and is not comparable with it.

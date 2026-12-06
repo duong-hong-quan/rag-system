@@ -588,8 +588,11 @@ Auto-generated — do not edit by hand.
 │   │   ├── proposal.tex
 │   │   ├── proposal_revised.pdf
 │   │   ├── proposal_revised.tex
+│   │   ├── report.fdb_latexmk
+│   │   ├── report.fls
 │   │   ├── report.pdf
 │   │   ├── report.tex
+│   │   ├── report.xdv
 │   │   ├── spine.pdf
 │   │   └── spine.tex
 │   ├── CODING_RULES.md
