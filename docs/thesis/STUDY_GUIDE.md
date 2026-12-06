@@ -1,5 +1,7 @@
 # Study guide: hiểu và bảo vệ luận văn
 
+> **Cập nhật 2026-12-06 — số liệu cuối.** Kết quả chính nay lấy từ tập 68 câu tự viết (52 câu có đáp án, chấm một lần): Recall@5 0.860, MRR 0.770 (BM25 0.755 / 0.646; +10.5 điểm Recall@5, khoảng tin cậy [0.5; 21.4]); từ chối đúng 13/16, từ chối nhầm 1/52; faithfulness 0.988, answer relevancy 0.760, context precision 0.764; tác giả chấm 47/52 đúng, trích dẫn hỗ trợ 51/54. Các số 0.866 / 0.789 / 0.957 / 0.820 / 0.794 / 72% ở phần dưới là kết quả trên tập silver (194 câu) dùng để phát triển hệ thống, không còn là số chính. Nguồn: report mục 4.3 và eval/results/author_test_2026-12-06/.
+
 Bảo vệ: 22/12/2026. Nội dung lấy từ `report.tex`. Chỗ ghi "ví dụ" dùng số tự đặt để tính tay.
 
 ## Cách học

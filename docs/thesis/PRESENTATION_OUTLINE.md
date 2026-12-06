@@ -21,7 +21,7 @@ Bài nói **20 phút**. Slide 1–23 là phần nói, slide 24 là lời cảm �
 
 **Slide 2 · Tóm tắt luận văn · [0:20, 1 phút]**
 - Năm ý: bối cảnh → vấn đề → khoảng trống → câu hỏi → đóng góp.
-- Bốn con số: Recall@5 0.866 · MRR 0.789 · faithfulness 0.957 · answer relevancy 0.820 (chưa đạt).
+- Bốn con số (tập tự viết 68 câu, chấm một lần): Recall@5 0.860 · MRR 0.770 · faithfulness 0.988 · answer relevancy 0.760 (chưa đạt).
 
 ## I. Giới thiệu
 
@@ -75,12 +75,12 @@ Bài nói **20 phút**. Slide 1–23 là phần nói, slide 24 là lời cảm �
 - Chỉ nói ba ý: hằng số chọn trên dev; re-ranker chấm câu hỏi gốc; chạy hoàn toàn trên CPU.
 
 **Slide 16 · RQ1 · [14:02, 0.8 phút]**
-- Chỉ vào biểu đồ khoảng tin cậy: BM25 0.848 / 0.677 → hybrid + re-rank 0.866 / 0.789.
-- Recall@5 chỉ +1.8 điểm (p = 0.81), MRR +0.11.
+- Chỉ vào biểu đồ khoảng tin cậy (tập tự viết, N = 52): BM25 0.755 / 0.646 → hybrid + re-rank 0.860 / 0.770.
+- Recall@5 +10.5 điểm (khoảng [0.5; 21.4], p = 0.046), MRR +0.12. Trên tập silver (test 56 câu) chỉ +1.8 điểm (p = 0.81): hai tập cùng chiều về thứ hạng, khác về recall.
 
 **Slide 17 · RQ2 · [14:50, 0.7 phút]**
-- Từ chối đúng 13/18; vẫn trả lời 91.5% câu có đáp án; faithfulness 0.957 (106/110).
-- Relevancy 0.820 (chưa đạt 0.85), context precision 0.794 (chưa đạt 0.80). Người chấm: 49/50 chấp nhận được (một người, hai đợt).
+- Từ chối đúng 13/16; chỉ từ chối nhầm 1/52 câu có đáp án; faithfulness 0.988 (264/269 claim).
+- Relevancy 0.760 (chưa đạt 0.85), context precision 0.764 (chưa đạt 0.80). Tác giả chấm 68 câu: 47/52 đúng, trích dẫn hỗ trợ 51/54; người chấm độc lập trên tập silver: 49/50 chấp nhận được.
 - Nếu hỏi: 31 câu đợt hai được sinh và chấm sau khi đã biết các kết quả khác.
 - Không có trên slide, nói khi được hỏi: relevancy 43 câu 0.781; context precision sau sửa 0.833.
 
@@ -127,4 +127,4 @@ Các câu hỏi sau không có slide riêng, cần trả lời miệng:
 - Công thức (1) ở slide 10 và (2) ở slide 12: nói bằng lời, chỉ giải thích ký hiệu khi được hỏi.
 - Đừng để phần IV–V lấn thời gian của phần III.
 - Nếu trễ giờ: rút ngắn slide 5, 15 và 19 trước.
-- Câu hỏi nên tập trả lời trước: sao Recall chỉ +1.8 điểm? sao chỉ tiêu bị điều chỉnh sau khi có kết quả? sao relevancy chưa đạt? nhãn bạc có đáng tin không? ai chấm câu trả lời?
+- Câu hỏi nên tập trả lời trước: sao Recall chỉ +1.8 điểm trên tập silver nhưng +10.5 trên tập tự viết? sao chỉ tiêu bị điều chỉnh sau khi có kết quả? sao relevancy chưa đạt? nhãn bạc có đáng tin không? ai chấm câu trả lời?

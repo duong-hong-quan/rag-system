@@ -1,5 +1,7 @@
 # Tài liệu ôn bảo vệ — BẢN SÂU
 
+> **Cập nhật 2026-12-06 — số liệu cuối.** Kết quả chính nay lấy từ tập 68 câu tự viết (52 câu có đáp án, chấm một lần): Recall@5 0.860, MRR 0.770 (BM25 0.755 / 0.646; +10.5 điểm Recall@5, khoảng tin cậy [0.5; 21.4]); từ chối đúng 13/16, từ chối nhầm 1/52; faithfulness 0.988, answer relevancy 0.760, context precision 0.764; tác giả chấm 47/52 đúng, trích dẫn hỗ trợ 51/54. Các số 0.866 / 0.789 / 0.957 / 0.820 / 0.794 / 72% ở phần dưới là kết quả trên tập silver (194 câu) dùng để phát triển hệ thống, không còn là số chính. Nguồn: report mục 4.3 và eval/results/author_test_2026-12-06/.
+
 Bổ sung cho `STUDY_GUIDE.md` (bản tổng quan). Bản này đi sâu vào: **(A) lý thuyết nền tảng**, **(B) code từng khối kèm ví dụ số**, **(C) thống kê và kiểm chứng số liệu**, **(D) kế hoạch so với thực tế**, **(E) câu hỏi nâng cao**, **(F) cách trả lời câu hỏi liêm chính**, **(G) việc cần làm trước ngày bảo vệ**.
 
 Nguồn: `docs/thesis/report.tex` (**bản mới nhất, cập nhật 2026-12-06**), code `main` (số liệu coverage/bảo mật đo tại commit `7474104`; số liệu truy hồi/sinh đo tại `38e3d33`), proposal gốc và proposal sửa, và kiểm chứng đối chiếu số liệu với `eval/results/phase3_2026-11-21/*.json`. Chỗ nào là **suy luận** thì được ghi rõ là suy luận; chỗ nào đã **kiểm chứng** bằng cách chạy/đọc trực tiếp thì ghi là đã kiểm chứng. Mình chưa chạy lại hệ thống với dữ liệu thật; một phần ghi chú code do đọc tĩnh (không chạy được vì thiếu phụ thuộc ở môi trường đọc).
