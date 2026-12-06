@@ -1,6 +1,6 @@
 <div align="center">
 
-# Hệ thống RAG mô-đun cho hỏi đáp tài liệu doanh nghiệp có căn cứ và trích dẫn được kiểm chứng
+# Hệ thống sinh tăng cường truy hồi (RAG) mô-đun cho hỏi đáp tri thức doanh nghiệp trong lĩnh vực chuyển đổi số ngành xây dựng
 
 **Luận văn thạc sĩ · Trường Đại học FPT · Thạc sĩ Kỹ thuật Phần mềm (MSE)**
 
@@ -39,7 +39,7 @@ Kỹ sư vận hành các hệ thống chuyển đổi số ngành xây dựng c
 Repo này chứa mã nguồn triển khai và bộ công cụ đánh giá của luận văn: một dịch vụ **Retrieval-Augmented Generation (RAG) dạng mô-đun** cho tài liệu doanh nghiệp quy mô nhỏ, song ngữ Việt/Anh, nhiều bảng tính, với:
 
 - **Truy hồi lai**: vector (pgvector) + BM25, hợp nhất bằng Reciprocal Rank Fusion (RRF), tuỳ chọn xếp hạng lại bằng cross-encoder.
-- **Sinh câu trả lời có trích dẫn được kiểm chứng**: trích dẫn trỏ về sheet / trang / mục, kể cả lưới bảng tính được dựng lại.
+- **Sinh câu trả lời có trích dẫn trỏ về nguồn**: trích dẫn trỏ về sheet / trang / mục, kể cả lưới bảng tính được dựng lại.
 - **Truy hồi theo phân quyền**: lọc theo thẻ truy cập ngay *trong* truy vấn cơ sở dữ liệu, cùng cách ly dữ liệu theo dự án.
 - **Cơ chế từ chối trả lời**: hệ thống từ chối khi bằng chứng không đủ thay vì đoán.
 - **Viết lại truy vấn** cho các câu hỏi nối tiếp nhiều lượt.
@@ -86,7 +86,7 @@ Các hạn chế (chỉ tiêu được điều chỉnh sau khi đánh giá và c
          │ vấn: viết lại → │  dự án &    │ MinIO (lưu tệp gốc)    │
          │ truy hồi lai →  │  thẻ quyền  └────────────────────────┘
          │ RRF → rerank →  │
-         │ guardrail →     │──▶ câu trả lời + trích dẫn đã kiểm chứng (sheet / trang / mục)
+         │ guardrail →     │──▶ câu trả lời + trích dẫn đã phân giải  (sheet / trang / mục)
          │ sinh → trích dẫn│
          └─────────────────┘
 ```
