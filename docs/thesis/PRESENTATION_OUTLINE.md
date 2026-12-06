@@ -71,10 +71,10 @@ Bài nói **20 phút**. Slide 1–23 là phần nói, slide 24 là lời cảm �
 **Slide 14 · Tập dữ liệu · [13:08, 0.5 phút]**
 - 194 câu nhãn bạc, dev 117 / test 77, chấm truy hồi trên 56 câu test.
 
-**Slides 15-17 (mới) · Cách đánh giá và độ tin cậy · [thêm ~2.5 phút, lấy từ phần kết quả]**
-- Slide 15, pipeline đánh giá: viết nhãn tay, ground_check 68/68, gán chunk 52/52, đóng băng nhãn, chạy một lần, chấm bằng máy, LLM judge khác hãng và người.
-- Slide 16, định nghĩa chỉ số: Recall@5, MRR, từ chối, faithfulness, answer relevancy, context precision.
-- Slide 17, biện pháp đảm bảo tin cậy và giới hạn (52 câu, một tác giả, judge LLM, câu 59). Số slide sau đó dịch thêm 3.
+**Slides 15-21 (mới) · Cách đánh giá, độ tin cậy và cơ sở chọn tham số**
+- Slide 15, pipeline đánh giá; slide 16, cấu trúc file chấm tay (68 dòng, 11 cột; 3 cột tác giả điền); slide 17, định nghĩa các chỉ số.
+- Slide 18, Recall@5, MRR và LLM judge; slide 19, biện pháp bảo đảm tin cậy và hạn chế.
+- Slide 20, cơ sở chọn τ = 0.51, bge-m3 và cấu hình lai (k = 20, w_dense = 0.5, chọn trên dev); slide 21, chồng lấn 15% (giá trị mặc định, chưa thực nghiệm so sánh). Số slide sau đó dịch thêm 7.
 
 **Slide 15 · Cấu hình · [13:38, 0.4 phút]**
 - Chỉ nói ba ý: hằng số chọn trên dev; re-ranker chấm câu hỏi gốc; chạy hoàn toàn trên CPU.
