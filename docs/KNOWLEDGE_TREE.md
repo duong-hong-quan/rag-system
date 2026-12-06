@@ -254,10 +254,6 @@ Auto-generated — do not edit by hand.
 │   └── skills/
 │       └── security-audit/
 │           └── SKILL.md
-├── .claude/
-│   └── worktrees/
-│       └── security-scan/
-│           └── 
 ├── .githooks/
 │   └── pre-commit
 ├── .github/
@@ -609,11 +605,8 @@ Auto-generated — do not edit by hand.
 │   │   ├── proposal.tex
 │   │   ├── proposal_revised.pdf
 │   │   ├── proposal_revised.tex
-│   │   ├── report.fdb_latexmk
-│   │   ├── report.fls
 │   │   ├── report.pdf
 │   │   ├── report.tex
-│   │   ├── report.xdv
 │   │   ├── spine.pdf
 │   │   └── spine.tex
 │   ├── CODING_RULES.md
@@ -642,7 +635,6 @@ Auto-generated — do not edit by hand.
 │   │   ├── dev.jsonl
 │   │   ├── injection_cases.jsonl
 │   │   ├── queries.jsonl
-│   │   ├── queries_author.template.jsonl
 │   │   ├── queries_seed.example.jsonl
 │   │   ├── queries_silver.jsonl
 │   │   ├── rq2_sample20.jsonl
