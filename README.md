@@ -1,6 +1,6 @@
 <div align="center">
 
-# A Modular RAG System for Grounded, Citation-Verified Enterprise Document QA
+# A Modular Retrieval-Augmented Generation (RAG) System for Enterprise Knowledge Question Answering in the Construction Digital Transformation Domain
 
 **Master's thesis · FPT University · Master of Software Engineering (MSE)**
 
@@ -39,7 +39,7 @@ Engineers maintaining construction digital-transformation systems need answers t
 This repository contains the implementation and evaluation harness of the thesis. It is a **modular Retrieval-Augmented Generation (RAG)** service for small, mixed-language (Vietnamese/English), spreadsheet-heavy enterprise documentation, with:
 
 - **Hybrid retrieval**: dense vectors (pgvector) + BM25, fused with Reciprocal Rank Fusion (RRF), optional cross-encoder re-ranking.
-- **Citation-verified generation**: inline citations resolved to sheet / page / section, including rendered spreadsheet grids.
+- **Citation-grounded generation**: inline citations resolved to sheet / page / section, including rendered spreadsheet grids.
 - **Permission-aware retrieval**: access-tag filtering applied *inside* the database query, plus project-level tenant isolation.
 - **Abstention guardrail**: the system declines when evidence is insufficient instead of guessing.
 - **Query rewriting** for multi-turn follow-ups.
@@ -86,7 +86,7 @@ Honest limitations (targets revised after the evaluation with supervisor approva
          │ rewrite → hybrid│ project &   └────────────────────────┘
          │ retrieve → RRF →│ access tags
          │ rerank → guard  │
-         │ → generate →    │──▶ answer + verified citations (sheet / page / section)
+         │ → generate →    │──▶ answer + resolved citations (sheet / page / section)
          │ cite            │
          └─────────────────┘
 ```
