@@ -254,6 +254,10 @@ Auto-generated — do not edit by hand.
 │   └── skills/
 │       └── security-audit/
 │           └── SKILL.md
+├── .claude/
+│   └── worktrees/
+│       └── security-scan/
+│           └── 
 ├── .githooks/
 │   └── pre-commit
 ├── .github/
@@ -448,21 +452,24 @@ Auto-generated — do not edit by hand.
 │   │       │   │   ├── pipeline.py
 │   │       │   │   ├── router.py
 │   │       │   │   └── schemas.py
-│   │       │   └── retrieval/
+│   │       │   ├── retrieval/
+│   │       │   │   ├── __init__.py
+│   │       │   │   ├── access_filter.py
+│   │       │   │   ├── base.py
+│   │       │   │   ├── bm25_retriever.py
+│   │       │   │   ├── dense_retriever.py
+│   │       │   │   ├── fusion.py
+│   │       │   │   ├── hybrid_retriever.py
+│   │       │   │   ├── lexical_bm25.py
+│   │       │   │   ├── lexical_factory.py
+│   │       │   │   ├── models.py
+│   │       │   │   ├── passage_factory.py
+│   │       │   │   ├── repository.py
+│   │       │   │   ├── stub_retriever.py
+│   │       │   │   └── tokenizer.py
+│   │       │   └── system_config/
 │   │       │       ├── __init__.py
-│   │       │       ├── access_filter.py
-│   │       │       ├── base.py
-│   │       │       ├── bm25_retriever.py
-│   │       │       ├── dense_retriever.py
-│   │       │       ├── fusion.py
-│   │       │       ├── hybrid_retriever.py
-│   │       │       ├── lexical_bm25.py
-│   │       │       ├── lexical_factory.py
-│   │       │       ├── models.py
-│   │       │       ├── passage_factory.py
-│   │       │       ├── repository.py
-│   │       │       ├── stub_retriever.py
-│   │       │       └── tokenizer.py
+│   │       │       └── router.py
 │   │       ├── orchestration/
 │   │       │   ├── __init__.py
 │   │       │   └── factory.py
@@ -538,6 +545,7 @@ Auto-generated — do not edit by hand.
 │   │       ├── test_notifications.py
 │   │       ├── test_openproject_sync.py
 │   │       ├── test_pdf_docx_structure.py
+│   │       ├── test_pipeline_config_endpoint.py
 │   │       ├── test_pipeline_k_policy.py
 │   │       ├── test_policy_resource.py
 │   │       ├── test_project_permissions.py
@@ -560,17 +568,30 @@ Auto-generated — do not edit by hand.
 │   │   └── README.md
 │   ├── thesis/
 │   │   ├── figures/
+│   │   │   ├── fpt_logo.png
 │   │   │   ├── ui_abstain.png
-│   │   │   └── ui_chat_citation.png
+│   │   │   ├── ui_abstain_crop.png
+│   │   │   ├── ui_chat_citation.png
+│   │   │   └── ui_chat_citation_crop.png
+│   │   ├── DEFENSE_RISKS.md
 │   │   ├── DEFENSE_SLIDES.pptx
+│   │   ├── NEW_HELDOUT_PLAN.md
+│   │   ├── PLAN_PROPOSAL_TARGETS.md
 │   │   ├── PRESENTATION_OUTLINE.md
+│   │   ├── PROPOSAL_CHANGE_REQUEST.md
+│   │   ├── RA_SOAT_PROPOSAL.md
 │   │   ├── STUDY_GUIDE.md
 │   │   ├── STUDY_GUIDE.pdf
 │   │   ├── STUDY_GUIDE_DEEP.md
 │   │   ├── STUDY_GUIDE_DEEP.pdf
+│   │   ├── SUMMARY_2026-12-04.md
 │   │   ├── proposal.tex
+│   │   ├── proposal_revised.pdf
+│   │   ├── proposal_revised.tex
 │   │   ├── report.pdf
-│   │   └── report.tex
+│   │   ├── report.tex
+│   │   ├── spine.pdf
+│   │   └── spine.tex
 │   ├── CODING_RULES.md
 │   ├── DATASET.md
 │   ├── DATA_INTAKE.md
@@ -597,6 +618,7 @@ Auto-generated — do not edit by hand.
 │   │   ├── dev.jsonl
 │   │   ├── injection_cases.jsonl
 │   │   ├── queries.jsonl
+│   │   ├── queries_author.template.jsonl
 │   │   ├── queries_seed.example.jsonl
 │   │   ├── queries_silver.jsonl
 │   │   ├── rq2_sample20.jsonl
@@ -783,10 +805,12 @@ Auto-generated — do not edit by hand.
 │   │   │   ├── projects/
 │   │   │   │   ├── api/
 │   │   │   │   │   ├── documentApi.ts
+│   │   │   │   │   ├── pipelineConfigApi.ts
 │   │   │   │   │   └── projectApi.ts
 │   │   │   │   ├── components/
 │   │   │   │   │   ├── DocumentHistoryList.tsx
 │   │   │   │   │   ├── DocumentVersionList.tsx
+│   │   │   │   │   ├── PipelineConfigCard.tsx
 │   │   │   │   │   ├── ProjectDropdown.tsx
 │   │   │   │   │   ├── ProjectModal.tsx
 │   │   │   │   │   └── ProjectSelector.tsx

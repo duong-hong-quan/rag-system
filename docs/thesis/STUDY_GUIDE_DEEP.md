@@ -2,20 +2,20 @@
 
 Bổ sung cho `STUDY_GUIDE.md` (bản tổng quan). Bản này đi sâu vào: **(A) lý thuyết nền tảng**, **(B) code từng khối kèm ví dụ số**, **(C) thống kê và kiểm chứng số liệu**, **(D) kế hoạch so với thực tế**, **(E) câu hỏi nâng cao**, **(F) cách trả lời câu hỏi liêm chính**, **(G) việc cần làm trước ngày bảo vệ**.
 
-Nguồn: `docs/thesis/report.tex` (bản GitHub), toàn bộ code `origin/main` (commit `3d76c1e`), proposal, và kiểm chứng đối chiếu số liệu với `eval/results/phase3_2026-11-21/*.json`. Chỗ nào là **suy luận** thì được ghi rõ là suy luận; chỗ nào đã **kiểm chứng** bằng cách chạy/đọc trực tiếp thì ghi là đã kiểm chứng. Mình chưa chạy lại hệ thống với dữ liệu thật; một phần ghi chú code do đọc tĩnh (không chạy được vì thiếu phụ thuộc ở môi trường đọc).
+Nguồn: `docs/thesis/report.tex` (**bản mới nhất, cập nhật 2026-12-06**), code `main` (số liệu coverage/bảo mật đo tại commit `7474104`; số liệu truy hồi/sinh đo tại `38e3d33`), proposal gốc và proposal sửa, và kiểm chứng đối chiếu số liệu với `eval/results/phase3_2026-11-21/*.json`. Chỗ nào là **suy luận** thì được ghi rõ là suy luận; chỗ nào đã **kiểm chứng** bằng cách chạy/đọc trực tiếp thì ghi là đã kiểm chứng. Mình chưa chạy lại hệ thống với dữ liệu thật; một phần ghi chú code do đọc tĩnh (không chạy được vì thiếu phụ thuộc ở môi trường đọc).
 
 ## 0. Mười điều bạn phải nắm chắc nhất (nếu chỉ đọc một trang)
 
 1. **Đóng góp thật là chẩn đoán** 3 lỗi cấu hình (encoder cắt 66% chunk; `ts_rank` không phải BM25 trộn cùng trọng số; xlsx index qua PDF) chứ không phải thuật toán mới.
-2. **Số liệu khớp dữ liệu gốc** (đã đối chiếu từng bảng); nhưng một số **diễn đạt** trong báo cáo hơi quá tay (§C.5, §B.6).
-3. **Kết quả chính:** Recall@5 0.866, MRR 0.789 (đạt ngưỡng ở ước lượng điểm, CI chưa vượt); hơn BM25 chỉ +1.8 điểm = **1 câu trên 56**, p = 0.81; re-rank tăng MRR, giảm Recall@5.
+2. **Số liệu khớp dữ liệu gốc** (đã đối chiếu từng bảng ở bản 11/2026; các số mới của tháng 12 lấy từ báo cáo hiện hành); một số **diễn đạt** cũ đã được sửa (§B.6, §C.5).
+3. **Kết quả chính:** Recall@5 0.866, MRR 0.789 (đạt ngưỡng ở ước lượng điểm); hơn BM25 chỉ +1.8 điểm = **1 câu trên 56**, p = 0.81; re-rank tăng MRR, giảm Recall@5. Sinh: faithfulness 0.957 (đạt), relevancy 0.820 (19 câu) và **0.781 (43 câu, không đạt)**, context precision **0.794 (dưới 0.80)**; người chấm 49/50 (98%).
 4. **Mẫu nhỏ ⇒ công suất thấp:** chênh nhỏ nhất phát hiện được ≈ 9–15 điểm; mọi so sánh gần nhau đều "không phân biệt được".
 5. **Nhãn silver** (LLM soạn, máy kiểm nguyên văn, 1 người + 1 LLM audit); 16/59 câu test dùng chung evidence với câu dev ⇒ test hơi lạc quan.
 6. **Từ chối:** τ = 0.51 ⇔ xác suất cross-encoder ≈ 0.04 (sigmoid kép); chọn bằng F1 với ràng buộc ≥ 90% câu trả lời được vẫn trả lời — ràng buộc chỉ qua nhờ **một** câu.
-7. **Lọc quyền trước khi chấm điểm** là đóng góp thiết kế; **nhưng** header `x-access-tags` đang ghi đè tag trong JWT ⇒ phải đóng hoặc thừa nhận.
+7. **Lọc quyền trước khi chấm điểm** là đóng góp thiết kế. Lỗ hổng `x-access-tags` và các endpoint ngoài truy hồi **đã được sửa và deploy ngày 04/12** (header chỉ thu hẹp quyền; kiểm tra thành viên dự án và hội thoại); chưa có audit độc lập.
 8. **Trích dẫn tới ô Excel** nhờ IR + locator tính một lần lúc ingest; UI tô sáng vùng dòng trên bảng gốc.
-9. **Những thứ không có số liệu:** citation verifier, prompt-injection, ablation mức câu trả lời, LLM rewriter. **Những thứ chưa cài:** chunking phân cấp, ColBERT, Ollama.
-10. **Phải làm rõ trước khi bảo vệ:** ai đã chấm hai file Excel (code và báo cáo mô tả khác nhau, §C.6).
+9. **Đã có số liệu muộn:** prompt-injection 0/12 (mẫu hẹp, 1 câu hỏi, model khác); thử prompt chỉ đạt relevancy +0.028 và không đổi prompt. **Vẫn không có:** verifier trích dẫn (tắt mặc định), ablation từng tầng mức câu trả lời, LLM rewriter. **Chưa cài:** chunking phân cấp, ColBERT, Ollama.
+10. **Người chấm:** báo cáo nay ghi rõ một kỹ sư ở công ty chủ tài liệu, không tham gia xây hệ thống, chấm 50 câu (19 + 31). Tên biến `author` trong script vẫn còn: chuẩn bị giải thích (§C.6).
 
 
 ## PHẦN A. NỀN TẢNG LÝ THUYẾT SÂU (để trả lời "tại sao" chứ không chỉ "là gì")
@@ -258,8 +258,8 @@ Nếu hạ `max_tokens = 30`: prefix 18 từ + header 5 từ → 30−23 = 7 < f
 
 | # | Vấn đề | Mức độ | Ghi chú |
 |---|---|---|---|
-| 1 | `x-access-tags` **ghi đè** tag trong JWT (`core/security.py` dòng ~59–62) và khi không có JWT cho phép tag tuỳ ý (~69–77) | **Bảo mật cao** | Người dùng đã xác thực có thể gửi header `x-access-tags: confidential` để nâng quyền xem tài liệu mật (vẫn phải là thành viên dự án). Mâu thuẫn trực tiếp với tuyên bố "permission-aware". Đề xuất: chỉ tin tag từ JWT/DB ở môi trường production; header chỉ cho dev/demo. **Báo cáo không nêu điều này.** |
-| 2 | Endpoint `sheet-grid` và `media` không có kiểm tra quyền theo request | Bảo mật vừa | Dựa vào UUID khó đoán (suy luận: không thấy kiểm tra trong handler) |
+| 1 | `x-access-tags` **ghi đè** tag trong JWT (`core/security.py` dòng ~59–62) và khi không có JWT cho phép tag tuỳ ý (~69–77) | **Bảo mật cao** | Người dùng đã xác thực có thể gửi header `x-access-tags: confidential` để nâng quyền xem tài liệu mật (vẫn phải là thành viên dự án). Mâu thuẫn trực tiếp với tuyên bố "permission-aware". Đề xuất: chỉ tin tag từ JWT/DB ở môi trường production; header chỉ cho dev/demo. **Đã vá** (header chỉ thu hẹp; production từ chối khởi động nếu bật header-only); báo cáo nay mô tả ở đoạn *Caller identity*. |
+| 2 | Endpoint `sheet-grid` và `media` không có kiểm tra quyền theo request | Bảo mật vừa | Báo cáo nay ghi các endpoint ngoài truy hồi đã yêu cầu đăng nhập, thành viên dự án và tag; deploy 04/12, chỉ kiểm bằng unit test |
 | 3 | Lỗi LLM trả như câu trả lời, bị cache 10 phút và lưu DB | Vừa | §B.3 |
 | 4 | Cài đặt chunk (`chunk_size_tokens`, `chunk_overlap_ratio`, `chunking_strategy`) không có tác dụng | Thấp | Báo cáo coi là tham số |
 | 5 | Verifier không lộ ra SSE/API/DB; cờ `low_confidence` không thể bật | Thấp | Tính năng "chết" |
@@ -276,14 +276,14 @@ Nếu hạ `max_tokens = 30`: prefix 18 từ + header 5 từ → 30−23 = 7 < f
 > **Cập nhật 2026-12-04:** các dòng 11–14 đã được sửa trong `report.tex` (k1 = 1.5 và IDF của rank_bm25, tokenizer không tách từ tiếng Việt, mỗi retriever lấy 100 ứng viên, test được chấm 3 lần). Lỗ hổng `x-access-tags` đã vá trong `core/security.py`; xem đoạn *Caller identity* ở chương 3.
 | 15 | Báo cáo: "mọi gold chunk trong top 50"; file chỉ ghi hạng của gold **đầu tiên** | Thấp (diễn đạt) | §C.5 |
 
-**Khoảng trống kiểm thử (không có unit test cho):** `IngestionPipeline`, nhánh ô merge/ảnh/alias của layout analyzer, `GroundedGenerationService` (stream/abstain/strip), `GeminiProvider.stream`, `markers.ts` và `highlight.ts` ở frontend. Test có: chunker, layout cơ bản, citation mapper, verifier, sheet_grid, cache, guardrail, gemini retry, access filter, project permissions (tổng 186 unit test).
+**Khoảng trống kiểm thử (không có unit test cho):** `IngestionPipeline`, nhánh ô merge/ảnh/alias của layout analyzer, `GroundedGenerationService` (stream/abstain/strip), `GeminiProvider.stream`, `markers.ts` và `highlight.ts` ở frontend. Test có: chunker, layout cơ bản, citation mapper, verifier, sheet_grid, cache, guardrail, gemini retry, access filter, project permissions (bản gốc 186 unit test; hiện **660 unit test** đều qua, coverage lõi 98.3% câu lệnh / 93.2% nhánh, cả package 69.0% / 57.2%, đo tại `7474104`). Các dòng 3–10 chưa được kiểm lại sau commit `3d76c1e`.
 
 ---
 
 ## PHẦN C. THỐNG KÊ VÀ ĐÁNH GIÁ: KIỂM CHỨNG VÀ DIỄN GIẢI SÂU
 
 ### C.1 Kết quả đối chiếu số liệu báo cáo với dữ liệu gốc
-Đã đối chiếu: Bảng 5.1–5.9, abstract, chương 6–7 với `eval/results/phase3_2026-11-21/*.json` và `eval/datasets/*`. **Không có số nào lệch.** Cụ thể khớp tuyệt đối: 194 = 95/21/10/31/37; 41 câu cần từ chối; dev 117/test 77; resolved 87/56; split seed 42 tái lập được từng bit; κ 0.571/0.761/−0.067; 106/110 claim; faithfulness 0.957 [0.905, 1.000]; relevancy 0.820 [0.795, 0.843]; phân bố hạng 47/28/12 (dev, hybrid); người chấm 18/19 và 4.89; khớp người–LLM 16/19.
+Đã đối chiếu (bản 11/2026): Bảng 5.1–5.9, abstract, chương 6–7 với `eval/results/phase3_2026-11-21/*.json` và `eval/datasets/*`. **Không có số nào lệch.** Cụ thể khớp tuyệt đối: 194 = 95/21/10/31/37; 41 câu cần từ chối; dev 117/test 77; resolved 87/56; split seed 42 tái lập được từng bit; κ 0.571/0.761/−0.067; 106/110 claim; faithfulness 0.957 [0.905, 1.000]; relevancy 0.820 [0.795, 0.843] (mở rộng 43 câu: 0.781 [0.761, 0.801]; chấm lại cùng 19 câu dao động 0.767–0.820); phân bố hạng 47/28/12 (dev, hybrid); người chấm 18/19 và 4.89; khớp người–LLM 16/19.
 Không tái tạo được (thiếu file): các log probe cho "66% chunk bị cắt" (`probe_*.log`), `rq2_ragas_sample20.json`, `rq2_per_sample.json`. Không lưu điểm theo **từng câu** cho Recall/MRR → Bảng 5.2–5.6 chỉ có thể sao chép từ file tổng hợp, không tính lại được.
 
 ### C.2 Vì sao +1.8 và +5.4 không có ý nghĩa: góc nhìn "đếm câu"
@@ -312,7 +312,7 @@ Dev: 117 câu (23 không trả lời được, 94 trả lời được). Quy t�
 
 ### C.5 Quy trình dev/test, rò rỉ và cách nói cho đúng
 - **Đúng:** mọi quyết định thiết kế (encoder, k, w, reranker, câu nào đưa cho cross-encoder, τ) dùng dev; split theo loại câu, 60/40, seed 42, nhóm theo câu hỏi chuẩn hoá giống nhau; dev và test không trùng câu.
-- **"Chạy test một lần" là quá mạnh.** Có ít nhất **ba lần** chạy test: `retrieval_test.json` (cấu hình gốc, N = 54: BM25 0.863, dense 0.378, hybrid 0.600), `native_test_final.json` (hybrid, N = 56, số giống lần cuối), `final_test_rerank.json`. Cách nói đúng: "cấu hình cuối cùng được chọn trên dev và chạy một lần trên test; các cấu hình trước đó từng được chấm trên test để ghi nhận kết quả, không dùng để chọn".
+- **Test được chấm ba lần** (cấu hình gốc, hybrid không rerank, cấu hình chọn) và dùng lại cho thí nghiệm follow-up và prompt. Báo cáo nay nói đúng như vậy; không đổi cấu hình nào sau các lần chấm đó. Chỉ các số **chốt trước** (Recall@5 0.866, MRR 0.789, context precision 0.794) là ước lượng đáng tin; **0.833 (bước follow-up) là thăm dò** vì bước đó được thiết kế sau khi thấy một kết quả test. Cách nói: "Tuning chỉ dùng dev; test dùng để báo cáo, và em ghi rõ những lần dùng lại."
 - **Rò rỉ giữa dev và test (đã đo):** 16/59 câu test trả lời được có ít nhất một đoạn evidence xuất hiện cả trong câu dev; 8 câu có **đúng cùng bộ evidence**; 4 câu test gần như diễn đạt lại câu dev (độ giống 0.70–0.79). Nguyên nhân: chia theo **câu hỏi**, không theo **nguồn (sheet/đoạn)**. Hệ quả: tham số chỉnh trên dev đã "thấy" các chunk mà test nhắm tới → test là mẫu giữ lại của *câu hỏi*, không phải mẫu độc lập của *corpus*; thiên lệch lạc quan. Cách nói: "test là xác nhận giữ lại trên một corpus nhỏ, không phải ước lượng không chệch cho tổng quát".
 - **Thiên lệch viết câu hỏi:** câu hỏi do LLM đọc chính corpus soạn, evidence trích nguyên văn, nhiều câu chứa mã màn hình/nhãn UI → làm BM25 mạnh (`DATASET.md` tự ghi "lexical leakage making BM25 artificially strong") → lợi thế của hybrid so BM25 có thể bị **đánh giá thấp**.
 - **Trùng họ LLM:** audit nhãn và judge RQ2 đều là Claude Opus 5.5; model soạn câu hỏi không nêu tên (`author_silver.py` chỉ ghi "an LLM"). Nếu cùng họ thì có nguy cơ tự ưu ái (suy luận). Generator là Gemini — khác họ với judge.
@@ -322,27 +322,33 @@ Dev: 117 câu (23 không trả lời được, 94 trả lời được). Quy t�
 ### C.6 RQ2: bản chất của "judge" và của "người chấm"
 - Faithfulness/relevancy **không** do thư viện `ragas` tạo ra. `eval/scripts/rq2_claude_judgments.py` chứa phán quyết claim và các câu hỏi sinh ngược **nhập tay** (do Claude Opus 5.5 thực hiện, có `claim_evidence.py` hỗ trợ); chỉ độ tương đồng cosine embedding được tính bằng code. Đây là LLM-as-judge thủ công theo định nghĩa RAGAS. Khi hỏi: nói thẳng như vậy, và nêu hạn chế (một judge, cùng họ với việc audit nhãn, mẫu 19 câu).
 - **Người chấm 19 câu:** 19/19 đúng, 18/19 trích dẫn hỗ trợ (câu hàng 2 chỉ kèm ghi chú "ảnh không xem được"), hữu ích 4.89. κ người–LLM = 0 vì người cho 19/19 "đúng" (p_o khớp 16/19 nhưng hằng số một phía làm κ = 0).
-- ⚠️ **Nguồn gốc người chấm cần được làm rõ trước khi bảo vệ:** báo cáo mô tả "một người chấm độc lập, kỹ sư ở công ty chủ tài liệu, không tham gia xây hệ thống". Nhưng docstring `make_review_sheets.py` ghi "for the author's own rating" và `review_agreement.py` đặt tên biến là `author`. Có thể chỉ là tên cũ còn sót lại, nhưng hội đồng đọc code có thể hỏi. Bạn cần trả lời chính xác, trung thực **ai** đã điền hai file Excel; nếu câu trả lời khác với mô tả trong báo cáo thì phải sửa báo cáo, không sửa lời khai.
+- **Người chấm (bản báo cáo hiện hành):** một kỹ sư ở công ty chủ tài liệu, không tham gia xây hệ thống, cũng là người audit nhãn test; chấm 50 câu hai đợt (19 câu mù với judge LLM, rồi 31 câu ngày 05/12 sau các đánh giá khác): đúng 50/50, trích dẫn hỗ trợ 49/50, hữu ích 4.88, chấp nhận 49/50. Một người nên không có κ giữa người. Docstring `make_review_sheets.py` và biến `author` trong `review_agreement.py` là tên cũ: sẵn sàng nói đây chỉ là tên script, và trả lời đúng sự thật ai điền file.
 
 ---
 
 ## PHẦN D. KẾ HOẠCH (PROPOSAL) SO VỚI THỰC TẾ
 
-| Hạng mục proposal | Kế hoạch | Thực tế | Cách nói |
-|---|---|---|---|
-| Miền dữ liệu | Corpus dự án xây dựng của đơn vị chủ | Tài liệu dự án phần mềm cho nền tảng đặt hàng vật liệu xây dựng (5 tài liệu) | Điều chỉnh theo dữ liệu thật có được; nêu trong phạm vi |
-| Bộ nhãn | ≥ 100 cặp query–passage, 2 người gán độc lập + người thứ 3 phân xử | 194 câu "silver" LLM soạn + kiểm chứng máy + audit bởi 1 người và 1 LLM | Thừa nhận là thay đổi; nói vì sao (không có sẵn 2 chuyên gia gán nhãn) |
-| So sánh baseline | BM25-only | Okapi BM25 thật + PostgreSQL FTS | Phát hiện FTS không phải BM25 là kết quả bên lề có giá trị |
-| Ablation | So với naive single-stage RAG, mức câu trả lời | Chỉ ablation retrieval; mức câu trả lời đã cài, chưa chạy (quota LLM) | Nói rõ RQ3 chỉ trả lời một phần |
-| RAGAS | faithfulness, answer relevancy, context precision | Faithfulness + answer relevancy (judge LLM thủ công); không có context precision | Nêu rõ |
-| Hiệu năng | Locust, P95 ≤ 6 s ở mức đồng thời mục tiêu | Tải đồng thời với stub LLM; không đạt trong cả hai cấu hình | O4 chưa đạt |
-| Đánh giá con người | ≥ 5 người × ≥ 50 câu, κ ≥ 0.6 | 1 người × 19 câu, không κ giữa người | O5 một phần |
-| Kiểm thử | ≥ 80% coverage lõi; SAST/quét phụ thuộc | 186 unit test, CI có `--cov` nhưng **không có ngưỡng**; không chạy SAST | Nêu rõ là chưa thực hiện |
-| Độ tin cậy (KPI) | Uptime, tỉ lệ citation phân giải được | Không đo | Không đề cập hoặc nêu là chưa đo |
-| Chunking | Cố định + phân đoạn ngữ nghĩa phân cấp | Cố định + structure-aware; semantic chưa cài | Nêu future work |
-| LLM | Có phương án tự host (Ollama/vLLM) | Chỉ Anthropic/OpenAI/Gemini | Nêu future work |
+Proposal được sửa sau khi có kết quả, giảng viên hướng dẫn đồng ý (báo cáo nêu ở mục 1.4 và Limitations; bảng chi tiết đã bỏ khỏi phụ lục). Theo tiêu chí bản đầu, chỉ O1 đạt trọn.
 
-Nguyên tắc trình bày: những chỗ đổi so với proposal là **quyết định có lý do và có ghi nhận**, đừng để hội đồng phát hiện trước.
+| Hạng mục | Bản đầu | Thực tế / bản sửa | Cách nói |
+|---|---|---|---|
+| Miền dữ liệu | Hợp đồng, bản vẽ, tiêu chuẩn, RFI | Tài liệu hệ thống đặt hàng vật liệu (5 tài liệu); thêm XLSX | Dữ liệu thật có được |
+| Bộ nhãn | ≥ 100 cặp, 2 người gán + phân xử; câu hỏi người dùng thật | 194 câu silver LLM soạn, 1 người + 1 LLM audit | Hạn chế chính, đã nêu |
+| Hơn BM25 | ≥ 10 điểm Recall@5 | +1.8 (p = 0.81); bản sửa chỉ yêu cầu báo cáo chênh lệch | Không đạt, nói thẳng |
+| Độ trễ | P95 ≤ 6 s | 44.3 s có rerank, ~8.8 s không; tải 5–10 worker: pipeline P95 0.85–1.7 s (chưa gồm LLM) | Không đạt; cần GPU cho rerank, chưa thử trên server |
+| Người chấm | ≥ 5 người, κ ≥ 0.6 | 1 người × 50 câu, 49/50, không κ | O5 đạt theo bản sửa |
+| RAGAS | faithfulness, relevancy, context precision | 0.957 / 0.820 (19 câu), 0.781 (43 câu) / 0.794 | Relevancy và precision chưa đạt |
+| So sánh không rerank ở mức câu trả lời | Có | Chỉ naive single-stage; các tầng so ở mức truy hồi và độ trễ | RQ3 trả lời một phần |
+| Mô hình | Hosted + self-hosted | Chỉ hosted; mọi câu trả lời phụ thuộc nhà cung cấp ngoài | Hạn chế, nêu rõ |
+| Chunking / mở rộng | Phân cấp, ColBERT, RAG-Fusion, HyDE, huấn luyện cross-encoder | Bỏ; dùng cross-encoder có sẵn | Future work |
+| Kiểm thử | ≥ 80% coverage lõi | 98.3% / 93.2% (lõi), 69.0% / 57.2% (cả package) tại `7474104` | Đạt cho lõi |
+| Quét bảo mật | Không high/critical | npm audit 0, pip-audit không lỗ hổng, Ruff-bandit 20 mục mức thấp; không pentest | Đạt, không audit độc lập |
+| Phân quyền | Kiểm thử | Unit test lọc và danh tính; endpoint ngoài truy hồi vá 04/12 | Một phần |
+| Prompt injection | Kiểm thử | 0/12; cận trên 95% ≈ 22% | Mẫu hẹp |
+| Context precision | ≥ 0.80 | 0.794 (CI 0.71–0.87); 0.833 với bước follow-up (thăm dò) | Chưa đạt ở số chốt |
+| Chỉ số khác | Uptime, tỉ lệ phân giải trích dẫn, hướng dẫn người dùng, release có tag lên staging | Bỏ; tài liệu cài đặt/kiến trúc; main triển khai lên một server | Đã bỏ |
+
+Nguyên tắc: những chỗ đổi so với proposal là **quyết định có ghi nhận**; nói trước khi bị hỏi.
 
 ---
 
@@ -370,10 +376,10 @@ Câu hỏi cùng chủ đề nhưng thiếu chi tiết vẫn có đoạn rất l
 Không đổi thứ tự (đơn điệu) và τ đã được chọn trên chính thang này, nên kết quả vẫn đúng; chỉ khó diễn giải và khiến lưới τ phải rất mịn. Sửa: bỏ sigmoid thứ hai rồi chọn lại τ trên dev.
 
 **E8. Nếu bị hỏi "tính năng nào bạn thật sự chứng minh là hoạt động?"**
-Có số liệu: hybrid + native xlsx + bge-m3 + bge-reranker; từ chối bằng τ; faithfulness trên 19 câu; độ trễ và tải. Có cài đặt nhưng chưa đo: citation verifier, prompt-injection eval, ablation mức câu trả lời, LLM rewriter. Có khai báo, chưa cài: chunking phân cấp, ColBERT, Ollama.
+Có số liệu: hybrid + native xlsx + bge-m3 + bge-reranker; từ chối bằng τ; faithfulness; context precision; người chấm 49/50; độ trễ và tải; coverage lõi; prompt-injection 0/12 (hẹp). Có cài đặt nhưng chưa đo: citation verifier (tắt mặc định), ablation từng tầng mức câu trả lời, LLM rewriter. Có khai báo, chưa cài: chunking phân cấp, ColBERT, Ollama.
 
-**E9. Bảo mật: nếu tôi gửi header `x-access-tags: confidential` thì sao?** *(câu hỏi nguy hiểm; chuẩn bị)*
-Trong code hiện tại header này ghi đè tag trong JWT. Trong thiết kế bảo mật đúng, tag phải đến từ nguồn tin cậy phía server (JWT đã ký hoặc DB), header chỉ dùng cho mô phỏng/demo. Đây là lỗ hổng cấu hình ở lớp xác thực (không ở thuật toán lọc), khuyến nghị: vô hiệu hoá header ở `ENV=production`. Mệnh đề được chứng minh của luận văn là: *khi* `AccessFilter` nhận đúng tag, truy hồi không rò theo xếp hạng/thống kê; không phải toàn bộ lớp xác thực đã được kiểm chứng đối kháng (threat model ghi "chưa có thử nghiệm rò rỉ đối kháng").
+**E9. Bảo mật: nếu tôi gửi header `x-access-tags: confidential` thì sao?** *(chuẩn bị)*
+Lỗ hổng này đã được sửa: tag đến từ JWT đã ký hoặc quyền thành viên dự án; header chỉ **thu hẹp**, không thêm tag; header-only identity bị tắt ở production. Các endpoint ngoài truy hồi (tải, liệt kê, sao chép tài liệu) đã được vá và deploy ngày 04/12. Nói thẳng: đây là **lỗi triển khai**, không phải thuộc tính thiết kế; chỉ kiểm bằng unit test, chưa có audit độc lập hay pentest.
 
 **E10. Vì sao câu trả lời Anthropic và Gemini có thể khác độ dài?**
 Mặc định `max_tokens` khác (1024 và 4096) và service không truyền tham số; đây là điểm lệch cấu hình nếu so sánh hai nhà cung cấp.
@@ -384,8 +390,8 @@ Khi map evidence sang chunk, nếu evidence khớp nhiều chunk mà không phâ
 **E12. Vì sao độ trễ bảng 5.7 dùng N khác nhau giữa các hàng?**
 Các giai đoạn đo trên 39 câu có timing; sinh chỉ lấy 19 câu trước khi hết quota (sau đó phải chờ lỗi và chuyển model dự phòng nên không đại diện); end-to-end dùng 19 câu đó. Vì thế trung vị các giai đoạn không cộng ra trung vị end-to-end.
 
-**E13. Có thể cải thiện answer relevancy 0.82 → 0.85 bằng cách nào?**
-Giới hạn độ dài và bám trọng tâm trong prompt ("chỉ trả lời điều được hỏi"), bỏ phần giải thích mở rộng; kiểm tra bằng đo lại trên cùng 19 câu. (Chưa thử; là đề xuất.)
+**E13. Vì sao relevancy chưa đạt 0.85 và bạn đã thử gì?**
+Câu dài thêm nội dung ngoài câu hỏi bị chấm thấp. Đã thử một khối chỉ dẫn "chỉ trả lời điều được hỏi": chênh ghép cặp +0.028 (CI 0.006–0.052), 13/19 câu cao hơn, nhưng vẫn dưới 0.85, một câu mới sai ngày (20/05 thay vì 22/05), và judge tự dao động ~0.03 giữa các lần chấm. Vì vậy **không đổi prompt**. Bản 43 câu cho 0.781; chỉ tiêu không đạt.
 
 **E14. Câu hỏi về khái quát hoá: kết quả có áp dụng cho tài liệu xây dựng thật?**
 Không khẳng định. Phát hiện định tính (encoder đa ngữ, BM25 thật, index theo cấu trúc bảng) có thể chuyển giao cho tài liệu hỗn ngữ dạng bảng; các con số và tham số tinh chỉnh thì không. Cần chạy lại trên corpus mới.
@@ -399,20 +405,20 @@ Có thể trình bày demo hai tài khoản và unit test `AccessFilter`; không
 
 Hội đồng đánh giá cao việc **chủ động nói giới hạn** hơn là bị phát hiện. Mẫu câu:
 
-- Về chuyển hướng so với proposal: *"Trong proposal em dự kiến hai chuyên gia gán nhãn và phân xử; thực tế không có điều kiện đó nên em dùng bộ nhãn silver có máy kiểm tra trích nguyên văn, và nhờ một người audit cùng một LLM. Em coi đây là hạn chế chính và nêu trong Threats to Validity."*
+- Về proposal sửa: *"Proposal được sửa sau khi có kết quả, với sự đồng ý của giảng viên hướng dẫn; em nêu rõ chỉ tiêu nào bỏ và kết quả đo được."* Ví dụ cụ thể: *"Trong proposal em dự kiến hai chuyên gia gán nhãn và phân xử; thực tế không có điều kiện đó nên em dùng bộ nhãn silver có máy kiểm tra trích nguyên văn, và nhờ một người audit cùng một LLM. Em coi đây là hạn chế chính và nêu trong Threats to Validity."*
 - Về kết quả không đạt: *"Mục tiêu tuyệt đối đạt ở ước lượng điểm nhưng khoảng tin cậy chưa vượt; mục tiêu +10 điểm không đạt, và với 56 câu nghiên cứu này cũng không đủ công suất để kiểm định mức +10 chắc chắn."*
-- Về "chạy test một lần": *"Cấu hình cuối cùng em chọn trên dev rồi chạy test một lần; các cấu hình trước từng được chấm trên test nhưng không dùng để chọn."*
-- Về người chấm: nói đúng sự thật về ai đã chấm (xem §C.6) và để báo cáo khớp lời khai.
-- Về lỗ hổng bảo mật (§E9): nhận ngay, mô tả phạm vi (lớp xác thực, không phải thuật toán lọc) và hướng khắc phục.
-- Tránh: khẳng định "đã kiểm chứng trích dẫn" (verifier chưa có số liệu), "không rò quyền" (chưa có kiểm thử đối kháng), "tokenizer Việt hoá" (không tách từ), "RAGAS tự động" (judge nhập tay).
+- Về test: *"Tuning chỉ dùng dev. Test được chấm ba lần và dùng lại cho thí nghiệm follow-up và prompt; em chỉ coi số chốt trước là ước lượng chính, còn 0.833 là thăm dò."*
+- Về người chấm: một người, ở công ty chủ tài liệu, không tham gia xây hệ thống; không có κ giữa người (xem §C.6).
+- Về lỗ hổng bảo mật (§E9): đã sửa và deploy 04/12; nói đó là lỗi triển khai, chưa audit độc lập.
+- Tránh: khẳng định "đã kiểm chứng trích dẫn" (verifier chưa có số liệu), "không rò quyền" (chưa có kiểm thử đối kháng), "tokenizer Việt hoá" (không tách từ), "relevancy/context precision đạt" (chưa), "RAGAS tự động" (judge nhập tay).
 
 ---
 
 ## PHẦN G. VIỆC NÊN LÀM TRƯỚC NGÀY BẢO VỆ (theo mức ưu tiên)
 
-1. **Xác nhận ai đã chấm hai file Excel** và sửa báo cáo cho khớp sự thật (§C.6).
-2. Đóng lỗ hổng `x-access-tags` ở production hoặc chuẩn bị câu trả lời (§E9).
-3. Sửa 4 chỗ diễn đạt/mô tả trong báo cáo: "chạy test một lần", "87% câu hỏi"/"mọi gold trong top 50", k1/IDF và tokenizer, K1 = 100 → 50.
-4. Thêm một câu vào Threats to Validity về evidence trùng giữa dev và test (16/59) và về công suất (MDE 9–15 điểm).
-5. Chuẩn bị demo (đủ 3 kịch bản: câu có trích dẫn tô sáng ô; câu ngoài corpus → từ chối; hai tài khoản khác quyền).
-6. (Tuỳ chọn, nếu còn thời gian) Chạy thêm: AUROC của `s_top`, kiểm định ghép cặp cho MRR (cần lưu điểm theo câu), ablation mức câu trả lời trên một tập nhỏ.
+1. **Thuộc lòng các số chốt và các số chưa đạt:** relevancy 0.820 / 0.781, context precision 0.794, +1.8 điểm so BM25, P95 44.3 s; nói trước, đừng để bị hỏi.
+2. **Chuẩn bị giải thích trình tự thực nghiệm:** test chấm 3 lần; follow-up và prompt được làm sau khi thấy kết quả test; vòng chấm thứ hai ngày 05/12 (§C.5, §E13).
+3. **Người chấm:** sẵn sàng trả lời ai điền hai file Excel và vì sao script còn tên `author` (§C.6).
+4. **Bảo mật:** nhớ rằng các sửa ngày 04/12 chỉ được kiểm bằng unit test, chưa audit; không nói "không rò quyền" tuyệt đối (§E9).
+5. **Demo** (ba kịch bản: câu có trích dẫn tô sáng ô; câu ngoài corpus bị từ chối; hai tài khoản khác quyền).
+6. **Giới hạn cần nhớ:** một corpus, 56 câu test (MDE 9–15 điểm), nhãn silver, judge LLM, độ trễ trên CPU, phụ thuộc nhà cung cấp LLM ngoài.
