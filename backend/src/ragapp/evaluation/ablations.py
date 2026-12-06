@@ -89,4 +89,5 @@ def build_ablation_pipeline(
         fixed_k=True,
         aggregate_boost=False,
         rerank_query=get_settings().rerank_query,
+        followup_context=get_settings().followup_context,
     )

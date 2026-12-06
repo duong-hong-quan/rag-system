@@ -1,0 +1,116 @@
+{
+ "run": {
+  "date": "2026-12-06",
+  "system_commit": "840d3fa + ablations.py follow-up flag (uncommitted at run time)",
+  "generator": "gemini-3-flash-preview",
+  "dataset": "test_author.jsonl (68 rows; 52 answerable, 16 unanswerable)",
+  "flags": {
+   "pipeline_fixed_k": true,
+   "aggregate_boost_enabled": false,
+   "gemini_fallback": false,
+   "followup_context": true
+  }
+ },
+ "retrieval": {
+  "bm25_fts": {
+   "recall@5": "0.669 [0.547, 0.782]",
+   "mrr": "0.522 [0.426, 0.626]",
+   "latency_ms_p50": 49.3,
+   "latency_ms_p95": 55.0,
+   "recall@5_diff_vs_bm25": {
+    "mean_diff_pp": -8.65,
+    "ci": "-0.087 [-0.187, 0.014]",
+    "p_value": 0.08
+   }
+  },
+  "bm25": {
+   "recall@5": "0.755 [0.649, 0.859]",
+   "mrr": "0.646 [0.547, 0.748]",
+   "latency_ms_p50": 5.0,
+   "latency_ms_p95": 6.6
+  },
+  "dense": {
+   "recall@5": "0.680 [0.568, 0.792]",
+   "mrr": "0.596 [0.495, 0.713]",
+   "latency_ms_p50": 72.3,
+   "latency_ms_p95": 82.6,
+   "recall@5_diff_vs_bm25": {
+    "mean_diff_pp": -7.5,
+    "ci": "-0.075 [-0.180, 0.029]",
+    "p_value": 0.166
+   }
+  },
+  "hybrid": {
+   "recall@5": "0.776 [0.681, 0.870]",
+   "mrr": "0.657 [0.565, 0.758]",
+   "latency_ms_p50": 29.6,
+   "latency_ms_p95": 31.3,
+   "recall@5_diff_vs_bm25": {
+    "mean_diff_pp": 2.12,
+    "ci": "0.021 [-0.018, 0.071]",
+    "p_value": 0.412
+   }
+  },
+  "hybrid_rerank": {
+   "recall@5": "0.860 [0.774, 0.939]",
+   "mrr": "0.770 [0.682, 0.863]",
+   "latency_ms_p50": 4887.3,
+   "latency_ms_p95": 4972.3,
+   "recall@5_diff_vs_bm25": {
+    "mean_diff_pp": 10.45,
+    "ci": "0.104 [0.005, 0.214]",
+    "p_value": 0.046
+   }
+  },
+  "hybrid_rerank_rawq": {
+   "recall@5": "0.855 [0.770, 0.934]",
+   "mrr": "0.771 [0.680, 0.861]",
+   "latency_ms_p50": 4897.0,
+   "latency_ms_p95": 5292.3,
+   "recall@5_diff_vs_bm25": {
+    "mean_diff_pp": 9.97,
+    "ci": "0.100 [0.000, 0.205]",
+    "p_value": 0.048
+   }
+  }
+ },
+ "retrieval_meta": {
+  "git": "840d3fa",
+  "dataset": "../eval/datasets/test_author_resolved.jsonl",
+  "n_queries": 52,
+  "k": 5,
+  "seed": 13
+ },
+ "abstention": {
+  "unanswerable_n": 16,
+  "guard_abstained": 13,
+  "answerable_n": 52,
+  "false_refusals": 1,
+  "unanswerable_answered_rows": [
+   54,
+   59,
+   68
+  ],
+  "note": "of the 3 answered unanswerable rows, 2 stated that the information is absent; 1 answered with Project Leader/BrSE/QA for a Project Manager question"
+ },
+ "answer_correctness_llm_judge": {
+  "judge": "Claude (single pass, gold answer visible, not blind)",
+  "answerable_n": 52,
+  "correct": 47,
+  "partial_row_numbers": [
+   36,
+   37,
+   38,
+   41
+  ],
+  "incorrect_row_numbers": [
+   44
+  ],
+  "partial_reasons": {
+   "36": "claims SCREEN-001 has no sort dropdown",
+   "37": "misattributes payment-condition rule, omits disabled distributor field",
+   "38": "omits SCREEN-019 source",
+   "41": "lists per-sheet dates instead of one creation date"
+  }
+ }
+}

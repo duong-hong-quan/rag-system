@@ -647,6 +647,8 @@ Auto-generated — do not edit by hand.
 │   ├── reports/
 │   │   └── .gitkeep
 │   ├── results/
+│   │   ├── author_test_2026-12-06/
+│   │   │   └── summary.json
 │   │   └── phase3_2026-11-21/
 │   │       ├── scripts/
 │   │       │   ├── diag_rewrite.py
