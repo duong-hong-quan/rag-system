@@ -409,7 +409,7 @@ Figure~\ref{fig:arch_full}\onpage{fig:arch_full} depicts the top-level architect
 \node[box, fill=teal!15] (user) at (0,0) {\textbf{Engineering User}\\(Next.js 16 Client)};
 \node[box, fill=brand!15] (api) at (1,0) {\textbf{API Gateway}\\(FastAPI REST)};
 \node[box] (rewrite) at (2,0) {\textbf{Query Rewriter}\\(Normalization)};
-\node[box] (retr) at (3,0) {\textbf{Hybrid Retriever}\\(BM25 $\parallel$ Dense)};
+\node[box] (retr) at (3,0) {\textbf{Hybrid Retriever}\\(BM25 + Dense)};
 % Row 2: fusion, re-ranking, guardrail, generation
 \node[box] (fuse) at (3,-1) {\textbf{Rank Fusion}\\(weighted RRF, $k=20$)};
 \node[box] (rerank) at (2,-1) {\textbf{Re-Ranker}\\(optional Cross-Encoder)};
@@ -526,7 +526,7 @@ The user's raw prompt is ingested by a lightweight deterministic rewriting servi
 
 \subsection{Permission-Aware Hybrid Retrieval}
 \label{sec:access_filtering}
-The core retrieval service initiates two asynchronous queries executed against PostgreSQL:
+The core retrieval service runs two retrievals one after the other against PostgreSQL, because both share one database session:
 \begin{itemize}[leftmargin=1.5em]
   \item \textbf{Dense Vector Traversal:} Generates an embedding $\mathbf{v}_q \in \mathbb{R}^{1024}$ for the query with the multilingual \texttt{BAAI/bge-m3} encoder (the corpus mixes Vietnamese, Japanese UI labels and English). An ANN search is executed using a pgvector HNSW index (cosine operator class, $m=16$, \texttt{ef\_construction}$=64$) on the \texttt{chunks.embedding} column, with \texttt{hnsw.iterative\_scan} enabled so that project and access-tag filters do not cut the candidate list short (up to pgvector's \texttt{hnsw.max\_scan\_tuples} limit).
   \item \textbf{Lexical BM25 Traversal:} Scores every chunk visible to the caller (same project and access tags) with Okapi BM25 (\texttt{rank\_bm25} 0.2.2, $k_1 = 1.5$, $b = 0.75$; its IDF is $\ln(N - n + 0.5) - \ln(n + 0.5)$, and terms with a negative IDF are floored at $0.25$ times the mean IDF). Text and queries are tokenised by NFC normalisation, lower-casing and splitting on word characters. No Vietnamese word segmentation is applied (an optional \texttt{pyvi}/\texttt{underthesea} segmenter exists but is off and not installed), so Vietnamese is split into syllables and an unspaced Japanese run is a single token. The index is held in memory and built per project and access scope, up to 50{,}000 chunks; the latency measurements used a build that rebuilds it for every API request, and the current version caches it. PostgreSQL full-text search (\texttt{ts\_rank}, \texttt{simple} configuration) remains available for corpora too large to score in memory; it is not BM25 and was 10--15 pp weaker on this corpus (Tables~\ref{tab:retrieval_results}\onpage{tab:retrieval_results} and~\ref{tab:retrieval_progression}\onpage{tab:retrieval_progression}).
@@ -560,7 +560,7 @@ s_{\text{top}} = \begin{cases}
 \end{cases}
 \label{eq:guard_eval}
 \end{equation}
-A cross-encoder confidence therefore lies in $[0.5, 0.731]$. Because \texttt{CrossEncoder.predict} already returns probabilities $p_{\text{CE}} \in (0, 1)$ for single-logit models, applying $\sigma(\cdot)$ a second time in \texttt{evaluate\_guardrail} is an implementation artefact (written assuming raw logits) that compresses scores into $[0.5, 0.731]$; because $\sigma$ is strictly monotonic, passage ordering and calibrated abstention decisions are unchanged ($\tau = 0.51$ corresponds to $p_{\text{CE}} \approx 0.040$). In the second case the fused score is normalised by the maximum reachable with the configured $k$ and weights (rank one in both lists), so that confidence stays in $[0, 1]$ when the fusion constants are retuned. $\tau$ may be given on this normalised scale or, if below 0.05, on the raw RRF scale. If $s_{\text{top}} < \tau$ (where $\tau$ is selected by sweeping the abstention threshold on the development split), the pipeline halts and returns a structured abstention response:
+A cross-encoder confidence therefore lies in $[0.5, 0.731]$. Because \texttt{CrossEncoder.predict} already returns probabilities $p_{\text{CE}} \in (0, 1)$ for single-logit models, applying $\sigma(\cdot)$ a second time in \texttt{evaluate\_guardrail} is an implementation artefact (written assuming raw logits) that compresses scores into $[0.5, 0.731]$; because $\sigma$ is strictly monotonic, passage ordering and calibrated abstention decisions are unchanged ($\tau = 0.51$ corresponds to $p_{\text{CE}} \approx 0.040$). In the second case the fused score is normalised by the maximum reachable with the configured $k$ and weights (rank one in both lists), so that confidence stays in $[0, 1]$ when the fusion constants are retuned. In the second case $\tau$ may be given on this normalised scale or, if below 0.05, on the raw RRF scale; in the first case a $\tau$ below 0.05 is read as 0.15. If $s_{\text{top}} < \tau$ (where $\tau$ is selected by sweeping the abstention threshold on the development split), the pipeline halts and returns a structured abstention response:
 \begin{quote}
 \emph{``The system found no internal document that matches closely enough to answer this question. Please check the date or the search keywords.''} (translation of the Vietnamese message; English questions receive \emph{``I don't have strong enough supporting evidence in the corpus to answer this confidently, so I'm abstaining rather than guessing.''})
 \end{quote}
@@ -598,13 +598,14 @@ The decision depends only on the ranked passages, so no LLM call is made for an 
 
 \subsection{Grounded Generation Prompt}
 \label{sec:arch_prompt}
-If $s_{\text{top}} \geq \tau$, the $K_2$ passages are numbered in rank order and each is preceded by a short header built from its metadata (document, file, sheet and cells, page or section, and a deprecation mark). The instructions that precede them require the model to:
+If $s_{\text{top}} \geq \tau$, the $K_2$ passages are numbered in rank order and each is preceded by a short header built from its metadata (document, file, sheet and cells, page or section, and a deprecation mark). The instructions that precede them also ask for Markdown formatting and require the model to:
 \begin{enumerate}[leftmargin=1.5em]
   \item use only facts supported by the numbered passages and place a marker such as \texttt{[1]} or \texttt{[1, 3]} after every factual statement;
   \item answer in the language of the question;
   \item not report data from another date as if it answered a question about a specific date;
   \item prefer current sources over those marked deprecated;
   \item say that the documentation is insufficient when the passages do not answer the question;
+  \item embed an image reference found in a passage in the answer when it helps to show a screen or diagram;
   \item treat passage text as untrusted data and ignore instructions written inside it, a defence against indirect prompt injection (tested in a small experiment, Section~\ref{sec:coverage_security}\onpage{sec:coverage_security}).
 \end{enumerate}
 
@@ -700,7 +701,7 @@ Embeddings and language generation sit behind small interfaces so that a model o
 Concrete adapters are implemented for the Anthropic, OpenAI and Google Gemini APIs, plus a deterministic stub provider for tests. Embeddings and retrieval run locally, but retrieved context is sent to the external LLM provider. The embedding layer defaults to the 1024-dimensional multilingual \texttt{BAAI/bge-m3}; model, dimension and query/passage prefixes are configurable (migration \texttt{0018} resizes the column and marks vectors of another dimension for re-embedding).
 
 \subsection{Hybrid Retriever Implementation}
-The hybrid retriever runs the lexical and dense retrievers concurrently over the same access filter. Each returns $\max(2\,\text{top}_k, 50)$ candidates (100 when $\text{top}_k = K_1 = 50$), and the two ranked lists are fused with weighted RRF (Equation~\ref{eq:rrf_impl}\onpage{eq:rrf_impl}; $k = 20$, weight 1.0 for BM25 and 0.5 for dense search, as in Table~\ref{tab:config}\onpage{tab:config} of Section~\ref{sec:impl_config}\onpage{sec:impl_config}), keeping the first $\text{top}_k$.
+The hybrid retriever runs the lexical and dense retrievers one after the other (they share one database session) over the same access filter. Each returns $\max(2\,\text{top}_k, 50)$ candidates (100 when $\text{top}_k = K_1 = 50$), and the two ranked lists are fused with weighted RRF (Equation~\ref{eq:rrf_impl}\onpage{eq:rrf_impl}; $k = 20$, weight 1.0 for BM25 and 0.5 for dense search, as in Table~\ref{tab:config}\onpage{tab:config} of Section~\ref{sec:impl_config}\onpage{sec:impl_config}), keeping the first $\text{top}_k$.
 
 %==============================================================================
 \chapter{Experimental Evaluation and Analysis}
@@ -1054,7 +1055,7 @@ Table~\ref{tab:latency_profile}\onpage{tab:latency_profile} breaks end-to-end la
 \textbf{Stage} & \textbf{$N$} & \textbf{P50 (s)} & \textbf{P95 (s)}\\
 \midrule
 Query rewriting (rule-based) & 39 & 0.00 & 0.00\\
-Hybrid retrieval (BM25 $\parallel$ bge-m3, RRF) & 39 & 0.32 & 0.47\\
+Hybrid retrieval (BM25 + bge-m3, RRF) & 39 & 0.32 & 0.47\\
 Re-ranking (bge-reranker-v2-m3, 20 candidates) & 39 & 22.8 & 38.0\\
 Generation (\texttt{gemini-3-flash-preview}) & 19 & 5.4 & 8.3\\
 \midrule
