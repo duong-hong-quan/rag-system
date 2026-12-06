@@ -71,9 +71,9 @@ Bài nói **20 phút**. Slide 1–23 là phần nói, slide 24 là lời cảm �
 **Slide 14 · Tập dữ liệu · [13:08, 0.5 phút]**
 - 194 câu nhãn bạc, dev 117 / test 77, chấm truy hồi trên 56 câu test.
 
-**Slides mới (deck 34 slide; các số slide ở dưới là số cũ, cộng thêm số slide mới đứng trước)**
-- Phần III: slide 8 chồng lấn 15% (sau chunking); slide 12 cơ sở chọn bge-m3, RRF k = 20 / w_dense = 0.5, re-ranker (sau truy hồi lai); slide 15 cách chọn τ = 0.51 (sau guardrail).
-- Phần IV, sau tập dữ liệu (slide 17): pipeline đánh giá (18) → cấu trúc file chấm tay, 68 dòng, 11 cột (19) → chỉ số truy hồi và từ chối: Recall@5, MRR, abstention (20) → tiêu chí RAGAs và LLM judge: faithfulness, answer relevancy, context precision (21) → tiêu chí chấm tay của tác giả (22) → độ tin cậy và hạn chế (23). Sau đó mới đến cấu hình và kết quả RQ1-RQ3.
+**Slides mới (deck 43 slide; số slide ở các mục cũ bên dưới cần cộng thêm số slide mới đứng trước)**
+- Mỗi khái niệm có một slide ví dụ chạy thật trên tập 68 câu: chồng lấn (9, chạy chunker thật), RRF (13, câu 22), lọc quyền (16, câu minh họa ngoài tập), điểm tin cậy và ngưỡng τ (19, 16 câu không đáp án), một câu qua sáu bước (21, câu 22), một dòng file chấm (25, câu 36), Recall@5 và MRR (27), RAGAs (29, câu 1 và 36), chấm tay (31, câu 1, 57, 36, 44).
+- Phần III: slide 8 chồng lấn, 12 và 14 (cơ sở bge-m3, RRF, re-ranker), 18 (cách chọn τ). Phần IV: pipeline đánh giá, file chấm, chỉ số truy hồi, tiêu chí RAGAs, tiêu chí chấm tay, độ tin cậy, mỗi mục kèm ví dụ ngay sau.
 
 **Slide 15 · Cấu hình · [13:38, 0.4 phút]**
 - Chỉ nói ba ý: hằng số chọn trên dev; re-ranker chấm câu hỏi gốc; chạy hoàn toàn trên CPU.
