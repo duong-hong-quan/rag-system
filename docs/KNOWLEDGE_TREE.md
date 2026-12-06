@@ -648,6 +648,7 @@ Auto-generated — do not edit by hand.
 │   │   └── .gitkeep
 │   ├── results/
 │   │   ├── author_test_2026-12-06/
+│   │   │   ├── ragas_judge.json
 │   │   │   └── summary.json
 │   │   └── phase3_2026-11-21/
 │   │       ├── scripts/
