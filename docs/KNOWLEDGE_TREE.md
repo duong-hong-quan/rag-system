@@ -254,6 +254,10 @@ Auto-generated — do not edit by hand.
 │   └── skills/
 │       └── security-audit/
 │           └── SKILL.md
+├── .claude/
+│   └── worktrees/
+│       └── security-scan/
+│           └── 
 ├── .githooks/
 │   └── pre-commit
 ├── .github/
@@ -590,15 +594,25 @@ Auto-generated — do not edit by hand.
 │   │   │   ├── ui_abstain_crop.png
 │   │   │   ├── ui_chat_citation.png
 │   │   │   └── ui_chat_citation_crop.png
+│   │   ├── DEFENSE_RISKS.md
 │   │   ├── DEFENSE_SLIDES.pptx
+│   │   ├── NEW_HELDOUT_PLAN.md
+│   │   ├── PLAN_PROPOSAL_TARGETS.md
 │   │   ├── PRESENTATION_OUTLINE.md
+│   │   ├── PROPOSAL_CHANGE_REQUEST.md
+│   │   ├── RA_SOAT_PROPOSAL.md
 │   │   ├── STUDY_GUIDE.md
 │   │   ├── STUDY_GUIDE.pdf
 │   │   ├── STUDY_GUIDE_DEEP.md
 │   │   ├── STUDY_GUIDE_DEEP.pdf
+│   │   ├── SUMMARY_2026-12-04.md
 │   │   ├── proposal.tex
+│   │   ├── proposal_revised.pdf
+│   │   ├── proposal_revised.tex
 │   │   ├── report.pdf
-│   │   └── report.tex
+│   │   ├── report.tex
+│   │   ├── spine.pdf
+│   │   └── spine.tex
 │   ├── CODING_RULES.md
 │   ├── DATASET.md
 │   ├── DATA_INTAKE.md
@@ -625,6 +639,7 @@ Auto-generated — do not edit by hand.
 │   │   ├── dev.jsonl
 │   │   ├── injection_cases.jsonl
 │   │   ├── queries.jsonl
+│   │   ├── queries_author.template.jsonl
 │   │   ├── queries_seed.example.jsonl
 │   │   ├── queries_silver.jsonl
 │   │   ├── rq2_sample20.jsonl

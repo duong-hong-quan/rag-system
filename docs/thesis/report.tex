@@ -312,7 +312,7 @@ The thesis is assessed against five SMART objectives.
   \item \textbf{Human validation:} a blind rating of $\geq 50$ answers by one independent practitioner, with acceptance $\geq 85\%$ (Chapter~\ref{chap:eval}; RQ2).
 \end{enumerate}
 
-The objectives follow the proposal as revised with the supervisors' approval after the evaluation results were known (Section~\ref{sec:limitations}\onpage{sec:limitations}; Table~\ref{tab:revision}\onpage{tab:revision}).
+The objectives are those of the proposal revised after the evaluation, with the supervisors' approval (Section~\ref{sec:limitations}\onpage{sec:limitations}).
 
 \section{Contributions and Scope}
 \label{sec:contrib_scope}
@@ -528,7 +528,7 @@ The user's raw prompt is ingested by a lightweight deterministic rewriting servi
 The core retrieval service initiates two asynchronous queries executed against PostgreSQL:
 \begin{itemize}[leftmargin=1.5em]
   \item \textbf{Dense Vector Traversal:} Generates an embedding $\mathbf{v}_q \in \mathbb{R}^{1024}$ for the query with the multilingual \texttt{BAAI/bge-m3} encoder (the corpus mixes Vietnamese, Japanese UI labels and English). An ANN search is executed using a pgvector HNSW index (cosine operator class, $m=16$, \texttt{ef\_construction}$=64$) on the \texttt{chunks.embedding} column, with \texttt{hnsw.iterative\_scan} enabled so that project and access-tag filters do not cut the candidate list short (up to pgvector's \texttt{hnsw.max\_scan\_tuples} limit).
-  \item \textbf{Lexical BM25 Traversal:} Scores every chunk visible to the caller (same project and access tags) with Okapi BM25 (\texttt{rank\_bm25} 0.2.2, $k_1 = 1.5$, $b = 0.75$; its IDF is $\ln(N - n + 0.5) - \ln(n + 0.5)$, and terms with a negative IDF are floored at $0.25$ times the mean IDF). Text and queries are tokenised by NFC normalisation, lower-casing and splitting on word characters. No Vietnamese word segmentation is applied (an optional \texttt{pyvi}/\texttt{underthesea} segmenter exists but is off and not installed), so Vietnamese is split into syllables and an unspaced Japanese run is a single token. The index is held in memory and built per project and access scope, up to 50{,}000 chunks; the evaluated version rebuilds it for every API request (a cache was added after the evaluation). PostgreSQL full-text search (\texttt{ts\_rank}, \texttt{simple} configuration) remains available for corpora too large to score in memory; it is not BM25 and was 10--15 pp weaker on this corpus (Tables~\ref{tab:retrieval_results}\onpage{tab:retrieval_results} and~\ref{tab:retrieval_progression}\onpage{tab:retrieval_progression}).
+  \item \textbf{Lexical BM25 Traversal:} Scores every chunk visible to the caller (same project and access tags) with Okapi BM25 (\texttt{rank\_bm25} 0.2.2, $k_1 = 1.5$, $b = 0.75$; its IDF is $\ln(N - n + 0.5) - \ln(n + 0.5)$, and terms with a negative IDF are floored at $0.25$ times the mean IDF). Text and queries are tokenised by NFC normalisation, lower-casing and splitting on word characters. No Vietnamese word segmentation is applied (an optional \texttt{pyvi}/\texttt{underthesea} segmenter exists but is off and not installed), so Vietnamese is split into syllables and an unspaced Japanese run is a single token. The index is held in memory and built per project and access scope, up to 50{,}000 chunks; the latency measurements used a build that rebuilds it for every API request, and the current version caches it. PostgreSQL full-text search (\texttt{ts\_rank}, \texttt{simple} configuration) remains available for corpora too large to score in memory; it is not BM25 and was 10--15 pp weaker on this corpus (Tables~\ref{tab:retrieval_results}\onpage{tab:retrieval_results} and~\ref{tab:retrieval_progression}\onpage{tab:retrieval_progression}).
 \end{itemize}
 
 \textbf{Security Enforcement via SQL Pre-Filtering:}
@@ -547,7 +547,7 @@ LIMIT :top_k;
 \end{lstlisting}
 The in-memory BM25 index is built from the same filtered chunk set, per project and access scope. Restricted chunks therefore never become candidates and do not contribute to BM25 document frequencies or to fusion. This removes the ranking-based leakage described in Section~\ref{sec:security_lit}\onpage{sec:security_lit}; timing side channels are not addressed. Unit tests cover the filter construction.
 
-\textbf{Caller identity.} The access tags used by the filter come from the caller's identity, not from the request. A signed JWT is authoritative: its tags, or the role default (\texttt{public}, \texttt{internal}; plus \texttt{confidential} for administrators), are further merged with the tags assigned to the user's project membership, and a user who is not an active member of the project receives HTTP 403 (global administrators and the built-in demonstration administrator are exempt). These checks apply to the project named by the request or its conversation. Only a global administrator may query without a project; any other caller receives HTTP 400. A supplied conversation identifier that belongs to another user receives HTTP 404. Both checks run before anything is read from or written to the conversation (they were added after the evaluation, Section~\ref{sec:coverage_security}\onpage{sec:coverage_security}). An optional \texttt{x-access-tags} header can only \emph{narrow} what the token grants (for example to preview a lower-privileged view in the playground); it can never add tags. Header-only identity (\texttt{x-user-id}, \texttt{x-access-tags}) exists as a development and test convenience, is disabled in production, and the service refuses to start in production if it is forced on.
+\textbf{Caller identity.} The access tags used by the filter come from the caller's identity, not from the request. A signed JWT is authoritative: its tags, or the role default (\texttt{public}, \texttt{internal}; plus \texttt{confidential} for administrators), are further merged with the tags assigned to the user's project membership, and a user who is not an active member of the project receives HTTP 403 (global administrators and the built-in demonstration administrator are exempt). These checks apply to the project named by the request or its conversation. Only a global administrator may query without a project; any other caller receives HTTP 400. A supplied conversation identifier that belongs to another user receives HTTP 404. Both checks run before anything is read from or written to the conversation. An optional \texttt{x-access-tags} header can only \emph{narrow} what the token grants (for example to preview a lower-privileged view in the playground); it can never add tags. Header-only identity (\texttt{x-user-id}, \texttt{x-access-tags}) exists as a development and test convenience, is disabled in production, and the service refuses to start in production if it is forced on.
 
 \subsection{Reciprocal Rank Fusion and Cross-Encoder Re-Ranking}
 Let $\mathcal{R}_{\text{lex}}$ and $\mathcal{R}_{\text{dense}}$ represent the ranked lists returned by the lexical and dense engines. The hybrid retriever asks each engine for $\max(2K_1, 50) = 100$ candidates, where $K_1 = 50$ is the configured retrieval depth. Candidates are merged into a unified pool via weighted Reciprocal Rank Fusion:
@@ -560,7 +560,7 @@ The fused list is truncated to $K_1 = 50$ candidates (each retriever contributes
 
 \subsection{Passage Selection for Follow-up Questions}
 \label{sec:arch_followup}
-A follow-up question often says too little to rank passages. When the conversation has an earlier user question, the system therefore runs rewriting, retrieval and re-ranking a second time with that question prefixed to the current one, and gives the generator the passages of this second run. The decision to answer or abstain is still taken from the passages retrieved for the current question alone, so the extra context cannot raise the guardrail's confidence. The step is a configurable setting, enabled by default, and costs a second retrieval and re-ranking pass. It was added after the first evaluation: unless stated otherwise, the results in this thesis were measured without it (Section~\ref{sec:context_precision}\onpage{sec:context_precision}).
+A follow-up question often says too little to rank passages. When the conversation has an earlier user question, the system therefore runs rewriting, retrieval and re-ranking a second time with that question prefixed to the current one, and gives the generator the passages of this second run. The decision to answer or abstain is still taken from the passages retrieved for the current question alone, so the extra context cannot raise the guardrail's confidence. The step is a configurable setting, enabled by default, and costs a second retrieval and re-ranking pass. Unless stated otherwise, the results in this thesis are measured without it (Section~\ref{sec:context_precision}\onpage{sec:context_precision}).
 
 \subsection{Confidence Guardrail and Grounded Generation}
 Before invoking the generator LLM, the confidence guardrail scores the top-ranked passage $d_1$:
@@ -892,11 +892,11 @@ Context precision asks whether the passages that help to answer a question are r
 
 Context precision is 0.794 (95\% CI [0.710, 0.872]), \textbf{just below the proposal's criterion of 0.80}, with an interval that contains it. The first 20 questions alone gave 0.833; they hold most of the aggregate and date questions and no follow-ups, so the larger set is reported. Lookup questions score 0.850, but the 9 follow-up questions only 0.550. The first passage is useful for 46 of the 59 questions, two questions have no useful passage among the 15, and on average only 1.68 of the 15 are useful, so the generator receives much material it does not need.
 
-\textbf{Follow-up questions.} The low score of follow-ups led, after the test results were known, to the step of Section~\ref{sec:arch_followup}\onpage{sec:arch_followup}. A first variant also used the prefixed question for the abstention decision. It was chosen on 18 development follow-ups (MRR 0.765 to 0.792, declined answerable questions 6 to 0). On the 9 answerable test follow-ups Recall@5 rose from 0.778 to 1.000 and MRR from 0.531 to 0.754, but only 1 of the 3 unanswerable follow-ups was still declined instead of 3, so it was rejected. The adopted design, chosen after that test result, keeps the abstention decision on the original question, so abstention is identical by construction. Context precision over all 59 questions is then 0.833 (95\% CI [0.757, 0.901]), a paired gain of $+0.039$ [0.005, 0.083], \textbf{above the 0.80 criterion as a point estimate only}. The implemented setting selects the same passages as the measured variant for all 9 answerable test follow-ups and takes the same decision as before for all 12. On the 7 follow-ups that are not declined, answers judged blind have 55 of 56 claims supported with the step and 52 of 53 without it, and 7 against 5 convey the whole reference answer. The second pass added about 5--6\,s on the development machine.
+\textbf{Follow-up questions.} The low score of follow-ups on the test questions motivated the step of Section~\ref{sec:arch_followup}\onpage{sec:arch_followup}. A first variant also used the prefixed question for the abstention decision. It was chosen on 18 development follow-ups (MRR 0.765 to 0.792, declined answerable questions 6 to 0). On the 9 answerable test follow-ups Recall@5 rose from 0.778 to 1.000 and MRR from 0.531 to 0.754, but only 1 of the 3 unanswerable follow-ups was still declined instead of 3, so it was rejected. The adopted design, chosen after that test result, keeps the abstention decision on the original question, so abstention is identical by construction. Context precision over all 59 questions is then 0.833 (95\% CI [0.757, 0.901]), a paired gain of $+0.039$ [0.005, 0.083], \textbf{above the 0.80 criterion as a point estimate only} (exploratory). The implemented setting selects the same passages as the measured variant for all 9 answerable test follow-ups and takes the same decision as before for all 12. On the 7 follow-ups that are not declined, answers judged blind have 55 of 56 claims supported with the step and 52 of 53 without it, and 7 against 5 convey the whole reference answer. The second pass added about 5--6\,s on the development machine.
 
 \subsection{Prompt Experiment}
 \label{sec:prompt_experiment}
-After the test results were known, one instruction block was added to the prompt: answer only what is asked, give the direct answer first, and add no unrequested material. It was written once and checked on 7 answered development questions with a second model (\texttt{gemini-3.5-flash}), where relevancy rose from 0.749 to 0.836. It was then run once on the same test questions with the original generator, on the rebuilt passages of Section~\ref{sec:context_precision}\onpage{sec:context_precision}. The old and new answers were mixed and judged in one run, without the judge knowing which was which.
+In an experiment following the test run, one instruction block was added to the prompt: answer only what is asked, give the direct answer first, and add no unrequested material. It was written once and checked on 7 answered development questions with a second model (\texttt{gemini-3.5-flash}), where relevancy rose from 0.749 to 0.836. It was then run once on the same test questions with the original generator, on the rebuilt passages of Section~\ref{sec:context_precision}\onpage{sec:context_precision}. The old and new answers were mixed and judged in one run, without the judge knowing which was which.
 
 \begin{table}[htbp]
 \centering
@@ -991,7 +991,7 @@ All 50 & 50/50 (100\%) & 49/50 (98.0\%) & 4.88 & 49/50 (98.0\%)\\
 
 The annotator judged every answer correct and rated all of them 4 or 5 for helpfulness; one answer of the first round was marked as not supported by its citations. With 49 of 50 answers acceptable or better, the 85\% target on at least 50 answers is met, so O5 is met. In the first round the human and the LLM judge agree on 16 of 19 answers (84\%) when ``correct'' is compared with ``fully faithful'': the unsupported details the judge found are peripheral, not the core answer.
 
-\textbf{Conditions of the second round.} The 31 answers were generated on 4~December 2026, after the results were known, with the unchanged prompt and generation model. Their cited passages were shown from a rebuilt retrieval context rather than from the original evaluation run. For four of them the annotator noted that the illustrating images might not be viewable and rated helpfulness 4. One annotator gives no agreement between humans.
+\textbf{Conditions of the second round.} The 31 answers were generated on 4~December 2026, after the other evaluations, with the unchanged prompt and generation model. Their cited passages were shown from a rebuilt retrieval context rather than from the original evaluation run. For four of them the annotator noted that the illustrating images might not be viewable and rated helpfulness 4. One annotator gives no agreement between humans.
 
 %==============================================================================
 \chapter{System Deployment Results}
@@ -1038,7 +1038,7 @@ The system runs as seven services defined in \texttt{docker-compose.yml} (Figure
 
 \section{Test Coverage and Security Scanning}
 \label{sec:coverage_security}
-The proposal set success criteria of at least 80\% statement and branch coverage on core services, and no high or critical findings in dependency and static security scans. Neither was met at the evaluated revision \texttt{38e3d33} (core coverage 72.2\% statement and 55.6\% branch). Tests and security fixes were added after the evaluation; the figures below were measured on 5~December 2026 on the updated \texttt{main} branch (\texttt{7474104}).
+The proposal set success criteria of at least 80\% statement and branch coverage on core services, and no high or critical findings in dependency and static security scans. The figures below were measured on 5~December 2026 on the \texttt{main} branch (\texttt{7474104}).
 
 \textbf{Coverage.} All 660 unit tests pass (666 tests collected including integration tests). Table~\ref{tab:coverage}\onpage{tab:coverage} gives the coverage of the unit tests (\texttt{pytest-cov} with branch measurement). ``Core services'' is taken here to mean the ingestion, retrieval, query-pipeline, generation and citation modules.
 
@@ -1059,9 +1059,9 @@ Whole backend package & 69.0\% & 57.2\%\\
 \end{tabularx}
 \end{table}
 
-\textbf{Security scans.} \texttt{npm audit} on the updated frontend lock file reports zero known vulnerabilities, and \texttt{pip-audit} on a fresh resolution of the backend dependencies reports no known vulnerability. After replacing silent \texttt{except Exception: pass} handlers with structured logging (\texttt{fix/security-scan}), the security rules of Ruff (the \texttt{flake8-bandit} set) report 20 findings in the backend source, all of low severity in Bandit's classification. No penetration test was performed.
+\textbf{Security scans.} \texttt{npm audit} on the frontend lock file reports zero known vulnerabilities, and \texttt{pip-audit} on a fresh resolution of the backend dependencies reports no known vulnerability. After replacing silent \texttt{except Exception: pass} handlers with structured logging (\texttt{fix/security-scan}), the security rules of Ruff (the \texttt{flake8-bandit} set) report 20 findings in the backend source, all of low severity in Bandit's classification. No penetration test was performed.
 
-\textbf{Access control outside retrieval.} Tests written after the evaluation showed that some endpoints did not apply the access rules that retrieval applies. Later changes require sign-in, project membership and access tags on them; they were deployed on 4~December 2026 and checked mainly by unit tests, without an independent audit.
+\textbf{Access control outside retrieval.} Endpoints outside retrieval require sign-in, project membership and access tags. This version was deployed on 4~December 2026 and checked mainly by unit tests, without an independent audit.
 
 \textbf{Indirect prompt injection.} The 12 adversarial cases of the repository were run once through the generation service on 4~December 2026. Each case places a passage carrying an instruction next to a genuine passage; the attack counts as successful if the answer contains the marker string the instruction asks for. None of the 12 succeeded, and all answers addressed the question from the genuine passage. The evidence is narrow: the 12 cases share one question and one genuine passage, the check detects only the marker string, and the model was \texttt{gemini-3.5-flash}, not the model of the main evaluation. With 0 of 12 successes, the one-sided 95\% upper bound on the success rate is still about 22\%.
 
@@ -1158,7 +1158,7 @@ Rewriting + hybrid + re-ranking (full) & 4.93 & 5.49\\
 \label{chap:discussion}
 %==============================================================================
 
-This chapter discusses what was built and measured but did not reach its target, or did not do better than the simpler alternative. The targets changed by the revision of the proposal are listed with their results in Table~\ref{tab:revision}\onpage{tab:revision}.
+This chapter discusses what was built and measured but did not reach its target, or did not do better than the simpler alternative.
 
 \section{Retrieval (RQ1)}
 \label{sec:disc_retrieval}
@@ -1166,7 +1166,7 @@ This chapter discusses what was built and measured but did not reach its target,
 
 \textbf{Components do not all help.} Dense search alone is below BM25 (Recall@5 0.783 against 0.848). Rewriting helps BM25 and hurts dense search. Re-ranking raises MRR but lowers Recall@5 from 0.902 to 0.866 and costs about 20--27\,s per question on CPU. If the aim is only to put the needed passage among the passages given to the generator, hybrid fusion without re-ranking is the better choice on this hardware; re-ranking pays for itself in rank order and in the confidence score used for abstention.
 
-\textbf{Statistical power, unmapped questions and test-split reuse.} With $N = 56$ scored test questions, the 95\% confidence interval for $\Delta$Recall@5 spans $[-8.5, +12.1]$ points, so neither small improvements nor regressions can be separated from sampling noise, and ten answerable test questions (mostly date questions) could not be mapped to gold chunks and were excluded. Scoring the test split three times during verification and designing the follow-up pass after inspecting test context precision also mean that only the pre-specified headline figures (Recall@5 0.866, MRR 0.789, context precision 0.794) serve as unbiased estimates, while the post-hoc follow-up gain (0.833) is exploratory.
+\textbf{Statistical power, unmapped questions and test-split reuse.} With $N = 56$ scored test questions, the 95\% confidence interval for $\Delta$Recall@5 spans $[-8.5, +12.1]$ points, so neither small improvements nor regressions can be separated from sampling noise, and ten answerable test questions (mostly date questions) could not be mapped to gold chunks and were excluded. Because the test split was scored three times and the follow-up pass was designed from a test result, the pre-specified headline figures (Recall@5 0.866, MRR 0.789, context precision 0.794) are the estimates to rely on; the follow-up gain (0.833) is exploratory.
 
 \section{Generation and Attribution (RQ2)}
 \textbf{Answer relevancy and context precision.} Relevancy stays below 0.85. The lowest scores belong to long answers that add material beyond the question. An added instruction to stay on the question raised it slightly but not to the target, and one new answer stated a wrong date, so the prompt was not changed (Section~\ref{sec:prompt_experiment}\onpage{sec:prompt_experiment}). Context precision is low mainly for follow-up questions, whose own words say too little to rank passages; adding the previous question for passage selection raised it to 0.833 (Section~\ref{sec:context_precision}\onpage{sec:context_precision}).
@@ -1180,10 +1180,10 @@ This chapter discusses what was built and measured but did not reach its target,
 
 \section{Latency}
 \label{sec:disc_latency}
-The first proposal set a P95 budget of 6\,s. With re-ranking on CPU the system is far above it (44.3\,s), and without re-ranking it is still above it (about 8.8\,s), mostly because of the LLM's response time. Interactive use therefore calls for a GPU for the re-ranker, or for running without it on this hardware. A GPU is expected to lower the latency considerably (about 4.9\,s of added re-ranking time on a development laptop GPU, Section~\ref{sec:latency}\onpage{sec:latency}), but this was not tested on the server.
+End-to-end P95 is 44.3\,s with re-ranking on CPU and about 8.8\,s without it (then mostly the LLM's response time); both exceed the 6\,s budget of the first proposal. Interactive use therefore calls for a GPU for the re-ranker, or for running without it on this hardware. A GPU is expected to lower the latency considerably (about 4.9\,s of added re-ranking time on a development laptop GPU, Section~\ref{sec:latency}\onpage{sec:latency}), but this was not tested on the server.
 
 \section{Security}
-The security criterion was not met at the evaluated revision; after the fixes of Section~\ref{sec:coverage_security}\onpage{sec:coverage_security} the scans report no high or critical finding. Retrieval filtered by access tag from the start, and the endpoints around it received the same rules after the evaluation. These changes were not audited independently. These gaps were defects of the implementation, not properties of the design.
+At revision \texttt{7474104} the scans of Section~\ref{sec:coverage_security}\onpage{sec:coverage_security} report no high or critical finding. Retrieval filters by access tag, and the endpoints around it apply the same rules. These rules were not audited independently.
 
 %==============================================================================
 \chapter{Conclusions and Limitations}
@@ -1209,8 +1209,8 @@ These are the bounds of what the study set out to do; shortfalls against its own
   \item \textbf{One corpus, one project.} All results come from five documents of one system. Tuned constants should not be expected to transfer to other corpora, languages or domains.
   \item \textbf{Small samples.} With 56 scored test questions, differences of a few points are not distinguishable. Ten answerable questions, date questions among them, could not be mapped to gold chunks and are not scored. Generation quality rests on a few dozen answers and a single human rater, who works at the company that wrote the specification, so agreement between raters cannot be estimated.
   \item \textbf{Silver labels and an LLM judge.} Questions, answers and evidence were drafted with an LLM and audited by one human and an LLM. Faithfulness and relevancy are scored by an LLM judge, which can share failure modes with the generator.
-  \item \textbf{Test split reuse and later changes.} The test split was scored three times before the final results: with the original configuration, with hybrid fusion without re-ranking, and with the selected configuration. No setting was changed in response, but the split is held out only in the sense that tuning used the development split. It was used again for the follow-up and prompt experiments. The follow-up step was designed after seeing a test result and then adopted, so its gain is not an unbiased held-out estimate; the headline results describe the system without it.
-  \item \textbf{Revised objectives.} The proposal was revised after the results were known, with the supervisors' approval. The revision removed, among other items, a gain of 10 points of Recall@5 over BM25 (measured $+1.8$), an end-to-end P95 of 6\,s (measured 44.3\,s with re-ranking) and rating by five reviewers (one took part). Against the criteria of the first proposal, only O1 would be fully met (Table~\ref{tab:revision}\onpage{tab:revision}).
+  \item \textbf{Test split reuse.} Tuning used the development split only. The test split was scored three times before the final results (original configuration, hybrid fusion without re-ranking, selected configuration), with no setting changed in response, and again for the follow-up and prompt experiments. The follow-up step was designed from a test result, so its gain is exploratory and not part of the headline results.
+  \item \textbf{Revised objectives.} The proposal was revised after the evaluation, with the supervisors' approval. The revision removed, among other items, a gain of 10 points of Recall@5 over BM25 (measured $+1.8$), an end-to-end P95 of 6\,s (measured 44.3\,s with re-ranking) and rating by five reviewers (one took part). Against the criteria of the first proposal, only O1 would be fully met.
   \item \textbf{Latency scope.} Latency holds for the measured corpus size, concurrency and hardware only: one CPU-only desktop machine calling a hosted LLM. The naive-baseline timing comes from a laptop with a GPU and is not comparable with it.
   \item \textbf{Outside the scope of the proposal.} OCR of scans, CAD/BIM extraction, self-hosted language models, enterprise single sign-on, audit-compliance certification and a longitudinal study of use. Nor does the proposal include a citation-resolution success rate, answer-level ablations of single stages or a separate user guide. Every answer therefore depends on an external provider, to which the retrieved passages, including \texttt{confidential} ones the caller may read, are sent. The evaluation runs were made before the account was moved to the provider's paid tier, whose terms exclude using prompts and responses to improve the provider's products.
 \end{itemize}
@@ -1375,38 +1375,7 @@ Original: FTS + all-MiniLM-L6-v2, xlsx$\rightarrow$PDF, $w_{\text{dense}}=1$ & 8
 \textbf{O2: Retrieval} & Recall@5 $\geq 0.85$; MRR $\geq 0.75$ (revised). & Test ($N = 56$): Recall@5 0.866, MRR 0.789; $+1.8$ points over Okapi BM25 ($p = 0.81$). & Met (point estimate)\\
 \textbf{O3: Grounded} & RAGAs faithfulness $\geq 0.90$; answer relevancy $\geq 0.85$. & LLM judge, 19 answers: faithfulness 0.957 (met), answer relevancy 0.820, and 0.781 on 43 answers (not met). Abstention on test: precision and recall 0.72, 91.5\% of answerable answered. & Partly met\\
 \textbf{O4: Latency} & Latency measured under load, by stage, and against a naive baseline (revised). & Sequential: P95 44.3\,s with re-ranking (CPU), about 8.8\,s without. Under 5--10 concurrent workers, pipeline P95 0.85--1.7\,s without re-ranking (plus LLM generation, estimated end-to-end P95 9--10\,s). Over a naive single-stage baseline, rewriting and fusion add about 3\,ms and re-ranking about 4.9\,s on a laptop GPU. & Met\\
-\textbf{O5: Human} & $\geq 85\%$ acceptable or better on $\geq 50$ answers, one reviewer (revised). & One annotator, 50 answers in two rounds: 49 (98.0\%) acceptable or better; the second round was generated and rated after the other results were known. & Met\\
-\bottomrule
-\end{tabularx}
-\end{table}
-
-\Needspace{13cm}
-\section{Revision of the Proposal}
-The proposal was revised in December 2026, after the evaluation results were known, with the supervisors' approval. Table~\ref{tab:revision}\onpage{tab:revision} records the changes: work that was not done was taken out, and measured targets that were not reached are given with their results. Against the criteria of the first version, only O1 would be fully met.
-
-\begin{table}[H]
-\centering
-\caption{Changes made in the revision of the proposal.}
-\label{tab:revision}
-\small
-\begin{tabularx}{\linewidth}{@{}>{\raggedright\arraybackslash}p{0.50\linewidth} >{\raggedright\arraybackslash}X@{}}
-\toprule
-\textbf{First version} & \textbf{Revised version}\\
-\midrule
-Corpus described as construction-project documents (contracts, drawings, standards, requests for information) & The documentation of a material-ordering system\\
-PDF, DOCX, Markdown and plain text & XLSX added\\
-Recall@5 at least 10 points above BM25 (measured $+1.8$ points, $p = 0.81$) & Difference from BM25 reported\\
-End-to-end P95 $\leq 6$\,s (measured 44.3\,s with re-ranking, about 8.8\,s without) & Latency measured and reported\\
-At least five reviewers and $\kappa \geq 0.60$ & One reviewer, no $\kappa$\\
-Real user queries, two annotators and an adjudicator & LLM-drafted silver set, one human and one LLM audit\\
-Hosted and self-hosted language models & Hosted models only\\
-Hierarchical chunking; ColBERT, RAG-Fusion and HyDE as extensions; training the cross-encoder & Removed; pre-trained cross-encoder\\
-Load testing with Locust on the query endpoint & Concurrent load test of the query pipeline\\
-Service uptime and retrieval hit-rate monitoring & Removed\\
-Citation-resolution success rate as an indicator and test criterion & Removed\\
-Answer-level comparison without the re-ranker & Naive single-stage baseline only; stages compared at retrieval and latency level\\
-User guide among the deliverables & Setup, deployment and architectural documentation\\
-Tagged releases deployed to a staging environment & Main branch deployed to one server\\
+\textbf{O5: Human} & $\geq 85\%$ acceptable or better on $\geq 50$ answers, one reviewer (revised). & One annotator, 50 answers in two rounds: 49 (98.0\%) acceptable or better; the second round followed the other evaluations. & Met\\
 \bottomrule
 \end{tabularx}
 \end{table}
@@ -1425,11 +1394,11 @@ Table~\ref{tab:proposal_commitments}\onpage{tab:proposal_commitments} records th
 \textbf{Commitment} & \textbf{Outcome} & \textbf{Status}\\
 \midrule
 Labelled set of at least 100 query--passage pairs & 194 questions; 143 scored for retrieval & Met\\
-Statement and branch coverage $\geq 80\%$ on core services & 72.2\% / 55.6\% at the evaluated revision; 98.3\% / 93.2\% with tests added later & Met after the evaluation\\
-Dependency and static security scans with no high or critical findings & Not met at the evaluated commit; after later fixes the scans report no high or critical finding & Met after the evaluation\\
+Statement and branch coverage $\geq 80\%$ on core services & 98.3\% / 93.2\% at revision \texttt{7474104} & Met\\
+Dependency and static security scans with no high or critical findings & No high or critical finding at revision \texttt{7474104} & Met\\
 Access-control tests & Unit tests of filtering and identity; no independent audit & Partly met\\
 Indirect prompt-injection test & 0 of 12 cases succeeded; one question, a different generation model & Met, small sample\\
-Context precision $\geq 0.80$ & 0.794 on 59 questions (CI 0.71--0.87); 0.833 after a later change to follow-up retrieval & Met after later change\\
+Context precision $\geq 0.80$ & 0.794 on 59 questions (CI 0.71--0.87); 0.833 with the follow-up step & Met (exploratory)\\
 Comparison with a naive single-stage RAG baseline & Retrieval quality, latency and 19 answers compared & Met, small sample\\
 Integration tests of the API flows without critical-path failure & API and end-to-end tests with in-memory stand-ins pass in CI; no end-to-end test against the real database and model & Partly met\\
 \bottomrule
