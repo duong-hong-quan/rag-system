@@ -1,10 +1,10 @@
 # Fdb version 4
-["xdvipdfmx"] 1796554390.33583 "report.xdv" "report.pdf" "report" 1796554391.59966 0
-  "report.xdv" 1796554390.26059 1471216 2cbea87647a978fd10cd06dec6b6aa82 "xelatex"
+["xdvipdfmx"] 1796568190.39976 "report.xdv" "report.pdf" "report" 1796568191.64948 0
+  "report.xdv" 1796568190.3231 1323404 c6d5b42414d4f7de855110ed5f54a7a8 "xelatex"
   (generated)
   "report.pdf"
   (rewritten before read)
-["xelatex"] 1796554388.02755 "report.tex" "report.xdv" "report" 1796554391.59815 0
+["xelatex"] 1796568188.1983 "report.tex" "report.xdv" "report" 1796568191.64785 0
   "/usr/local/texlive/2025/texmf-dist/fonts/map/fontname/texfonts.map" 1577235249 3524 cb3e574dea2d1052e39280babc910dc8 ""
   "/usr/local/texlive/2025/texmf-dist/fonts/tfm/adobe/zapfding/pzdr.tfm" 1136768653 1528 f853c4d1b4e0550255e02831fdc8496f ""
   "/usr/local/texlive/2025/texmf-dist/fonts/tfm/public/cm/cmmi10.tfm" 1136768653 1528 abec98dbc43e172678c11b3b9031252a ""
@@ -176,12 +176,12 @@
   "figures/fpt_logo.png" 1796438596.5159 47319 d65cfb5a9f593aa6889725a4b2b44fec ""
   "figures/ui_abstain_crop.png" 1796436272.30938 270838 8a13d921431e6931b962ee0b99679a12 ""
   "figures/ui_chat_citation_crop.png" 1796436272.19811 468643 bb3f5c46c24b37549521b365bed28596 ""
-  "report.aux" 1796554390.25747 32924 ff1c5fe2602f54c24b006b2a6275e9bb "xelatex"
-  "report.lof" 1796554390.26051 1251 73af1619502ac5cc55bfccc4de8a60d3 "xelatex"
-  "report.lot" 1796554390.26054 3614 217766a118b7858bd3f4fc965502730e "xelatex"
-  "report.out" 1796554390.26008 14800 e7878cadf62e94449492dfa662c24886 "xelatex"
-  "report.tex" 1796554385.37658 144844 fd973fec7e0655b78dd431c12b71a5dc ""
-  "report.toc" 1796554390.26047 6696 02cdb762ef9194006d4dca1234b089a0 "xelatex"
+  "report.aux" 1796568190.32026 31582 72157fcff1f0f396b09c279be7cd1918 "xelatex"
+  "report.lof" 1796568190.32303 1251 4b5c111443463029ef90e0a7969b2a73 "xelatex"
+  "report.lot" 1796568190.32306 3562 8fba49e5f8766666c97adb2fba2b3a2a "xelatex"
+  "report.out" 1796568190.32263 13814 dd2876fc6ca5c4c30eed69556ff8e192 "xelatex"
+  "report.tex" 1796568188.10882 130557 459398c6e91ad3c172d956ab32388e98 ""
+  "report.toc" 1796568190.32297 6160 c42f36502d61909f802b4ea6600a934e "xelatex"
   (generated)
   "report.aux"
   "report.lof"
