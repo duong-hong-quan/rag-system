@@ -1040,7 +1040,7 @@ Whole backend package & 69.0\% & 57.2\%\\
 \end{tabularx}
 \end{table}
 
-\textbf{Security scans.} \texttt{npm audit} on the frontend lock file reports zero known vulnerabilities, and \texttt{pip-audit} on a fresh resolution of the backend dependencies reports no known vulnerability. After replacing silent \texttt{except Exception: pass} handlers with structured logging (\texttt{fix/security-scan}), the security rules of Ruff (the \texttt{flake8-bandit} set) report 20 findings in the backend source, all of low severity in Bandit's classification. No penetration test was performed.
+\textbf{Security scans.} \texttt{npm audit} on the frontend lock file reports zero known vulnerabilities, production and development dependencies alike, and \texttt{pip-audit} on a fresh resolution of the backend dependencies reports no known vulnerability. Both scans were repeated on 7~December 2026 against the advisory databases of that day, on the lock file and dependency list of \texttt{main} (\texttt{9b61513}), with the same result. After replacing silent \texttt{except Exception: pass} handlers with structured logging (\texttt{fix/security-scan}), the security rules of Ruff (the \texttt{flake8-bandit} set) report 20 findings in the backend source, all of low severity in Bandit's classification. No penetration test was performed.
 
 \textbf{Access control outside retrieval.} Endpoints outside retrieval require sign-in, project membership and access tags. This version was deployed on 4~December 2026 and checked mainly by unit tests, without an independent audit.
 
