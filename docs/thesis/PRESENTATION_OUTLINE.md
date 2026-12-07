@@ -84,7 +84,7 @@ Bài nói **20 phút**. Slide 1–23 là phần nói, slide 24 là lời cảm �
 
 **Slide 17 · RQ2 · [14:50, 0.7 phút]**
 - Từ chối đúng 13/16; chỉ từ chối nhầm 1/52 câu có đáp án; faithfulness 0.988 (264/269 claim).
-- Relevancy 0.760 (chưa đạt 0.85), context precision 0.764 (chưa đạt 0.80). Tác giả chấm 68 câu: 47/52 đúng, trích dẫn hỗ trợ 51/54; người chấm là tác giả nên chưa độc lập.
+- Relevancy 0.760 (chưa đạt 0.85), context precision 0.764 (chưa đạt 0.80). Lê Thành Vinh chấm 68 câu: 47/52 đúng, trích dẫn hỗ trợ 51/54; người chấm không viết nhãn nhưng chỉ có một người chấm nên chưa tính được độ đồng thuận.
 - Nếu hỏi: 31 câu đợt hai được sinh và chấm sau khi đã biết các kết quả khác.
 - Không có trên slide, nói khi được hỏi: relevancy 43 câu 0.781; context precision sau sửa 0.833.
 
