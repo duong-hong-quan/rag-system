@@ -283,12 +283,8 @@ Digital transformation in construction does not remove this problem; it moves it
 
 \section{Problem Statement}
 \label{sec:problem_statement}
-Keyword search returns whole files, and a general-purpose LLM has never seen the documents, so it cannot cite them and may invent plausible details. Three problems follow:
-\begin{enumerate}[leftmargin=1.8em,label=\textbf{P\arabic*.}]
-  \item \textbf{Retrieval over mixed-language, structured documents:} identifiers such as \texttt{SCREEN-007} favour lexical matching, paraphrases favour dense retrieval, and in spreadsheets the answer is often one row whose meaning depends on the sheet name.
-  \item \textbf{Answers that cannot be traced:} an answer is useful only if it can be checked against the exact sheet, row or section.
-  \item \textbf{Restricted documents:} filtering after scoring lets restricted documents influence which other passages are returned.
-\end{enumerate}
+Keyword search returns whole files, and a general-purpose LLM has never seen the documents, so it cannot cite them and may invent plausible details. Three problems follow.
+First, retrieval must work over mixed-language, structured documents (P1): identifiers such as \texttt{SCREEN-007} favour lexical matching, paraphrases favour dense retrieval, and in spreadsheets the answer is often one row whose meaning depends on the sheet name. Second, answers must be traceable (P2): an answer is useful only if it can be checked against the exact sheet, row or section. Third, some documents are restricted (P3), and filtering after scoring lets restricted documents influence which other passages are returned.
 
 \section{Research Gap}
 \label{sec:gap}
@@ -498,24 +494,18 @@ Markdown, text & Raw text & Fixed window & Heading path\\
 
 \subsection{Spreadsheet Layout Analysis}
 \label{sec:arch_xlsx}
-Specifications written in Excel do not follow a fixed template: tables start in arbitrary columns, section titles are typed inconsistently, key--value metadata sits in the first rows, notes are written beside tables and screenshots float over the grid. The analyser therefore does not rely on fixed cell positions. It scans each worksheet row by row and classifies regions as follows:
-\begin{itemize}[leftmargin=1.5em]
-  \item \textbf{Key--value metadata} (a label ending in a colon followed by a value) becomes the sheet context, repeated at the top of every chunk of that sheet.
-  \item \textbf{Section headings} update the section path; dotted numbering gives the depth (``2.'' is level 1, ``2.1'' level 2).
-  \item \textbf{Table headers} are recognised from short, mostly non-numeric labels that align with the following row and are styled or use known column names. Rows below are sliced by the header's columns.
-  \item \textbf{Free text and images} become their own blocks, anchored to the cells they occupy.
-\end{itemize}
+Specifications written in Excel do not follow a fixed template: tables start in arbitrary columns, section titles are typed inconsistently, key--value metadata sits in the first rows, notes are written beside tables and screenshots float over the grid. The analyser therefore does not rely on fixed cell positions. It scans each worksheet row by row and classifies regions as follows.
+Key--value metadata (a label ending in a colon followed by a value) becomes the sheet context, repeated at the top of every chunk of that sheet. Section headings update the section path, and dotted numbering gives the depth (``2.'' is level 1, ``2.1'' level 2). Table headers are recognised from short, mostly non-numeric labels that align with the following row and are styled or use known column names, and the rows below are sliced by the header's columns. Free text and images become their own blocks, anchored to the cells they occupy.
 Two Excel-specific corrections are applied: dates are rendered as ISO strings, and item numbers such as ``6.1'' that Excel silently converted into dates are restored. When a table is split into chunks, each chunk repeats the sheet name, context, section path and header row, and records the exact cell range of its rows. A chunk is thus readable on its own by the encoder and the LLM, and a citation can point to one row, not to a whole sheet.
 
 \subsection{Ingestion Execution}
 An upload returns immediately with a job identifier, and parsing runs as a background task that reports its stage (parsing, storage, chunking, embedding, indexing) to the web client. The original file, the preview PDF and extracted images are written to object storage; chunk text is Unicode-NFC normalised; embeddings are computed in batches of 32; and the chunks are inserted with their access tag and locator in one commit, after which cached answers of that project are invalidated. Job state is held in memory, so a restart of the service loses jobs that are still running.
 
 \subsection{Chunking Strategies}
-The engine implements two segmentation strategies:
-\begin{enumerate}[leftmargin=1.5em]
-  \item \textbf{Structure-Aware Chunking (default when the parser yields blocks):} PDF paragraphs and spreadsheet regions become IR blocks; the \texttt{StructureAwareChunker} packs them into chunks of at most 300 whitespace-separated tokens, splitting tables by rows and repeating the header row, and stores a locator (section path, page, or sheet and row range) with every chunk.
-  \item \textbf{Fixed-Size Overlapping Windowing (DOCX, Markdown and plain text):} chunks of at most $L = 384$ whitespace tokens with a 15\% overlap ($\Delta = 57$), packed line by line; a table that is split repeats its header row. The DOCX parser writes headings as Markdown headings, so each chunk still records the heading path that was active. Fixed windows can split specification sentences across boundaries.
-\end{enumerate}
+The engine implements two segmentation strategies.
+The structure-aware chunker is the default when the parser yields blocks. PDF paragraphs and spreadsheet regions become IR blocks; the \texttt{StructureAwareChunker} packs them into chunks of at most 300 whitespace-separated tokens, splitting tables by rows and repeating the header row, and stores a locator (section path, page, or sheet and row range) with every chunk.
+
+Fixed-size overlapping windowing is used for DOCX, Markdown and plain text. Chunks of at most $L = 384$ whitespace tokens with a 15\% overlap ($\Delta = 57$), packed line by line; a table that is split repeats its header row. The DOCX parser writes headings as Markdown headings, so each chunk still records the heading path that was active. Fixed windows can split specification sentences across boundaries.
 
 
 \section{Online Query and Retrieval Pipeline}
@@ -526,11 +516,10 @@ The user's raw prompt is ingested by a lightweight deterministic rewriting servi
 
 \subsection{Permission-Aware Hybrid Retrieval}
 \label{sec:access_filtering}
-The core retrieval service runs two retrievals one after the other against PostgreSQL, because both share one database session:
-\begin{itemize}[leftmargin=1.5em]
-  \item \textbf{Dense Vector Traversal:} Generates an embedding $\mathbf{v}_q \in \mathbb{R}^{1024}$ for the query with the multilingual \texttt{BAAI/bge-m3} encoder (the corpus mixes Vietnamese, Japanese UI labels and English). An ANN search is executed using a pgvector HNSW index (cosine operator class, $m=16$, \texttt{ef\_construction}$=64$) on the \texttt{chunks.embedding} column, with \texttt{hnsw.iterative\_scan} enabled so that project and access-tag filters do not cut the candidate list short (up to pgvector's \texttt{hnsw.max\_scan\_tuples} limit).
-  \item \textbf{Lexical BM25 Traversal:} Scores every chunk visible to the caller (same project and access tags) with Okapi BM25 (\texttt{rank\_bm25} 0.2.2, $k_1 = 1.5$, $b = 0.75$; its IDF is $\ln(N - n + 0.5) - \ln(n + 0.5)$, and terms with a negative IDF are floored at $0.25$ times the mean IDF). Text and queries are tokenised by NFC normalisation, lower-casing and splitting on word characters. No Vietnamese word segmentation is applied (an optional \texttt{pyvi}/\texttt{underthesea} segmenter exists but is off and not installed), so Vietnamese is split into syllables and an unspaced Japanese run is a single token. The index is held in memory and built per project and access scope, up to 50{,}000 chunks; the latency measurements used a build that rebuilds it for every API request, and the current version caches it. PostgreSQL full-text search (\texttt{ts\_rank}, \texttt{simple} configuration) remains available for corpora too large to score in memory; it is not BM25 and was 8.7 points weaker in Recall@5 on the held-out set (Table~\ref{tab:author_retrieval}\onpage{tab:author_retrieval}).
-\end{itemize}
+The core retrieval service runs two retrievals one after the other against PostgreSQL, because both share one database session.
+The dense traversal generates an embedding $\mathbf{v}_q \in \mathbb{R}^{1024}$ for the query with the multilingual \texttt{BAAI/bge-m3} encoder (the corpus mixes Vietnamese, Japanese UI labels and English). An ANN search is executed using a pgvector HNSW index (cosine operator class, $m=16$, \texttt{ef\_construction}$=64$) on the \texttt{chunks.embedding} column, with \texttt{hnsw.iterative\_scan} enabled so that project and access-tag filters do not cut the candidate list short (up to pgvector's \texttt{hnsw.max\_scan\_tuples} limit).
+
+The lexical traversal scores every chunk visible to the caller (same project and access tags) with Okapi BM25 (\texttt{rank\_bm25} 0.2.2, $k_1 = 1.5$, $b = 0.75$; its IDF is $\ln(N - n + 0.5) - \ln(n + 0.5)$, and terms with a negative IDF are floored at $0.25$ times the mean IDF). Text and queries are tokenised by NFC normalisation, lower-casing and splitting on word characters. No Vietnamese word segmentation is applied (an optional \texttt{pyvi}/\texttt{underthesea} segmenter exists but is off and not installed), so Vietnamese is split into syllables and an unspaced Japanese run is a single token. The index is held in memory and built per project and access scope, up to 50{,}000 chunks; the latency measurements used a build that rebuilds it for every API request, and the current version caches it. PostgreSQL full-text search (\texttt{ts\_rank}, \texttt{simple} configuration) remains available for corpora too large to score in memory; it is not BM25 and was 8.7 points weaker in Recall@5 on the held-out set (Table~\ref{tab:author_retrieval}\onpage{tab:author_retrieval}).
 
 \textbf{Security Enforcement via SQL Pre-Filtering:}
 The caller's project and permitted access tags (\texttt{public}, \texttt{internal}, \texttt{confidential}) are part of the retrieval query itself. The dense query is generated by SQLAlchemy. It joins chunks, document versions and documents, keeps only rows whose access tag is among the caller's allowed tags, whose document belongs to the requested project and that have an embedding, orders them by cosine distance to the query vector and returns the first \texttt{top\_k}; the transaction first sets \texttt{hnsw.iterative\_scan} to \texttt{strict\_order}.
@@ -1178,26 +1167,21 @@ Against the revised objectives, the system (O1), retrieval (O2), latency-measure
 \section{Limitations and Threats to Validity}
 \label{sec:limitations}
 These are the bounds of what the study set out to do; shortfalls against its own targets are in Chapter~\ref{chap:discussion}.
-\begin{itemize}[leftmargin=1.5em]
-  \item \textbf{One corpus, one project.} All results come from five documents of one system. Tuned constants should not be expected to transfer to other corpora, languages or domains.
-  \item \textbf{Small samples.} With 52 answerable held-out questions, differences of a few points are not distinguishable. Generation quality rests on 51 answers, a single human rater who did not write the questions, and an LLM judge, so agreement between raters cannot be estimated.
-  \item \textbf{Labels, grading and the LLM judge.} I wrote the 68 questions and one other person graded the answers, so there is a single rater and no agreement between raters can be computed. Faithfulness, relevancy and context precision are scored by an LLM judge, which can share failure modes with the generator.
-  \item \textbf{Held-out set.} The 68 hand-written questions were scored once, after their labels were committed; three unanswerable questions were replaced before that run because the corpus answered them, and one of the remaining questions (about a Project Manager) is arguably answerable. I wrote them, and one reviewer graded the answers.
-  \item \textbf{Configuration fixed in advance.} The constants of Table~\ref{tab:config}\onpage{tab:config} were chosen on a separate development question set whose questions were drafted with an LLM; this thesis does not report results on it. The held-out set was scored once and no setting was changed in response. The sensitivity analyses of Chapter~\ref{chap:eval}\onpage{chap:eval} were run afterwards and are not used for selection.
-  \item \textbf{Revised objectives.} The proposal was revised after the evaluation, with the supervisors' approval. The revision removed, among other items, a gain of 10 points of Recall@5 over BM25 (measured $+10.5$ on the held-out set, with an interval that reaches down to $+0.5$), an end-to-end P95 of 6\,s (measured 16.3\,s on a laptop GPU) and rating by five reviewers (one took part). Against the criteria of the first proposal, O1 would be met and O2 in its point estimate only.
-  \item \textbf{Latency scope.} Latency holds for the measured corpus size, concurrency and hardware only: the sequential figures come from one laptop with a GPU calling a hosted LLM, and the load tests from one CPU-only desktop machine; the two are not comparable.
-  \item \textbf{Outside the scope of the proposal.} OCR of scans, CAD/BIM extraction, self-hosted language models, enterprise single sign-on, audit-compliance certification and a longitudinal study of use. Nor does the proposal include a citation-resolution success rate, answer-level ablations of single stages or a separate user guide. Every answer therefore depends on an external provider, to which the retrieved passages, including \texttt{confidential} ones the caller may read, are sent. The evaluation runs were made before the account was moved to the provider's paid tier, whose terms exclude using prompts and responses to improve the provider's products.
-\end{itemize}
+All results come from five documents of one system, so tuned constants should not be expected to transfer to other corpora, languages or domains. With 52 answerable held-out questions, differences of a few points are not distinguishable, and generation quality rests on 51 answers.
+
+I wrote the 68 hand-written questions and one other person graded the answers, so there is a single rater and no agreement between raters can be computed. Faithfulness, relevancy and context precision are scored by an LLM judge, which can share failure modes with the generator. The questions were scored once, after their labels were committed; three unanswerable questions were replaced before that run because the corpus answered them, and one of the remaining questions (about a Project Manager) is arguably answerable.
+
+The constants of Table~\ref{tab:config}\onpage{tab:config} were chosen on a separate development question set whose questions were drafted with an LLM; this thesis does not report results on it. The held-out set was scored once and no setting was changed in response. The sensitivity analyses of Chapter~\ref{chap:eval}\onpage{chap:eval} were run afterwards and are not used for selection.
+
+The proposal was revised after the evaluation, with the supervisors' approval. The revision removed, among other items, a gain of 10 points of Recall@5 over BM25 (measured $+10.5$ on the held-out set, with an interval that reaches down to $+0.5$), an end-to-end P95 of 6\,s (measured 16.3\,s on a laptop GPU) and rating by five reviewers (one took part). Against the criteria of the first proposal, O1 would be met and O2 in its point estimate only. Latency holds for the measured corpus size, concurrency and hardware only: the sequential figures come from one laptop with a GPU calling a hosted LLM, and the load tests from one CPU-only desktop machine; the two are not comparable.
+
+The study left out OCR of scans, CAD/BIM extraction, self-hosted language models, enterprise single sign-on, audit-compliance certification and a longitudinal study of use. Nor does the proposal include a citation-resolution success rate, answer-level ablations of single stages or a separate user guide. Every answer therefore depends on an external provider, to which the retrieved passages, including \texttt{confidential} ones the caller may read, are sent. The evaluation runs were made before the account was moved to the provider's paid tier, whose terms exclude using prompts and responses to improve the provider's products.
 
 \section{Future Work}
 \label{sec:future_work}
-\begin{enumerate}[leftmargin=1.5em]
-  \item \textbf{Complete the evaluations:} a larger question set written by more than one author, an answer-level comparison with the naive single-stage design, generation quality with several configurations and a second judge, further reviewers of the answers so that agreement can be measured, and a second human annotator for the question set.
-  \item \textbf{Make re-ranking affordable:} fewer candidates, shorter inputs, GPU serving or distilled multilingual cross-encoders, measured against the MRR gain.
-  \item \textbf{Improve retrieval inputs:} restore date questions by normalising dates when mapping gold evidence, condition every follow-up on the conversation, and use rewritten text for BM25 but the original question for the encoder.
-  \item \textbf{Broaden the evaluation} to further projects and questions from real users.
-  \item \textbf{Close the security gaps:} independently audit the access-control changes, test them on the running server with accounts of different rights, and run a penetration test.
-\end{enumerate}
+The evaluations should first be completed: a larger question set written by more than one author, an answer-level comparison with the naive single-stage design, generation quality with several configurations and a second judge, further reviewers of the answers so that agreement can be measured, and a second human annotator for the question set. The evaluation should also be broadened to further projects and to questions from real users. Re-ranking should be made affordable, with fewer candidates, shorter inputs, GPU serving or distilled multilingual cross-encoders, measured against the MRR gain.
+
+Retrieval inputs can be improved by restoring date questions through normalised dates when mapping gold evidence, by conditioning every follow-up on the conversation, and by using the rewritten text for BM25 but the original question for the encoder. Finally, the security gaps should be closed: the access-control changes should be audited independently and tested on the running server with accounts of different rights, and a penetration test should be run.
 
 %==============================================================================
 \clearpage
@@ -1309,13 +1293,12 @@ The three answers whose citations were judged not to support them are two aggreg
 \label{app:eval_details}
 
 \section{Configuration History}
-The configuration of Table~\ref{tab:config}\onpage{tab:config} replaced an earlier one. The changes are listed in the order in which they were made, with the reason for each; the figures are measured on the held-out set after the fact, because the development runs that motivated the changes are not reported in this thesis.
-\begin{itemize}[leftmargin=1.5em]
-  \item \textbf{Encoder.} The first encoder, \texttt{all-MiniLM-L6-v2}, is English-only and reads at most 256 word pieces, so it truncates 55\% of the 134 chunks of this corpus. Its dense Recall@5 on the held-out set is 0.196 against 0.715 for the multilingual \texttt{bge-m3} (raw question; Table~\ref{tab:embedding_compare}\onpage{tab:embedding_compare}), which is why it was replaced.
-  \item \textbf{Lexical engine and fusion.} The first design fused PostgreSQL full-text search with dense search at equal weights; a weak ranker in the fusion let correct lexical hits be displaced. Okapi BM25 replaced it, with a lower weight for dense search. On the held-out set full-text search reaches Recall@5 0.669 against 0.755 for BM25 (Table~\ref{tab:author_retrieval}\onpage{tab:author_retrieval}).
-  \item \textbf{Spreadsheet indexing.} Indexing the PDF rendering of the specification workbook discarded sheet names and row boundaries, which citations need; native indexing keeps them.
-  \item \textbf{Other replaced values.} IVFFlat (100 lists) returned 1 of 50 neighbours on the small table and was replaced by HNSW; \texttt{RRF\_K} was 60 with equal weights and became 20 with weights 1.0 and 0.5 after a comparison of $k \in \{20, 60\}$ and $w_{\text{dense}} \in \{1.0, 0.7, 0.5, 0.3\}$ on a development question set that this thesis does not report (Table~\ref{tab:fusion_grid}\onpage{tab:fusion_grid} shows how these values score on the held-out set); all 50 candidates were re-scored before the budget of 20; and the guardrail threshold of 0.01 never abstains with the cross-encoder, because its confidences never fall below 0.5, so it became 0.51.
-\end{itemize}
+The configuration of Table~\ref{tab:config}\onpage{tab:config} replaced an earlier one. The changes are described in the order in which they were made, with the reason for each; the figures are measured on the held-out set after the fact, because the development runs that motivated the changes are not reported in this thesis.
+The encoder was the first component to change. The first encoder, \texttt{all-MiniLM-L6-v2}, is English-only and reads at most 256 word pieces, so it truncates 55\% of the 134 chunks of this corpus; its dense Recall@5 on the held-out set is 0.196 against 0.715 for the multilingual \texttt{bge-m3} (raw question; Table~\ref{tab:embedding_compare}\onpage{tab:embedding_compare}), which is why it was replaced.
+
+The lexical engine and the fusion followed. The first design fused PostgreSQL full-text search with dense search at equal weights, and a weak ranker in the fusion let correct lexical hits be displaced. Okapi BM25 replaced it, with a lower weight for dense search; on the held-out set full-text search reaches Recall@5 0.669 against 0.755 for BM25 (Table~\ref{tab:author_retrieval}\onpage{tab:author_retrieval}). Spreadsheet indexing was changed for a different reason: indexing the PDF rendering of the specification workbook discarded sheet names and row boundaries, which citations need, whereas native indexing keeps them.
+
+Other values were replaced after smaller observations. IVFFlat (100 lists) returned 1 of 50 neighbours on the small table and was replaced by HNSW. \texttt{RRF\_K} was 60 with equal weights and became 20 with weights 1.0 and 0.5 after a comparison of $k \in \{20, 60\}$ and $w_{\text{dense}} \in \{1.0, 0.7, 0.5, 0.3\}$ on a development question set that this thesis does not report (Table~\ref{tab:fusion_grid}\onpage{tab:fusion_grid} shows how these values score on the held-out set). All 50 candidates were re-scored before the budget was cut to 20. The guardrail threshold of 0.01 never abstains with the cross-encoder, because its confidences never fall below 0.5, so it became 0.51.
 
 
 \section{Objectives and Results}
