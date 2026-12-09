@@ -648,6 +648,7 @@ Auto-generated — do not edit by hand.
 │   │   └── .gitkeep
 │   ├── results/
 │   │   ├── author_test_2026-12-06/
+│   │   │   ├── gold_bm25rr.json
 │   │   │   ├── gold_sens.json
 │   │   │   ├── gold_sens2.json
 │   │   │   ├── ragas_judge.json
