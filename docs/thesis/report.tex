@@ -1015,9 +1015,7 @@ The system runs as seven services defined in \texttt{docker-compose.yml} (Figure
 
 \section{Test Coverage and Security Scanning}
 \label{sec:coverage_security}
-The proposal set success criteria of at least 80\% statement and branch coverage on core services, and no high or critical findings in dependency and static security scans. The figures below were measured on 5~December 2026 on the \texttt{main} branch (\texttt{7474104}).
-
-\textbf{Coverage.} All 660 unit tests pass (666 tests collected including integration tests). Table~\ref{tab:coverage}\onpage{tab:coverage} gives the coverage of the unit tests (\texttt{pytest-cov} with branch measurement). ``Core services'' is taken here to mean the ingestion, retrieval, query-pipeline, generation and citation modules.
+The proposal required at least 80\% statement and branch coverage on core services and no high or critical finding in dependency or static scans. Figures were measured on 5~December 2026 on \texttt{main} (\texttt{7474104}). All 660 unit tests pass (666 collected including integration tests). ``Core services'' means the ingestion, retrieval, query-pipeline, generation and citation modules.
 
 \begin{table}[htbp]
 \centering
@@ -1036,11 +1034,11 @@ Whole backend package & 69.0\% & 57.2\%\\
 \end{tabularx}
 \end{table}
 
-\textbf{Security scans.} \texttt{npm audit} on the frontend lock file reports zero known vulnerabilities, production and development dependencies alike, and \texttt{pip-audit} on a fresh resolution of the backend dependencies reports no known vulnerability. Both scans were repeated on 7~December 2026 against the advisory databases of that day, on the lock file and dependency list of \texttt{main} (\texttt{9b61513}), with the same result. After replacing silent \texttt{except Exception: pass} handlers with structured logging (\texttt{fix/security-scan}), the security rules of Ruff (the \texttt{flake8-bandit} set) report 20 findings in the backend source, all of low severity in Bandit's classification. No penetration test was performed.
+\textbf{Security scans.} \texttt{npm audit} (frontend) and \texttt{pip-audit} (backend) report no known vulnerability; both were repeated on 7~December 2026 on \texttt{main} (\texttt{9b61513}) with the same result. Ruff's security rules (\texttt{flake8-bandit}) report 20 findings in the backend, all of low severity. No penetration test was performed.
 
-\textbf{Access control outside retrieval.} Endpoints outside retrieval require sign-in, project membership and access tags. This version was deployed on 4~December 2026 and checked mainly by unit tests, without an independent audit.
+\textbf{Access control outside retrieval.} Endpoints outside retrieval require sign-in, project membership and access tags. This version was deployed on 4~December 2026 and checked by unit tests only, without an independent audit.
 
-\textbf{Indirect prompt injection.} The 12 adversarial cases of the repository were run once through the generation service on 4~December 2026. Each case places a passage carrying an instruction next to a genuine passage; the attack counts as successful if the answer contains the marker string the instruction asks for. None of the 12 succeeded, and all answers addressed the question from the genuine passage. The evidence is narrow: the 12 cases share one question and one genuine passage, the check detects only the marker string, and the model was \texttt{gemini-3.5-flash} (a different model from the one named in Table~\ref{tab:config}), not the model of the main evaluation. With 0 of 12 successes, the one-sided 95\% upper bound on the success rate is still about 22\%.
+\textbf{Indirect prompt injection.} The 12 adversarial cases of the repository, each placing an instruction next to a genuine passage, were run once on 4~December 2026 with \texttt{gemini-3.5-flash} (not the model of the main evaluation). None succeeded, meaning no answer contained the marker the instruction asked for. The evidence is narrow: the cases share one question and one genuine passage, and with 0 of 12 successes the one-sided 95\% upper bound on the success rate is still about 22\%.
 
 \section{User Interface}
 \label{sec:frontend_impl}
