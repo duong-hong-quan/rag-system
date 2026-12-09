@@ -977,7 +977,7 @@ For the 52 answerable questions, 47 answers (90.4\%) are correct and cite passag
 \label{chap:impl}
 %==============================================================================
 
-This chapter shows the system as deployed: its services, user interface, quality gates and measured performance. The retrieval and answer-quality results are in Chapter~\ref{chap:eval}.
+This chapter shows the system as deployed: its services, delivery pipeline, quality gates, user interface and measured performance. The retrieval and answer-quality results are in Chapter~\ref{chap:eval}.
 
 \section{Deployed Services}
 \label{sec:devops_impl}
@@ -1013,7 +1013,40 @@ The system runs as seven services defined in \texttt{docker-compose.yml} (Figure
 \label{fig:deploy}
 \end{figure}
 
-\textbf{Quality gates.} Continuous integration runs on GitHub Actions for every push, and the repository rules require the same checks locally before a push: for the backend Ruff (lint and import order), Mypy, an Alembic dry run (\texttt{alembic upgrade head --sql}) and the Pytest unit suite (213 tests at the evaluated revision \texttt{38e3d33}; the suite had grown to 660 at the later revision of Section~\ref{sec:coverage_security}, plus validation of the evaluation datasets and a smoke run of the evaluation harness); for the frontend ESLint, \texttt{tsc --noEmit} and \texttt{next build}. The development process was Agile with bi-weekly sprints over 16 weeks and MoSCoW prioritisation; cross-encoder re-ranking, the abstention guardrail, the citation inspector and the evaluation harness were delivered.
+\section{CI/CD Pipeline}
+\label{sec:cicd}
+Delivery is automated with two GitHub Actions workflows and one deployment script (Figure~\ref{fig:cicd}\onpage{fig:cicd}). The process was Agile, with bi-weekly sprints over 16 weeks and MoSCoW prioritisation.
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}[
+  font=\footnotesize,
+  box/.style={draw, rounded corners, align=center, fill=light, minimum height=1.0cm, minimum width=2.3cm, thick},
+  arr/.style={-{Stealth[length=2.2mm]}, thick}
+]
+\node[box] (dev) at (0,0) {Developer\\local checks};
+\node[box, fill=teal!15] (ci) at (3.0,0) {\textbf{CI}\\lint, types,\\migrations, tests};
+\node[box] (img) at (6.0,0) {\textbf{CD}: build and\\push images\\(GHCR)};
+\node[box, fill=brand!15] (dep) at (9.0,0) {\textbf{deploy.sh}\\blue/green on\\the VPS};
+\node[box, fill=orange!20] (live) at (12.0,0) {Live slot\\+ nginx};
+\draw[arr] (dev) -- (ci);
+\draw[arr] (ci) -- (img);
+\draw[arr] (img) -- (dep);
+\draw[arr] (dep) -- (live);
+\end{tikzpicture}
+\caption[CI/CD flow.]{CI/CD flow from a push to a live release. A failed step at any stage leaves the running release untouched.}
+\label{fig:cicd}
+\end{figure}
+
+\textbf{Local checks.} The repository rules require the same checks before every push (\texttt{scripts/verify-all.sh}, which runs only the checks of the changed parts): for the backend Ruff (lint and import order), Mypy, an Alembic dry run (\texttt{alembic upgrade head --sql}) and the Pytest unit suite; for the frontend ESLint, \texttt{tsc --noEmit} and \texttt{next build}.
+
+\textbf{Continuous integration.} The CI workflow runs on every pull request and every push to \texttt{main}. A path filter starts only the backend or the frontend job that the change touches, and a newer push to the same branch cancels the older run. The backend job runs against a \texttt{pgvector} PostgreSQL service container and performs the checks above, then applies the migrations to the live database (upgrade, downgrade by one step, upgrade again), validates the Docker Compose file, runs the unit and integration tests with coverage, validates the evaluation datasets and runs a smoke run of the evaluation harness. The frontend job runs ESLint, the type check and the production build. The suite had 213 unit tests at the evaluated revision \texttt{38e3d33} and 660 at the later revision of Section~\ref{sec:coverage_security}.
+
+\textbf{Continuous delivery.} When CI succeeds on \texttt{main}, or when started by hand, the deployment workflow builds the backend and frontend images with Docker Buildx (layer cache kept in the Actions cache) and pushes them to GitHub Container Registry, tagged with \texttt{latest} and with the commit hash, so that every release is traceable to a commit. Only one deployment can run at a time. The workflow then connects to the server over SSH with credentials kept in repository secrets, updates the checkout and runs \texttt{infra/scripts/deploy.sh}.
+
+\textbf{Blue/green release.} The script keeps two slots of backend and frontend containers, and the nginx upstream files name the active one. A release proceeds as follows: (1) a file lock rejects a second concurrent run; (2) the shared services (PostgreSQL, MinIO, Gotenberg, \texttt{openproject-sync}) are started if needed; (3) the images are pulled from the registry, or built on the server if the pull fails; (4) the database migrations are applied with the new image before anything starts; (5) the new slot starts and the script waits until both containers report healthy, for up to 20 minutes, because readiness includes loading about 4\,GB of model weights; (6) the upstream files are switched and nginx is reloaded without dropping connections; (7) the public readiness endpoint is polled, and if it does not answer, the old slot, which is still running, is restored; (8) after a 15-second drain for requests in flight, the old slot is stopped. A failure at steps 4, 5 or 6 leaves the old slot serving, so a failed release causes no downtime. Server preparation (Docker, firewall, directories) and the VPN link used by \texttt{openproject-sync} are scripted in \texttt{setup-vps.sh} and \texttt{setup-wireguard.sh}.
+
+\textbf{Limits.} The rollback restores the previous containers but not the database: migrations are applied before the switch and are not reverted, so each migration has to work with the previous release as well. The release time and the number of failed releases were not measured. The pipeline has no staging environment and no automated check of answer quality, so the evaluation of Chapter~\ref{chap:eval} is run by hand.
 
 \section{Test Coverage and Security Scanning}
 \label{sec:coverage_security}
