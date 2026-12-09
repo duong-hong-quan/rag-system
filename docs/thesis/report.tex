@@ -180,6 +180,7 @@ I thank the company that owns the OPEN EX documentation for permission to use it
 \chapter*{Abstract}
 \addcontentsline{toc}{chapter}{Abstract}
 \setlength{\parskip}{0pt}
+\begingroup\setstretch{1.15}\setlength{\parskip}{0.4em}
 
 \textbf{Context and problem.} Construction digital-transformation projects produce private, access-controlled documentation: screen specifications, hand-over notes, performance reports and security evidence. Engineers who maintain these systems need answers that point to the exact sheet, row or section they came from. General-purpose LLMs answer fluently but cannot cite private sources and may invent details, and keyword search returns whole files.
 
@@ -187,10 +188,11 @@ I thank the company that owns the OPEN EX documentation for permission to use it
 
 \textbf{Research questions.} (RQ1) Does hybrid retrieval with re-ranking retrieve relevant passages more accurately than a keyword-only baseline? (RQ2) Is grounded generation with inline citations faithful and correctly attributed? (RQ3) What do query rewriting and re-ranking contribute?
 
-\textbf{Contributions.} The thesis delivers a \textbf{modular RAG system} with sheet, page and section citations, permission filtering inside the database query and an abstention guardrail, evaluated on five documents of the OPEN EX Material Order System with 68 questions written by hand by the author (52 answerable, 16 not), scored once. The selected pipeline reaches Recall@5 = 0.860 and MRR = 0.770, a gain over a true BM25 baseline of $+10.5$ points of Recall@5 (95\% confidence interval [0.5, 21.4] against BM25 on the rewritten question, and $+10.3$, [$-0.2$, $21.3$] against BM25 on the raw question; MRR, the mean reciprocal rank, is 0.646 for BM25 on the rewritten question and 0.705 on the raw one), a gain that comes from the cross-encoder re-ranker: BM25 followed by the same re-ranker reaches Recall@5 0.869 and MRR 0.777, so the dense half of the hybrid adds no measurable accuracy on this corpus. The guardrail declines 13 of 16 unanswerable questions while refusing 1 of 52 answerable ones, and the rater graded 47 of 52 answers to answerable questions as correct. RAGAs faithfulness is 0.988 (target 0.90, met), answer relevancy 0.760 (target 0.85) and context precision 0.764 (target 0.80), the last two not met. The median latency is 10.4\,s per answered question on a laptop with a GPU (95th percentile 16.3\,s); re-ranking is about half of it, and on a CPU-only desktop it alone takes about 20\,s.
+\textbf{Contributions.} The thesis delivers a \textbf{modular RAG system} with sheet, page and section citations, permission filtering inside the database query and an abstention guardrail. It was evaluated once on five documents of the OPEN EX Material Order System with 68 questions written by hand by the author (52 answerable, 16 not). The selected pipeline reaches Recall@5 0.860 and MRR (mean reciprocal rank) 0.770, which is $+10.5$ points of Recall@5 over a true BM25 baseline (95\% confidence interval [0.5, 21.4] against BM25 on the rewritten question; $+10.3$, [$-0.2$, $21.3$] against BM25 on the raw question). The gain comes from the cross-encoder re-ranker: BM25 followed by the same re-ranker reaches 0.869 and 0.777, so the dense half of the hybrid adds no measurable accuracy on this corpus. The guardrail declines 13 of 16 unanswerable questions and refuses 1 of 52 answerable ones; the rater graded 47 of 52 answers correct. RAGAs faithfulness is 0.988 (target 0.90, met); answer relevancy 0.760 and context precision 0.764 miss their targets (0.85, 0.80). The median latency is 10.4\,s on a laptop with a GPU (95th percentile 16.3\,s), and re-ranking alone takes about 20\,s on a CPU-only desktop.
 
 \vspace{0.8em}
 \noindent\textbf{Keywords:} Retrieval-Augmented Generation (RAG), Hybrid Retrieval, Reciprocal Rank Fusion (RRF), Cross-Encoder Re-Ranking, Permission-Aware Access Control, Grounded Generation, Vietnamese, Construction Digital Transformation.
+\endgroup
 
 \setlength{\parskip}{0.5em}
 
@@ -947,7 +949,7 @@ Objective O5 asks one rater to rate at least 50 answers against a rubric. Le Tha
 
 \begin{table}[htbp]
 \centering
-\caption{Reviewer's grading of the 68 answers of the held-out set (one grader, one pass).}
+\caption{Rater's grading of the 68 answers of the held-out set (one rater, one pass).}
 \label{tab:human_eval}
 \small
 \begin{tabularx}{\linewidth}{@{}P{0.26\linewidth} c Y Y Y Y@{}}
@@ -1109,7 +1111,7 @@ Hybrid + bge-reranker & 2 & 240\,s & 0.10 & 19.6 & 43.6\\
 \end{tabularx}
 \end{table}
 
-No request failed at any level. Without re-ranking, throughput peaks at about 12 questions per second with five concurrent workers; with ten it falls to 7.6, because the workers compete for the same CPU, and P95 rises to 1.7\,s. With re-ranking, the CPU sustains only one question about every 10--20 seconds, and with two concurrent workers P95 doubles to 44\,s. Adding the separately measured generation time (P95 8.8\,s) gives an estimated end-to-end P95 of about 10--11\,s without re-ranking (the sum of two P95 values, which overstates the P95 of the sum) at five to ten concurrent users, and about 30--50\,s with re-ranking at one or two concurrent users. These are estimates: generation itself was not measured under concurrency, because external API rate limits did not allow sustained concurrent generation calls during the stress test. Without re-ranking, most of the remaining time is the LLM's response. Objective O4 asks for these measurements; Section~\ref{sec:disc_latency}\onpage{sec:disc_latency} compares them with the budget first set.
+No request failed at any level. Without re-ranking, throughput peaks at about 12 questions per second with five concurrent workers; with ten it falls to 7.6, because the workers compete for the same CPU, and P95 rises to 1.7\,s. With re-ranking, the CPU sustains only one question about every 10--20 seconds, and with two concurrent workers P95 doubles to 44\,s. Adding the separately measured generation time (P95 8.8\,s) gives an estimated end-to-end P95 of about 10--11\,s without re-ranking (the sum of two P95 values, which overstates the P95 of the sum) at five to ten concurrent users, and about 30--50\,s with re-ranking at one or two concurrent users. These are estimates, because API rate limits did not allow concurrent generation calls during the stress test. Section~\ref{sec:disc_latency}\onpage{sec:disc_latency} compares these figures with the first budget.
 
 %==============================================================================
 \chapter{Discussion}
@@ -1136,14 +1138,11 @@ This chapter discusses what was built and measured but did not reach its target,
 \section{Component Contributions and Long-Context Alternative (RQ3)}
 \textbf{Better retrieval and the answers.} The pipeline retrieves 14.0 points more at five than the naive single-stage design and ranks the first gold passage higher, but the generator receives 15 of 134 chunks, so the naive design also hands it all gold passages for 78.8\% of the questions against 86.5\% for the pipeline (Table~\ref{tab:naive_compare}\onpage{tab:naive_compare}). Whether the generated answers differ was not measured on the held-out set, so RQ3 is answered for retrieval and latency and only in part at the answer level; the effect of re-ranking and of rewriting alone on generated answers is likewise unmeasured.
 
-\textbf{Why modular RAG rather than passing the full corpus in context.} Because the evaluation corpus contains about 84k characters (134 chunks), it fits inside a single long-context prompt of current LLMs. Modular RAG is still required for three architectural reasons: (1) \emph{pre-scoring access control} ensures that \texttt{confidential} sheets are excluded in SQL and BM25 before any text reaches the LLM prompt for lower-privileged callers; (2) \emph{ingestion-time locators} bind each answer marker directly to a sheet, row range or page for dual-pane inspection without heuristic post-hoc matching; and (3) \emph{cost and scaling} prevent prompt size and token cost from growing linearly as more project documents are ingested. No direct experimental comparison with a long-context prompt baseline was conducted.
+\textbf{Why modular RAG rather than passing the full corpus in context.} The corpus (about 84k characters, 134 chunks) fits in one long-context prompt, but modular RAG is still needed for three reasons: (1) \emph{pre-scoring access control} excludes \texttt{confidential} sheets in SQL and BM25 before any text reaches the prompt of a lower-privileged caller; (2) \emph{ingestion-time locators} bind each answer marker to a sheet, row range or page; and (3) \emph{cost and scaling} stop prompt size and token cost from growing with every ingested document. No long-context baseline was run.
 
 \section{Latency}
 \label{sec:disc_latency}
 End-to-end P95 is 16.3\,s with re-ranking on a laptop with a GPU and about 9.0\,s without it (then mostly the LLM's response time); both exceed the 6\,s budget of the first proposal. On a CPU-only desktop re-ranking alone takes about 20\,s per question (Table~\ref{tab:load}\onpage{tab:load}), so interactive use there calls for a GPU for the re-ranker, or for running without it. The GPU figure was measured on a laptop, not on the server.
-
-\section{Security}
-At revision \texttt{7474104} the scans of Section~\ref{sec:coverage_security}\onpage{sec:coverage_security} report no high or critical finding. Retrieval filters by access tag, and the endpoints around it apply the same rules. These rules were not audited independently.
 
 %==============================================================================
 \chapter{Conclusions and Limitations}
@@ -1177,9 +1176,9 @@ The study left out OCR of scans, CAD/BIM extraction, self-hosted language models
 
 \section{Future Work}
 \label{sec:future_work}
-The evaluations should first be completed: a larger question set written by more than one author, an answer-level comparison with the naive single-stage design, generation quality with several configurations and a second judge, further reviewers of the answers so that agreement can be measured, and a second human annotator for the question set. The evaluation should also be broadened to further projects and to questions from real users. Re-ranking should be made affordable, with fewer candidates, shorter inputs, GPU serving or distilled multilingual cross-encoders, measured against the MRR gain.
+The evaluation should be completed with a larger question set written by more than one author, a second rater so that agreement can be measured, an answer-level comparison with the naive single-stage design, and further projects and real users' questions. Re-ranking should be made affordable (fewer candidates, GPU serving, distilled multilingual cross-encoders) and measured against its MRR gain.
 
-Retrieval inputs can be improved by restoring date questions through normalised dates when mapping gold evidence, by conditioning every follow-up on the conversation, and by testing whether a paraphrase-heavy question set shows a benefit of dense retrieval, which this corpus could not. Finally, the security gaps should be closed: the access-control changes should be audited independently and tested on the running server with accounts of different rights, and a penetration test should be run.
+Retrieval can be improved by normalising dates when mapping gold evidence, by conditioning every follow-up on the conversation, and by testing on a paraphrase-heavy question set whether dense retrieval ever helps. Finally, the access-control changes should be audited independently and a penetration test run.
 
 %==============================================================================
 \clearpage
@@ -1263,9 +1262,9 @@ An answer counts as \emph{acceptable or better} when it is graded correct and th
 %==============================================================================
 \section{Error Analysis of the Held-Out Run}
 \label{app:error_analysis}
-Table~\ref{tab:error_analysis}\onpage{tab:error_analysis} lists the answers of the held-out run that were not graded fully correct, together with one answer to an unanswerable question that was graded correct but carries a citation defect, grouped by kind. The five answerable cases are the four partly correct answers and the one incorrect answer; the three unanswerable cases are those that the guardrail did not decline.
+Table~\ref{tab:error_analysis}\onpage{tab:error_analysis} lists the answers of the held-out run that were not graded fully correct, together with one answer to an unanswerable question that was graded correct but carries a citation defect, grouped by kind.
 
-\begin{table}[H]
+\begin{table}[htbp]
 \centering
 \caption{Answers of the held-out run that were not graded fully correct (52 answerable and 16 unanswerable questions).}
 \label{tab:error_analysis}
