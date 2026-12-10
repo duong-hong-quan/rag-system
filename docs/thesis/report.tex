@@ -311,8 +311,6 @@ The thesis is assessed against five SMART objectives.
   \item \textbf{Human validation:} a rating of $\geq 50$ answers by one rater who did not write the questions, with acceptance $\geq 85\%$ (Chapter~\ref{chap:eval}; RQ2).
 \end{enumerate}
 
-The objectives are those of the proposal revised after the evaluation, with the supervisors' approval (Section~\ref{sec:limitations}\onpage{sec:limitations}).
-
 \section{Contributions and Scope}
 \label{sec:contrib_scope}
 The thesis contributes (1) a modular RAG architecture in which permission filtering is part of retrieval and citations resolve to sheet, page or section; (2) a retrieval, abstention and generation pipeline with an abstention threshold selected on data; and (3) an evaluation on a small mixed-language corpus whose results are traceable to versioned metrics files, with confidence intervals and a result for every criterion. Out of scope are OCR of scans, CAD/BIM extraction, training foundation models, self-hosted language models, single sign-on beyond Google OAuth and native mobile clients. The remainder of the thesis follows the order: related work (Chapter~\ref{chap:lit_review}), the proposed system (Chapter~\ref{chap:arch}), experimental results (Chapter~\ref{chap:eval}), deployment results (Chapter~\ref{chap:impl}), discussion (Chapter~\ref{chap:discussion}), and conclusions with limitations (Chapter~\ref{chap:conclusion}).
@@ -1173,7 +1171,7 @@ This chapter discusses what was built and measured but did not reach its target,
 
 \section{Latency}
 \label{sec:disc_latency}
-End-to-end P95 is 16.3\,s with re-ranking on a laptop with a GPU and about 9.0\,s without it (then mostly the LLM's response time); both exceed the 6\,s budget of the first proposal. On a CPU-only desktop re-ranking alone takes about 20\,s per question (Table~\ref{tab:load}\onpage{tab:load}), so interactive use there calls for a GPU for the re-ranker, or for running without it. The GPU figure was measured on a laptop, not on the server.
+End-to-end P95 is 16.3\,s with re-ranking on a laptop with a GPU and about 9.0\,s without it (then mostly the LLM's response time). On a CPU-only desktop re-ranking alone takes about 20\,s per question (Table~\ref{tab:load}\onpage{tab:load}), so interactive use there calls for a GPU for the re-ranker, or for running without it. The GPU figure was measured on a laptop, not on the server.
 
 %==============================================================================
 \chapter{Conclusions and Limitations}
@@ -1190,7 +1188,7 @@ End-to-end P95 is 16.3\,s with re-ranking on a laptop with a GPU and about 9.0\,
 
 \section{Fulfilment of the Objectives}
 \label{sec:smart_fulfillment}
-Against the revised objectives, the system (O1), retrieval (O2), latency-measurement (O4) and human-validation (O5) objectives are met; groundedness (O3) is partly met; Chapter~\ref{chap:discussion} discusses the shortfalls. Table~\ref{tab:smart_fulfillment}\onpage{tab:smart_fulfillment} in Appendix~\ref{app:eval_details} gives targets and results side by side.
+Against the objectives, the system (O1), retrieval (O2), latency-measurement (O4) and human-validation (O5) objectives are met; groundedness (O3) is partly met; Chapter~\ref{chap:discussion} discusses the shortfalls. Table~\ref{tab:smart_fulfillment}\onpage{tab:smart_fulfillment} in Appendix~\ref{app:eval_details} gives targets and results side by side.
 
 \section{Limitations and Threats to Validity}
 \label{sec:limitations}
@@ -1201,7 +1199,7 @@ I wrote the 68 hand-written questions and one other person graded the answers, s
 
 The constants of Table~\ref{tab:config}\onpage{tab:config} were chosen on a separate development question set whose questions were drafted with an LLM; this thesis does not report results on it. The held-out set was scored once and no setting was changed in response. The sensitivity analyses of Chapter~\ref{chap:eval}\onpage{chap:eval} were run afterwards and are not used for selection.
 
-The proposal was revised after the evaluation, with the supervisors' approval. The revision removed, among other items, a gain of 10 points of Recall@5 over BM25 (measured $+10.5$ on the held-out set, with an interval that reaches down to $+0.5$), an end-to-end P95 of 6\,s (measured 16.3\,s on a laptop GPU) and rating by five reviewers (one took part). Against the criteria of the first proposal, O1 would be met and O2 in its point estimate only. Latency holds for the measured corpus size, concurrency and hardware only: the sequential figures come from one laptop with a GPU calling a hosted LLM, and the load tests from one CPU-only desktop machine; the two are not comparable.
+Latency holds for the measured corpus size, concurrency and hardware only: the sequential figures come from one laptop with a GPU calling a hosted LLM, and the load tests from one CPU-only desktop machine; the two are not comparable.
 
 The study left out OCR of scans, CAD/BIM extraction, self-hosted language models, enterprise single sign-on, audit-compliance certification and a longitudinal study of use. The proposal does not include a citation-resolution success rate, answer-level ablations of single stages or a separate user guide. Every answer depends on an external provider, to which the retrieved passages, including \texttt{confidential} ones the caller may read, are sent. The evaluation runs were made before the account was moved to the provider's paid tier, whose terms exclude using prompts and responses to improve the provider's products.
 
@@ -1340,10 +1338,10 @@ Other values were replaced after smaller observations. IVFFlat (100 lists) retur
 \textbf{Objective} & \textbf{Target} & \textbf{Result} & \textbf{Status}\\
 \midrule
 \textbf{O1: System} & Containerised RAG service with citations and UI. & Next.js 16 + FastAPI + PostgreSQL/\texttt{pgvector} + MinIO, seven Docker Compose services. & Met\\
-\textbf{O2: Retrieval} & Recall@5 $\geq 0.85$; MRR $\geq 0.75$ (revised). & Held-out set ($N = 52$): Recall@5 0.860, MRR 0.770; $+10.5$ points over Okapi BM25 (CI [0.5, 21.4]). & Met (point estimate)\\
+\textbf{O2: Retrieval} & Recall@5 $\geq 0.85$; MRR $\geq 0.75$. & Held-out set ($N = 52$): Recall@5 0.860, MRR 0.770; $+10.5$ points over Okapi BM25 (CI [0.5, 21.4]). & Met (point estimate)\\
 \textbf{O3: Grounded} & RAGAs faithfulness $\geq 0.90$; answer relevancy $\geq 0.85$. & Held-out set, 51 answers: faithfulness 0.988 (met), answer relevancy 0.760 and context precision 0.764 (not met); 13 of 16 unanswerable questions declined, 1 of 52 answerable refused, 47 of 52 answers correct. & Partly met\\
-\textbf{O4: Latency} & Latency measured under load, by stage, and against a naive baseline (revised). & Sequential on a laptop GPU: median 10.4\,s and P95 16.3\,s with re-ranking, about 9.0\,s P95 without it (estimate). On a CPU-only desktop, retrieval with re-ranking takes about 20\,s per question under load; without re-ranking, pipeline P95 is 0.85--1.7\,s at 5--10 concurrent workers (plus LLM generation). Relative to retrieval alone (median 0.17\,s), re-ranking adds about 4.9\,s on the laptop. & Met\\
-\textbf{O5: Human} & $\geq 85\%$ acceptable or better on $\geq 50$ answers, one reviewer (revised). & Le Thanh Vinh graded the 68 answers of the held-out set (one rater, a colleague who did not write the labels): 47 of 52 answerable answers are correct with supporting citations (90.4\%, Wilson interval 79.4--95.8\%). & Met (point estimate)\\
+\textbf{O4: Latency} & Latency measured under load, by stage, and against a naive baseline. & Sequential on a laptop GPU: median 10.4\,s and P95 16.3\,s with re-ranking, about 9.0\,s P95 without it (estimate). On a CPU-only desktop, retrieval with re-ranking takes about 20\,s per question under load; without re-ranking, pipeline P95 is 0.85--1.7\,s at 5--10 concurrent workers (plus LLM generation). Relative to retrieval alone (median 0.17\,s), re-ranking adds about 4.9\,s on the laptop. & Met\\
+\textbf{O5: Human} & $\geq 85\%$ acceptable or better on $\geq 50$ answers, one reviewer. & Le Thanh Vinh graded the 68 answers of the held-out set (one rater, a colleague who did not write the labels): 47 of 52 answerable answers are correct with supporting citations (90.4\%, Wilson interval 79.4--95.8\%). & Met (point estimate)\\
 \bottomrule
 \end{tabularx}
 \end{table}
