@@ -22,11 +22,11 @@
 [![Ruff](https://img.shields.io/badge/lint-ruff-D7FF64?logo=ruff&logoColor=black)](backend/pyproject.toml)
 [![mypy](https://img.shields.io/badge/types-mypy-2A6DB2)](backend/pyproject.toml)
 
-[![Recall@5](https://img.shields.io/badge/Recall%405-0.866-brightgreen)](docs/EVAL_PROTOCOL.md)
-[![MRR](https://img.shields.io/badge/MRR-0.789-brightgreen)](docs/EVAL_PROTOCOL.md)
-[![Faithfulness](https://img.shields.io/badge/Faithfulness-0.957-brightgreen)](docs/EVAL_PROTOCOL.md)
+[![Recall@5](https://img.shields.io/badge/Recall%405-0.860-brightgreen)](eval/results/author_test_2026-12-06/README.md)
+[![MRR](https://img.shields.io/badge/MRR-0.770-brightgreen)](eval/results/author_test_2026-12-06/README.md)
+[![Faithfulness](https://img.shields.io/badge/Faithfulness-0.988-brightgreen)](eval/results/author_test_2026-12-06/README.md)
 [![Prompt injection](https://img.shields.io/badge/prompt%20injection-0%2F12%20th%C3%A0nh%20c%C3%B4ng-brightgreen)](docs/THREAT_MODEL.md)
-[![Unit tests](https://img.shields.io/badge/unit%20tests-506%20pass-brightgreen)](backend/tests)
+[![Unit tests](https://img.shields.io/badge/unit%20tests-660%20pass-brightgreen)](backend/tests)
 
 </div>
 
@@ -43,34 +43,38 @@ Repo này chứa mã nguồn triển khai và bộ công cụ đánh giá của 
 - **Truy hồi theo phân quyền**: lọc theo thẻ truy cập ngay *trong* truy vấn cơ sở dữ liệu, cùng cách ly dữ liệu theo dự án.
 - **Cơ chế từ chối trả lời**: hệ thống từ chối khi bằng chứng không đủ thay vì đoán.
 - **Viết lại truy vấn** cho các câu hỏi nối tiếp nhiều lượt.
-- **Đánh giá tái lập được**: bộ dữ liệu gán nhãn, chỉ số RAGAs, phiếu chấm người, kiểm thử tải.
+- **Đánh giá tái lập được**: bộ dữ liệu gán nhãn, chỉ số RAGAs, chấm điểm bởi người, kiểm thử tải.
 
-> Luận văn đánh giá trên năm tài liệu của hệ thống OPEN EX Material Order System với bộ 194 câu hỏi silver.
+> Luận văn đánh giá trên năm tài liệu của hệ thống OPEN EX Material Order System (khoảng 84 nghìn ký tự, 134 chunk) bằng bộ held-out 68 câu hỏi do tác giả viết tay (52 câu trả lời được, 16 câu không trả lời được), nhãn được commit trước mọi lần chạy hệ thống. Bộ silver 194 câu chỉ dùng trong giai đoạn phát triển và tinh chỉnh.
 
 ## Câu hỏi nghiên cứu
 
 | # | Câu hỏi |
 |---|---|
-| RQ1 | Truy hồi lai kết hợp xếp hạng lại có tìm đoạn liên quan chính xác hơn baseline chỉ dùng từ khoá không? |
-| RQ2 | Sinh câu trả lời có căn cứ và trích dẫn nội tuyến có trung thực và gán nguồn đúng không? |
-| RQ3 | Viết lại truy vấn và xếp hạng lại đóng góp gì? |
+| RQ1 | Pipeline truy hồi lai (từ khoá + vector + xếp hạng lại) có tìm đoạn liên quan trong kho tài liệu dự án xây dựng nội bộ chính xác hơn baseline chỉ dùng từ khoá không? |
+| RQ2 | Sinh câu trả lời có trích dẫn nội tuyến có trung thực với các đoạn truy hồi được (RAGAs faithfulness ≥ 0.90) và gán nguồn đúng không? |
+| RQ3 | Viết lại truy vấn và xếp hạng lại đóng góp gì cho chất lượng câu trả lời và độ trễ, so với baseline RAG một tầng đơn giản? |
 
-## Kết quả chính (tập test giữ riêng)
+## Kết quả chính (bộ held-out, lần chạy ngày 6/12/2026)
+
+68 câu hỏi do tác giả viết; chạy một lần; khoảng tin cậy 95 % theo paired bootstrap (truy hồi, RAGAs) hoặc Wilson (tỉ lệ).
 
 | Chỉ số | Kết quả | Ngưỡng | Trạng thái |
 |---|---|---|---|
-| Recall@5 / MRR (56 câu) | 0.866 / 0.789 | 0.85 / 0.75 | ✅ đạt |
-| So với BM25 (0.848 / 0.677) | Recall@5 +1.8 điểm (p = 0.81, chưa có ý nghĩa thống kê); MRR +0.11 | — | cải thiện thứ hạng |
-| So với RAG một tầng (0.734) | Recall@5 ≈ +13 điểm | — | — |
-| Faithfulness (19 câu) | 0.957 | 0.90 | ✅ đạt |
-| Answer relevancy (19 / 43 câu) | 0.820 / 0.781 | 0.85 | ⚠️ chưa đạt |
-| Context precision (59 câu) | 0.794 (0.833 sau khi sửa truy hồi câu nối tiếp) | 0.80 | ✅ đạt sau khi sửa |
-| Từ chối câu không có đáp án | 13 / 18 | — | — |
-| Người chấm | 49 / 50 câu chấp nhận được trở lên | 85 % | ✅ (một người chấm) |
-| P95 toàn trình (server CPU) | 44.3 s có rerank, ≈ 8.8 s không rerank | — | — |
-| Tấn công prompt injection | 0 / 12 thành công | — | mẫu nhỏ |
+| Recall@5 / MRR, truy hồi lai + xếp hạng lại (52 câu trả lời được) | 0.860 / 0.770 | 0.85 / 0.75 | ✅ đạt (ước lượng điểm) |
+| So với BM25 (0.755 / 0.646) | Recall@5 +10.5 điểm [0.5, 21.4], p = 0.046 | — | phần tăng đến từ bộ xếp hạng lại |
+| So với RAG một tầng chỉ dùng vector (0.715 / 0.607) | pipeline đầy đủ 0.855 / 0.771 (+14.0 điểm Recall@5) | — | chỉ so ở mức truy hồi |
+| Faithfulness (51 câu trả lời, giám khảo Claude Opus) | 0.988 [0.974, 0.998] | 0.90 | ✅ đạt |
+| Answer relevancy (51 câu trả lời) | 0.760 [0.737, 0.782] | 0.85 | ⚠️ chưa đạt |
+| Context precision (51 câu trả lời) | 0.764 [0.683, 0.840] | 0.80 | ⚠️ chưa đạt |
+| Từ chối trả lời, τ = 0.51 | từ chối 13 / 16 câu không trả lời được; từ chối nhầm 1 / 52 câu trả lời được | — | — |
+| Người chấm (một người, không phải tác giả câu hỏi) | 47 / 52 đúng (90.4 %, [79.4, 95.8]); trích dẫn hỗ trợ 51 / 54 câu trả lời | 85 % | ✅ đạt (ước lượng điểm) |
+| Độ trễ toàn trình, tuần tự (laptop có GPU) | P50 10.35 s, P95 16.25 s; P95 ≈ 9.0 s nếu không xếp hạng lại | — | — |
+| Xếp hạng lại trên máy chỉ có CPU (kiểm thử tải) | ≈ 20 s mỗi câu | — | cần GPU hoặc tắt xếp hạng lại |
+| Tấn công prompt injection | 0 / 12 thành công | — | mẫu nhỏ, một câu hỏi |
 
-Các hạn chế (chỉ tiêu được điều chỉnh sau khi đánh giá và có sự đồng ý của giảng viên hướng dẫn, chỉ một người chấm, kho tài liệu nhỏ, không có GPU) được nêu rõ trong chương *Hạn chế* của báo cáo luận văn.
+Tệp kết quả theo từng bảng: [`eval/results/author_test_2026-12-06/`](eval/results/author_test_2026-12-06/README.md). Bộ dữ liệu: [`eval/datasets/`](eval/README.md).
+Các hạn chế (một người chấm, kho tài liệu nhỏ của một dự án, khoảng tin cậy rộng với 52 câu hỏi) được phân tích trong báo cáo luận văn.
 
 ## Kiến trúc
 
@@ -99,7 +103,7 @@ Các hạn chế (chỉ tiêu được điều chỉnh sau khi đánh giá và c
 | `frontend/` | Giao diện Next.js / React / TypeScript: chat, trích dẫn, tài liệu, thành viên, cài đặt, phản hồi, xuất file. Song ngữ vi/en đầy đủ |
 | `services/openproject_sync/` | Dịch vụ đồng bộ OpenProject |
 | `infra/` | Dockerfile và Compose (local và production) |
-| `eval/` | Bộ dữ liệu, script đánh giá, báo cáo kết quả, kho mini cho CI |
+| `eval/` | Bộ dữ liệu, kết quả dạng chỉ số, script đánh giá, kho mini cho CI ([mục lục](eval/README.md)) |
 | `docs/` | Quy trình đánh giá, mô hình đe doạ, hướng dẫn tái lập, schema OpenAPI |
 | `docs/thesis/` | Mã nguồn luận văn (`report.tex`, `report.pdf`), slide bảo vệ, tài liệu ôn tập |
 
@@ -157,7 +161,7 @@ Các bước đầy đủ: [`docs/REPRODUCE.md`](docs/REPRODUCE.md).
 | [`docs/thesis/report.pdf`](docs/thesis/report.pdf) | Báo cáo luận văn đầy đủ |
 | [`docs/EVAL_PROTOCOL.md`](docs/EVAL_PROTOCOL.md) | Cách tạo ra từng kết quả |
 | [`docs/REPRODUCE.md`](docs/REPRODUCE.md) | Chạy lại thí nghiệm |
-| [`docs/THESIS_VS_CODE.md`](docs/THESIS_VS_CODE.md) | Đối chiếu nội dung luận văn với mã nguồn |
+| [`docs/THESIS_VS_CODE.md`](docs/THESIS_VS_CODE.md) | Bản đối chiếu luận văn với mã nguồn trước đây (lưu trữ) |
 | [`docs/THREAT_MODEL.md`](docs/THREAT_MODEL.md) | Mô hình đe doạ bảo mật |
 | [`docs/DATASET.md`](docs/DATASET.md) · [`docs/DATA_INTAKE.md`](docs/DATA_INTAKE.md) | Bộ dữ liệu và quy trình tiếp nhận dữ liệu |
 | [`docs/LEGACY_MODULE_MAP.md`](docs/LEGACY_MODULE_MAP.md) | Bố cục mã nguồn (`modules/*` là chuẩn) |

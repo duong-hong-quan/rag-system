@@ -1,6 +1,11 @@
 # Phase 3 results (2026-11-21)
 
-Metrics-only copies of every evaluation run behind the numbers in `docs/thesis/report.tex`.
+> **Development-phase results.** The thesis now reports the author-written held-out set: see
+> [`../author_test_2026-12-06/README.md`](../author_test_2026-12-06/README.md). Of this folder, the report still
+> uses only the concurrent load test (Table 5.3: `load_pipeline_norerank.json`, `load_pipeline_rerank.json`).
+> The table numbers below refer to an earlier version of the report.
+
+Metrics-only copies of the development-phase evaluation runs (silver set).
 They contain no corpus text: raw reports (with evidence fragments and chunk text) stay in the
 git-ignored `eval/reports/phase3_2026-11-21/` and are converted with
 `python eval/scripts/export_results.py <raw dir> <this dir>`.

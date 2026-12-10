@@ -5,6 +5,24 @@ Targets (from code docstrings; confirm against `proposal.tex`): Recall@5 >= 0.85
 context precision >= 0.80, P95 <= 6 s, Cohen's kappa >= 0.6, >= 5 reviewers x >= 50 answers,
 acceptable-or-better >= 85 %.
 
+## 0. Run reported in the thesis (held-out set, 6 December 2026)
+The results of the thesis come from one run on the author-written held-out set, not from the
+silver dev/test split described below (that split was used for development and tuning only).
+
+- Dataset: `eval/datasets/test_author_resolved.jsonl` (68 rows: 52 answerable, 16 unanswerable;
+  labels committed in `364b369` before any run). Description: `docs/DATASET.md`.
+- Settings: `RAGAPP_PIPELINE_FIXED_K=true`, `RAGAPP_AGGREGATE_BOOST_ENABLED=false`,
+  `RAGAPP_GEMINI_FALLBACK=false`, `RAGAPP_FOLLOWUP_CONTEXT=true`, `RAGAPP_RERANKER=cross_encoder`,
+  generator `gemini-3-flash-preview`, guardrail tau = 0.51 (fixed before the run).
+- Retrieval arms and answers come from `ragapp.evaluation.run_experiments` (run metadata in
+  `summary.json`: k = 5, seed = 13), for example:
+  `python -m ragapp.evaluation.run_experiments --dataset ../eval/datasets/test_author_resolved.jsonl --k 5 --seed 13 --rerank --out ../eval/reports/author_test/retrieval.json --answers-out ../eval/reports/author_test/answers.jsonl --ablations full_pipeline`
+- Faithfulness, answer relevancy and context precision were scored by Claude Opus as the judge
+  (four independent instances); human grading of all 68 answers by one rater.
+- Abstention sweep and latency profile: `python eval/scripts/heldout_metrics.py eval/reports/author_test/answers.jsonl eval/results/author_test_2026-12-06`.
+- Metrics-only results, mapped to each table of the report:
+  [`eval/results/author_test_2026-12-06/README.md`](../eval/results/author_test_2026-12-06/README.md).
+
 ## 1. Dataset (`eval/datasets/`)
 - Target size: 150-200 queries. Mix: point lookup, aggregate/list, date-specific, multi-turn,
   **>= 20 % unanswerable** (needed for abstention), >= 20 prompt-injection cases.
@@ -41,6 +59,9 @@ of the deployed pipeline.
 | Prompt injection | `ragapp.evaluation.injection_eval` + `eval/datasets/injection_cases.jsonl` |
 
 ## 4. Still requires people or a live environment
+Status after the thesis run: the held-out set, one human rater and the load tests are done (section 0);
+the items below that remain open are a second rater, five reviewers and a dependency lock file.
+
 Gold labels and annotators, >= 5 human reviewers, running every experiment on the real corpus,
 embedding/reranker model comparison runs (`RAGAPP_EMBEDDING_MODEL_NAME`, `RAGAPP_CROSS_ENCODER_MODEL`,
 then reindex), load test numbers, choosing tau from the sweep, dependency lock file.

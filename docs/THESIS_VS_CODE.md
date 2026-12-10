@@ -1,5 +1,7 @@
 # Đối chiếu proposal.tex + report.tex với code (branch `thesis/hardening`)
 
+> **Tài liệu lưu trữ.** Bản đối chiếu này viết cho một phiên bản report cũ; nội dung bên dưới có thể không còn đúng với report hiện tại. Số liệu hiện hành: `eval/results/author_test_2026-12-06/README.md`.
+
 Phạm vi: đã đọc đủ cả 2 file `.tex`; code đã đọc phần backend lõi, config, migrations, CI, compose, i18n. Chưa chạy hệ thống. Ký hiệu: ✅ khớp · ⚠️ lệch (sửa tài liệu hoặc code) · ❌ không có bằng chứng trong repo.
 
 ## 1. Vấn đề lớn nhất: số liệu chương 4 và miền dữ liệu

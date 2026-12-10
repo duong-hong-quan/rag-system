@@ -1,6 +1,8 @@
-# Bộ dữ liệu đánh giá (silver) – OpenEX Material Order System
+# Bộ dữ liệu đánh giá – OpenEX Material Order System
 
-Trạng thái: **silver (LLM soạn, đã kiểm chứng bằng máy, CHƯA có gán nhãn người)**. Không được gọi là "expert-annotated" hay báo kappa cho tới khi có 2 annotator độc lập.
+Có hai bộ câu hỏi:
+- **Bộ held-out do tác giả viết** (`test_author.jsonl`, 68 câu): dùng cho kết quả chính của luận văn; 68 câu trả lời của hệ thống được một người chấm (không phải tác giả câu hỏi).
+- **Bộ silver** (`queries_silver.jsonl`, 194 câu; LLM soạn, kiểm chứng bằng máy): chỉ dùng trong giai đoạn phát triển và tinh chỉnh. Không được gọi là "expert-annotated" hay báo kappa cho bộ này.
 
 ## Corpus (không commit nội dung; xem `eval/datasets/corpus_manifest.json`)
 | Khóa | Tài liệu | Đơn vị | Ký tự văn bản | access_tag |

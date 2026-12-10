@@ -22,11 +22,11 @@
 [![Ruff](https://img.shields.io/badge/lint-ruff-D7FF64?logo=ruff&logoColor=black)](backend/pyproject.toml)
 [![mypy](https://img.shields.io/badge/types-mypy-2A6DB2)](backend/pyproject.toml)
 
-[![Recall@5](https://img.shields.io/badge/Recall%405-0.866-brightgreen)](docs/EVAL_PROTOCOL.md)
-[![MRR](https://img.shields.io/badge/MRR-0.789-brightgreen)](docs/EVAL_PROTOCOL.md)
-[![Faithfulness](https://img.shields.io/badge/Faithfulness-0.957-brightgreen)](docs/EVAL_PROTOCOL.md)
+[![Recall@5](https://img.shields.io/badge/Recall%405-0.860-brightgreen)](eval/results/author_test_2026-12-06/README.md)
+[![MRR](https://img.shields.io/badge/MRR-0.770-brightgreen)](eval/results/author_test_2026-12-06/README.md)
+[![Faithfulness](https://img.shields.io/badge/Faithfulness-0.988-brightgreen)](eval/results/author_test_2026-12-06/README.md)
 [![Prompt injection](https://img.shields.io/badge/prompt%20injection-0%2F12%20succeeded-brightgreen)](docs/THREAT_MODEL.md)
-[![Unit tests](https://img.shields.io/badge/unit%20tests-506%20passing-brightgreen)](backend/tests)
+[![Unit tests](https://img.shields.io/badge/unit%20tests-660%20passing-brightgreen)](backend/tests)
 
 </div>
 
@@ -43,34 +43,38 @@ This repository contains the implementation and evaluation harness of the thesis
 - **Permission-aware retrieval**: access-tag filtering applied *inside* the database query, plus project-level tenant isolation.
 - **Abstention guardrail**: the system declines when evidence is insufficient instead of guessing.
 - **Query rewriting** for multi-turn follow-ups.
-- **Reproducible evaluation**: labelled benchmark, RAGAs metrics, human review sheets, load tests.
+- **Reproducible evaluation**: labelled benchmark, RAGAs metrics, human grading, load tests.
 
-> The thesis was evaluated on five documents of the OPEN EX Material Order System with a 194-question silver benchmark.
+> The thesis was evaluated on five documents of the OPEN EX Material Order System (about 84k characters, 134 chunks) with a held-out set of 68 hand-written questions (52 answerable, 16 unanswerable), labelled before any system run. A 194-question silver set was used for development and tuning only.
 
 ## Research questions
 
 | # | Question |
 |---|---|
-| RQ1 | Does hybrid retrieval with re-ranking retrieve relevant passages more accurately than a keyword-only baseline? |
-| RQ2 | Is grounded generation with inline citations faithful and correctly attributed? |
-| RQ3 | What do query rewriting and re-ranking each contribute? |
+| RQ1 | Can a hybrid-retrieval pipeline (lexical + dense + re-rank) retrieve relevant passages from a private construction-project corpus more accurately than a keyword-only baseline? |
+| RQ2 | Can grounded generation with inline citations produce answers that are faithful to the retrieved passages (RAGAs faithfulness ≥ 0.90) and correctly attributed? |
+| RQ3 | What do query rewriting and re-ranking contribute to answer quality and latency, relative to a naive single-stage RAG baseline? |
 
-## Key results (held-out test split)
+## Key results (held-out set, run of 6 December 2026)
+
+68 author-written questions; one run; 95 % intervals from a paired bootstrap (retrieval, RAGAs) or Wilson (proportions).
 
 | Metric | Result | Target | Status |
 |---|---|---|---|
-| Recall@5 / MRR (56 questions) | 0.866 / 0.789 | 0.85 / 0.75 | ✅ met |
-| vs. BM25 baseline (0.848 / 0.677) | Recall@5 +1.8 pts (p = 0.81, not significant); MRR +0.11 | — | ranking improved |
-| vs. single-stage RAG (0.734) | Recall@5 ≈ +13 pts | — | — |
-| Faithfulness (19 answers) | 0.957 | 0.90 | ✅ met |
-| Answer relevancy (19 / 43 answers) | 0.820 / 0.781 | 0.85 | ⚠️ not met |
-| Context precision (59 questions) | 0.794 (0.833 after follow-up retrieval fix) | 0.80 | ✅ met after fix |
-| Abstention on unanswerable questions | 13 / 18 | — | — |
-| Human review | 49 / 50 acceptable or better | 85 % | ✅ (single annotator) |
-| End-to-end P95 latency (CPU server) | 44.3 s with re-ranking, ≈ 8.8 s without | — | — |
-| Prompt-injection attempts | 0 / 12 succeeded | — | small sample |
+| Recall@5 / MRR, hybrid + re-ranking (52 answerable) | 0.860 / 0.770 | 0.85 / 0.75 | ✅ met (point estimate) |
+| vs. BM25 baseline (0.755 / 0.646) | Recall@5 +10.5 pts [0.5, 21.4], p = 0.046 | — | gain comes from the re-ranker |
+| vs. naive single-stage dense RAG (0.715 / 0.607) | full pipeline 0.855 / 0.771 (+14.0 pts Recall@5) | — | compared at retrieval level only |
+| Faithfulness (51 answers, judge Claude Opus) | 0.988 [0.974, 0.998] | 0.90 | ✅ met |
+| Answer relevancy (51 answers) | 0.760 [0.737, 0.782] | 0.85 | ⚠️ not met |
+| Context precision (51 answers) | 0.764 [0.683, 0.840] | 0.80 | ⚠️ not met |
+| Abstention, τ = 0.51 | 13 / 16 unanswerable declined; 1 / 52 answerable refused | — | — |
+| Human grading (one rater, not the question author) | 47 / 52 correct (90.4 %, [79.4, 95.8]); citations support 51 / 54 answers | 85 % | ✅ met (point estimate) |
+| End-to-end latency, sequential (laptop GPU) | P50 10.35 s, P95 16.25 s; ≈ 9.0 s P95 without re-ranking | — | — |
+| Re-ranking on a CPU-only desktop (load test) | ≈ 20 s per question | — | needs a GPU or no re-ranker |
+| Prompt-injection attempts | 0 / 12 succeeded | — | small sample, one question |
 
-Honest limitations (targets revised after the evaluation with supervisor approval, single human annotator, small corpus, no GPU) are documented in the thesis report, chapter *Limitations*.
+Per-table result files: [`eval/results/author_test_2026-12-06/`](eval/results/author_test_2026-12-06/README.md). Datasets: [`eval/datasets/`](eval/README.md).
+Limitations (a single rater, a small one-project corpus, wide intervals with 52 questions) are discussed in the thesis report.
 
 ## Architecture
 
@@ -99,7 +103,7 @@ Honest limitations (targets revised after the evaluation with supervisor approva
 | `frontend/` | Next.js / React / TypeScript UI: chat, citations, documents, members, settings, feedback, export. Fully bilingual (vi/en) |
 | `services/openproject_sync/` | OpenProject synchronisation service |
 | `infra/` | Dockerfiles and Compose files (local and production) |
-| `eval/` | Datasets, evaluation scripts, generated reports, CI mini-corpus |
+| `eval/` | Datasets, metrics-only results, evaluation scripts, CI mini-corpus ([index](eval/README.md)) |
 | `docs/` | Protocols, threat model, reproduction guide, OpenAPI schema |
 | `docs/thesis/` | Thesis sources (`report.tex`, `report.pdf`), defense slides, study guides |
 
@@ -157,7 +161,7 @@ Full steps: [`docs/REPRODUCE.md`](docs/REPRODUCE.md).
 | [`docs/thesis/report.pdf`](docs/thesis/report.pdf) | Full thesis report |
 | [`docs/EVAL_PROTOCOL.md`](docs/EVAL_PROTOCOL.md) | How each result is produced |
 | [`docs/REPRODUCE.md`](docs/REPRODUCE.md) | Rerun the experiments |
-| [`docs/THESIS_VS_CODE.md`](docs/THESIS_VS_CODE.md) | Audit of the thesis claims against the code |
+| [`docs/THESIS_VS_CODE.md`](docs/THESIS_VS_CODE.md) | Earlier audit of the thesis claims against the code (historical) |
 | [`docs/THREAT_MODEL.md`](docs/THREAT_MODEL.md) | Security threat model |
 | [`docs/DATASET.md`](docs/DATASET.md) · [`docs/DATA_INTAKE.md`](docs/DATA_INTAKE.md) | Benchmark and data intake |
 | [`docs/LEGACY_MODULE_MAP.md`](docs/LEGACY_MODULE_MAP.md) | Code layout (`modules/*` is canonical) |
