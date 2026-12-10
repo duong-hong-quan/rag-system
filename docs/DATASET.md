@@ -14,7 +14,21 @@ Trạng thái: **silver (LLM soạn, đã kiểm chứng bằng máy, CHƯA có 
 Tổng khoảng 84k ký tự, 5 tệp, 32 đơn vị (sheet/tài liệu). 8 video bằng chứng bug không đưa vào (không có văn bản). Ngôn ngữ: tiếng Việt xen tiếng Nhật (nhãn UI), tiếng Anh kỹ thuật. Quy mô nhỏ: kết quả chỉ có giá trị cho corpus này, không khái quát hóa sang "doanh nghiệp xây dựng".
 `secevid` gần như chỉ có ảnh: văn bản trích được rất ít; câu hỏi về nội dung ảnh được xếp vào không trả lời được.
 
-## Bộ câu hỏi (`eval/datasets/queries_silver.jsonl`, 194 dòng)
+## Bộ kiểm thử held-out do tác giả viết (`eval/datasets/test_author.jsonl`, 68 dòng)
+Bộ dùng cho kết quả chính của luận văn (Chương 4). Câu hỏi viết tay (`source: handwritten`), nhãn được commit trước mọi lần chạy hệ thống (commit `364b369`), không dùng cho bất kỳ quyết định thiết kế nào.
+
+| Loại | Số dòng |
+|---|---|
+| lookup | 30 |
+| aggregate | 8 |
+| date | 4 |
+| multiturn (có `history`) | 10 |
+| unanswerable | 16 |
+
+52 câu trả lời được, 16 câu không trả lời được. `test_author_resolved.jsonl` là cùng bộ với `relevant_passage_ids` đã ánh xạ sang chunk id. Kết quả (chỉ số, không có văn bản corpus): `eval/results/author_test_2026-12-06/` — xem [README](../eval/results/author_test_2026-12-06/README.md).
+Liên kết: <https://github.com/duong-hong-quan/rag-system/tree/main/eval/datasets>
+
+## Bộ câu hỏi silver (`eval/datasets/queries_silver.jsonl`, 194 dòng; chỉ dùng cho phát triển)
 | Loại | Số dòng |
 |---|---|
 | lookup | 95 |
