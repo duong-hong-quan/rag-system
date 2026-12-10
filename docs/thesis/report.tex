@@ -1402,7 +1402,7 @@ Security and quality gates & \texttt{docs/THREAT\_MODEL.md}, \texttt{scripts/ver
 \Needspace{10cm}
 \section{Source Code and Data Availability}
 \label{app:availability}
-The source code, evaluation data and result files behind this report are in one Git repository (\texttt{github.com/duong-hong-quan/rag-system}). Table~\ref{tab:availability}\onpage{tab:availability} lists where each part is.
+The source code, evaluation data and result files behind this report are in one Git repository (\href{https://github.com/duong-hong-quan/rag-system}{\texttt{github.com/duong-hong-quan/rag-system}}). Table~\ref{tab:availability}\onpage{tab:availability} lists where each part is; folder names link to the \texttt{main} branch, and \texttt{eval/README.md} indexes the evaluation folders.
 
 \begin{table}[H]
 \centering
@@ -1415,9 +1415,9 @@ The source code, evaluation data and result files behind this report are in one 
 \midrule
 Evaluated system (retrieval, generation) & Commit \texttt{38e3d33}\\
 Coverage, security scans, access-control fixes & Commit \texttt{7474104}, and later commits of the \texttt{main} branch\\
-Held-out questions and gold labels & \texttt{eval/datasets/} (\texttt{test\_author.jsonl}, \texttt{test\_author\_resolved.jsonl}, \texttt{injection\_cases.jsonl}); corpus listed in \texttt{corpus\_manifest.json}; description in \texttt{docs/DATASET.md}\\
-Result files & \texttt{eval/results/author\_test\_2026-12-06/}; reports in \texttt{eval/reports/}\\
-Evaluation and rating scripts & \texttt{eval/scripts/}; protocol in \texttt{docs/EVAL\_PROTOCOL.md}\\
+Held-out questions and gold labels & \href{https://github.com/duong-hong-quan/rag-system/tree/main/eval/datasets}{\texttt{eval/datasets/}} (\texttt{test\_author.jsonl}, \texttt{test\_author\_resolved.jsonl}, \texttt{injection\_cases.jsonl}); corpus listed in \texttt{corpus\_manifest.json}; description in \texttt{docs/DATASET.md}\\
+Result files & \href{https://github.com/duong-hong-quan/rag-system/tree/main/eval/results/author_test_2026-12-06}{\texttt{eval/results/author\_test\_2026-12-06/}} (metrics only; its \texttt{README.md} maps each table to a file); development runs and load tests in \href{https://github.com/duong-hong-quan/rag-system/tree/main/eval/results/phase3_2026-11-21}{\texttt{eval/results/phase3\_2026-11-21/}}\\
+Evaluation and rating scripts & \href{https://github.com/duong-hong-quan/rag-system/tree/main/eval/scripts}{\texttt{eval/scripts/}}, \href{https://github.com/duong-hong-quan/rag-system/tree/main/backend/src/ragapp/evaluation}{\texttt{backend/src/ragapp/evaluation/}}; protocol in \texttt{docs/EVAL\_PROTOCOL.md}\\
 Reproduction steps & \texttt{docs/REPRODUCE.md}: set up PostgreSQL with \texttt{pgvector} and MinIO, ingest the corpus, apply the evaluation settings, run the commands of the protocol\\
 Threat model & \texttt{docs/THREAT\_MODEL.md}\\
 \bottomrule
