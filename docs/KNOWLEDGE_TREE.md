@@ -648,9 +648,12 @@ Auto-generated — do not edit by hand.
 │   │   └── .gitkeep
 │   ├── results/
 │   │   ├── author_test_2026-12-06/
+│   │   │   ├── README.md
+│   │   │   ├── abstention_sweep.json
 │   │   │   ├── gold_bm25rr.json
 │   │   │   ├── gold_sens.json
 │   │   │   ├── gold_sens2.json
+│   │   │   ├── latency_profile.json
 │   │   │   ├── ragas_judge.json
 │   │   │   └── summary.json
 │   │   └── phase3_2026-11-21/
@@ -697,14 +700,16 @@ Auto-generated — do not edit by hand.
 │   │       ├── review_agreement.json
 │   │       ├── rq2_claude_judge.json
 │   │       └── tau_calibration_dev.json
-│   └── scripts/
-│       ├── claim_evidence.py
-│       ├── export_results.py
-│       ├── load_pipeline.py
-│       ├── make_review_sheets.py
-│       ├── review_agreement.py
-│       ├── rq2_claude_judgments.py
-│       └── rq2_daily.sh
+│   ├── scripts/
+│   │   ├── claim_evidence.py
+│   │   ├── export_results.py
+│   │   ├── heldout_metrics.py
+│   │   ├── load_pipeline.py
+│   │   ├── make_review_sheets.py
+│   │   ├── review_agreement.py
+│   │   ├── rq2_claude_judgments.py
+│   │   └── rq2_daily.sh
+│   └── README.md
 ├── frontend/
 │   ├── e2e/
 │   │   ├── helpers/

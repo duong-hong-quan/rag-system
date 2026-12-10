@@ -1,0 +1,82 @@
+{
+ "n_answerable": 52,
+ "n_unanswerable": 16,
+ "decision": "decline when confidence < tau",
+ "observed_at_run": {
+  "unanswerable_declined": 13,
+  "answerable_declined": 1
+ },
+ "median_confidence": {
+  "answerable": 0.706,
+  "unanswerable": 0.502
+ },
+ "confidence_range": [
+  0.5,
+  0.731
+ ],
+ "sweep": [
+  {
+   "tau": 0.505,
+   "used": false,
+   "unanswerable_declined": "12/16",
+   "answerable_declined": "1/52",
+   "precision": 0.923,
+   "recall": 0.75,
+   "f1": 0.828
+  },
+  {
+   "tau": 0.51,
+   "used": true,
+   "unanswerable_declined": "13/16",
+   "answerable_declined": "1/52",
+   "precision": 0.929,
+   "recall": 0.812,
+   "f1": 0.867
+  },
+  {
+   "tau": 0.515,
+   "used": false,
+   "unanswerable_declined": "13/16",
+   "answerable_declined": "2/52",
+   "precision": 0.867,
+   "recall": 0.812,
+   "f1": 0.839
+  },
+  {
+   "tau": 0.52,
+   "used": false,
+   "unanswerable_declined": "14/16",
+   "answerable_declined": "2/52",
+   "precision": 0.875,
+   "recall": 0.875,
+   "f1": 0.875
+  },
+  {
+   "tau": 0.53,
+   "used": false,
+   "unanswerable_declined": "15/16",
+   "answerable_declined": "5/52",
+   "precision": 0.75,
+   "recall": 0.938,
+   "f1": 0.833
+  },
+  {
+   "tau": 0.55,
+   "used": false,
+   "unanswerable_declined": "15/16",
+   "answerable_declined": "6/52",
+   "precision": 0.714,
+   "recall": 0.938,
+   "f1": 0.811
+  },
+  {
+   "tau": 0.6,
+   "used": false,
+   "unanswerable_declined": "15/16",
+   "answerable_declined": "10/52",
+   "precision": 0.6,
+   "recall": 0.938,
+   "f1": 0.732
+  }
+ ]
+}

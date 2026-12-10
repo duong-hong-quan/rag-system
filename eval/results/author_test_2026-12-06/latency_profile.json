@@ -1,0 +1,45 @@
+{
+ "unit": "seconds",
+ "stages_answered": {
+  "rewrite": {
+   "n": 54,
+   "p50_s": 0.0,
+   "p95_s": 0.0
+  },
+  "hybrid_retrieval": {
+   "n": 54,
+   "p50_s": 0.17,
+   "p95_s": 0.2
+  },
+  "rerank": {
+   "n": 54,
+   "p50_s": 4.86,
+   "p95_s": 4.99
+  },
+  "followup_retrieval": {
+   "n": 10,
+   "p50_s": 5.0,
+   "p95_s": 5.56
+  },
+  "generation": {
+   "n": 54,
+   "p50_s": 4.82,
+   "p95_s": 8.78
+  }
+ },
+ "end_to_end_answered": {
+  "n": 54,
+  "p50_s": 10.35,
+  "p95_s": 16.25
+ },
+ "end_to_end_declined": {
+  "n": 14,
+  "p50_s": 5.01,
+  "p95_s": 10.0
+ },
+ "end_to_end_without_rerank_estimate": {
+  "n": 54,
+  "p50_s": 4.98,
+  "p95_s": 8.95
+ }
+}
