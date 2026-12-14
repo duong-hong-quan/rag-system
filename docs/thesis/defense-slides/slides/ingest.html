@@ -1,0 +1,17 @@
+<section id="ingest" data-transition="fade">
+<x-shape kind="rect" style="position:absolute;left:0;top:0;width:1344px;height:12px;background:#0A63B0"></x-shape>
+<x-shape kind="rect" style="position:absolute;left:1344px;top:0;width:288px;height:12px;background:#F37021"></x-shape>
+<x-shape kind="rect" style="position:absolute;left:1632px;top:0;width:288px;height:12px;background:#12A84B"></x-shape>
+<img class="logo" src="/_blob/23abdc99365c8b58c54a2d05a8896694" alt="Logo Đại học FPT" width="184" height="72">
+<p class="eyebrow">3 · Dữ liệu phát triển</p>
+<h2>Tiền xử lý nhận biết cấu trúc (Structure-Aware Ingestion)</h2>
+<div class="row" style="margin-bottom:28px">
+<div class="card"><p class="num" style="font-size:64px">01</p><h3>XLSX Native Parsing</h3><p>XlsxParser duyệt từng hàng Excel, giữ tên sheet, tiêu đề cột, cấu trúc key-value và tọa độ ô.</p></div>
+<div class="card"><p class="num" style="font-size:64px">02</p><h3>Metadata Locator</h3><p style="margin-bottom:14px">Mỗi chunk mang nhãn vị trí gốc để mô hình trích dẫn minh bạch:</p><p class="pill">Sheet: SCREEN-009, H6:R11</p></div>
+<div class="card"><p class="num" style="font-size:64px">03</p><h3>Chiến lược chunking</h3><p><b>Excel / PDF:</b> structure-aware, tối đa 300 tokens.</p><p style="margin-top:10px"><b>DOCX / Markdown:</b> cửa sổ cố định 384 tokens, overlap 15% (57 tokens).</p></div>
+</div>
+<p class="call">Kết quả: 32 đơn vị văn bản được chia thành <b>134 chunks</b>, mỗi chunk giữ nguyên vị trí gốc trong tài liệu. Luồng chi tiết ở slide kế tiếp.</p>
+<p class="foot-l">Dương Hồng Quân · Modular RAG cho Construction DX</p>
+<p class="foot-r">9 / 24</p>
+<aside>Em dùng tiền xử lý nhận biết cấu trúc thay vì cắt văn bản thuần. Với Excel, bộ XlsxParser đọc từng hàng và giữ tên sheet, tiêu đề cột, cặp key-value và tọa độ ô. Mỗi chunk được gắn nhãn định vị, ví dụ Sheet SCREEN-009, vùng H6 đến R11, nhờ đó mô hình trích dẫn được chính xác ô nguồn. Excel và PDF dùng chunking theo cấu trúc tối đa 300 tokens; DOCX và Markdown dùng cửa sổ cố định 384 tokens với overlap 15%, tức 57 tokens.</aside>
+</section>

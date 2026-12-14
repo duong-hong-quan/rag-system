@@ -1,0 +1,79 @@
+{
+  "v": 5,
+  "createdOnFiles": {
+    "v": 1,
+    "at": "2026-12-14T14:12:00Z"
+  },
+  "lists": "css",
+  "format": {
+    "v": 1,
+    "shared": [
+      "project/deck.css"
+    ]
+  },
+  "title": "Bảo vệ luận án - Modular RAG cho Construction DX",
+  "cover": "cover",
+  "order": [
+    "cover",
+    "agenda",
+    "results",
+    "ctx",
+    "rq",
+    "arch",
+    "pipe",
+    "corpus",
+    "ingest",
+    "chunk",
+    "gold",
+    "fretr",
+    "fragas",
+    "guard",
+    "retr",
+    "ablate",
+    "ragas",
+    "human",
+    "abst",
+    "latency",
+    "smart",
+    "concl",
+    "impact",
+    "thanks"
+  ],
+  "sections": {
+    "s1": {
+      "description": "Giới thiệu đề tài và tác giả",
+      "start": "cover"
+    },
+    "s2": {
+      "description": "Mục lục và kết quả chính",
+      "start": "agenda"
+    },
+    "s3": {
+      "description": "Bối cảnh, vấn đề và kiến trúc hệ thống",
+      "start": "ctx"
+    },
+    "s4": {
+      "description": "Dữ liệu và bộ kiểm thử độc lập",
+      "start": "corpus"
+    },
+    "s5": {
+      "description": "Chỉ số và công thức đánh giá",
+      "start": "fretr"
+    },
+    "s6": {
+      "description": "Kết quả thực nghiệm",
+      "start": "retr"
+    },
+    "s7": {
+      "description": "Tổng kết theo mục tiêu SMART",
+      "start": "smart"
+    }
+  },
+  "faces": {
+    "inter": {
+      "family": "Inter",
+      "href": "https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&display=swap"
+    }
+  },
+  "designSystems": []
+}

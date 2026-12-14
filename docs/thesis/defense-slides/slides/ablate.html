@@ -1,0 +1,29 @@
+<section id="ablate" data-transition="fade">
+<x-shape kind="rect" style="position:absolute;left:0;top:0;width:1344px;height:12px;background:#0A63B0"></x-shape>
+<x-shape kind="rect" style="position:absolute;left:1344px;top:0;width:288px;height:12px;background:#F37021"></x-shape>
+<x-shape kind="rect" style="position:absolute;left:1632px;top:0;width:288px;height:12px;background:#12A84B"></x-shape>
+<img class="logo" src="/_blob/23abdc99365c8b58c54a2d05a8896694" alt="Logo Đại học FPT" width="184" height="72">
+<p class="eyebrow">5 · Ablation study</p>
+<h2>Cross-Encoder Re-ranker là thành phần quyết định</h2>
+<div style="display:flex;gap:32px">
+<div style="width:1120px">
+<table class="roomy">
+<tr><th>Cấu hình</th><th>Recall@5</th><th>MRR</th><th>Δ Recall@5 vs BM25</th></tr>
+<tr><td>BM25 (câu hỏi thô)</td><td>0.752</td><td>0.705</td><td>—</td></tr>
+<tr><td>BM25 (câu hỏi đã rewrite)</td><td>0.755</td><td>0.646</td><td>—</td></tr>
+<tr><td class="hl">BM25 (thô) + Re-ranker</td><td class="hl">0.869</td><td class="hl">0.777</td><td class="hl">+11.7 pp (p = 0.016)</td></tr>
+<tr><td>BM25 (rewrite) + Re-ranker</td><td>0.857</td><td>0.766</td><td>+10.5 pp</td></tr>
+<tr><td>Hybrid RRF (không Re-ranker)</td><td>0.776</td><td>0.657</td><td>+2.1 pp</td></tr>
+<tr><td>Full Hybrid + Re-ranker</td><td>0.855</td><td>0.771</td><td>+10.3 pp (p = 0.052)</td></tr>
+</table>
+</div>
+<div class="card" style="flex:1">
+<h3>Nhận xét</h3>
+<p style="margin-bottom:14px">BM25 kết hợp Re-ranker đã đạt Recall@5 = 0.869.</p>
+<p>Tài liệu ngành xây dựng chứa nhiều mã màn hình (như SCREEN-007) và nhãn tiếng Nhật cố định, nên BM25 bắt đúng văn bản gốc trước khi Re-ranker sắp xếp lại top đầu.</p>
+</div>
+</div>
+<p class="foot-l">Dương Hồng Quân · Modular RAG cho Construction DX</p>
+<p class="foot-r">16 / 24</p>
+<aside>Ablation cho thấy phần tăng độ chính xác chủ yếu đến từ Cross-Encoder Re-ranker. Chỉ riêng BM25 cộng Re-ranker đã đạt Recall@5 bằng 0.869, tăng 11.7 điểm phần trăm, p bằng 0.016. Lý do là tài liệu doanh nghiệp xây dựng có nhiều mã màn hình như SCREEN-007 và nhãn tiếng Nhật cố định, nên BM25 bắt chính xác văn bản gốc, sau đó Re-ranker sắp xếp lại để đưa đoạn đúng lên đầu. Hybrid không re-rank chỉ tăng 2.1 điểm phần trăm.</aside>
+</section>

@@ -1,0 +1,26 @@
+<section id="gold" data-transition="fade">
+<x-shape kind="rect" style="position:absolute;left:0;top:0;width:1344px;height:12px;background:#0A63B0"></x-shape>
+<x-shape kind="rect" style="position:absolute;left:1344px;top:0;width:288px;height:12px;background:#F37021"></x-shape>
+<x-shape kind="rect" style="position:absolute;left:1632px;top:0;width:288px;height:12px;background:#12A84B"></x-shape>
+<img class="logo" src="/_blob/23abdc99365c8b58c54a2d05a8896694" alt="Logo Đại học FPT" width="184" height="72">
+<p class="eyebrow">3 · Bộ kiểm thử độc lập (held-out)</p>
+<h2>68 câu hỏi gắn nhãn thủ công, không dùng LLM sinh câu hỏi</h2>
+<div style="display:flex;gap:40px">
+<div style="width:600px;display:flex;flex-direction:column;gap:24px">
+<div class="card"><p class="num">68</p><p class="lab">câu hỏi do tác giả soạn 100% thủ công, bằng cách đọc 5 tài liệu nguồn</p></div>
+<div class="card"><h3>Chốt đáp án trước khi thử nghiệm</h3><p>Câu hỏi và đáp án chuẩn đã được commit lên Git (<b>364b369</b>) trước khi chạy bất kỳ thử nghiệm nào, nên không thể sửa nhãn theo kết quả. 52 câu có đáp án đều được đối soát tự động với kho tài liệu (ground_check).</p></div>
+</div>
+<div class="card" style="flex:1">
+<h3>Phân loại 68 câu</h3>
+<div style="display:flex;align-items:center;gap:20px;margin-top:28px"><p style="width:290px;margin:0;font-size:28px;color:#14243D">Lookup</p><div class="bar" style="width:560px;background:#0A63B0"></div><p style="margin:0;font-size:28px;font-weight:700;color:#0B2A5B">30</p></div>
+<div style="display:flex;align-items:center;gap:20px;margin-top:26px"><p style="width:290px;margin:0;font-size:28px;color:#14243D">Aggregate</p><div class="bar" style="width:149px;background:#0A63B0"></div><p style="margin:0;font-size:28px;font-weight:700;color:#0B2A5B">8</p></div>
+<div style="display:flex;align-items:center;gap:20px;margin-top:26px"><p style="width:290px;margin:0;font-size:28px;color:#14243D">Date</p><div class="bar" style="width:75px;background:#0A63B0"></div><p style="margin:0;font-size:28px;font-weight:700;color:#0B2A5B">4</p></div>
+<div style="display:flex;align-items:center;gap:20px;margin-top:26px"><p style="width:290px;margin:0;font-size:28px;color:#14243D">Multi-turn</p><div class="bar" style="width:187px;background:#0A63B0"></div><p style="margin:0;font-size:28px;font-weight:700;color:#0B2A5B">10</p></div>
+<div style="display:flex;align-items:center;gap:20px;margin-top:26px"><p style="width:290px;margin:0;font-size:28px;color:#14243D">Out-of-scope</p><div class="bar" style="width:299px;background:#F37021"></div><p style="margin:0;font-size:28px;font-weight:700;color:#B8480A">16</p></div>
+<p style="margin:30px 0 0;font-size:26px;color:#52627A">Xanh: 52 câu có đáp án trong tài liệu. Cam: 16 câu không có đáp án (gọi là câu bẫy), dùng để kiểm thử cơ chế từ chối (Abstention Guardrail) và chống bịa thông tin.</p>
+</div>
+</div>
+<p class="foot-l">Dương Hồng Quân · Modular RAG cho Construction DX</p>
+<p class="foot-r">11 / 24</p>
+<aside>Tập kiểm thử gồm 68 câu do chính em soạn thủ công sau khi đọc 5 tài liệu nguồn, không dùng LLM sinh câu hỏi để tránh thiên vị. Bộ câu hỏi và đáp án chuẩn đã được commit lên Git, commit 364b369, trước khi chạy bất kỳ thử nghiệm nào, nên em không thể chỉnh nhãn theo kết quả; đây là đánh giá held-out. Có 52 câu có đáp án: 30 lookup, 8 aggregate, 4 date và 10 multi-turn; tất cả được đối soát tự động. 16 câu còn lại không có đáp án trong tài liệu, dùng để kiểm tra khả năng từ chối, ngăn hallucination.</aside>
+</section>
