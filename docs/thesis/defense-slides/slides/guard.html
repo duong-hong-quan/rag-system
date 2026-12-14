@@ -1,0 +1,23 @@
+<section id="guard" data-transition="fade">
+<x-shape kind="rect" style="position:absolute;left:0;top:0;width:1344px;height:12px;background:#0A63B0"></x-shape>
+<x-shape kind="rect" style="position:absolute;left:1344px;top:0;width:288px;height:12px;background:#F37021"></x-shape>
+<x-shape kind="rect" style="position:absolute;left:1632px;top:0;width:288px;height:12px;background:#12A84B"></x-shape>
+<img class="logo" src="/_blob/23abdc99365c8b58c54a2d05a8896694" alt="Logo Đại học FPT" width="184" height="72">
+<p class="eyebrow">4 · Chỉ số đánh giá</p>
+<h2>Guardrail từ chối: Double Sigmoid Score</h2>
+<div class="fbox" style="margin-bottom:24px;justify-content:space-between;padding:20px 36px"><img src="/_blob/41fa64c56e2783e24f8e11852165c01e" alt="Điểm tin cậy s_top bằng sigma của sigma logit, nằm trong khoảng 0.5 đến 0.731" width="970" height="61" style="width:970px;height:61px"><img src="/_blob/28649e153153b470f18b565ba556cbb2" alt="Từ chối khi s_top nhỏ hơn tau, tau bằng 0.51" width="569" height="61" style="width:569px;height:61px"></div><div class="card" style="margin-bottom:24px">
+<h3>Điểm tin cậy bị nén vào khoảng (0.5, 0.731)</h3>
+<div style="position:relative;width:1560px;height:150px;margin-top:10px">
+<x-shape kind="rect" style="position:absolute;left:0;top:50px;width:70px;height:36px;background:#F37021"></x-shape>
+<x-shape kind="rect" style="position:absolute;left:70px;top:50px;width:1490px;height:36px;background:#0A63B0"></x-shape>
+<p style="position:absolute;left:0;top:96px;width:160px;margin:0;font-size:24px;color:#14243D">0.500</p>
+<p style="position:absolute;left:1360px;top:96px;width:200px;margin:0;font-size:24px;color:#14243D;text-align:right">0.731</p>
+<p style="position:absolute;left:0;top:0;width:700px;margin:0;font-size:24px;font-weight:700;color:#B8480A">τ = 0.51: dưới ngưỡng thì từ chối</p>
+<p style="position:absolute;left:700px;top:0;width:860px;margin:0;font-size:24px;font-weight:700;color:#0B2A5B;text-align:right">Trên ngưỡng: chuyển câu hỏi sang LLM</p>
+</div>
+</div>
+<div class="row"><div class="card"><h3>Ngưỡng rất nhạy</h3><p>Hàm nén ép điểm vào khoảng hẹp: chỉ cần dịch ngưỡng từ 0.50 lên 0.53 là số câu bị từ chối thay đổi rõ rệt.</p></div><div class="card"><h3>Ngắt mạch sớm</h3><p>Khi từ chối, hệ thống không gọi API LLM, nên tiết kiệm chi phí và thời gian xử lý.</p></div></div>
+<p class="foot-l">Dương Hồng Quân · Modular RAG cho Construction DX</p>
+<p class="foot-r">14 / 24</p>
+<aside>Guardrail dùng điểm của đoạn xếp hạng đầu sau Cross-Encoder. Điểm này đi qua hai lần sigmoid nên bị nén vào khoảng từ 0.5 đến 0.731, làm cho ngưỡng τ bằng 0.51 rất nhạy: dịch ngưỡng một chút là số câu bị từ chối thay đổi nhiều. Điểm dưới ngưỡng thì hệ thống từ chối trả lời và ngắt mạch ngay, không gọi LLM, giúp giảm chi phí. Em sẽ trình bày độ nhạy của ngưỡng này ở phần kết quả.</aside>
+</section>

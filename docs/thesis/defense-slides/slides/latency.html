@@ -1,0 +1,26 @@
+<section id="latency" data-transition="fade">
+<x-shape kind="rect" style="position:absolute;left:0;top:0;width:1344px;height:12px;background:#0A63B0"></x-shape>
+<x-shape kind="rect" style="position:absolute;left:1344px;top:0;width:288px;height:12px;background:#F37021"></x-shape>
+<x-shape kind="rect" style="position:absolute;left:1632px;top:0;width:288px;height:12px;background:#12A84B"></x-shape>
+<img class="logo" src="/_blob/23abdc99365c8b58c54a2d05a8896694" alt="Logo Đại học FPT" width="184" height="72">
+<p class="eyebrow">5 · Độ trễ theo từng tầng · mục tiêu O4</p>
+<h2>Re-ranker và LLM chiếm 93.4% thời gian xử lý</h2>
+<table class="tight">
+<tr><th>Tầng xử lý</th><th>N</th><th>P50 (s)</th><th>P95 (s)</th><th>% thời gian</th></tr>
+<tr><td>Query Rewriting (rule-based)</td><td>54</td><td>0.00</td><td>0.00</td><td>0.0%</td></tr>
+<tr><td>Hybrid Retrieval (BM25 + bge-m3)</td><td>54</td><td>0.17</td><td>0.20</td><td>1.6%</td></tr>
+<tr><td class="hl">Cross-Encoder Re-ranking (GPU)</td><td class="hl">54</td><td class="hl">4.86</td><td class="hl">4.99</td><td class="hl">46.9%</td></tr>
+<tr><td>Second-pass Retrieval (multi-turn)</td><td>10</td><td>5.00</td><td>5.56</td><td>—</td></tr>
+<tr><td class="hl">LLM Generation (gemini-3-flash-preview)</td><td class="hl">54</td><td class="hl">4.82</td><td class="hl">8.78</td><td class="hl">46.5%</td></tr>
+<tr><td><b>Tổng End-to-End (câu trả lời)</b></td><td>54</td><td><b>10.35</b></td><td>16.25</td><td>100.0%</td></tr>
+<tr><td><b>Tổng End-to-End (câu bị từ chối)</b></td><td>14</td><td><b>5.01</b></td><td>10.00</td><td>không gọi LLM</td></tr>
+</table>
+<div class="row" style="margin-top:24px">
+<div class="card" style="padding:20px 30px"><p class="txt"><b>GPU:</b> P50 = 10.35 s mỗi câu hỏi.</p></div>
+<div class="card" style="padding:20px 30px"><p class="txt"><b>CPU-only:</b> Re-ranking kéo dài lên 20.3 s.</p></div>
+<div class="card" style="padding:20px 30px"><p class="txt"><b>Bị từ chối:</b> giảm một nửa, 5.01 s.</p></div>
+</div>
+<p class="foot-l">Dương Hồng Quân · Modular RAG cho Construction DX</p>
+<p class="foot-r">20 / 24</p>
+<aside>Em đo độ trễ chi tiết theo năm tầng. Trên máy có GPU, thời gian trung vị là 10.35 giây mỗi câu hỏi. Hai tầng tốn thời gian nhất là Cross-Encoder Re-ranker, khoảng 4.86 giây, và LLM Generator, khoảng 4.82 giây; cộng lại chiếm 93.4% tổng thời gian. Truy xuất hybrid chỉ mất 0.17 giây. Trên máy chỉ có CPU, bước re-ranking kéo dài lên khoảng 20.3 giây. Khi guardrail từ chối, thời gian giảm còn 5.01 giây vì hệ thống không gọi LLM.</aside>
+</section>

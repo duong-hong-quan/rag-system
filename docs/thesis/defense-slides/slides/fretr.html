@@ -1,0 +1,12 @@
+<section id="fretr" data-transition="fade">
+<x-shape kind="rect" style="position:absolute;left:0;top:0;width:1344px;height:12px;background:#0A63B0"></x-shape>
+<x-shape kind="rect" style="position:absolute;left:1344px;top:0;width:288px;height:12px;background:#F37021"></x-shape>
+<x-shape kind="rect" style="position:absolute;left:1632px;top:0;width:288px;height:12px;background:#12A84B"></x-shape>
+<img class="logo" src="/_blob/23abdc99365c8b58c54a2d05a8896694" alt="Logo Đại học FPT" width="184" height="72">
+<p class="eyebrow">4 · Chỉ số đánh giá</p>
+<h2>Chỉ số tìm kiếm và hợp nhất thứ hạng</h2>
+<div class="frow"><div class="fl"><h3>Recall@K</h3><p>Tỷ lệ đoạn chứa đáp án chuẩn có mặt trong Top K. Dùng K = 5.</p></div><div class="fr"><div class="fbox"><img src="/_blob/90be97f4e58ce3e654cdd706f81f9555" alt="Recall@K bằng trung bình theo câu hỏi của tỷ số giữa số đoạn đúng trong Top K và số đoạn chuẩn" width="640" height="109" style="width:640px;height:109px"></div><p class="note">Q: tập câu hỏi có đáp án · R(K): Top K trả về · G: các đoạn chứa đáp án chuẩn</p></div></div><div class="frow"><div class="fl"><h3>MRR</h3><p>Nghịch đảo thứ hạng của đoạn đúng đầu tiên; bằng 0 nếu không có trong Top 50.</p></div><div class="fr"><div class="fbox"><img src="/_blob/f3a051c6eb21958e7f6c2098ac5d533c" alt="MRR bằng trung bình nghịch đảo thứ hạng của đoạn đúng đầu tiên" width="446" height="105" style="width:446px;height:105px"></div></div></div><div class="frow"><div class="fl"><h3>Reciprocal Rank Fusion</h3><p>Gộp kết quả BM25 (lex) và Dense (bge-m3).</p></div><div class="fr"><div class="fbox"><img src="/_blob/f78f33c3701fcadc1472b0a27bb5bc9b" alt="Điểm RRF bằng tổng theo từng bộ truy hồi của w nhân chỉ báo chia k cộng thứ hạng" width="749" height="105" style="width:749px;height:105px"></div><p class="note">Cấu hình tối ưu: k = 20, w_lex = 1.0, w_dense = 0.5</p></div></div>
+<p class="foot-l">Dương Hồng Quân · Modular RAG cho Construction DX</p>
+<p class="foot-r">12 / 24</p>
+<aside>Về tìm kiếm, em dùng ba khái niệm. Recall@5 đo tỷ lệ đoạn chứa đáp án chuẩn nằm trong năm kết quả đầu. MRR đo nghịch đảo thứ hạng của đoạn đúng đầu tiên; nếu không thấy trong Top 50 thì bằng 0. Reciprocal Rank Fusion gộp danh sách BM25 và dense bge-m3, mỗi danh sách có trọng số riêng; cấu hình tối ưu là k bằng 20, trọng số lexical 1.0 và dense 0.5.</aside>
+</section>

@@ -1,0 +1,21 @@
+<section id="retr" data-transition="fade">
+<x-shape kind="rect" style="position:absolute;left:0;top:0;width:1344px;height:12px;background:#0A63B0"></x-shape>
+<x-shape kind="rect" style="position:absolute;left:1344px;top:0;width:288px;height:12px;background:#F37021"></x-shape>
+<x-shape kind="rect" style="position:absolute;left:1632px;top:0;width:288px;height:12px;background:#12A84B"></x-shape>
+<img class="logo" src="/_blob/23abdc99365c8b58c54a2d05a8896694" alt="Logo Đại học FPT" width="184" height="72">
+<p class="eyebrow">5 · Kết quả tìm kiếm · 52 câu có đáp án</p>
+<h2>Hybrid + Re-ranker cho kết quả tìm kiếm tốt nhất</h2>
+<table class="tight nw">
+<tr><th>Phương pháp</th><th>Recall@5</th><th>95% CI</th><th>MRR</th><th>95% CI</th><th>Δ Recall@5 vs BM25</th><th>p</th></tr>
+<tr><td>PostgreSQL Full-Text Search</td><td>0.669</td><td>[0.547, 0.782]</td><td>0.522</td><td>[0.426, 0.626]</td><td>−8.7 pp</td><td>0.08</td></tr>
+<tr><td>Okapi BM25 (baseline)</td><td>0.755</td><td>[0.649, 0.859]</td><td>0.646</td><td>[0.547, 0.748]</td><td>—</td><td>—</td></tr>
+<tr><td>Dense Retrieval (bge-m3)</td><td>0.680</td><td>[0.568, 0.792]</td><td>0.596</td><td>[0.495, 0.713]</td><td>−7.5 pp</td><td>0.17</td></tr>
+<tr><td>Hybrid RRF (chưa re-rank)</td><td>0.776</td><td>[0.681, 0.870]</td><td>0.657</td><td>[0.565, 0.758]</td><td>+2.1 pp</td><td>0.41</td></tr>
+<tr><td class="hl">Hybrid + Cross-Encoder (đề xuất)</td><td class="hl">0.860</td><td class="hl">[0.774, 0.939]</td><td class="hl">0.770</td><td class="hl">[0.682, 0.863]</td><td class="hl">+10.5 pp</td><td class="hl">0.046</td></tr>
+<tr><td>Hybrid + Re-ranker (rewrite)</td><td>0.855</td><td>[0.770, 0.934]</td><td>0.771</td><td>[0.680, 0.861]</td><td>+10.0 pp</td><td>0.048</td></tr>
+</table>
+<p class="call" style="margin-top:28px">Recall@5 = <b>0.860</b>, MRR = <b>0.770</b>: tăng <b>+10.5 pp</b> so với BM25 và <b>+19.1 pp</b> so với PostgreSQL FTS, đạt mục tiêu O2. Khoảng tin cậy còn rộng vì chỉ có 52 câu có đáp án.</p>
+<p class="foot-l">Dương Hồng Quân · Modular RAG cho Construction DX</p>
+<p class="foot-r">15 / 24</p>
+<aside>Đây là kết quả tìm kiếm trên 52 câu có đáp án. Pipeline đề xuất, Hybrid cộng Cross-Encoder Re-ranker, đạt Recall@5 bằng 0.860 và MRR bằng 0.770. So với BM25 chuẩn là tăng 10.5 điểm phần trăm, p bằng 0.046; so với PostgreSQL full-text search là tăng 19.1 điểm phần trăm. Dense retrieval một mình và hybrid chưa re-rank chưa cho cải thiện có ý nghĩa thống kê. Kết quả đạt mục tiêu O2: Recall@5 từ 0.85 và MRR từ 0.75.</aside>
+</section>

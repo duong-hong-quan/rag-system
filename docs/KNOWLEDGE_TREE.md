@@ -257,7 +257,679 @@ Auto-generated — do not edit by hand.
 ├── .claude/
 │   └── worktrees/
 │       └── security-scan/
-│           └── 
+│           ├── .agents/
+│           │   └── skills/
+│           │       └── security-audit/
+│           │           └── SKILL.md
+│           ├── .githooks/
+│           │   └── pre-commit
+│           ├── .github/
+│           │   └── workflows/
+│           │       ├── ci.yml
+│           │       └── deploy.yml
+│           ├── backend/
+│           │   ├── alembic/
+│           │   │   ├── versions/
+│           │   │   │   ├── 0001_initial.py
+│           │   │   │   ├── 0002_projects_and_versions.py
+│           │   │   │   ├── 0003_conversations_and_chat_messages.py
+│           │   │   │   ├── 0004_add_project_id_to_conversations.py
+│           │   │   │   ├── 0005_openproject_tables.py
+│           │   │   │   ├── 0006_project_members.py
+│           │   │   │   ├── 0007_openproject_wireguard_conf.py
+│           │   │   │   ├── 0008_op_sync_cascade.py
+│           │   │   │   ├── 0009_chunks_fts_gin_index.py
+│           │   │   │   ├── 0010_notifications.py
+│           │   │   │   ├── 0011_chunk_metadata.py
+│           │   │   │   ├── 0012_users_and_audit_logs.py
+│           │   │   │   ├── 0013_system_settings.py
+│           │   │   │   ├── 0014_resource_policies.py
+│           │   │   │   ├── 0015_add_created_by_email.py
+│           │   │   │   ├── 0016_access_tags_table.py
+│           │   │   │   ├── 0017_refresh_tokens_table.py
+│           │   │   │   └── 0018_embedding_dim_hnsw.py
+│           │   │   ├── env.py
+│           │   │   └── script.py.mako
+│           │   ├── src/
+│           │   │   └── ragapp/
+│           │   │       ├── api/
+│           │   │       │   ├── middleware/
+│           │   │       │   │   ├── __init__.py
+│           │   │       │   │   ├── logging.py
+│           │   │       │   │   └── security.py
+│           │   │       │   ├── routes/
+│           │   │       │   │   ├── __init__.py
+│           │   │       │   │   └── health.py
+│           │   │       │   ├── schemas/
+│           │   │       │   │   ├── __init__.py
+│           │   │       │   │   ├── export.py
+│           │   │       │   │   ├── feedback.py
+│           │   │       │   │   └── query.py
+│           │   │       │   ├── __init__.py
+│           │   │       │   └── deps.py
+│           │   │       ├── core/
+│           │   │       │   ├── __init__.py
+│           │   │       │   ├── config.py
+│           │   │       │   ├── db.py
+│           │   │       │   ├── logging.py
+│           │   │       │   ├── policy_engine.py
+│           │   │       │   ├── rbac.py
+│           │   │       │   └── security.py
+│           │   │       ├── embedding/
+│           │   │       │   ├── __init__.py
+│           │   │       │   ├── base.py
+│           │   │       │   └── sbert_embedder.py
+│           │   │       ├── evaluation/
+│           │   │       │   ├── human_eval/
+│           │   │       │   │   ├── __init__.py
+│           │   │       │   │   ├── kappa.py
+│           │   │       │   │   ├── rubric.py
+│           │   │       │   │   └── sampler.py
+│           │   │       │   ├── __init__.py
+│           │   │       │   ├── ablations.py
+│           │   │       │   ├── abstention.py
+│           │   │       │   ├── citation_eval.py
+│           │   │       │   ├── dataset_builder.py
+│           │   │       │   ├── dataset_tools.py
+│           │   │       │   ├── ground_check.py
+│           │   │       │   ├── harness.py
+│           │   │       │   ├── ingest_corpus.py
+│           │   │       │   ├── injection_eval.py
+│           │   │       │   ├── make_report.py
+│           │   │       │   ├── ragas_eval.py
+│           │   │       │   ├── ragas_run.py
+│           │   │       │   ├── resolve_gold.py
+│           │   │       │   ├── retrieval_metrics.py
+│           │   │       │   ├── run_experiments.py
+│           │   │       │   ├── stats.py
+│           │   │       │   └── synthesize_queries.py
+│           │   │       ├── export/
+│           │   │       │   ├── __init__.py
+│           │   │       │   └── service.py
+│           │   │       ├── feedback/
+│           │   │       │   ├── __init__.py
+│           │   │       │   └── service.py
+│           │   │       ├── generation/
+│           │   │       │   ├── __init__.py
+│           │   │       │   ├── guardrail.py
+│           │   │       │   └── service.py
+│           │   │       ├── modules/
+│           │   │       │   ├── auth/
+│           │   │       │   │   ├── __init__.py
+│           │   │       │   │   ├── admin_router.py
+│           │   │       │   │   ├── cookies.py
+│           │   │       │   │   ├── models.py
+│           │   │       │   │   ├── repository.py
+│           │   │       │   │   ├── router.py
+│           │   │       │   │   ├── schemas.py
+│           │   │       │   │   ├── security.py
+│           │   │       │   │   ├── security_repository.py
+│           │   │       │   │   ├── seed.py
+│           │   │       │   │   └── set_password.py
+│           │   │       │   ├── citations/
+│           │   │       │   │   ├── __init__.py
+│           │   │       │   │   ├── formatter.py
+│           │   │       │   │   ├── locator.py
+│           │   │       │   │   ├── mapper.py
+│           │   │       │   │   ├── schemas.py
+│           │   │       │   │   ├── sheet_grid.py
+│           │   │       │   │   └── verifier.py
+│           │   │       │   ├── conversations/
+│           │   │       │   │   ├── __init__.py
+│           │   │       │   │   ├── access.py
+│           │   │       │   │   ├── models.py
+│           │   │       │   │   ├── repository.py
+│           │   │       │   │   ├── router.py
+│           │   │       │   │   └── schemas.py
+│           │   │       │   ├── export/
+│           │   │       │   │   ├── __init__.py
+│           │   │       │   │   └── router.py
+│           │   │       │   ├── feedback/
+│           │   │       │   │   ├── __init__.py
+│           │   │       │   │   └── router.py
+│           │   │       │   ├── generation/
+│           │   │       │   │   ├── __init__.py
+│           │   │       │   │   ├── anthropic_provider.py
+│           │   │       │   │   ├── base.py
+│           │   │       │   │   ├── factory.py
+│           │   │       │   │   ├── gemini_provider.py
+│           │   │       │   │   ├── openai_provider.py
+│           │   │       │   │   ├── prompt_builder.py
+│           │   │       │   │   └── stub_provider.py
+│           │   │       │   ├── identity_project/
+│           │   │       │   │   ├── __init__.py
+│           │   │       │   │   ├── models.py
+│           │   │       │   │   ├── repository.py
+│           │   │       │   │   ├── router.py
+│           │   │       │   │   └── schemas.py
+│           │   │       │   ├── ingestion/
+│           │   │       │   │   ├── chunking/
+│           │   │       │   │   │   ├── base.py
+│           │   │       │   │   │   ├── fixed_window.py
+│           │   │       │   │   │   ├── hierarchical_semantic.py
+│           │   │       │   │   │   └── structure_aware.py
+│           │   │       │   │   ├── converters/
+│           │   │       │   │   │   ├── __init__.py
+│           │   │       │   │   │   └── excel_to_pdf.py
+│           │   │       │   │   ├── metadata/
+│           │   │       │   │   │   ├── __init__.py
+│           │   │       │   │   │   ├── access_tags.py
+│           │   │       │   │   │   └── extractor.py
+│           │   │       │   │   ├── parsers/
+│           │   │       │   │   │   ├── base.py
+│           │   │       │   │   │   ├── docx_parser.py
+│           │   │       │   │   │   ├── markdown_parser.py
+│           │   │       │   │   │   ├── pdf_parser.py
+│           │   │       │   │   │   ├── registry.py
+│           │   │       │   │   │   ├── text_parser.py
+│           │   │       │   │   │   ├── xlsx_layout.py
+│           │   │       │   │   │   └── xlsx_parser.py
+│           │   │       │   │   ├── __init__.py
+│           │   │       │   │   ├── ir.py
+│           │   │       │   │   ├── jobs.py
+│           │   │       │   │   ├── models.py
+│           │   │       │   │   ├── pipeline.py
+│           │   │       │   │   ├── repository.py
+│           │   │       │   │   ├── router.py
+│           │   │       │   │   └── schemas.py
+│           │   │       │   ├── notifications/
+│           │   │       │   │   ├── __init__.py
+│           │   │       │   │   ├── models.py
+│           │   │       │   │   ├── repository.py
+│           │   │       │   │   ├── router.py
+│           │   │       │   │   └── schemas.py
+│           │   │       │   ├── openproject_sync/
+│           │   │       │   │   ├── __init__.py
+│           │   │       │   │   ├── formatter.py
+│           │   │       │   │   ├── jobs.py
+│           │   │       │   │   ├── models.py
+│           │   │       │   │   ├── openproject_client.py
+│           │   │       │   │   ├── router.py
+│           │   │       │   │   ├── scheduler.py
+│           │   │       │   │   ├── schemas.py
+│           │   │       │   │   └── sync_service.py
+│           │   │       │   ├── query_pipeline/
+│           │   │       │   │   ├── __init__.py
+│           │   │       │   │   ├── cache.py
+│           │   │       │   │   ├── citation_mapper.py
+│           │   │       │   │   ├── guardrail.py
+│           │   │       │   │   ├── intent_classifier.py
+│           │   │       │   │   ├── pipeline.py
+│           │   │       │   │   ├── router.py
+│           │   │       │   │   └── schemas.py
+│           │   │       │   └── retrieval/
+│           │   │       │       ├── __init__.py
+│           │   │       │       ├── access_filter.py
+│           │   │       │       ├── base.py
+│           │   │       │       ├── bm25_retriever.py
+│           │   │       │       ├── dense_retriever.py
+│           │   │       │       ├── fusion.py
+│           │   │       │       ├── hybrid_retriever.py
+│           │   │       │       ├── lexical_bm25.py
+│           │   │       │       ├── lexical_factory.py
+│           │   │       │       ├── models.py
+│           │   │       │       ├── passage_factory.py
+│           │   │       │       ├── repository.py
+│           │   │       │       ├── stub_retriever.py
+│           │   │       │       └── tokenizer.py
+│           │   │       ├── orchestration/
+│           │   │       │   ├── __init__.py
+│           │   │       │   └── factory.py
+│           │   │       ├── persistence/
+│           │   │       │   ├── models/
+│           │   │       │   │   ├── __init__.py
+│           │   │       │   │   ├── chunk.py
+│           │   │       │   │   ├── conversation.py
+│           │   │       │   │   ├── document.py
+│           │   │       │   │   ├── document_version.py
+│           │   │       │   │   ├── eval_record.py
+│           │   │       │   │   ├── feedback.py
+│           │   │       │   │   └── project.py
+│           │   │       │   ├── repositories/
+│           │   │       │   │   ├── __init__.py
+│           │   │       │   │   └── feedback_repo.py
+│           │   │       │   ├── __init__.py
+│           │   │       │   └── db.py
+│           │   │       ├── reranking/
+│           │   │       │   ├── __init__.py
+│           │   │       │   ├── base.py
+│           │   │       │   ├── colbert_reranker.py
+│           │   │       │   ├── cross_encoder_reranker.py
+│           │   │       │   └── identity_reranker.py
+│           │   │       ├── rewriting/
+│           │   │       │   ├── __init__.py
+│           │   │       │   ├── base.py
+│           │   │       │   ├── llm_rewriter.py
+│           │   │       │   └── prompt_rewriter.py
+│           │   │       ├── storage/
+│           │   │       │   ├── __init__.py
+│           │   │       │   └── s3_storage.py
+│           │   │       ├── telemetry/
+│           │   │       │   ├── __init__.py
+│           │   │       │   ├── metrics.py
+│           │   │       │   └── tracing.py
+│           │   │       ├── testing/
+│           │   │       │   ├── __init__.py
+│           │   │       │   └── live_e2e_server.py
+│           │   │       ├── __init__.py
+│           │   │       └── main.py
+│           │   ├── tests/
+│           │   │   ├── integration/
+│           │   │   │   ├── __init__.py
+│           │   │   │   ├── test_conversations_api.py
+│           │   │   │   ├── test_live_e2e_harness.py
+│           │   │   │   └── test_query_api.py
+│           │   │   └── unit/
+│           │   │       ├── __init__.py
+│           │   │       ├── test_access_filter.py
+│           │   │       ├── test_auth.py
+│           │   │       ├── test_auth_tokens_and_security.py
+│           │   │       ├── test_bm25_cache.py
+│           │   │       ├── test_chunk_and_document_repositories.py
+│           │   │       ├── test_chunking_edges.py
+│           │   │       ├── test_citation_formatting.py
+│           │   │       ├── test_citation_mapper.py
+│           │   │       ├── test_citation_verifier.py
+│           │   │       ├── test_config_security.py
+│           │   │       ├── test_content_disposition.py
+│           │   │       ├── test_cross_encoder_head.py
+│           │   │       ├── test_dataset_tools.py
+│           │   │       ├── test_document_tag_access.py
+│           │   │       ├── test_endpoint_auth.py
+│           │   │       ├── test_eval_stats.py
+│           │   │       ├── test_excel_pdf_engines.py
+│           │   │       ├── test_excel_to_pdf.py
+│           │   │       ├── test_fixed_window_chunker.py
+│           │   │       ├── test_followup_context.py
+│           │   │       ├── test_fusion.py
+│           │   │       ├── test_gemini_fallback_switch.py
+│           │   │       ├── test_gemini_provider.py
+│           │   │       ├── test_guardrail.py
+│           │   │       ├── test_header_identity.py
+│           │   │       ├── test_health_ready.py
+│           │   │       ├── test_human_eval_sampler.py
+│           │   │       ├── test_ingestion_jobs.py
+│           │   │       ├── test_ingestion_pipeline_flow.py
+│           │   │       ├── test_ingestion_router_endpoints.py
+│           │   │       ├── test_injection_eval.py
+│           │   │       ├── test_intent_classifier.py
+│           │   │       ├── test_lexical_factory.py
+│           │   │       ├── test_llm_provider_adapters.py
+│           │   │       ├── test_make_report.py
+│           │   │       ├── test_notifications.py
+│           │   │       ├── test_openproject_sync.py
+│           │   │       ├── test_parsers_and_job_tracker.py
+│           │   │       ├── test_pdf_docx_structure.py
+│           │   │       ├── test_pipeline_k_policy.py
+│           │   │       ├── test_policy_resource.py
+│           │   │       ├── test_project_permissions.py
+│           │   │       ├── test_project_tags_and_members.py
+│           │   │       ├── test_prompt_rewriter.py
+│           │   │       ├── test_query_cache_and_resilience.py
+│           │   │       ├── test_query_router_flow.py
+│           │   │       ├── test_query_scope.py
+│           │   │       ├── test_rerank_query.py
+│           │   │       ├── test_resolve_gold_and_ground_check.py
+│           │   │       ├── test_retrievers_and_tokenizer.py
+│           │   │       ├── test_sbert_embedder_prefix.py
+│           │   │       ├── test_security_hardening.py
+│           │   │       ├── test_sheet_grid.py
+│           │   │       ├── test_superadmin_auth.py
+│           │   │       ├── test_xlsx_index_mode.py
+│           │   │       ├── test_xlsx_layout.py
+│           │   │       ├── test_xlsx_media_extraction.py
+│           │   │       ├── test_xlsx_parser.py
+│           │   │       └── test_xlsx_xml_safety.py
+│           │   ├── .env.example
+│           │   ├── alembic.ini
+│           │   └── pyproject.toml
+│           ├── docs/
+│           │   ├── openapi/
+│           │   │   └── README.md
+│           │   ├── thesis/
+│           │   │   ├── figures/
+│           │   │   │   ├── fpt_logo.png
+│           │   │   │   ├── ui_abstain.png
+│           │   │   │   ├── ui_abstain_crop.png
+│           │   │   │   ├── ui_chat_citation.png
+│           │   │   │   └── ui_chat_citation_crop.png
+│           │   │   ├── DEFENSE_SLIDES.pptx
+│           │   │   ├── PRESENTATION_OUTLINE.md
+│           │   │   ├── STUDY_GUIDE.md
+│           │   │   ├── STUDY_GUIDE.pdf
+│           │   │   ├── STUDY_GUIDE_DEEP.md
+│           │   │   ├── STUDY_GUIDE_DEEP.pdf
+│           │   │   ├── proposal.tex
+│           │   │   ├── report.pdf
+│           │   │   └── report.tex
+│           │   ├── CODING_RULES.md
+│           │   ├── DATASET.md
+│           │   ├── DATA_INTAKE.md
+│           │   ├── EVAL_PROTOCOL.md
+│           │   ├── KNOWLEDGE_TREE.md
+│           │   ├── LEGACY_MODULE_MAP.md
+│           │   ├── REPRODUCE.md
+│           │   ├── THESIS_VS_CODE.md
+│           │   ├── THREAT_MODEL.md
+│           │   └── VPS_DEPLOYMENT_GUIDE.md
+│           ├── eval/
+│           │   ├── ci_mini_corpus/
+│           │   │   ├── README.md
+│           │   │   └── sample_policy.md
+│           │   ├── datasets/
+│           │   │   ├── annotations/
+│           │   │   │   ├── GUIDELINES.md
+│           │   │   │   ├── test_annotator1_claude-opus-5.5.jsonl
+│           │   │   │   └── test_annotator2_human.jsonl
+│           │   │   ├── authoring/
+│           │   │   │   └── author_silver.py
+│           │   │   ├── build_dataset.py
+│           │   │   ├── corpus_manifest.json
+│           │   │   ├── dev.jsonl
+│           │   │   ├── injection_cases.jsonl
+│           │   │   ├── queries.jsonl
+│           │   │   ├── queries_seed.example.jsonl
+│           │   │   ├── queries_silver.jsonl
+│           │   │   ├── rq2_sample20.jsonl
+│           │   │   └── test.jsonl
+│           │   ├── loadtest/
+│           │   │   └── locustfile.py
+│           │   ├── reports/
+│           │   │   └── .gitkeep
+│           │   ├── results/
+│           │   │   └── phase3_2026-11-21/
+│           │   │       ├── scripts/
+│           │   │       │   ├── diag_rewrite.py
+│           │   │       │   ├── dump_candidates.py
+│           │   │       │   ├── probe.py
+│           │   │       │   ├── probe2.py
+│           │   │       │   ├── rerank_dev.sh
+│           │   │       │   ├── rerank_gpu.py
+│           │   │       │   └── sweep_native.sh
+│           │   │       ├── README.md
+│           │   │       ├── abstention_test.json
+│           │   │       ├── bge_sweep_k60_wd0.7.json
+│           │   │       ├── bge_sweep_k60_wd1.0.json
+│           │   │       ├── diag_rewrite_dev.txt
+│           │   │       ├── failure_analysis_dev_hybrid.json
+│           │   │       ├── final_test_rerank.json
+│           │   │       ├── human_answer_ratings.json
+│           │   │       ├── ingest.json
+│           │   │       ├── latency_sequential.json
+│           │   │       ├── load_pipeline_norerank.json
+│           │   │       ├── load_pipeline_rerank.json
+│           │   │       ├── minilm_sweep_k20_wd0.5.json
+│           │   │       ├── minilm_sweep_k20_wd1.0.json
+│           │   │       ├── minilm_sweep_k60_wd0.2.json
+│           │   │       ├── minilm_sweep_k60_wd0.3.json
+│           │   │       ├── minilm_sweep_k60_wd0.5.json
+│           │   │       ├── minilm_sweep_k60_wd1.0.json
+│           │   │       ├── native_dev_k20_wd0.5.json
+│           │   │       ├── native_dev_k20_wd1.0.json
+│           │   │       ├── native_dev_k60_wd0.3.json
+│           │   │       ├── native_dev_k60_wd0.5.json
+│           │   │       ├── native_dev_k60_wd0.7.json
+│           │   │       ├── native_dev_k60_wd1.0.json
+│           │   │       ├── native_resolve_dev.json
+│           │   │       ├── native_resolve_test.json
+│           │   │       ├── native_test_final.json
+│           │   │       ├── rerank_dev_bge-reranker-v2-m3.json
+│           │   │       ├── rerank_dev_mmarco-mMiniLMv2-L12-H384-v1.json
+│           │   │       ├── resolve_gold.json
+│           │   │       ├── retrieval_dev.json
+│           │   │       ├── retrieval_test.json
+│           │   │       ├── review_agreement.json
+│           │   │       ├── rq2_claude_judge.json
+│           │   │       └── tau_calibration_dev.json
+│           │   └── scripts/
+│           │       ├── claim_evidence.py
+│           │       ├── export_results.py
+│           │       ├── load_pipeline.py
+│           │       ├── make_review_sheets.py
+│           │       ├── review_agreement.py
+│           │       ├── rq2_claude_judgments.py
+│           │       └── rq2_daily.sh
+│           ├── frontend/
+│           │   ├── e2e/
+│           │   │   ├── helpers/
+│           │   │   │   └── ui-audit.ts
+│           │   │   ├── auth-and-startup.spec.ts
+│           │   │   ├── chat-and-citations.spec.ts
+│           │   │   ├── documents-and-ingest.spec.ts
+│           │   │   ├── ingest-to-rag.live.spec.ts
+│           │   │   ├── members-and-admin.spec.ts
+│           │   │   ├── rbac-route-guards.spec.ts
+│           │   │   ├── resilience-and-ux.spec.ts
+│           │   │   └── shell-theme-i18n.spec.ts
+│           │   ├── public/
+│           │   │   ├── vendor/
+│           │   │   │   └── pdfjs/
+│           │   │   │       └── pdf.worker.min.mjs
+│           │   │   ├── logo-icon.svg
+│           │   │   └── logo.svg
+│           │   ├── src/
+│           │   │   ├── app/
+│           │   │   │   ├── admin/
+│           │   │   │   │   └── page.tsx
+│           │   │   │   ├── chat/
+│           │   │   │   │   └── page.tsx
+│           │   │   │   ├── documents/
+│           │   │   │   │   └── page.tsx
+│           │   │   │   ├── ingest/
+│           │   │   │   │   └── page.tsx
+│           │   │   │   ├── login/
+│           │   │   │   │   └── page.tsx
+│           │   │   │   ├── members/
+│           │   │   │   │   └── page.tsx
+│           │   │   │   ├── playground/
+│           │   │   │   │   └── page.tsx
+│           │   │   │   ├── settings/
+│           │   │   │   │   └── page.tsx
+│           │   │   │   ├── error.tsx
+│           │   │   │   ├── favicon.ico
+│           │   │   │   ├── layout.tsx
+│           │   │   │   ├── not-found.tsx
+│           │   │   │   └── page.tsx
+│           │   │   ├── hooks/
+│           │   │   │   ├── useChatQuery.ts
+│           │   │   │   ├── useConversations.ts
+│           │   │   │   └── useProjects.ts
+│           │   │   ├── i18n/
+│           │   │   │   └── i18n.ts
+│           │   │   ├── lib/
+│           │   │   │   └── theme/
+│           │   │   │       ├── AntdProvider.tsx
+│           │   │   │       ├── ThemeProvider.tsx
+│           │   │   │       └── tokens.ts
+│           │   │   ├── modules/
+│           │   │   │   ├── auth/
+│           │   │   │   │   ├── api/
+│           │   │   │   │   │   └── authApi.ts
+│           │   │   │   │   ├── store/
+│           │   │   │   │   │   └── authSlice.ts
+│           │   │   │   │   └── types.ts
+│           │   │   │   ├── chat/
+│           │   │   │   │   ├── api/
+│           │   │   │   │   │   └── queryApi.ts
+│           │   │   │   │   ├── components/
+│           │   │   │   │   │   ├── AbstentionNotice.tsx
+│           │   │   │   │   │   ├── ConfidenceBadge.tsx
+│           │   │   │   │   │   ├── ExportButton.tsx
+│           │   │   │   │   │   ├── FeedbackControls.tsx
+│           │   │   │   │   │   ├── MessageActions.tsx
+│           │   │   │   │   │   ├── QueryInput.tsx
+│           │   │   │   │   │   └── TabularSnippetViewer.tsx
+│           │   │   │   │   └── hooks/
+│           │   │   │   │       └── useChatQuery.ts
+│           │   │   │   ├── citations/
+│           │   │   │   │   ├── components/
+│           │   │   │   │   │   ├── CitationBadges.tsx
+│           │   │   │   │   │   ├── CitationCard.tsx
+│           │   │   │   │   │   ├── CitationMarker.tsx
+│           │   │   │   │   │   ├── CitationPanel.tsx
+│           │   │   │   │   │   ├── CitationPreviewModal.tsx
+│           │   │   │   │   │   ├── ExportBundleModal.tsx
+│           │   │   │   │   │   ├── PdfPreview.tsx
+│           │   │   │   │   │   ├── SheetPreview.tsx
+│           │   │   │   │   │   ├── SnippetMarkdown.tsx
+│           │   │   │   │   │   └── SnippetTable.tsx
+│           │   │   │   │   ├── hooks/
+│           │   │   │   │   │   └── useSourceFileActions.ts
+│           │   │   │   │   ├── highlight.ts
+│           │   │   │   │   ├── markers.ts
+│           │   │   │   │   ├── normalizeCitation.ts
+│           │   │   │   │   └── registry.ts
+│           │   │   │   ├── conversations/
+│           │   │   │   │   ├── api/
+│           │   │   │   │   │   └── conversationApi.ts
+│           │   │   │   │   ├── components/
+│           │   │   │   │   │   ├── ConversationHistory.tsx
+│           │   │   │   │   │   └── ConversationListItem.tsx
+│           │   │   │   │   ├── hooks/
+│           │   │   │   │   │   └── useConversations.ts
+│           │   │   │   │   └── store/
+│           │   │   │   │       └── conversationSlice.ts
+│           │   │   │   ├── ingest/
+│           │   │   │   │   ├── api/
+│           │   │   │   │   │   └── ingestApi.ts
+│           │   │   │   │   └── components/
+│           │   │   │   │       ├── AccessTagBadge.tsx
+│           │   │   │   │       ├── DocumentUploadForm.tsx
+│           │   │   │   │       └── JobStatusBadge.tsx
+│           │   │   │   ├── members/
+│           │   │   │   │   └── api/
+│           │   │   │   │       └── membersApi.ts
+│           │   │   │   ├── notifications/
+│           │   │   │   │   ├── api/
+│           │   │   │   │   │   └── notificationsApi.ts
+│           │   │   │   │   └── components/
+│           │   │   │   │       └── NotificationPopover.tsx
+│           │   │   │   ├── openproject/
+│           │   │   │   │   ├── api/
+│           │   │   │   │   │   └── openprojectApi.ts
+│           │   │   │   │   ├── components/
+│           │   │   │   │   │   └── OpenProjectSyncCard.tsx
+│           │   │   │   │   └── hooks/
+│           │   │   │   │       └── useOpenProjectSync.ts
+│           │   │   │   ├── projects/
+│           │   │   │   │   ├── api/
+│           │   │   │   │   │   ├── documentApi.ts
+│           │   │   │   │   │   └── projectApi.ts
+│           │   │   │   │   ├── components/
+│           │   │   │   │   │   ├── DocumentHistoryList.tsx
+│           │   │   │   │   │   ├── DocumentVersionList.tsx
+│           │   │   │   │   │   ├── ProjectDropdown.tsx
+│           │   │   │   │   │   ├── ProjectModal.tsx
+│           │   │   │   │   │   └── ProjectSelector.tsx
+│           │   │   │   │   ├── hooks/
+│           │   │   │   │   │   ├── useProjectRole.ts
+│           │   │   │   │   │   └── useProjects.ts
+│           │   │   │   │   └── store/
+│           │   │   │   │       └── projectSlice.ts
+│           │   │   │   └── shared/
+│           │   │   │       ├── api/
+│           │   │   │       │   ├── client.ts
+│           │   │   │       │   ├── config.ts
+│           │   │   │       │   └── mockHandler.ts
+│           │   │   │       ├── auth/
+│           │   │   │       │   ├── PermissionContext.tsx
+│           │   │   │       │   └── permissions.ts
+│           │   │   │       ├── components/
+│           │   │   │       │   ├── ui/
+│           │   │   │       │   │   ├── Avatar.tsx
+│           │   │   │       │   │   ├── Badge.tsx
+│           │   │   │       │   │   ├── Button.tsx
+│           │   │   │       │   │   ├── Card.tsx
+│           │   │   │       │   │   ├── Divider.tsx
+│           │   │   │       │   │   ├── Select.tsx
+│           │   │   │       │   │   ├── Skeleton.tsx
+│           │   │   │       │   │   ├── Textarea.tsx
+│           │   │   │       │   │   └── Tooltip.tsx
+│           │   │   │       │   ├── AppLoadingScreen.tsx
+│           │   │   │       │   ├── AppShell.tsx
+│           │   │   │       │   ├── Breadcrumb.tsx
+│           │   │   │       │   ├── Can.tsx
+│           │   │   │       │   ├── PageAccessGuard.tsx
+│           │   │   │       │   ├── Sidebar.tsx
+│           │   │   │       │   ├── ThemeToggle.tsx
+│           │   │   │       │   └── TopBar.tsx
+│           │   │   │       ├── i18n/
+│           │   │   │       │   ├── locales/
+│           │   │   │       │   │   ├── en.json
+│           │   │   │       │   │   └── vi.json
+│           │   │   │       │   └── i18n.ts
+│           │   │   │       ├── store/
+│           │   │   │       │   ├── store.ts
+│           │   │   │       │   └── uiSlice.ts
+│           │   │   │       ├── theme/
+│           │   │   │       │   ├── AntdProvider.tsx
+│           │   │   │       │   ├── ThemeProvider.tsx
+│           │   │   │       │   └── tokens.ts
+│           │   │   │       └── types/
+│           │   │   │           └── api.ts
+│           │   │   ├── store/
+│           │   │   │   ├── conversationSlice.ts
+│           │   │   │   ├── projectSlice.ts
+│           │   │   │   ├── store.ts
+│           │   │   │   └── uiSlice.ts
+│           │   │   ├── styles/
+│           │   │   │   ├── globals.css
+│           │   │   │   └── tokens.css
+│           │   │   └── types/
+│           │   │       └── markdown.d.ts
+│           │   ├── .env.example
+│           │   ├── AGENTS.md
+│           │   ├── CLAUDE.md
+│           │   ├── eslint.config.mjs
+│           │   ├── next-env.d.ts
+│           │   ├── next.config.mjs
+│           │   ├── package-lock.json
+│           │   ├── package.json
+│           │   ├── playwright.config.ts
+│           │   ├── playwright.live.config.ts
+│           │   ├── postcss.config.mjs
+│           │   ├── tailwind.config.ts
+│           │   └── tsconfig.json
+│           ├── infra/
+│           │   ├── ci/
+│           │   │   ├── README.md
+│           │   │   └── thesis-eval.yml
+│           │   ├── docker/
+│           │   │   ├── upstreams/
+│           │   │   │   ├── backend.conf
+│           │   │   │   └── frontend.conf
+│           │   │   ├── backend.Dockerfile
+│           │   │   ├── frontend.Dockerfile
+│           │   │   └── nginx.conf
+│           │   ├── scripts/
+│           │   │   ├── deploy.sh
+│           │   │   ├── setup-vps.sh
+│           │   │   └── setup-wireguard.sh
+│           │   ├── docker-compose.prod.yml
+│           │   └── docker-compose.yml
+│           ├── scripts/
+│           │   ├── gen_knowledge_tree.py
+│           │   ├── reindex_from_minio.py
+│           │   └── verify-all.sh
+│           ├── services/
+│           │   └── openproject_sync/
+│           │       ├── Dockerfile
+│           │       ├── README.md
+│           │       ├── docker-compose.standalone.yml
+│           │       ├── formatter.py
+│           │       ├── main.py
+│           │       ├── openproject_client.py
+│           │       ├── pyproject.toml
+│           │       ├── requirements.txt
+│           │       └── schemas.py
+│           ├── .dockerignore
+│           ├── .env.example
+│           ├── .env.production.example
+│           ├── .gitignore
+│           ├── AGENTS.md
+│           ├── GEMINI.md
+│           ├── README.md
+│           └── docker-compose.yml
 ├── .githooks/
 │   └── pre-commit
 ├── .github/
@@ -567,6 +1239,35 @@ Auto-generated — do not edit by hand.
 │   ├── openapi/
 │   │   └── README.md
 │   ├── thesis/
+│   │   ├── defense-slides/
+│   │   │   ├── slides/
+│   │   │   │   ├── ablate.html
+│   │   │   │   ├── abst.html
+│   │   │   │   ├── agenda.html
+│   │   │   │   ├── arch.html
+│   │   │   │   ├── chunk.html
+│   │   │   │   ├── concl.html
+│   │   │   │   ├── corpus.html
+│   │   │   │   ├── cover.html
+│   │   │   │   ├── ctx.html
+│   │   │   │   ├── fragas.html
+│   │   │   │   ├── fretr.html
+│   │   │   │   ├── gold.html
+│   │   │   │   ├── guard.html
+│   │   │   │   ├── human.html
+│   │   │   │   ├── impact.html
+│   │   │   │   ├── ingest.html
+│   │   │   │   ├── latency.html
+│   │   │   │   ├── pipe.html
+│   │   │   │   ├── ragas.html
+│   │   │   │   ├── results.html
+│   │   │   │   ├── retr.html
+│   │   │   │   ├── rq.html
+│   │   │   │   ├── smart.html
+│   │   │   │   └── thanks.html
+│   │   │   ├── README.md
+│   │   │   ├── deck.css
+│   │   │   └── deck.json
 │   │   ├── figures/
 │   │   │   ├── fpt_logo.png
 │   │   │   ├── ui_abstain.png

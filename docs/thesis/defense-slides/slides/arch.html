@@ -1,0 +1,34 @@
+<section id="arch" data-transition="fade">
+<x-shape kind="rect" style="position:absolute;left:0;top:0;width:1344px;height:12px;background:#0A63B0"></x-shape>
+<x-shape kind="rect" style="position:absolute;left:1344px;top:0;width:288px;height:12px;background:#F37021"></x-shape>
+<x-shape kind="rect" style="position:absolute;left:1632px;top:0;width:288px;height:12px;background:#12A84B"></x-shape>
+<img class="logo" src="/_blob/23abdc99365c8b58c54a2d05a8896694" alt="Logo Đại học FPT" width="184" height="72">
+<p class="eyebrow">2 · Kiến trúc hệ thống</p>
+<h2>Kiến trúc module: nạp tài liệu và hỏi đáp tách riêng</h2>
+<div style="position:relative;width:1664px;height:640px">
+<!-- laneA 0,0,1318,260  laneB 0,280,1318,260  store 1384,0,280,540  strip 0,566,1664,74 -->
+<div style="position:absolute;left:0;top:0;width:1318px;height:260px;background:#E8F0FA;border-radius:20px"></div>
+<div style="position:absolute;left:0;top:280px;width:1318px;height:260px;background:#FFF1E4;border-radius:20px"></div>
+<p class="lane" style="left:28px;top:16px;width:1000px;color:#0A63B0">Luồng nạp tài liệu (ngoại tuyến)</p>
+<p class="lane" style="left:28px;top:296px;width:1000px;color:#B8480A">Luồng hỏi đáp (trực tuyến)</p>
+<div class="nd" style="left:28px;top:66px;width:270px;height:170px;border-color:#0A63B0"><p class="t">Tài liệu nguồn</p><p class="d">Excel, PDF, DOCX</p></div>
+<div class="nd" style="left:358px;top:66px;width:270px;height:170px;border-color:#0A63B0"><p class="t">Phân tích</p><p class="d">XlsxParser, Gotenberg</p></div>
+<div class="nd" style="left:688px;top:66px;width:270px;height:170px;border-color:#0A63B0"><p class="t">Chunking</p><p class="d">134 chunks có nhãn vị trí gốc</p></div>
+<div class="nd" style="left:1018px;top:66px;width:270px;height:170px;border-color:#0A63B0"><p class="t">Embedding</p><p class="d">bge-m3 → vector</p></div>
+<div class="nd" style="left:28px;top:346px;width:270px;height:170px;border-color:#B8480A"><p class="t">Frontend Next.js</p><p class="d">Giao diện hai ngăn: câu hỏi và tài liệu gốc</p></div>
+<div class="nd" style="left:358px;top:346px;width:270px;height:170px;border-color:#B8480A"><p class="t">nginx + FastAPI</p><p class="d">Định tuyến, API, cách ly theo project</p></div>
+<div class="nd" style="left:688px;top:346px;width:600px;height:170px;border-color:#B8480A"><p class="t">Pipeline truy vấn</p><p class="d">1 rewrite → 2 hybrid → 3 RRF → 4 re-rank → 5 guardrail → 6 generate + cite</p></div>
+<div class="nd" style="left:1384px;top:0;width:280px;height:540px;background:#0B2A5B;border-color:#0B2A5B"><p class="t" style="color:#F4F7FB">PostgreSQL 16 + pgvector</p><p class="d" style="color:#C9D8EC;margin-bottom:22px">Chunks, vector, BM25, access tags</p><p class="t" style="color:#F4F7FB">MinIO</p><p class="d" style="color:#C9D8EC;margin-bottom:22px">Lưu tệp gốc để hiển thị trích dẫn</p><p class="t" style="color:#FFC59A">Lọc phân quyền trong SQL</p><p class="d" style="color:#C9D8EC">Theo project và access tags, trước khi chấm điểm</p></div>
+<x-connector x1="298" y1="151" x2="358" y2="151" style="color:#0B2A5B;border-width:3px" ></x-connector>
+<x-connector x1="628" y1="151" x2="688" y2="151" style="color:#0B2A5B;border-width:3px" ></x-connector>
+<x-connector x1="958" y1="151" x2="1018" y2="151" style="color:#0B2A5B;border-width:3px" ></x-connector>
+<x-connector x1="1288" y1="151" x2="1384" y2="151" style="color:#0B2A5B;border-width:3px" ></x-connector>
+<x-connector x1="298" y1="431" x2="358" y2="431" style="color:#0B2A5B;border-width:3px" ></x-connector>
+<x-connector x1="628" y1="431" x2="688" y2="431" style="color:#0B2A5B;border-width:3px" ></x-connector>
+<x-connector x1="1288" y1="431" x2="1384" y2="431" style="color:#0B2A5B;border-width:3px" head="both"></x-connector>
+<p class="call" style="position:absolute;left:0;top:566px;width:1664px;height:74px;box-sizing:border-box;padding:16px 36px;font-size:28px;line-height:1.3">7 dịch vụ Docker Compose: <b>postgres · minio · gotenberg · backend · openproject-sync · frontend · nginx</b></p>
+</div>
+<p class="foot-l">Dương Hồng Quân · Modular RAG cho Construction DX</p>
+<p class="foot-r">6 / 24</p>
+<aside>Hệ thống gồm hai luồng dùng chung một kho dữ liệu. Luồng ngoại tuyến nạp tài liệu: phân tích cấu trúc bằng XlsxParser và Gotenberg, chia thành 134 chunks có nhãn vị trí gốc, tạo embedding bge-m3 rồi lưu vào PostgreSQL với pgvector; tệp gốc nằm ở MinIO. Luồng trực tuyến nhận câu hỏi từ giao diện Next.js hai ngăn qua nginx và FastAPI, chạy pipeline sáu bước và truy vấn kho dữ liệu, trong đó bộ lọc phân quyền nằm ngay trong câu lệnh SQL. Toàn bộ được đóng gói thành 7 dịch vụ Docker Compose, mỗi khối có thể thay thế và đo riêng.</aside>
+</section>

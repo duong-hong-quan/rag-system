@@ -1,0 +1,19 @@
+<section id="smart" data-transition="fade">
+<x-shape kind="rect" style="position:absolute;left:0;top:0;width:1344px;height:12px;background:#0A63B0"></x-shape>
+<x-shape kind="rect" style="position:absolute;left:1344px;top:0;width:288px;height:12px;background:#F37021"></x-shape>
+<x-shape kind="rect" style="position:absolute;left:1632px;top:0;width:288px;height:12px;background:#12A84B"></x-shape>
+<img class="logo" src="/_blob/23abdc99365c8b58c54a2d05a8896694" alt="Logo Đại học FPT" width="184" height="72">
+<p class="eyebrow">6 · Tổng kết</p>
+<h2>Đánh giá theo mục tiêu SMART: 4 đạt, 1 đạt một phần</h2>
+<table class="roomy">
+<tr><th>Mục tiêu</th><th>Chỉ tiêu đề ra</th><th>Kết quả thực tế</th><th>Trạng thái</th></tr>
+<tr><td><b>O1</b> System</td><td>Modular RAG đóng gói Docker Compose, giao diện hai ngăn</td><td>7 dịch vụ Docker Compose; phân quyền lọc ngay trong SQL (pre-scoring); trích dẫn ô Excel/trang PDF</td><td class="ok">ĐẠT</td></tr>
+<tr><td><b>O2</b> Retrieval</td><td>Recall@5 ≥ 0.85, MRR ≥ 0.75</td><td>0.860 và 0.770 (+10.5 pp so với BM25)</td><td class="ok">ĐẠT</td></tr>
+<tr><td><b>O3</b> Groundedness</td><td>Faithfulness ≥ 0.90, Answer Relevancy ≥ 0.85</td><td>0.988 và 0.760; Context Precision 0.764</td><td class="warn">ĐẠT MỘT PHẦN</td></tr>
+<tr><td><b>O4</b> Latency</td><td>Đo độ trễ từng tầng và theo tải đồng thời</td><td>P50/P95 của 5 tầng trên GPU (P50 = 10.35 s); đo tải đồng thời trên CPU</td><td class="ok">ĐẠT</td></tr>
+<tr><td><b>O5</b> Human Eval</td><td>≥ 50 câu, tỷ lệ chấp nhận ≥ 85%</td><td>47/52 đúng hoàn toàn (90.4%); trích dẫn đúng 94.4%</td><td class="ok">ĐẠT</td></tr>
+</table>
+<p class="foot-l">Dương Hồng Quân · Modular RAG cho Construction DX</p>
+<p class="foot-r">21 / 24</p>
+<aside>Tổng kết theo năm mục tiêu SMART. O1, hệ thống Modular RAG đóng gói Docker Compose với 7 dịch vụ, phân quyền bằng SQL pre-scoring và trích dẫn đến ô Excel hoặc trang PDF: đạt. O2, Recall@5 0.860 và MRR 0.770: đạt. O3, Faithfulness 0.988 đạt nhưng Answer Relevancy 0.760 và Context Precision 0.764 chưa đạt: đạt một phần. O4, đo độ trễ từng tầng với P50 là 10.35 giây trên GPU: đạt. O5, chuyên gia chấm 47 trên 52 câu đúng hoàn toàn, 90.4%: đạt.</aside>
+</section>

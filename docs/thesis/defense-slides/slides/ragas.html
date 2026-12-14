@@ -1,0 +1,25 @@
+<section id="ragas" data-transition="fade">
+<x-shape kind="rect" style="position:absolute;left:0;top:0;width:1344px;height:12px;background:#0A63B0"></x-shape>
+<x-shape kind="rect" style="position:absolute;left:1344px;top:0;width:288px;height:12px;background:#F37021"></x-shape>
+<x-shape kind="rect" style="position:absolute;left:1632px;top:0;width:288px;height:12px;background:#12A84B"></x-shape>
+<img class="logo" src="/_blob/23abdc99365c8b58c54a2d05a8896694" alt="Logo Đại học FPT" width="184" height="72">
+<p class="eyebrow">5 · Kết quả RAGAs · mục tiêu O3</p>
+<h2>Câu trả lời trung thực, độ tương quan còn hạn chế</h2>
+<table class="tight">
+<tr><th>Nhóm câu hỏi</th><th>n</th><th>Faithfulness</th><th>Answer Relevancy</th><th>Context Precision</th></tr>
+<tr><td>Tra cứu (Lookup)</td><td>30</td><td>0.996</td><td>0.780</td><td>0.816</td></tr>
+<tr><td>Tổng hợp (Aggregate)</td><td>8</td><td>0.968</td><td>0.757</td><td>0.698</td></tr>
+<tr><td>Thời gian (Date)</td><td>4</td><td>1.000</td><td>0.788</td><td>0.648</td></tr>
+<tr><td>Hỏi nối tiếp (Multi-turn)</td><td>9</td><td>0.972</td><td>0.681</td><td>0.701</td></tr>
+<tr><td class="hl">Toàn bộ tập kiểm thử</td><td class="hl">51</td><td class="hl">0.988</td><td class="hl">0.760</td><td class="hl">0.764</td></tr>
+<tr><td>Mục tiêu SMART</td><td>—</td><td>≥ 0.90 <span class="ok">ĐẠT</span></td><td>≥ 0.85 <span class="warn">CHƯA ĐẠT</span></td><td>≥ 0.80 <span class="warn">CHƯA ĐẠT</span></td></tr>
+</table>
+<div class="row" style="margin-top:28px">
+<div class="card"><p class="txt"><b>Faithfulness 0.988:</b> 264/269 mệnh đề được ngữ cảnh hỗ trợ trực tiếp.</p></div>
+<div class="card"><p class="txt"><b>Answer Relevancy 0.760:</b> các câu multi-turn ngắn, thiếu từ khóa ngữ cảnh.</p></div>
+<div class="card"><p class="txt"><b>Context Precision 0.764:</b> trung bình chỉ 1.69/15 đoạn chứa đáp án trực tiếp.</p></div>
+</div>
+<p class="foot-l">Dương Hồng Quân · Modular RAG cho Construction DX</p>
+<p class="foot-r">17 / 24</p>
+<aside>Về chất lượng sinh câu trả lời, Faithfulness đạt 0.988, vượt mục tiêu 0.90, với 264 trên 269 mệnh đề được ngữ cảnh hỗ trợ trực tiếp; điều này cho thấy hệ thống rất ít bịa thông tin. Answer Relevancy đạt 0.760 và Context Precision đạt 0.764, chưa đạt mục tiêu 0.85 và 0.80. Nguyên nhân chính của Answer Relevancy là các câu hỏi multi-turn ngắn thiếu từ khóa ngữ cảnh, còn Context Precision thấp do trong 15 đoạn truyền cho LLM trung bình chỉ có 1.69 đoạn chứa đáp án trực tiếp. Vì vậy mục tiêu O3 được đánh giá là đạt một phần.</aside>
+</section>
