@@ -1,0 +1,21 @@
+<section id="ingflow" data-transition="fade">
+<x-shape kind="rect" style="position:absolute;left:0;top:0;width:1344px;height:12px;background:#0A63B0"></x-shape>
+<x-shape kind="rect" style="position:absolute;left:1344px;top:0;width:288px;height:12px;background:#F37021"></x-shape>
+<x-shape kind="rect" style="position:absolute;left:1632px;top:0;width:288px;height:12px;background:#12A84B"></x-shape>
+<img class="logo" src="/_blob/518bc0b48b1c3aba1274655964e476f2" alt="FPT University logo" width="184" height="72">
+<p class="eyebrow">3 · Development data</p>
+<h2>Ingestion architecture: from file to index</h2>
+<div style="position:relative;width:1664px;height:660px">
+<div style="position:absolute;left:0px;top:0px;width:900px;height:424px;background:#FFFFFF;border:2px solid #D6E0EE;border-radius:20px"></div>
+<img src="/_blob/fa13b7c4ec7c47e488fb7bce16bb4efb" alt="" style="position:absolute;left:18px;top:18px;width:864px;height:388px">
+<p style="position:absolute;left:0px;top:432px;width:900px;font-size:22px;color:#5B6B82;margin:0">Figure 3.2 in the report: offline document ingestion flow</p>
+<p class="call" style="position:absolute;left:0;top:480px;width:900px;height:150px;box-sizing:border-box;padding:16px 36px;font-size:25px;line-height:1.3">Re-uploading the same file (same SHA-256) creates no new version. Reindexing re-reads the original from MinIO to re-chunk and re-embed.</p>
+<div class="card" style="position:absolute;left:930px;top:0px;width:734px;height:148px;box-sizing:border-box;padding:14px 26px"><h3 style="margin:0 0 6px">Versioning by SHA-256</h3><p class="txt" style="font-size:23px;margin:0">Known content reuses the old version; different content bumps version_number, so earlier citations stay resolvable.</p></div>
+<div class="card" style="position:absolute;left:930px;top:160px;width:734px;height:148px;box-sizing:border-box;padding:14px 26px"><h3 style="margin:0 0 6px">Original file to MinIO</h3><p class="txt" style="font-size:23px;margin:0">Keyed by project, document and version. Excel also gets a PDF copy, used only to display citations.</p></div>
+<div class="card" style="position:absolute;left:930px;top:320px;width:734px;height:148px;box-sizing:border-box;padding:14px 26px"><h3 style="margin:0 0 6px">Parser by format</h3><p class="txt" style="font-size:23px;margin:0">xlsx, pdf, docx, markdown, text → blocks with original locations, tagged with access_tag.</p></div>
+<div class="card" style="position:absolute;left:930px;top:480px;width:734px;height:148px;box-sizing:border-box;padding:14px 26px"><h3 style="margin:0 0 6px">Chunk, embed, write</h3><p class="txt" style="font-size:23px;margin:0">Chunking → bge-m3 (batches of 32, 1024 dims) → PostgreSQL; clear the query cache and send a notification.</p></div>
+</div>
+<p class="foot-l">Dương Hồng Quân · A Modular RAG System for Enterprise Knowledge QA in the Construction Digital Transformation Domain</p>
+<p class="foot-r">12 / 31</p>
+<aside>This is the ingestion architecture, which runs offline. An administrator uploads a file and chooses the project and an access label: public, internal or confidential. The system hashes the content with SHA-256: if the file is already known it reuses the old version, otherwise it creates a new one. The original goes to MinIO; for Excel a PDF copy is stored too, to display citations. A parser for the format then extracts text, blocks and original locations. Chunking chooses a path by format: Excel uses structure-aware chunking, while PDF, DOCX and Markdown use a fixed window with page numbers. The chunks are embedded with bge-m3 in batches of 32, 1024 dimensions, and written to the chunks table with their access_tag and location metadata. Finally the project's query cache is cleared and a notification is sent. To reindex, the system reads the original from MinIO again; no new upload is needed.</aside>
+</section>

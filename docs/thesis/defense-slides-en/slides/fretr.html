@@ -1,0 +1,12 @@
+<section lang="en" id="fretr" data-transition="fade">
+<x-shape kind="rect" style="position:absolute;left:0;top:0;width:1344px;height:12px;background:#0A63B0"></x-shape>
+<x-shape kind="rect" style="position:absolute;left:1344px;top:0;width:288px;height:12px;background:#F37021"></x-shape>
+<x-shape kind="rect" style="position:absolute;left:1632px;top:0;width:288px;height:12px;background:#12A84B"></x-shape>
+<img class="logo" src="/_blob/518bc0b48b1c3aba1274655964e476f2" alt="FPT University logo" width="184" height="72">
+<p class="eyebrow">4 · Evaluation metrics</p>
+<h2>Retrieval and rank-fusion metrics</h2>
+<div class="frow"><div class="fl"><h3>Recall@K</h3><p>Share of questions whose gold-answer passage appears in the Top K. K = 5 is used.</p></div><div class="fr"><div class="fbox"><img src="/_blob/ae2fec704a3a69b97845c248e9783b70" alt="Recall@K equals the mean over questions of the ratio of correct passages in the Top K to gold passages" width="640" height="109" style="width:640px;height:109px"></div><p class="note">Q: answerable questions · R(K): Top K returned · G: passages containing the gold answer</p></div></div><div class="frow"><div class="fl"><h3>MRR</h3><p>Reciprocal rank of the first correct passage; 0 if it is not in the Top 50.</p></div><div class="fr"><div class="fbox"><img src="/_blob/6531129c514a23f01a751c50866b53a3" alt="MRR equals the mean reciprocal rank of the first correct passage" width="446" height="105" style="width:446px;height:105px"></div></div></div><div class="frow"><div class="fl"><h3>Reciprocal Rank Fusion</h3><p>Merges BM25 (lex) and Dense (bge-m3) results.</p></div><div class="fr"><div class="fbox"><img src="/_blob/18738ad74d20b586a3e6d82be886d300" alt="The RRF score equals the sum over retrievers of w times the indicator divided by k plus the rank" width="749" height="105" style="width:749px;height:105px"></div><p class="note">Best configuration: k = 20, w_lex = 1.0, w_dense = 0.5</p></div></div>
+<p class="foot-l">Dương Hồng Quân · A Modular RAG System for Enterprise Knowledge QA in the Construction Digital Transformation Domain</p>
+<p class="foot-r">17 / 31</p>
+<aside>For retrieval I use three concepts. Recall@5 measures the share of questions whose gold passage is among the top five results. MRR measures the reciprocal rank of the first correct passage; it is 0 if it is not in the Top 50. Reciprocal Rank Fusion merges the BM25 and dense bge-m3 lists, each with its own weight; the best configuration is k = 20, lexical weight 1.0 and dense weight 0.5.</aside>
+</section>

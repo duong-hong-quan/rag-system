@@ -584,6 +584,81 @@ Auto-generated — do not edit by hand.
 │   ├── openapi/
 │   │   └── README.md
 │   ├── thesis/
+│   │   ├── defense-slides/
+│   │   │   ├── assets/
+│   │   │   │   ├── fig31.png
+│   │   │   │   ├── fig32.png
+│   │   │   │   └── fig34.png
+│   │   │   ├── slides/
+│   │   │   │   ├── ablate.html
+│   │   │   │   ├── abst.html
+│   │   │   │   ├── agenda.html
+│   │   │   │   ├── arch.html
+│   │   │   │   ├── chunk.html
+│   │   │   │   ├── concl.html
+│   │   │   │   ├── corpus.html
+│   │   │   │   ├── cover.html
+│   │   │   │   ├── ctx.html
+│   │   │   │   ├── db.html
+│   │   │   │   ├── demo.html
+│   │   │   │   ├── filt.html
+│   │   │   │   ├── fragas.html
+│   │   │   │   ├── fretr.html
+│   │   │   │   ├── future.html
+│   │   │   │   ├── gold.html
+│   │   │   │   ├── guard.html
+│   │   │   │   ├── human.html
+│   │   │   │   ├── impact.html
+│   │   │   │   ├── ingest.html
+│   │   │   │   ├── ingflow.html
+│   │   │   │   ├── latency.html
+│   │   │   │   ├── llmctx.html
+│   │   │   │   ├── pipe.html
+│   │   │   │   ├── ragas.html
+│   │   │   │   ├── results.html
+│   │   │   │   ├── retr.html
+│   │   │   │   ├── rq.html
+│   │   │   │   ├── smart.html
+│   │   │   │   ├── thanks.html
+│   │   │   │   └── xlsx.html
+│   │   │   ├── README.md
+│   │   │   ├── deck.css
+│   │   │   └── deck.json
+│   │   ├── defense-slides-en/
+│   │   │   ├── slides/
+│   │   │   │   ├── ablate.html
+│   │   │   │   ├── abst.html
+│   │   │   │   ├── agenda.html
+│   │   │   │   ├── arch.html
+│   │   │   │   ├── chunk.html
+│   │   │   │   ├── concl.html
+│   │   │   │   ├── corpus.html
+│   │   │   │   ├── cover.html
+│   │   │   │   ├── ctx.html
+│   │   │   │   ├── db.html
+│   │   │   │   ├── demo.html
+│   │   │   │   ├── filt.html
+│   │   │   │   ├── fragas.html
+│   │   │   │   ├── fretr.html
+│   │   │   │   ├── future.html
+│   │   │   │   ├── gold.html
+│   │   │   │   ├── guard.html
+│   │   │   │   ├── human.html
+│   │   │   │   ├── impact.html
+│   │   │   │   ├── ingest.html
+│   │   │   │   ├── ingflow.html
+│   │   │   │   ├── latency.html
+│   │   │   │   ├── llmctx.html
+│   │   │   │   ├── pipe.html
+│   │   │   │   ├── ragas.html
+│   │   │   │   ├── results.html
+│   │   │   │   ├── retr.html
+│   │   │   │   ├── rq.html
+│   │   │   │   ├── smart.html
+│   │   │   │   ├── thanks.html
+│   │   │   │   └── xlsx.html
+│   │   │   ├── deck.css
+│   │   │   └── deck.json
 │   │   ├── figures/
 │   │   │   ├── fpt_logo.png
 │   │   │   ├── ui_abstain.png

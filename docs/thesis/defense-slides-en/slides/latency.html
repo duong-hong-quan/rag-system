@@ -1,0 +1,26 @@
+<section lang="en" id="latency" data-transition="fade">
+<x-shape kind="rect" style="position:absolute;left:0;top:0;width:1344px;height:12px;background:#0A63B0"></x-shape>
+<x-shape kind="rect" style="position:absolute;left:1344px;top:0;width:288px;height:12px;background:#F37021"></x-shape>
+<x-shape kind="rect" style="position:absolute;left:1632px;top:0;width:288px;height:12px;background:#12A84B"></x-shape>
+<img class="logo" src="/_blob/518bc0b48b1c3aba1274655964e476f2" alt="FPT University logo" width="184" height="72">
+<p class="eyebrow">5 · Latency by stage · objective O4</p>
+<h2>The re-ranker and LLM take 93.4% of processing time</h2>
+<table class="tight">
+<tr><th>Stage</th><th>N</th><th>P50 (s)</th><th>P95 (s)</th><th>% of time</th></tr>
+<tr><td>Query Rewriting (rule-based)</td><td>54</td><td>0.00</td><td>0.00</td><td>0.0%</td></tr>
+<tr><td>Hybrid Retrieval (BM25 + bge-m3)</td><td>54</td><td>0.17</td><td>0.20</td><td>1.6%</td></tr>
+<tr><td class="hl">Cross-Encoder Re-ranking (GPU)</td><td class="hl">54</td><td class="hl">4.86</td><td class="hl">4.99</td><td class="hl">46.9%</td></tr>
+<tr><td>Second-pass Retrieval (multi-turn)</td><td>10</td><td>5.00</td><td>5.56</td><td>—</td></tr>
+<tr><td class="hl">LLM Generation (gemini-3-flash-preview)</td><td class="hl">54</td><td class="hl">4.82</td><td class="hl">8.78</td><td class="hl">46.5%</td></tr>
+<tr><td><b>Total end-to-end (answered)</b></td><td>54</td><td><b>10.35</b></td><td>16.25</td><td>100.0%</td></tr>
+<tr><td><b>Total end-to-end (refused)</b></td><td>14</td><td><b>5.01</b></td><td>10.00</td><td>no LLM call</td></tr>
+</table>
+<div class="row" style="margin-top:24px">
+<div class="card" style="padding:20px 30px"><p class="txt"><b>GPU:</b> P50 = 10.35 s per question.</p></div>
+<div class="card" style="padding:20px 30px"><p class="txt"><b>CPU-only:</b> Re-ranking stretches to 20.3 s.</p></div>
+<div class="card" style="padding:20px 30px"><p class="txt"><b>Refused:</b> cut by half, 5.01 s.</p></div>
+</div>
+<p class="foot-l">Dương Hồng Quân · A Modular RAG System for Enterprise Knowledge QA in the Construction Digital Transformation Domain</p>
+<p class="foot-r">25 / 31</p>
+<aside>I measured latency in detail across five stages. On a GPU machine the median is 10.35 seconds per question. The two slowest stages are the Cross-Encoder Re-ranker, about 4.86 seconds, and the LLM generator, about 4.82 seconds; together they take 93.4% of total time. Hybrid retrieval takes only 0.17 seconds. On a CPU-only machine, re-ranking stretches to about 20.3 seconds. When the guardrail refuses, time drops to 5.01 seconds because the system does not call the LLM.</aside>
+</section>

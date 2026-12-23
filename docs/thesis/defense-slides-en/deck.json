@@ -1,0 +1,86 @@
+{
+  "v": 5,
+  "createdOnFiles": {
+    "v": 1,
+    "at": "2026-12-15T15:27:43Z"
+  },
+  "lists": "css",
+  "format": {
+    "v": 1,
+    "shared": [
+      "project/deck.css"
+    ]
+  },
+  "title": "Thesis Defense - Modular RAG for Construction DX (English)",
+  "cover": "cover",
+  "order": [
+    "cover",
+    "agenda",
+    "ctx",
+    "rq",
+    "results",
+    "arch",
+    "pipe",
+    "llmctx",
+    "db",
+    "filt",
+    "corpus",
+    "ingflow",
+    "ingest",
+    "chunk",
+    "xlsx",
+    "gold",
+    "fretr",
+    "fragas",
+    "guard",
+    "retr",
+    "ablate",
+    "ragas",
+    "human",
+    "abst",
+    "latency",
+    "demo",
+    "smart",
+    "concl",
+    "impact",
+    "future",
+    "thanks"
+  ],
+  "sections": {
+    "s1": {
+      "description": "Thesis and author introduction",
+      "start": "cover"
+    },
+    "s2": {
+      "description": "Agenda and main results",
+      "start": "agenda"
+    },
+    "s3": {
+      "description": "Context, problem and system architecture",
+      "start": "ctx"
+    },
+    "s4": {
+      "description": "Data and independent test set",
+      "start": "corpus"
+    },
+    "s5": {
+      "description": "Evaluation metrics and formulas",
+      "start": "fretr"
+    },
+    "s6": {
+      "description": "Experimental results",
+      "start": "retr"
+    },
+    "s7": {
+      "description": "Summary against SMART objectives",
+      "start": "smart"
+    }
+  },
+  "faces": {
+    "inter": {
+      "family": "Inter",
+      "href": "https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&display=swap"
+    }
+  },
+  "designSystems": []
+}

@@ -4,7 +4,7 @@ section h2{font-size:52px;font-weight:700;color:#0B2A5B;line-height:1.15;margin:
 section h3{font-size:32px;font-weight:700;color:#0B2A5B;line-height:1.2;margin:0 0 12px}
 .eyebrow{font-size:24px;font-weight:600;color:#B8480A;letter-spacing:2px;text-transform:uppercase;margin:0 0 14px}
 .logo{position:absolute;top:32px;right:128px;width:184px;height:72px}
-.foot-l{position:absolute;left:128px;bottom:64px;width:1200px;font-size:24px;color:#52627A;margin:0}
+.foot-l{position:absolute;left:128px;bottom:64px;width:1340px;font-size:20px;color:#52627A;margin:0}
 .foot-r{position:absolute;right:128px;bottom:64px;width:300px;font-size:24px;color:#52627A;text-align:right;margin:0}
 .row{display:flex;gap:24px}
 .row>.card{flex:1}

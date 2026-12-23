@@ -1,0 +1,17 @@
+<section lang="en" id="ingest" data-transition="fade">
+<x-shape kind="rect" style="position:absolute;left:0;top:0;width:1344px;height:12px;background:#0A63B0"></x-shape>
+<x-shape kind="rect" style="position:absolute;left:1344px;top:0;width:288px;height:12px;background:#F37021"></x-shape>
+<x-shape kind="rect" style="position:absolute;left:1632px;top:0;width:288px;height:12px;background:#12A84B"></x-shape>
+<img class="logo" src="/_blob/518bc0b48b1c3aba1274655964e476f2" alt="FPT University logo" width="184" height="72">
+<p class="eyebrow">3 · Development data</p>
+<h2>Structure-aware ingestion</h2>
+<div class="row" style="margin-bottom:28px">
+<div class="card"><p class="num" style="font-size:64px">01</p><h3>XLSX Native Parsing</h3><p>XlsxParser walks every Excel row, keeping the sheet name, column headers, key-value structure and cell coordinates.</p></div>
+<div class="card"><p class="num" style="font-size:64px">02</p><h3>Metadata Locator</h3><p style="margin-bottom:14px">Each chunk carries its original location label so the model can cite transparently:</p><p class="pill">Sheet: SCREEN-009, H6:R11</p></div>
+<div class="card"><p class="num" style="font-size:64px">03</p><h3>Chunking strategy</h3><p><b>Excel / PDF:</b> structure-aware, up to 300 tokens.</p><p style="margin-top:10px"><b>DOCX / Markdown:</b> fixed window of 384 tokens, 15% overlap (57 tokens).</p></div>
+</div>
+<p class="call">Result: 32 text units are split into <b>134 chunks</b>, each chunk keeping its original location in the document. The detailed flow is on the next slide.</p>
+<p class="foot-l">Dương Hồng Quân · A Modular RAG System for Enterprise Knowledge QA in the Construction Digital Transformation Domain</p>
+<p class="foot-r">13 / 31</p>
+<aside>I use structure-aware preprocessing instead of cutting plain text. For Excel, XlsxParser reads each row and keeps the sheet name, column headers, key-value pairs and cell coordinates. Each chunk gets a locator label, for example Sheet SCREEN-009, range H6 to R11, so the model can cite the exact source cell. Excel and PDF use structure-aware chunking of up to 300 tokens; DOCX and Markdown use a fixed window of 384 tokens with 15% overlap, that is 57 tokens.</aside>
+</section>

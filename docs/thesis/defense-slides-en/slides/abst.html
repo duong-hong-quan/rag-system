@@ -1,0 +1,21 @@
+<section lang="en" id="abst" data-transition="fade">
+<x-shape kind="rect" style="position:absolute;left:0;top:0;width:1344px;height:12px;background:#0A63B0"></x-shape>
+<x-shape kind="rect" style="position:absolute;left:1344px;top:0;width:288px;height:12px;background:#F37021"></x-shape>
+<x-shape kind="rect" style="position:absolute;left:1632px;top:0;width:288px;height:12px;background:#12A84B"></x-shape>
+<img class="logo" src="/_blob/518bc0b48b1c3aba1274655964e476f2" alt="FPT University logo" width="184" height="72">
+<p class="eyebrow">5 · Sensitivity of the refusal threshold τ</p>
+<h2>Choosing τ = 0.51: blocks 13/16 trap questions, wrongly refuses 1/52</h2>
+<table class="tight nw">
+<tr><th>Threshold τ</th><th>Unanswerable correctly blocked (/16)</th><th>Answerable wrongly refused (/52)</th><th>Precision</th><th>Recall</th><th>F1</th></tr>
+<tr><td>0.505</td><td>12/16</td><td>1/52</td><td>0.923</td><td>0.750</td><td>0.828</td></tr>
+<tr><td class="hl">0.510 (chosen)</td><td class="hl">13/16 (81.3%)</td><td class="hl">1/52 (1.9%)</td><td class="hl">0.929</td><td class="hl">0.812</td><td class="hl">0.867</td></tr>
+<tr><td>0.515</td><td>13/16</td><td>2/52</td><td>0.867</td><td>0.812</td><td>0.839</td></tr>
+<tr><td>0.520</td><td>14/16</td><td>2/52</td><td>0.875</td><td>0.875</td><td>0.875</td></tr>
+<tr><td>0.530</td><td>15/16</td><td>5/52</td><td>0.750</td><td>0.938</td><td>0.833</td></tr>
+<tr><td>0.600</td><td>15/16</td><td>10/52</td><td>0.600</td><td>0.938</td><td>0.732</td></tr>
+</table>
+<p class="call" style="margin-top:28px">From τ ≥ 0.53, the number of valid questions wrongly refused jumps to <b>5/52</b>, so τ = 0.51 balances safety and the ability to answer.</p>
+<p class="foot-l">Dương Hồng Quân · A Modular RAG System for Enterprise Knowledge QA in the Construction Digital Transformation Domain</p>
+<p class="foot-r">24 / 31</p>
+<aside>I studied the sensitivity of the refusal threshold. At τ = 0.51 the system blocks 13 of 16 trap questions, 81.3%, and wrongly refuses only 1 of 52 valid questions, 1.9%; precision is 0.929 and F1 is 0.867. Raising the threshold to 0.53 or more makes wrongly refused valid questions jump to 5 of 52. So I chose 0.51 to prioritize not refusing valid questions while still blocking most unsupported ones. Note that F1 is highest at 0.520, but at the price of wrongly refusing 2 questions.</aside>
+</section>

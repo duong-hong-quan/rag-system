@@ -1,0 +1,23 @@
+<section lang="en" id="guard" data-transition="fade">
+<x-shape kind="rect" style="position:absolute;left:0;top:0;width:1344px;height:12px;background:#0A63B0"></x-shape>
+<x-shape kind="rect" style="position:absolute;left:1344px;top:0;width:288px;height:12px;background:#F37021"></x-shape>
+<x-shape kind="rect" style="position:absolute;left:1632px;top:0;width:288px;height:12px;background:#12A84B"></x-shape>
+<img class="logo" src="/_blob/518bc0b48b1c3aba1274655964e476f2" alt="FPT University logo" width="184" height="72">
+<p class="eyebrow">4 · Evaluation metrics</p>
+<h2>Refusal guardrail: Double Sigmoid Score</h2>
+<div class="fbox" style="margin-bottom:24px;justify-content:space-between;padding:20px 36px"><img src="/_blob/b0655a71a53ac89657a194b99241b4d2" alt="The confidence score s_top equals sigma of sigma of the logit, lying between 0.5 and 0.731" width="970" height="61" style="width:970px;height:61px"><img src="/_blob/101ad2353d7dd08511e27e6f8e57a7fc" alt="Refuse when s_top is less than tau, with tau equal to 0.51" width="569" height="61" style="width:569px;height:61px"></div><div class="card" style="margin-bottom:24px">
+<h3>The confidence score is squeezed into (0.5, 0.731)</h3>
+<div style="position:relative;width:1560px;height:150px;margin-top:10px">
+<x-shape kind="rect" style="position:absolute;left:0;top:50px;width:70px;height:36px;background:#F37021"></x-shape>
+<x-shape kind="rect" style="position:absolute;left:70px;top:50px;width:1490px;height:36px;background:#0A63B0"></x-shape>
+<p style="position:absolute;left:0;top:96px;width:160px;margin:0;font-size:24px;color:#14243D">0.500</p>
+<p style="position:absolute;left:1360px;top:96px;width:200px;margin:0;font-size:24px;color:#14243D;text-align:right">0.731</p>
+<p style="position:absolute;left:0;top:0;width:700px;margin:0;font-size:24px;font-weight:700;color:#B8480A">τ = 0.51: below the threshold, refuse</p>
+<p style="position:absolute;left:700px;top:0;width:860px;margin:0;font-size:24px;font-weight:700;color:#0B2A5B;text-align:right">Above the threshold: pass the question to the LLM</p>
+</div>
+</div>
+<div class="row"><div class="card"><h3>A very sensitive threshold</h3><p>The squashing function forces scores into a narrow range: moving the threshold from 0.50 to 0.53 is enough to change the number of refusals noticeably.</p></div><div class="card"><h3>Early circuit break</h3><p>When refusing, the system does not call the LLM API, saving cost and processing time.</p></div></div>
+<p class="foot-l">Dương Hồng Quân · A Modular RAG System for Enterprise Knowledge QA in the Construction Digital Transformation Domain</p>
+<p class="foot-r">19 / 31</p>
+<aside>The guardrail uses the score of the top-ranked passage after the Cross-Encoder. This score passes through two sigmoids, so it is squeezed into the range 0.5 to 0.731, which makes the threshold τ = 0.51 very sensitive: a small shift changes the number of refusals a lot. Below the threshold the system refuses to answer and breaks the circuit immediately, without calling the LLM, which reduces cost. I will present this threshold's sensitivity in the results section.</aside>
+</section>

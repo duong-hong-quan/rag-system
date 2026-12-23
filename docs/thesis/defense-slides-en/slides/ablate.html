@@ -1,0 +1,29 @@
+<section lang="en" id="ablate" data-transition="fade">
+<x-shape kind="rect" style="position:absolute;left:0;top:0;width:1344px;height:12px;background:#0A63B0"></x-shape>
+<x-shape kind="rect" style="position:absolute;left:1344px;top:0;width:288px;height:12px;background:#F37021"></x-shape>
+<x-shape kind="rect" style="position:absolute;left:1632px;top:0;width:288px;height:12px;background:#12A84B"></x-shape>
+<img class="logo" src="/_blob/518bc0b48b1c3aba1274655964e476f2" alt="FPT University logo" width="184" height="72">
+<p class="eyebrow">5 · Ablation study</p>
+<h2>The Cross-Encoder Re-ranker is the deciding component</h2>
+<div style="display:flex;gap:32px">
+<div style="width:1120px">
+<table class="roomy">
+<tr><th>Configuration</th><th>Recall@5</th><th>MRR</th><th>Δ Recall@5 vs BM25</th></tr>
+<tr><td>BM25 (raw question)</td><td>0.752</td><td>0.705</td><td>—</td></tr>
+<tr><td>BM25 (rewritten question)</td><td>0.755</td><td>0.646</td><td>—</td></tr>
+<tr><td class="hl">BM25 (raw) + Re-ranker</td><td class="hl">0.869</td><td class="hl">0.777</td><td class="hl">+11.7 pp (p = 0.016)</td></tr>
+<tr><td>BM25 (rewrite) + Re-ranker</td><td>0.857</td><td>0.766</td><td>+10.5 pp</td></tr>
+<tr><td>Hybrid RRF (no Re-ranker)</td><td>0.776</td><td>0.657</td><td>+2.1 pp</td></tr>
+<tr><td>Full Hybrid + Re-ranker</td><td>0.855</td><td>0.771</td><td>+10.3 pp (p = 0.052)</td></tr>
+</table>
+</div>
+<div class="card" style="flex:1">
+<h3>Remarks</h3>
+<p style="margin-bottom:14px">BM25 with the Re-ranker already reaches Recall@5 = 0.869.</p>
+<p>Construction documents contain many screen codes (like SCREEN-007) and fixed Japanese labels, so BM25 catches the exact source text before the Re-ranker reorders the top results.</p>
+</div>
+</div>
+<p class="foot-l">Dương Hồng Quân · A Modular RAG System for Enterprise Knowledge QA in the Construction Digital Transformation Domain</p>
+<p class="foot-r">21 / 31</p>
+<aside>The ablation shows the accuracy gain comes mainly from the Cross-Encoder Re-ranker. BM25 plus the Re-ranker alone reaches Recall@5 of 0.869, a gain of 11.7 percentage points, p = 0.016. The reason is that construction enterprise documents have many screen codes such as SCREEN-007 and fixed Japanese labels, so BM25 matches the exact source text and the Re-ranker then reorders to put the right passage first. Hybrid without re-ranking gains only 2.1 percentage points.</aside>
+</section>

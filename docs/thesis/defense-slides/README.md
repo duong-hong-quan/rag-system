@@ -1,6 +1,6 @@
 # Slide bảo vệ luận án (nguồn)
 
-Nguồn của bộ 24 slide bảo vệ "A Modular RAG System for Enterprise Knowledge QA in the Construction Digital Transformation Domain".
+Nguồn của bộ 31 slide bảo vệ (tiếng Việt; bản tiếng Anh ở `../defense-slides-en/`; hình lấy từ báo cáo ở `assets/`) "A Modular RAG System for Enterprise Knowledge QA in the Construction Digital Transformation Domain".
 
 - `deck.json`: thứ tự slide và các phần.
 - `deck.css`: kiểu dùng chung.

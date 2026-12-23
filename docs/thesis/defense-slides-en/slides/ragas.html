@@ -1,0 +1,25 @@
+<section lang="en" id="ragas" data-transition="fade">
+<x-shape kind="rect" style="position:absolute;left:0;top:0;width:1344px;height:12px;background:#0A63B0"></x-shape>
+<x-shape kind="rect" style="position:absolute;left:1344px;top:0;width:288px;height:12px;background:#F37021"></x-shape>
+<x-shape kind="rect" style="position:absolute;left:1632px;top:0;width:288px;height:12px;background:#12A84B"></x-shape>
+<img class="logo" src="/_blob/518bc0b48b1c3aba1274655964e476f2" alt="FPT University logo" width="184" height="72">
+<p class="eyebrow">5 · RAGAs results · objective O3</p>
+<h2>Answers are faithful; relevancy is still limited</h2>
+<table class="tight">
+<tr><th>Question group</th><th>n</th><th>Faithfulness</th><th>Answer Relevancy</th><th>Context Precision</th></tr>
+<tr><td>Lookup</td><td>30</td><td>0.996</td><td>0.780</td><td>0.816</td></tr>
+<tr><td>Aggregate</td><td>8</td><td>0.968</td><td>0.757</td><td>0.698</td></tr>
+<tr><td>Date</td><td>4</td><td>1.000</td><td>0.788</td><td>0.648</td></tr>
+<tr><td>Multi-turn</td><td>9</td><td>0.972</td><td>0.681</td><td>0.701</td></tr>
+<tr><td class="hl">Whole test set</td><td class="hl">51</td><td class="hl">0.988</td><td class="hl">0.760</td><td class="hl">0.764</td></tr>
+<tr><td>SMART target</td><td>—</td><td>≥ 0.90 <span class="ok">MET</span></td><td>≥ 0.85 <span class="warn">NOT MET</span></td><td>≥ 0.80 <span class="warn">NOT MET</span></td></tr>
+</table>
+<div class="row" style="margin-top:28px">
+<div class="card"><p class="txt"><b>Faithfulness 0.988:</b> 264/269 claims are directly supported by the context.</p></div>
+<div class="card"><p class="txt"><b>Answer Relevancy 0.760:</b> short multi-turn questions lack context keywords.</p></div>
+<div class="card"><p class="txt"><b>Context Precision 0.764:</b> on average only 1.69 of 15 passages directly contain the answer.</p></div>
+</div>
+<p class="foot-l">Dương Hồng Quân · A Modular RAG System for Enterprise Knowledge QA in the Construction Digital Transformation Domain</p>
+<p class="foot-r">22 / 31</p>
+<aside>On answer-generation quality, Faithfulness is 0.988, above the 0.90 target, with 264 of 269 claims directly supported by the context; the system rarely invents information. Answer Relevancy is 0.760 and Context Precision is 0.764, below the 0.85 and 0.80 targets. The main cause for Answer Relevancy is that short multi-turn questions lack context keywords, while Context Precision is low because among the 15 passages given to the LLM only 1.69 on average directly contain the answer. So objective O3 is assessed as partially met.</aside>
+</section>

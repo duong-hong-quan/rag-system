@@ -11,7 +11,7 @@
 <div class="card"><p class="num" style="font-size:64px">03</p><h3>Chiến lược chunking</h3><p><b>Excel / PDF:</b> structure-aware, tối đa 300 tokens.</p><p style="margin-top:10px"><b>DOCX / Markdown:</b> cửa sổ cố định 384 tokens, overlap 15% (57 tokens).</p></div>
 </div>
 <p class="call">Kết quả: 32 đơn vị văn bản được chia thành <b>134 chunks</b>, mỗi chunk giữ nguyên vị trí gốc trong tài liệu. Luồng chi tiết ở slide kế tiếp.</p>
-<p class="foot-l">Dương Hồng Quân · Modular RAG cho Construction DX</p>
-<p class="foot-r">9 / 24</p>
+<p class="foot-l">Dương Hồng Quân · A Modular RAG System for Enterprise Knowledge QA in the Construction Digital Transformation Domain</p>
+<p class="foot-r">13 / 31</p>
 <aside>Em dùng tiền xử lý nhận biết cấu trúc thay vì cắt văn bản thuần. Với Excel, bộ XlsxParser đọc từng hàng và giữ tên sheet, tiêu đề cột, cặp key-value và tọa độ ô. Mỗi chunk được gắn nhãn định vị, ví dụ Sheet SCREEN-009, vùng H6 đến R11, nhờ đó mô hình trích dẫn được chính xác ô nguồn. Excel và PDF dùng chunking theo cấu trúc tối đa 300 tokens; DOCX và Markdown dùng cửa sổ cố định 384 tokens với overlap 15%, tức 57 tokens.</aside>
 </section>

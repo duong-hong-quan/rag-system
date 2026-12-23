@@ -1,0 +1,32 @@
+<section id="filt" data-transition="fade">
+<x-shape kind="rect" style="position:absolute;left:0;top:0;width:1344px;height:12px;background:#0A63B0"></x-shape>
+<x-shape kind="rect" style="position:absolute;left:1344px;top:0;width:288px;height:12px;background:#F37021"></x-shape>
+<x-shape kind="rect" style="position:absolute;left:1632px;top:0;width:288px;height:12px;background:#12A84B"></x-shape>
+<img class="logo" src="/_blob/23abdc99365c8b58c54a2d05a8896694" alt="Logo Đại học FPT" width="184" height="72">
+<p class="eyebrow">2 · Kiến trúc hệ thống</p>
+<h2>Lọc phân quyền: chọn pre-filter, không dùng post-filter</h2>
+<div style="position:relative;width:1664px;height:680px">
+<div style="position:absolute;left:0px;top:0px;width:1664px;height:250px;background:#FFF1E4;border-radius:20px"></div>
+<div style="position:absolute;left:0px;top:266px;width:1664px;height:290px;background:#E8F0FA;border-radius:20px"></div>
+<p class="lane" style="left:28px;top:14px;width:1400px;color:#B8480A">Post-filter: xếp hạng trước, lọc quyền sau (không dùng)</p>
+<p class="lane" style="left:28px;top:280px;width:1400px;color:#0A63B0">Pre-filter: lọc quyền trong truy vấn, rồi mới chấm điểm (đã chọn)</p>
+<div class="nd" style="left:28px;top:58px;width:340px;height:176px;border-color:#B8480A;"><p class="t">Chấm điểm toàn kho</p><p class="d" style="font-size:24px;">BM25 và vector trên mọi chunk, kể cả tài liệu mật</p></div>
+<div class="nd" style="left:448px;top:58px;width:340px;height:176px;border-color:#B8480A;"><p class="t">Lấy top-k</p><p class="d" style="font-size:24px;">Danh sách đã xếp hạng</p></div>
+<div class="nd" style="left:868px;top:58px;width:340px;height:176px;border-color:#B8480A;"><p class="t">Loại chunk không có quyền</p><p class="d" style="font-size:24px;">Chỉ giữ chunk mà người dùng được xem</p></div>
+<div class="nd" style="left:1288px;top:58px;width:340px;height:176px;border-color:#B8480A;"><p class="t">Kết quả</p><p class="d" style="font-size:24px;">Có thể ít hơn k hoặc rỗng, dù vẫn còn đoạn hợp lệ</p></div>
+<div class="nd" style="left:28px;top:326px;width:340px;height:210px;border-color:#0A63B0;"><p class="t">Điều kiện trong SQL</p><p class="d" style="font-size:24px;">access_tag IN (tag của người gọi) và project_id = …</p></div>
+<div class="nd" style="left:448px;top:326px;width:340px;height:210px;border-color:#0A63B0;"><p class="t">Chấm điểm trên tập hợp lệ</p><p class="d" style="font-size:24px;">BM25 dựng từ tập đã lọc; dense sắp theo khoảng cách cosine</p></div>
+<div class="nd" style="left:868px;top:326px;width:340px;height:210px;border-color:#0A63B0;"><p class="t">Top-k luôn đủ</p><p class="d" style="font-size:24px;">HNSW iterative scan (strict_order) duyệt tiếp đến khi đủ k hàng</p></div>
+<div class="nd" style="left:1288px;top:326px;width:340px;height:210px;border-color:#0A63B0;"><p class="t">Kết quả</p><p class="d" style="font-size:24px;">Chunk bị cấm không thành ứng viên, không ảnh hưởng thống kê BM25 và RRF</p></div>
+<x-connector x1="368" y1="146" x2="448" y2="146" style="color:#0B2A5B;border-width:3px"></x-connector>
+<x-connector x1="368" y1="431" x2="448" y2="431" style="color:#0B2A5B;border-width:3px"></x-connector>
+<x-connector x1="788" y1="146" x2="868" y2="146" style="color:#0B2A5B;border-width:3px"></x-connector>
+<x-connector x1="788" y1="431" x2="868" y2="431" style="color:#0B2A5B;border-width:3px"></x-connector>
+<x-connector x1="1208" y1="146" x2="1288" y2="146" style="color:#0B2A5B;border-width:3px"></x-connector>
+<x-connector x1="1208" y1="431" x2="1288" y2="431" style="color:#0B2A5B;border-width:3px"></x-connector>
+<p class="call" style="position:absolute;left:0;top:574px;width:1664px;height:106px;box-sizing:border-box;padding:16px 36px;font-size:26px;line-height:1.3">Chọn <b>pre-filter</b>: tài liệu bị cấm không bao giờ thành ứng viên nên không làm lộ sự tồn tại hay độ liên quan của nó. Cái giá: dense cần HNSW iterative scan, BM25 phải dựng theo từng phạm vi quyền.</p>
+</div>
+<p class="foot-l">Dương Hồng Quân · A Modular RAG System for Enterprise Knowledge QA in the Construction Digital Transformation Domain</p>
+<p class="foot-r">10 / 31</p>
+<aside>Đây là một lựa chọn thiết kế về bảo mật. Với post-filter, hệ thống chấm điểm toàn bộ kho, lấy top-k rồi mới loại những chunk người dùng không được xem. Cách này có hai vấn đề: danh sách có thể ít hơn k hoặc rỗng dù vẫn còn đoạn hợp lệ, và tài liệu bị cấm vẫn ảnh hưởng đến thống kê BM25 và bước hợp nhất RRF, tức là làm lộ thông tin qua thứ hạng. Em chọn pre-filter: project và các access tag của người gọi nằm ngay trong câu truy vấn. Ở nhánh dense, câu SQL chỉ giữ các hàng có tag hợp lệ, thuộc đúng project và có embedding, sắp theo khoảng cách cosine rồi lấy top-k; HNSW dùng iterative scan để vẫn đủ k kết quả sau khi lọc. Ở nhánh BM25, chỉ mục được dựng từ đúng tập chunk đã lọc. Danh tính lấy từ JWT kết hợp tag của thành viên project; header chỉ có thể thu hẹp quyền, không thêm được. Giới hạn: rò rỉ qua thời gian phản hồi chưa được xử lý.</aside>
+</section>

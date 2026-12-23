@@ -1,0 +1,36 @@
+<section lang="en" id="chunk" data-transition="fade">
+<x-shape kind="rect" style="position:absolute;left:0;top:0;width:1344px;height:12px;background:#0A63B0"></x-shape>
+<x-shape kind="rect" style="position:absolute;left:1344px;top:0;width:288px;height:12px;background:#F37021"></x-shape>
+<x-shape kind="rect" style="position:absolute;left:1632px;top:0;width:288px;height:12px;background:#12A84B"></x-shape>
+<img class="logo" src="/_blob/518bc0b48b1c3aba1274655964e476f2" alt="FPT University logo" width="184" height="72">
+<p class="eyebrow">3 · Development data</p>
+<h2>Chunking flow: keep structure and original location</h2>
+<div style="position:relative;width:1664px;height:680px">
+<div style="position:absolute;left:240px;top:0;width:1164px;height:280px;background:#E8F0FA;border-radius:20px"></div>
+<div style="position:absolute;left:240px;top:300px;width:1164px;height:280px;background:#FFF1E4;border-radius:20px"></div>
+<p class="lane" style="left:264px;top:14px;width:1100px;color:#0A63B0">Excel / PDF · structure-aware · up to 300 tokens</p>
+<p class="lane" style="left:264px;top:314px;width:1100px;color:#B8480A">DOCX / Markdown · fixed-window · 384 tokens, 15% overlap</p>
+<div class="nd" style="left:0;top:0;width:200px;height:580px;background:#FCFDFE"><p class="t">Source documents</p><p class="d" style="margin-bottom:26px">32 units: 27 Excel sheets, 5 PDF/DOCX units</p><p class="t">Choose by format</p><p class="d">The parser picks the splitting method by file type</p></div>
+<div class="nd" style="left:256px;top:64px;width:250px;height:200px;border-color:#0A63B0"><p class="t">Read by block</p><p class="d">Keep sheet name, column headers and cell coordinates</p></div>
+<div class="nd" style="left:546px;top:64px;width:250px;height:200px;border-color:#0A63B0"><p class="t">Cut by row</p><p class="d">Group whole rows, never cut mid-row</p></div>
+<div class="nd" style="left:836px;top:64px;width:250px;height:200px;border-color:#0A63B0"><p class="t">Repeat context</p><p class="d">Each chunk starts with the sheet name and header row</p></div>
+<div class="nd" style="left:1126px;top:64px;width:250px;height:200px;border-color:#0A63B0"><p class="t">Attach location</p><p class="d">Record the original cell range, e.g. H6:R11</p></div>
+<div class="nd" style="left:256px;top:364px;width:350px;height:200px;border-color:#B8480A"><p class="t">384-token window</p><p class="d">Slide along the text; each chunk takes up to 384 tokens</p></div>
+<div class="nd" style="left:646px;top:364px;width:350px;height:200px;border-color:#B8480A"><p class="t">57-token overlap</p><p class="d">Step of 327 tokens; the end of one chunk repeats at the start of the next</p></div>
+<div class="nd" style="left:1036px;top:364px;width:350px;height:200px;border-color:#B8480A"><p class="t">Record location</p><p class="d">Page number ([Page N] marker) or the chunk's heading path</p></div>
+<div class="nd" style="left:1444px;top:0;width:220px;height:580px;background:#0B2A5B;border-color:#0B2A5B"><p class="t" style="color:#F4F7FB;font-size:34px">134 chunks</p><p class="d" style="color:#C9D8EC;margin-bottom:26px">from 32 text units</p><p class="t" style="color:#F4F7FB">Each chunk has</p><p class="d" style="color:#C9D8EC;margin-bottom:26px">context, content and an original location label</p><p class="t" style="color:#FFC59A">Then indexed</p><p class="d" style="color:#C9D8EC">bge-m3 and BM25 in PostgreSQL</p></div>
+<x-connector x1="200" y1="164" x2="256" y2="164" style="color:#0B2A5B;border-width:3px"></x-connector>
+<x-connector x1="200" y1="464" x2="256" y2="464" style="color:#0B2A5B;border-width:3px"></x-connector>
+<x-connector x1="506" y1="164" x2="546" y2="164" style="color:#0B2A5B;border-width:3px"></x-connector>
+<x-connector x1="796" y1="164" x2="836" y2="164" style="color:#0B2A5B;border-width:3px"></x-connector>
+<x-connector x1="1086" y1="164" x2="1126" y2="164" style="color:#0B2A5B;border-width:3px"></x-connector>
+<x-connector x1="606" y1="464" x2="646" y2="464" style="color:#0B2A5B;border-width:3px"></x-connector>
+<x-connector x1="996" y1="464" x2="1036" y2="464" style="color:#0B2A5B;border-width:3px"></x-connector>
+<x-connector x1="1404" y1="164" x2="1444" y2="164" style="color:#0B2A5B;border-width:3px"></x-connector>
+<x-connector x1="1404" y1="464" x2="1444" y2="464" style="color:#0B2A5B;border-width:3px"></x-connector>
+<p class="call" style="position:absolute;left:0;top:600px;width:1664px;height:80px;box-sizing:border-box;padding:18px 36px;font-size:28px;line-height:1.3">Goal: each chunk is <b>self-describing</b> and <b>traceable to the exact original cell or page</b> so answers cite precisely.</p>
+</div>
+<p class="foot-l">Dương Hồng Quân · A Modular RAG System for Enterprise Knowledge QA in the Construction Digital Transformation Domain</p>
+<p class="foot-r">14 / 31</p>
+<aside>This is the main data contribution, so I explain the chunking flow in detail. The parser detects the file format and takes one of two paths. For Excel and PDF I use structure-aware chunking of up to 300 tokens: read by block, keep the sheet name, column headers and cell coordinates; tables are split into whole groups of rows, never mid-row; each chunk starts by repeating the sheet name and header row so it describes itself; finally the original cell range is attached, for example H6 to R11. For DOCX and Markdown I use a fixed window of 384 tokens with 15% overlap, that is 57 tokens, so the step is 327 tokens; each chunk records its page number or heading path. The result is 32 text units split into 134 chunks, each with context, content and a location label, then indexed with bge-m3 and BM25. Thanks to the location label, the model can cite the exact source cell or page. If the committee asks: token counts are currently approximated by whitespace splitting, not the embedding model's tokenizer. The detailed mechanism for Excel is on the next slide.</aside>
+</section>

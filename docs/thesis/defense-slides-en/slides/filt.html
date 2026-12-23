@@ -1,0 +1,32 @@
+<section id="filt" data-transition="fade">
+<x-shape kind="rect" style="position:absolute;left:0;top:0;width:1344px;height:12px;background:#0A63B0"></x-shape>
+<x-shape kind="rect" style="position:absolute;left:1344px;top:0;width:288px;height:12px;background:#F37021"></x-shape>
+<x-shape kind="rect" style="position:absolute;left:1632px;top:0;width:288px;height:12px;background:#12A84B"></x-shape>
+<img class="logo" src="/_blob/518bc0b48b1c3aba1274655964e476f2" alt="FPT University logo" width="184" height="72">
+<p class="eyebrow">2 · System architecture</p>
+<h2>Access filtering: pre-filter, not post-filter</h2>
+<div style="position:relative;width:1664px;height:680px">
+<div style="position:absolute;left:0px;top:0px;width:1664px;height:250px;background:#FFF1E4;border-radius:20px"></div>
+<div style="position:absolute;left:0px;top:266px;width:1664px;height:290px;background:#E8F0FA;border-radius:20px"></div>
+<p class="lane" style="left:28px;top:14px;width:1400px;color:#B8480A">Post-filter: rank first, filter by permission after (not used)</p>
+<p class="lane" style="left:28px;top:280px;width:1400px;color:#0A63B0">Pre-filter: permission inside the query, then score (chosen)</p>
+<div class="nd" style="left:28px;top:58px;width:340px;height:176px;border-color:#B8480A;"><p class="t">Score the whole store</p><p class="d" style="font-size:24px;">BM25 and vectors over every chunk, confidential ones included</p></div>
+<div class="nd" style="left:448px;top:58px;width:340px;height:176px;border-color:#B8480A;"><p class="t">Take top-k</p><p class="d" style="font-size:24px;">A ranked list</p></div>
+<div class="nd" style="left:868px;top:58px;width:340px;height:176px;border-color:#B8480A;"><p class="t">Drop chunks without permission</p><p class="d" style="font-size:24px;">Keep only chunks the user may see</p></div>
+<div class="nd" style="left:1288px;top:58px;width:340px;height:176px;border-color:#B8480A;"><p class="t">Result</p><p class="d" style="font-size:24px;">May be shorter than k or empty, even when permitted passages exist</p></div>
+<div class="nd" style="left:28px;top:326px;width:340px;height:210px;border-color:#0A63B0;"><p class="t">Predicate in SQL</p><p class="d" style="font-size:24px;">access_tag IN (caller's tags) and project_id = …</p></div>
+<div class="nd" style="left:448px;top:326px;width:340px;height:210px;border-color:#0A63B0;"><p class="t">Score the permitted set</p><p class="d" style="font-size:24px;">BM25 built from the filtered set; dense ordered by cosine distance</p></div>
+<div class="nd" style="left:868px;top:326px;width:340px;height:210px;border-color:#0A63B0;"><p class="t">Top-k is always full</p><p class="d" style="font-size:24px;">HNSW iterative scan (strict_order) keeps walking until k rows pass</p></div>
+<div class="nd" style="left:1288px;top:326px;width:340px;height:210px;border-color:#0A63B0;"><p class="t">Result</p><p class="d" style="font-size:24px;">Forbidden chunks never become candidates or affect BM25 and RRF statistics</p></div>
+<x-connector x1="368" y1="146" x2="448" y2="146" style="color:#0B2A5B;border-width:3px"></x-connector>
+<x-connector x1="368" y1="431" x2="448" y2="431" style="color:#0B2A5B;border-width:3px"></x-connector>
+<x-connector x1="788" y1="146" x2="868" y2="146" style="color:#0B2A5B;border-width:3px"></x-connector>
+<x-connector x1="788" y1="431" x2="868" y2="431" style="color:#0B2A5B;border-width:3px"></x-connector>
+<x-connector x1="1208" y1="146" x2="1288" y2="146" style="color:#0B2A5B;border-width:3px"></x-connector>
+<x-connector x1="1208" y1="431" x2="1288" y2="431" style="color:#0B2A5B;border-width:3px"></x-connector>
+<p class="call" style="position:absolute;left:0;top:574px;width:1664px;height:106px;box-sizing:border-box;padding:16px 36px;font-size:26px;line-height:1.3">I chose <b>pre-filter</b>: forbidden documents never become candidates, so their existence and relevance cannot leak through ranking. The price: dense search needs HNSW iterative scan, and BM25 is built per permission scope.</p>
+</div>
+<p class="foot-l">Dương Hồng Quân · A Modular RAG System for Enterprise Knowledge QA in the Construction Digital Transformation Domain</p>
+<p class="foot-r">10 / 31</p>
+<aside>This is a security design choice. With post-filtering, the system scores the whole store, takes the top-k and only then removes chunks the user may not see. That has two problems: the list can be shorter than k or empty even though permitted passages exist, and forbidden documents still shape BM25 statistics and RRF fusion, which leaks information through ranking. I chose pre-filtering: the project and the caller's access tags are part of the query itself. On the dense side, the SQL keeps only rows with a permitted tag, in the right project and with an embedding, orders them by cosine distance and takes the top-k; HNSW uses iterative scan so that k results remain after filtering. On the BM25 side, the index is built from exactly the filtered chunk set. Identity comes from the JWT combined with the project membership tags; a header can only narrow the permissions, never add to them. Limitation: leakage through response timing is not addressed.</aside>
+</section>

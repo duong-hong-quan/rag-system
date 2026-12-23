@@ -1,0 +1,19 @@
+<section id="db" data-transition="fade">
+<x-shape kind="rect" style="position:absolute;left:0;top:0;width:1344px;height:12px;background:#0A63B0"></x-shape>
+<x-shape kind="rect" style="position:absolute;left:1344px;top:0;width:288px;height:12px;background:#F37021"></x-shape>
+<x-shape kind="rect" style="position:absolute;left:1632px;top:0;width:288px;height:12px;background:#12A84B"></x-shape>
+<img class="logo" src="/_blob/518bc0b48b1c3aba1274655964e476f2" alt="FPT University logo" width="184" height="72">
+<p class="eyebrow">2 · System architecture</p>
+<h2>Database: PostgreSQL 16 with pgvector</h2>
+<div style="position:relative;width:1664px;height:660px">
+<div style="position:absolute;left:0px;top:0px;width:819px;height:620px;background:#FFFFFF;border:2px solid #D6E0EE;border-radius:20px"></div>
+<img src="/_blob/ba261a46204707e03292ff77ec4d3961" alt="" style="position:absolute;left:18px;top:18px;width:783px;height:584px">
+<p style="position:absolute;left:0px;top:628px;width:819px;font-size:22px;color:#5B6B82;margin:0">Figure 3.4 in the report: entity-relationship diagram</p>
+<div class="card" style="position:absolute;left:849px;top:0px;width:815px;height:197px;box-sizing:border-box;padding:14px 26px"><h3 style="margin:0 0 6px">Relationship chain</h3><p class="txt" style="font-size:25px;margin:0">projects → documents → document_versions → chunks, each step 1:N. Every version carries a SHA-256 content_hash.</p></div>
+<div class="card" style="position:absolute;left:849px;top:213px;width:815px;height:197px;box-sizing:border-box;padding:14px 26px"><h3 style="margin:0 0 6px">Permissions live on chunks</h3><p class="txt" style="font-size:25px;margin:0">The access_tag column sits on the chunks table itself, so the permission predicate applies directly to the rows being scored.</p></div>
+<div class="card" style="position:absolute;left:849px;top:426px;width:815px;height:197px;box-sizing:border-box;padding:14px 26px"><h3 style="margin:0 0 6px">Indexes</h3><p class="txt" style="font-size:25px;margin:0">HNSW cosine (m = 16, ef_construction = 64) on the 1024-dim vectors; GIN on to_tsvector('simple', text) for BM25; B-tree on access_tag and project_id.</p></div>
+</div>
+<p class="foot-l">Dương Hồng Quân · A Modular RAG System for Enterprise Knowledge QA in the Construction Digital Transformation Domain</p>
+<p class="foot-r">9 / 31</p>
+<aside>This is the database schema; everything lives in one PostgreSQL 16 with pgvector. The main chain is project, document, version and chunk: uploading a file with different content creates a new version, and chunks belong to a version. The access_tag column is on the chunks table itself, so the permission predicate applies directly to the rows being scored. The project_members table holds the tags each person may see, and access_tags is the project's tag catalogue. The bge-m3 vectors have 1024 dimensions and use an HNSW cosine index with m of 16 and ef_construction of 64; text search uses a GIN index. There are also user, conversation and audit-log tables that are not drawn here.</aside>
+</section>
