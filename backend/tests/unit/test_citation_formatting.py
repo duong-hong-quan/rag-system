@@ -163,9 +163,12 @@ def test_strip_unsupported_removes_a_long_rejected_sentence_and_keeps_its_neighb
 @pytest.mark.parametrize(
     "score, retriever, tau, abstain, confidence",
     [
-        (0.0, "cross_encoder", 0.51, True, 0.5),
-        (50.0, "cross_encoder", 0.51, False, 1.0),
-        (-3.0, None, 0.01, True, 0.0474),  # a raw-scale tau is replaced by 0.15 for logits
+        (0.0, "cross_encoder", 0.04, True, 0.0),
+        (0.039, "cross_encoder", 0.04, True, 0.039),  # probabilities are compared as they are
+        (0.041, "cross_encoder", 0.04, False, 0.041),
+        (0.9, "cross_encoder", 0.04, False, 0.9),
+        (50.0, "cross_encoder", 0.04, False, 1.0),  # a raw logit is squashed once
+        (-3.0, None, 0.01, False, 0.0474),
         (0.8, None, 0.5, False, 0.8),
         (0.8, None, 0.9, True, 0.8),
     ],

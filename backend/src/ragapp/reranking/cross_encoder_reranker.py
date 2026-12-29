@@ -6,6 +6,7 @@ import asyncio
 from functools import lru_cache
 
 from sentence_transformers import CrossEncoder
+from torch.nn import Sigmoid
 
 from ragapp.modules.retrieval.base import ScoredPassage
 
@@ -14,7 +15,8 @@ _DEFAULT_MODEL = "cross-encoder/ms-marco-MiniLM-L-6-v2"
 
 @lru_cache
 def _get_model(model_name: str, max_length: int | None) -> CrossEncoder:
-    return CrossEncoder(model_name, max_length=max_length)
+    # Explicit sigmoid: some checkpoints default to raw logits, and the guardrail expects probabilities.
+    return CrossEncoder(model_name, max_length=max_length, activation_fn=Sigmoid())
 
 
 class CrossEncoderReranker:

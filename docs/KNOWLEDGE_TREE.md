@@ -665,8 +665,11 @@ Auto-generated — do not edit by hand.
 │   │   │   ├── ui_abstain_crop.png
 │   │   │   ├── ui_chat_citation.png
 │   │   │   └── ui_chat_citation_crop.png
+│   │   ├── BAO_CAO_CHINH_SUA.pdf
+│   │   ├── BAO_CAO_CHINH_SUA.tex
 │   │   ├── DEFENSE_RISKS.md
 │   │   ├── DEFENSE_SLIDES.pptx
+│   │   ├── GIAI_TRINH_GOP_Y.md
 │   │   ├── NEW_HELDOUT_PLAN.md
 │   │   ├── PLAN_PROPOSAL_TARGETS.md
 │   │   ├── PRESENTATION_OUTLINE.md
@@ -731,54 +734,64 @@ Auto-generated — do not edit by hand.
 │   │   │   ├── latency_profile.json
 │   │   │   ├── ragas_judge.json
 │   │   │   └── summary.json
-│   │   └── phase3_2026-11-21/
-│   │       ├── scripts/
-│   │       │   ├── diag_rewrite.py
-│   │       │   ├── dump_candidates.py
-│   │       │   ├── probe.py
-│   │       │   ├── probe2.py
-│   │       │   ├── rerank_dev.sh
-│   │       │   ├── rerank_gpu.py
-│   │       │   └── sweep_native.sh
+│   │   ├── phase3_2026-11-21/
+│   │   │   ├── scripts/
+│   │   │   │   ├── diag_rewrite.py
+│   │   │   │   ├── dump_candidates.py
+│   │   │   │   ├── probe.py
+│   │   │   │   ├── probe2.py
+│   │   │   │   ├── rerank_dev.sh
+│   │   │   │   ├── rerank_gpu.py
+│   │   │   │   └── sweep_native.sh
+│   │   │   ├── README.md
+│   │   │   ├── abstention_test.json
+│   │   │   ├── bge_sweep_k60_wd0.7.json
+│   │   │   ├── bge_sweep_k60_wd1.0.json
+│   │   │   ├── diag_rewrite_dev.txt
+│   │   │   ├── failure_analysis_dev_hybrid.json
+│   │   │   ├── final_test_rerank.json
+│   │   │   ├── human_answer_ratings.json
+│   │   │   ├── ingest.json
+│   │   │   ├── latency_sequential.json
+│   │   │   ├── load_pipeline_norerank.json
+│   │   │   ├── load_pipeline_rerank.json
+│   │   │   ├── minilm_sweep_k20_wd0.5.json
+│   │   │   ├── minilm_sweep_k20_wd1.0.json
+│   │   │   ├── minilm_sweep_k60_wd0.2.json
+│   │   │   ├── minilm_sweep_k60_wd0.3.json
+│   │   │   ├── minilm_sweep_k60_wd0.5.json
+│   │   │   ├── minilm_sweep_k60_wd1.0.json
+│   │   │   ├── native_dev_k20_wd0.5.json
+│   │   │   ├── native_dev_k20_wd1.0.json
+│   │   │   ├── native_dev_k60_wd0.3.json
+│   │   │   ├── native_dev_k60_wd0.5.json
+│   │   │   ├── native_dev_k60_wd0.7.json
+│   │   │   ├── native_dev_k60_wd1.0.json
+│   │   │   ├── native_resolve_dev.json
+│   │   │   ├── native_resolve_test.json
+│   │   │   ├── native_test_final.json
+│   │   │   ├── rerank_dev_bge-reranker-v2-m3.json
+│   │   │   ├── rerank_dev_mmarco-mMiniLMv2-L12-H384-v1.json
+│   │   │   ├── resolve_gold.json
+│   │   │   ├── retrieval_dev.json
+│   │   │   ├── retrieval_test.json
+│   │   │   ├── review_agreement.json
+│   │   │   ├── rq2_claude_judge.json
+│   │   │   └── tau_calibration_dev.json
+│   │   └── post_defense_2026-12-29/
 │   │       ├── README.md
-│   │       ├── abstention_test.json
-│   │       ├── bge_sweep_k60_wd0.7.json
-│   │       ├── bge_sweep_k60_wd1.0.json
-│   │       ├── diag_rewrite_dev.txt
-│   │       ├── failure_analysis_dev_hybrid.json
-│   │       ├── final_test_rerank.json
-│   │       ├── human_answer_ratings.json
-│   │       ├── ingest.json
-│   │       ├── latency_sequential.json
-│   │       ├── load_pipeline_norerank.json
-│   │       ├── load_pipeline_rerank.json
-│   │       ├── minilm_sweep_k20_wd0.5.json
-│   │       ├── minilm_sweep_k20_wd1.0.json
-│   │       ├── minilm_sweep_k60_wd0.2.json
-│   │       ├── minilm_sweep_k60_wd0.3.json
-│   │       ├── minilm_sweep_k60_wd0.5.json
-│   │       ├── minilm_sweep_k60_wd1.0.json
-│   │       ├── native_dev_k20_wd0.5.json
-│   │       ├── native_dev_k20_wd1.0.json
-│   │       ├── native_dev_k60_wd0.3.json
-│   │       ├── native_dev_k60_wd0.5.json
-│   │       ├── native_dev_k60_wd0.7.json
-│   │       ├── native_dev_k60_wd1.0.json
-│   │       ├── native_resolve_dev.json
-│   │       ├── native_resolve_test.json
-│   │       ├── native_test_final.json
-│   │       ├── rerank_dev_bge-reranker-v2-m3.json
-│   │       ├── rerank_dev_mmarco-mMiniLMv2-L12-H384-v1.json
-│   │       ├── resolve_gold.json
-│   │       ├── retrieval_dev.json
-│   │       ├── retrieval_test.json
-│   │       ├── review_agreement.json
-│   │       ├── rq2_claude_judge.json
-│   │       └── tau_calibration_dev.json
+│   │       ├── answer_ablation.json
+│   │       ├── injection.json
+│   │       ├── load_corrected.json
+│   │       └── offline.json
 │   ├── scripts/
+│   │   ├── answer_ablation.py
+│   │   ├── answer_ablation_judge.py
+│   │   ├── answer_ablation_summary.py
 │   │   ├── claim_evidence.py
 │   │   ├── export_results.py
 │   │   ├── heldout_metrics.py
+│   │   ├── injection_extended.py
 │   │   ├── load_pipeline.py
 │   │   ├── make_review_sheets.py
 │   │   ├── review_agreement.py

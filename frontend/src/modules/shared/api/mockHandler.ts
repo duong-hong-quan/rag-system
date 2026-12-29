@@ -576,7 +576,7 @@ export async function handleMockApiFetch(input: string, init?: RequestInit): Pro
       rerank_candidates: 20,
       rerank_top_k: 15,
       aggregate_rerank_top_k: 25,
-      guardrail_tau: 0.51,
+      guardrail_tau: 0.04,
       guardrail_score_effective: true,
     });
   }

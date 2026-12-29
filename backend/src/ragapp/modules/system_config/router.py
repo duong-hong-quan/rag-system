@@ -46,7 +46,7 @@ def _guardrail(settings: Settings) -> tuple[float, bool]:
     """Mirrors the scale handling in `query_pipeline.guardrail.evaluate_guardrail`."""
     tau = settings.guardrail_tau
     if settings.reranker == "cross_encoder":
-        return (tau if tau >= 0.05 else 0.15), True
+        return tau, tau > 0.0
     weights = [w for w in (settings.hybrid_bm25_weight, settings.hybrid_dense_weight) if w > 0]
     if settings.retrieval_backend != "hybrid" or not weights:
         return tau, True

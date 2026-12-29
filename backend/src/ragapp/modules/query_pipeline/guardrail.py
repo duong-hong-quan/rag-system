@@ -22,14 +22,13 @@ def evaluate_guardrail(passages: list[ScoredPassage], tau: float) -> GuardrailDe
     top = passages[0]
     top_score = top.score
 
-    # Check if the score is from a Cross-Encoder (raw logits, can be negative or > 1.0)
+    # Cross-encoder scores are relevance probabilities already (CrossEncoderReranker applies the
+    # sigmoid), so tau is compared with them directly. Only a raw logit is squashed here.
     if top.source_retriever == "cross_encoder" or top_score < 0.0:
-        clamped = max(-20.0, min(20.0, top_score))
-        sigmoid_score = 1.0 / (1.0 + math.exp(-clamped))
-        normalized_confidence = round(sigmoid_score, 4)
-        effective_tau = tau if tau >= 0.05 else 0.15
-        should_abstain = normalized_confidence < effective_tau
-        return GuardrailDecision(should_abstain=should_abstain, confidence=normalized_confidence)
+        probability = top_score
+        if not 0.0 <= probability <= 1.0:
+            probability = 1.0 / (1.0 + math.exp(-max(-20.0, min(20.0, top_score))))
+        return GuardrailDecision(should_abstain=probability < tau, confidence=round(probability, 4))
 
     # RRF fusion score: normalise against the maximum reachable with the configured k/weights
     # (0.033 at k=60 with unit weights, 0.071 at k=20 with weights 1.0/0.5).

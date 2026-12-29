@@ -132,10 +132,10 @@ class Settings(BaseSettings):
 
     # Calibrated on the dev split (Phase 3) for the default bge-reranker-v2-m3: max F1 with
     # >= 90 % of answerable questions still answered (eval/results/.../tau_calibration_dev.json).
-    # Scale note: CrossEncoder.predict already returns sigmoid probabilities and the guardrail
-    # applies a second sigmoid, so confidences live in [0.5, 0.73]; tau is on that scale.
+    # Scale: the cross-encoder's relevance probability in [0, 1]. The thesis run used 0.51 on an
+    # older scale that applied a second sigmoid; 0.04 is the same cut-off (sigmoid(0.04) = 0.51).
     # With RAGAPP_RERANKER=identity the guard reads normalised RRF scores and needs its own tau.
-    guardrail_tau: float = 0.51
+    guardrail_tau: float = 0.04
 
     # --- Ingestion ---
     chunk_size_tokens: int = 384
