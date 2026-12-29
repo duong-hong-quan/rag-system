@@ -47,7 +47,7 @@
 \usepackage[colorlinks=true,
             linkcolor=brand,
             citecolor=brand,
-            urlcolor=blue]{hyperref}
+            urlcolor=brand]{hyperref}
 
 % ---------- Colors & Layout Styling ----------
 \doublespacing
@@ -63,11 +63,11 @@
 
 % Chapter & Section styling
 \titleformat{\chapter}[display]
-  {\normalfont\huge\bfseries\color{brand}\raggedright}{\chaptertitlename\ \thechapter}{14pt}{\huge}
+  {\normalfont\linespread{1.655}\huge\bfseries\color{brand}\raggedright}{\chaptertitlename\ \thechapter}{14pt}{\huge}
 \titlespacing*{\chapter}{0pt}{-20pt}{20pt}
 
-\titleformat{\section}{\Large\bfseries\color{brand}}{\thesection}{0.6em}{}
-\titleformat{\subsection}{\large\bfseries\color{brandlight}}{\thesubsection}{0.6em}{}
+\titleformat{\section}{\Large\bfseries\raggedright\hyphenpenalty=10000\color{brand}}{\thesection}{0.6em}{}
+\titleformat{\subsection}{\large\bfseries\raggedright\hyphenpenalty=10000\color{brandlight}}{\thesubsection}{0.6em}{}
 \titleformat{\subsubsection}{\normalsize\bfseries}{\thesubsubsection}{0.6em}{}
 \titlespacing*{\section}{0pt}{1.3em}{0.5em}
 \titlespacing*{\subsection}{0pt}{1.0em}{0.4em}
@@ -113,6 +113,14 @@
 \renewcommand{\textfraction}{0.08}
 \renewcommand{\floatpagefraction}{0.8}
 \renewcommand{\bibname}{References}
+% Pages that hold only floats start at the top margin
+\makeatletter\setlength{\@fptop}{0pt}\setlength{\@fpbot}{0pt plus 1fil}\makeatother
+% One list layout for the whole report
+\setlist{itemsep=0.2em,topsep=0.3em}
+\setlist[itemize,enumerate]{leftmargin=1.8em}
+\hyphenation{RAGAs Recall Table Section}
+% Note under a table, set left-aligned
+\newcommand{\tablenote}[1]{\par\smallskip{\footnotesize\setstretch{1}\raggedright #1\par}}
 
 %==============================================================================
 \newcounter{xrefpos}
@@ -120,6 +128,8 @@
   \ifnum\getpagerefnumber{xrefpos:\thexrefpos}=\getpagerefnumber{#1}\else, p.~\pageref{#1}\fi}
 \newcommand{\pending}[1]{\textcolor{red}{[\textbf{PENDING DATA:} #1]}}
 \begin{document}
+% The cover carries its own PDF page label, so that page 1 is unique
+\pagenumbering{Alph}
 
 % ------------------------------- TITLE PAGE ----------------------------------
 % Official front cover (FSB/MSE template). The logo appears once figures/fpt_logo.png exists.
@@ -141,10 +151,12 @@
   ANSWERING IN THE CONSTRUCTION DIGITAL\\
   TRANSFORMATION DOMAIN\par}
   \vfill
-  {Duong Hong Quan\par \classname\par}
+  {Duong Hong Quan\par Student ID: MSA23236\par Class: \classname\par}
   \vspace{8mm}
   {Supervisors: Dr. Huynh Cong Viet Ngu\par Dr. Le The Anh\par}
-  \vspace{15mm}
+  \vspace{8mm}
+  {Ho Chi Minh City, December 2026\par}
+  \vspace{7mm}
 }
 \end{titlepage}
 
@@ -155,7 +167,7 @@
 \chapter*{Declaration of Authorship}
 \addcontentsline{toc}{chapter}{Declaration of Authorship}
 
-I hereby declare that this capstone report entitled \emph{``A Modular Retrieval-Augmented Generation (RAG) System for Enterprise Knowledge Question Answering in the Construction Digital Transformation Domain''} is entirely my own original work conducted under the academic supervision of Dr.~Huynh Cong Viet Ngu and Dr.~Le The Anh. All referenced ideas, theoretical models, code libraries, and empirical datasets have been duly cited and acknowledged according to academic integrity standards. No part of this work has been submitted previously for any other degree or qualification at this or any other educational institution.
+I hereby declare that this capstone report entitled \emph{``A Modular Retrieval-Augmented Generation System for Enterprise Knowledge Question Answering in the Construction Digital Transformation Domain''} is entirely my own original work conducted under the academic supervision of Dr.~Huynh Cong Viet Ngu and Dr.~Le The Anh. All referenced ideas, theoretical models, code libraries, and empirical datasets have been duly cited and acknowledged according to academic integrity standards. No part of this work has been submitted previously for any other degree or qualification at this or any other educational institution.
 
 \vspace{2.5cm}
 \begin{flushright}
@@ -180,7 +192,7 @@ I thank the company that owns the OPEN EX documentation for permission to use it
 \chapter*{Abstract}
 \addcontentsline{toc}{chapter}{Abstract}
 \setlength{\parskip}{0pt}
-\begingroup\setstretch{1.15}\setlength{\parskip}{0.4em}
+\begingroup\setstretch{1.07}\setlength{\parskip}{0.35em}
 
 \textbf{Context and problem.} Construction digital-transformation projects produce private, access-controlled documentation: screen specifications, hand-over notes, performance reports and security evidence. Engineers who maintain these systems need answers that point to the exact sheet, row or section they came from. General-purpose LLMs answer fluently but cannot cite private sources and may invent details, and keyword search returns whole files.
 
@@ -188,10 +200,10 @@ I thank the company that owns the OPEN EX documentation for permission to use it
 
 \textbf{Research questions.} (RQ1) Does hybrid retrieval with re-ranking retrieve relevant passages more accurately than a keyword-only baseline? (RQ2) Is grounded generation with inline citations faithful and correctly attributed? (RQ3) What do query rewriting and re-ranking contribute?
 
-\textbf{Contributions.} The thesis delivers a \textbf{modular RAG system} with sheet, page and section citations, permission filtering inside the database query and an abstention guardrail. It was evaluated once on five documents of the OPEN EX Material Order System with 68 questions written by hand by the author (52 answerable, 16 not). The selected pipeline reaches Recall@5 0.860 and MRR (mean reciprocal rank) 0.770, which is $+10.5$ points of Recall@5 over a true BM25 baseline (95\% confidence interval [0.5, 21.4] against BM25 on the rewritten question; $+10.3$, [$-0.2$, $21.3$] against BM25 on the raw question). The gain comes from the cross-encoder re-ranker: BM25 followed by the same re-ranker reaches 0.869 and 0.777, so the dense half of the hybrid adds no measurable accuracy on this corpus. The guardrail declines 13 of 16 unanswerable questions and refuses 1 of 52 answerable ones; the rater graded 47 of 52 answers correct. RAGAs faithfulness is 0.988 (target 0.90, met); answer relevancy 0.760 and context precision 0.764 miss their targets (0.85, 0.80). The median latency is 10.4\,s on a laptop with a GPU (95th percentile 16.3\,s), and re-ranking alone takes about 20\,s on a CPU-only desktop.
+\textbf{Contributions.} The thesis delivers a \textbf{modular RAG system} with sheet, page and section citations, permission filtering inside the database query and an abstention guardrail. It was evaluated once on five documents of the OPEN EX Material Order System with 68 questions written by hand by the author (52 answerable, 16 not). The selected pipeline reaches Recall@5 0.855 and MRR (mean reciprocal rank) 0.771, which is $+10.0$ points of Recall@5 over a true BM25 baseline (95\% confidence interval [0.0, 20.5] against BM25 on the rewritten question; $+10.3$, [$-0.2$, $21.3$] against BM25 on the raw question). The gain comes from the cross-encoder re-ranker: BM25 followed by the same re-ranker reaches 0.869 and 0.777, so the dense half of the hybrid adds no measurable accuracy on this corpus. The guardrail declines 13 of 16 unanswerable questions and refuses 1 of 52 answerable ones; the rater graded 47 of 52 answers correct. RAGAs faithfulness is 0.988 (target 0.90, met); answer relevancy 0.760 and context precision 0.764 miss their targets (0.85, 0.80). In a comparison of generated answers the pipeline is correct on 47 of 52 questions against 41 for a naive dense baseline ($p = 0.04$), but removing the re-ranker does not reduce this number (48). The median latency is 10.4\,s on a laptop with a GPU (95th percentile 16.3\,s), and re-ranking alone takes about 20\,s on a CPU-only desktop.
 
-\vspace{0.8em}
-\noindent\textbf{Keywords:} Retrieval-Augmented Generation (RAG), Hybrid Retrieval, Reciprocal Rank Fusion (RRF), Cross-Encoder Re-Ranking, Permission-Aware Access Control, Grounded Generation, Vietnamese, Construction Digital Transformation.
+\vspace{0.3em}
+\noindent\textbf{Keywords:} Retrieval-Augmented Generation (RAG), Hybrid Retrieval, Reciprocal Rank Fusion (RRF), Cross-Encoder Re-Ranking, Permission-Aware Access Control, Grounded Generation, Vietnamese, Construction Digital Transformation.\par
 \endgroup
 
 \setlength{\parskip}{0.5em}
@@ -208,6 +220,7 @@ I thank the company that owns the OPEN EX documentation for permission to use it
 \begingroup
 \singlespacing
 \setlength{\parskip}{0pt}
+\phantomsection\addcontentsline{toc}{chapter}{\listfigurename}
 \listoffigures
 \endgroup
 
@@ -215,6 +228,7 @@ I thank the company that owns the OPEN EX documentation for permission to use it
 \begingroup
 \singlespacing
 \setlength{\parskip}{0pt}
+\phantomsection\addcontentsline{toc}{chapter}{\listtablename}
 \listoftables
 \endgroup
 
@@ -297,13 +311,13 @@ Three questions in particular are rarely answered together for this kind of corp
 \section{Research Questions and SMART Objectives}
 \label{sec:rq_objectives}
 The research questions are those of the project proposal:
-\begin{itemize}[leftmargin=1.5em]
-  \item[\textbf{RQ1.}] Can a hybrid-retrieval RAG pipeline (lexical + dense + re-rank) retrieve relevant passages from a private construction-project document corpus more accurately than a keyword-only baseline?
-  \item[\textbf{RQ2.}] Can grounded generation with inline citations produce answers that are faithful to the retrieved source passages (RAGAs faithfulness $\geq 0.90$) and correctly attributed?
-  \item[\textbf{RQ3.}] What is the marginal contribution of query rewriting and re-ranking stages to end-to-end answer quality and latency, relative to a naive single-stage RAG baseline?
-\end{itemize}
+\begin{enumerate}[leftmargin=*,label=\textbf{RQ\arabic*.}]
+  \item Can a hybrid-retrieval RAG pipeline (lexical + dense + re-rank) retrieve relevant passages from a private construction-project document corpus more accurately than a keyword-only baseline?
+  \item Can grounded generation with inline citations produce answers that are faithful to the retrieved source passages (RAGAs faithfulness $\geq 0.90$) and correctly attributed?
+  \item What is the marginal contribution of query rewriting and re-ranking stages to end-to-end answer quality and latency, relative to a naive single-stage RAG baseline?
+\end{enumerate}
 The thesis is assessed against five SMART objectives.
-\begin{enumerate}[leftmargin=1.8em,label=\textbf{O\arabic*.}]
+\begin{enumerate}[leftmargin=*,label=\textbf{O\arabic*.}]
   \item \textbf{System:} a containerised modular RAG platform with multi-format ingestion, hybrid search, inline citation mapping and a dual-pane web interface (Chapters~\ref{chap:arch} and~\ref{chap:impl}; RQ1, RQ2).
   \item \textbf{Retrieval:} Recall@5 $\geq 0.85$ and MRR $\geq 0.75$ on a held-out test set, with the difference from BM25 reported (Chapter~\ref{chap:eval}; RQ1).
   \item \textbf{Groundedness:} RAGAs faithfulness $\geq 0.90$ and answer relevancy $\geq 0.85$ (Chapter~\ref{chap:eval}; RQ2).
@@ -315,7 +329,7 @@ The objectives are those of the proposal revised after the evaluation, with the 
 
 \section{Contributions and Scope}
 \label{sec:contrib_scope}
-The thesis contributes (1) a modular RAG architecture in which permission filtering is part of retrieval and citations resolve to sheet, page or section; (2) a retrieval, abstention and generation pipeline with an abstention threshold selected on data; and (3) an evaluation on a small mixed-language corpus whose results are traceable to versioned metrics files, with confidence intervals and a result for every criterion. Out of scope are OCR of scans, CAD/BIM extraction, training foundation models, self-hosted language models, single sign-on beyond Google OAuth and native mobile clients. The remainder of the thesis follows the order: related work (Chapter~\ref{chap:lit_review}), the proposed system (Chapter~\ref{chap:arch}), experimental results (Chapter~\ref{chap:eval}), deployment results (Chapter~\ref{chap:impl}), discussion (Chapter~\ref{chap:discussion}), and conclusions with limitations (Chapter~\ref{chap:conclusion}).
+The thesis contributes (1) a modular RAG architecture in which permission filtering is part of retrieval and citations resolve to sheet, page or section; (2) a retrieval, abstention and generation pipeline with an abstention threshold selected on data; and (3) an evaluation on a small mixed-language corpus whose results are traceable to versioned metrics files, with confidence intervals and a result for every criterion. Hybrid retrieval and cross-encoder re-ranking are established techniques and are not claimed as new; what differs from a standard pipeline of that kind is the spreadsheet analysis that keeps sheet, header and cell range on every chunk, the permission filter applied before scoring in both retrievers, and the measurement of each stage on this type of corpus. Out of scope are OCR of scans, CAD/BIM extraction, training foundation models, self-hosted language models, single sign-on beyond Google OAuth and native mobile clients. The remainder of the thesis follows the order: related work (Chapter~\ref{chap:lit_review}), the proposed system (Chapter~\ref{chap:arch}), experimental results (Chapter~\ref{chap:eval}), deployment results (Chapter~\ref{chap:impl}), discussion (Chapter~\ref{chap:discussion}), and conclusions with limitations (Chapter~\ref{chap:conclusion}).
 
 %==============================================================================
 \chapter{Related Work}
@@ -377,7 +391,7 @@ The original RAG model~\citep{lewis2020rag} trains retriever and generator joint
 \section{Overall System Architecture}
 \label{sec:arch_overview}
 The system is organised around five design principles:
-\begin{enumerate}[leftmargin=1.5em]
+\begin{enumerate}
   \item \textbf{Modular Decoupling:} Ingestion, query preprocessing, hybrid retrieval, re-ranking, and grounded generation are separate modules behind small interfaces (\texttt{Retriever}, \texttt{Reranker}, \texttt{QueryRewriter}, \texttt{LLMProvider}), so each can be replaced or ablated; no orchestration framework such as LangChain or LlamaIndex is used.
   \item \textbf{Permission-Aware Multi-Tenancy:} Every document belongs to one project, and every version and chunk carries an access tag; chunks reach their project through \texttt{document\_versions} and \texttt{documents}, and every retrieval query filters on access tag, and on project when the request names one.
   \item \textbf{Auditability and Attribution Traceability:} Every citation resolves to a chunk and its stored locator (section path, page, or sheet and row range), document title and version.
@@ -521,7 +535,7 @@ The user's raw prompt is ingested by a lightweight deterministic rewriting servi
 The core retrieval service runs two retrievals one after the other against PostgreSQL, because both share one database session.
 The dense traversal generates an embedding $\mathbf{v}_q \in \mathbb{R}^{1024}$ for the query with the multilingual \texttt{BAAI/bge-m3} encoder (the corpus mixes Vietnamese, Japanese UI labels and English). An ANN search is executed using a pgvector HNSW index (cosine operator class, $m=16$, \texttt{ef\_construction}$=64$) on the \texttt{chunks.embedding} column, with \texttt{hnsw.iterative\_scan} enabled so that project and access-tag filters do not cut the candidate list short (up to pgvector's \texttt{hnsw.max\_scan\_tuples} limit).
 
-The lexical traversal scores every chunk visible to the caller (same project and access tags) with Okapi BM25 (\texttt{rank\_bm25} 0.2.2, $k_1 = 1.5$, $b = 0.75$; its IDF is $\ln(N - n + 0.5) - \ln(n + 0.5)$, and terms with a negative IDF are floored at $0.25$ times the mean IDF). Text and queries are tokenised by NFC normalisation, lower-casing and splitting on word characters. No Vietnamese word segmentation is applied (an optional \texttt{pyvi}/\texttt{underthesea} segmenter exists but is off and not installed), so Vietnamese is split into syllables and an unspaced Japanese run is a single token. The index is held in memory and built per project and access scope, up to 50{,}000 chunks; the latency measurements used a build that rebuilds it for every API request, and the current version caches it. PostgreSQL full-text search (\texttt{ts\_rank}, \texttt{simple} configuration) remains available for corpora too large to score in memory; it is not BM25 and was 8.7 points weaker in Recall@5 on the held-out set (Table~\ref{tab:author_retrieval}\onpage{tab:author_retrieval}).
+The lexical traversal scores every chunk visible to the caller (same project and access tags) with Okapi BM25 (\texttt{rank\_bm25} 0.2.2, $k_1 = 1.5$, $b = 0.75$; its IDF is \mbox{$\ln(N - n + 0.5) - \ln(n + 0.5)$}, and terms with a negative IDF are floored at $0.25$ times the mean IDF). Text and queries are tokenised by NFC normalisation, lower-casing and splitting on word characters. No Vietnamese word segmentation is applied (an optional \texttt{pyvi}/\texttt{underthesea} segmenter exists but is off and not installed), so Vietnamese is split into syllables and an unspaced Japanese run is a single token. The index is held in memory and built per project and access scope, up to 50{,}000 chunks; it is cached per scope and rebuilt when the visible chunks change. The held-out run used this cached version. PostgreSQL full-text search (\texttt{ts\_rank}, \texttt{simple} configuration) remains available for corpora too large to score in memory; it is not BM25 and was 8.7 points weaker in Recall@5 on the held-out set (Table~\ref{tab:author_retrieval}\onpage{tab:author_retrieval}).
 
 \textbf{Security Enforcement via SQL Pre-Filtering:}
 The caller's project and permitted access tags (\texttt{public}, \texttt{internal}, \texttt{confidential}) are part of the retrieval query itself. The dense query is generated by SQLAlchemy. It joins chunks, document versions and documents, keeps only rows whose access tag is among the caller's allowed tags, whose document belongs to the requested project and that have an embedding, orders them by cosine distance to the query vector and returns the first \texttt{top\_k}; the transaction first sets \texttt{hnsw.iterative\_scan} to \texttt{strict\_order}.
@@ -536,7 +550,7 @@ Let $\mathcal{R}_{\text{lex}}$ and $\mathcal{R}_{\text{dense}}$ represent the ra
 \label{eq:rrf_impl}
 \end{equation}
 with $w_{\text{lex}} = 1$; $k$ and $w_{\text{dense}}$ are fixed before the held-out run; Section~\ref{sec:eval_retrieval}\onpage{sec:eval_retrieval} reports how their neighbours score.
-The fused list is truncated to $K_1 = 50$ candidates (each retriever contributes up to 100) and passed to the re-ranking stage, which returns the $K_2 = 15$ passages used as generation context (with \texttt{fixed\_k}; in production the intent classifier widens this to 25 for aggregate questions). Retrieval quality is scored on the top $K_3 = 5$. The re-ranking stage re-scores the first 20 fused candidates with the multilingual cross-encoder \texttt{BAAI/bge-reranker-v2-m3} (inputs truncated to 512 tokens) and appends the remaining candidates in fusion order. The cross-encoder returns a relevance probability for each (question, passage) pair (the sigmoid of its logit), and the passages are re-sorted by it. The re-ranker is configurable; \texttt{identity} keeps the fusion order and is the recommended setting on CPU-only hosts, where this model takes about 20\,s per question (Section~\ref{sec:latency}\onpage{sec:latency}).
+The fused list is truncated to $K_1 = 50$ candidates (each retriever contributes up to 100) and passed to the re-ranking stage, which returns the $K_2 = 15$ passages used as generation context (with \texttt{fixed\_k}; in production the intent classifier widens this to 25 for aggregate questions). Retrieval quality is scored on the top $K_3 = 5$. The re-ranking stage re-scores the first 20 fused candidates with the multilingual cross-encoder \texttt{BAAI/bge-reranker-v2-m3} (inputs truncated to 512 tokens) and appends the remaining candidates in fusion order. The cross-encoder returns a relevance probability for each (question, passage) pair (the sigmoid of its logit), and the passages are re-sorted by it. Relevance to the question, as estimated by this model, is the only re-ranking criterion: document date, access level and source type do not enter the score. The model was trained by its publisher and was not fine-tuned here. Its effect is measured against the gold passages with Recall@5 and MRR (Section~\ref{sec:eval_retrieval}\onpage{sec:eval_retrieval}). The re-ranker is configurable; \texttt{identity} keeps the fusion order and is the recommended setting on CPU-only hosts, where this model takes about 20\,s per question (Section~\ref{sec:latency}\onpage{sec:latency}).
 
 \subsection{Passage Selection for Follow-up Questions}
 \label{sec:arch_followup}
@@ -551,7 +565,7 @@ s_{\text{top}} = \begin{cases}
 \end{cases}
 \label{eq:guard_eval}
 \end{equation}
-A cross-encoder confidence therefore lies in $[0.5, 0.731]$. Because \texttt{CrossEncoder.predict} already returns probabilities $p_{\text{CE}} \in (0, 1)$ for single-logit models, applying $\sigma(\cdot)$ a second time in \texttt{evaluate\_guardrail} is an implementation artefact (written assuming raw logits) that compresses scores into $[0.5, 0.731]$; because $\sigma$ is strictly monotonic, passage ordering and calibrated abstention decisions are unchanged ($\tau = 0.51$ corresponds to $p_{\text{CE}} \approx 0.040$). In the second case the fused score is normalised by the maximum reachable with the configured $k$ and weights (rank one in both lists), so that confidence stays in $[0, 1]$ when the fusion constants are retuned. In this case $\tau$ may be given on this normalised scale or, if below 0.05, on the raw RRF scale; in the first case a $\tau$ below 0.05 is read as 0.15. If $s_{\text{top}} < \tau$ (where $\tau$ was fixed before the held-out run; Section~\ref{sec:eval_generation}\onpage{sec:eval_generation} reports its sensitivity), the pipeline halts and returns a structured abstention response:
+This is the formula of the evaluated revision. \texttt{CrossEncoder.predict} already returns probabilities $p_{\text{CE}} \in (0, 1)$, so the outer $\sigma$ was an implementation error that compressed the confidence into $[0.5, 0.731]$. It has since been removed: the current version compares $p_{\text{CE}}$ itself with $\tau = 0.04$, the same cut-off ($\sigma(0.04) = 0.51$). Because $\sigma$ is strictly monotonic, no decision changes; re-applying the corrected guardrail to the confidences recorded in the held-out run gives the same decision on all 68 questions. The results of this thesis are reported on the original scale. In the second case the fused score is normalised by the maximum reachable with the configured $k$ and weights (rank one in both lists), so that confidence stays in $[0, 1]$ when the fusion constants are retuned. In this case $\tau$ may be given on this normalised scale or, if below 0.05, on the raw RRF scale; in the first case the evaluated revision read a $\tau$ below 0.05 as 0.15, a rule that was removed together with the second sigmoid. If $s_{\text{top}} < \tau$ (where $\tau$ was fixed before the held-out run; Section~\ref{sec:eval_generation}\onpage{sec:eval_generation} reports its sensitivity), the pipeline halts and returns a structured abstention response:
 \begin{quote}
 \emph{``The system found no internal document that matches closely enough to answer this question. Please check the date or the search keywords.''} (translation of the Vietnamese message; English questions receive \emph{``I don't have strong enough supporting evidence in the corpus to answer this confidently, so I'm abstaining rather than guessing.''})
 \end{quote}
@@ -583,14 +597,14 @@ The decision depends only on the ranked passages, so no LLM call is made for an 
 \draw[arr] (map) -- (view);
 \end{tikzpicture}
 }
-\caption{Answer path after retrieval: guardrail decision, grounded generation and citation resolution.}
+\caption[Answer path after retrieval.]{Answer path after retrieval: guardrail decision, grounded generation and citation resolution.}
 \label{fig:answer_flow}
 \end{figure}
 
 \subsection{Grounded Generation Prompt}
 \label{sec:arch_prompt}
 If $s_{\text{top}} \geq \tau$, the $K_2$ passages are numbered in rank order and each is preceded by a short header built from its metadata (document, file, sheet and cells, page or section, and a deprecation mark). The instructions that precede them also ask for Markdown formatting and require the model to:
-\begin{enumerate}[leftmargin=1.5em]
+\begin{enumerate}
   \item use only facts supported by the numbered passages and place a marker such as \texttt{[1]} or \texttt{[1, 3]} after every factual statement;
   \item answer in the language of the question;
   \item not report data from another date as if it answered a question about a specific date;
@@ -624,18 +638,18 @@ Access control relies on three tables of the first figure. A document version ca
   arr/.style={-{Stealth[length=1.8mm]}, thick, draw=brand},
   soft/.style={-{Stealth[length=1.8mm]}, thick, draw=brand, dashed}
 ]
-\node[entity, anchor=north west] (projectmembers) at (0,0) {\textbf{project\_members}\\\rule{3.4cm}{0.4pt}\\\underline{id: UUID (PK)}\\project\_id: UUID (FK)\\name, email: VARCHAR\\role, department: VARCHAR\\tags: JSONB\\status: VARCHAR\\last\_active\_at: TIMESTAMPTZ};
-\node[entity, anchor=north west] (accesstags) at (5.2,0) {\textbf{access\_tags}\\\rule{3.4cm}{0.4pt}\\\underline{id: UUID (PK)}\\project\_id: UUID (FK), null\\name: VARCHAR\\description: TEXT\\color: VARCHAR\\updated\_at: TIMESTAMPTZ};
-\node[entity, anchor=north west] (notifications) at (10.4,0) {\textbf{notifications}\\\rule{3.4cm}{0.4pt}\\\underline{id: UUID (PK)}\\project\_id: UUID (FK), null\\user\_email: VARCHAR\\title, message: TEXT\\type, link: VARCHAR\\is\_read: BOOLEAN};
-\node[entity, anchor=north west] (feedback) at (15.6,0) {\textbf{feedback}\\\rule{3.4cm}{0.4pt}\\\underline{id: UUID (PK)}\\query\_id: VARCHAR\\verdict: VARCHAR\\comment: TEXT\\created\_at: TIMESTAMPTZ};
-\node[entity, anchor=north west] (conversations) at (0,-5.6) {\textbf{conversations}\\\rule{3.4cm}{0.4pt}\\\underline{id: UUID (PK)}\\project\_id: UUID (FK), null\\user\_id: VARCHAR\\title: VARCHAR\\created\_at, updated\_at};
-\node[entity, anchor=north west] (projects) at (5.2,-5.6) {\textbf{projects}\\\rule{3.4cm}{0.4pt}\\\underline{id: UUID (PK)}\\name: VARCHAR (unique)\\description: TEXT\\created\_by\_email: VARCHAR\\created\_at: TIMESTAMPTZ};
-\node[entity, anchor=north west] (documents) at (10.4,-5.6) {\textbf{documents}\\\rule{3.4cm}{0.4pt}\\\underline{id: UUID (PK)}\\project\_id: UUID (FK)\\title: VARCHAR\\created\_at: TIMESTAMPTZ};
-\node[entity, anchor=north west] (documentversions) at (15.6,-5.6) {\textbf{document\_versions}\\\rule{3.4cm}{0.4pt}\\\underline{id: UUID (PK)}\\document\_id: UUID (FK)\\version\_number: INT\\source\_format: VARCHAR\\content\_hash: VARCHAR\\access\_tag: VARCHAR\\storage\_key: VARCHAR\\original\_filename: VARCHAR\\size\_bytes: INT\\doc\_metadata: JSON};
-\node[entity, anchor=north west] (chatmessages) at (0,-11.2) {\textbf{chat\_messages}\\\rule{3.4cm}{0.4pt}\\\underline{id: UUID (PK)}\\conversation\_id: UUID (FK)\\role: VARCHAR\\content: TEXT\\citations: JSONB\\abstained: BOOLEAN\\confidence: FLOAT\\stage\_timings\_ms: JSONB};
-\node[entity, anchor=north west] (openprojectconfigs) at (5.2,-11.2) {\textbf{openproject\_configs}\\\rule{3.4cm}{0.4pt}\\\underline{id: UUID (PK)}\\project\_id: UUID (FK, unique)\\base\_url: VARCHAR\\openproject\_project\_identifier\\is\_active: BOOLEAN\\last\_synced\_at: TIMESTAMPTZ};
-\node[entity, anchor=north west] (openprojectsyncrecords) at (10.4,-11.2) {\textbf{openproject\_sync\_records}\\\rule{3.4cm}{0.4pt}\\\underline{id: UUID (PK)}\\project\_id: UUID (FK)\\document\_id: UUID (FK)\\latest\_version\_id: UUID (FK)\\work\_package\_id: INT\\content\_hash: VARCHAR\\synced\_at: TIMESTAMPTZ};
-\node[entity, anchor=north west] (chunks) at (15.6,-11.2) {\textbf{chunks}\\\rule{3.4cm}{0.4pt}\\\underline{id: UUID (PK)}\\document\_version\_id: UUID (FK)\\chunk\_index: INT\\text: TEXT\\access\_tag: VARCHAR\\embedding: vector(1024), null\\chunk\_metadata: JSONB};
+\node[entity, anchor=north west] (projectmembers) at (0,0) {\textbf{project\_members}\\\rule{3.4cm}{0.4pt}\\id: UUID (PK)\\project\_id: UUID (FK)\\name, email: VARCHAR\\role, department: VARCHAR\\tags: JSONB\\status: VARCHAR\\last\_active\_at: TIMESTAMPTZ};
+\node[entity, anchor=north west] (accesstags) at (5.2,0) {\textbf{access\_tags}\\\rule{3.4cm}{0.4pt}\\id: UUID (PK)\\project\_id: UUID (FK), null\\name: VARCHAR\\description: TEXT\\color: VARCHAR\\updated\_at: TIMESTAMPTZ};
+\node[entity, anchor=north west] (notifications) at (10.4,0) {\textbf{notifications}\\\rule{3.4cm}{0.4pt}\\id: UUID (PK)\\project\_id: UUID (FK), null\\user\_email: VARCHAR\\title, message: TEXT\\type, link: VARCHAR\\is\_read: BOOLEAN};
+\node[entity, anchor=north west] (feedback) at (15.6,0) {\textbf{feedback}\\\rule{3.4cm}{0.4pt}\\id: UUID (PK)\\query\_id: VARCHAR\\verdict: VARCHAR\\comment: TEXT\\created\_at: TIMESTAMPTZ};
+\node[entity, anchor=north west] (conversations) at (0,-5.6) {\textbf{conversations}\\\rule{3.4cm}{0.4pt}\\id: UUID (PK)\\project\_id: UUID (FK), null\\user\_id: VARCHAR\\title: VARCHAR\\created\_at, updated\_at};
+\node[entity, anchor=north west] (projects) at (5.2,-5.6) {\textbf{projects}\\\rule{3.4cm}{0.4pt}\\id: UUID (PK)\\name: VARCHAR (unique)\\description: TEXT\\created\_by\_email: VARCHAR\\created\_at: TIMESTAMPTZ};
+\node[entity, anchor=north west] (documents) at (10.4,-5.6) {\textbf{documents}\\\rule{3.4cm}{0.4pt}\\id: UUID (PK)\\project\_id: UUID (FK)\\title: VARCHAR\\created\_at: TIMESTAMPTZ};
+\node[entity, anchor=north west] (documentversions) at (15.6,-5.6) {\textbf{document\_versions}\\\rule{3.4cm}{0.4pt}\\id: UUID (PK)\\document\_id: UUID (FK)\\version\_number: INT\\source\_format: VARCHAR\\content\_hash: VARCHAR\\access\_tag: VARCHAR\\storage\_key: VARCHAR\\original\_filename: VARCHAR\\size\_bytes: INT\\doc\_metadata: JSON};
+\node[entity, anchor=north west] (chatmessages) at (0,-11.2) {\textbf{chat\_messages}\\\rule{3.4cm}{0.4pt}\\id: UUID (PK)\\conversation\_id: UUID (FK)\\role: VARCHAR\\content: TEXT\\citations: JSONB\\abstained: BOOLEAN\\confidence: FLOAT\\stage\_timings\_ms: JSONB};
+\node[entity, anchor=north west] (openprojectconfigs) at (5.2,-11.2) {\textbf{openproject\_configs}\\\rule{3.4cm}{0.4pt}\\id: UUID (PK)\\project\_id: UUID (FK, unique)\\base\_url: VARCHAR\\openproject\_project\_identifier\\is\_active: BOOLEAN\\last\_synced\_at: TIMESTAMPTZ};
+\node[entity, anchor=north west] (openprojectsyncrecords) at (10.4,-11.2) {\textbf{openproject\_sync\_records}\\\rule{3.4cm}{0.4pt}\\id: UUID (PK)\\project\_id: UUID (FK)\\document\_id: UUID (FK)\\latest\_version\_id: UUID (FK)\\work\_package\_id: INT\\content\_hash: VARCHAR\\synced\_at: TIMESTAMPTZ};
+\node[entity, anchor=north west] (chunks) at (15.6,-11.2) {\textbf{chunks}\\\rule{3.4cm}{0.4pt}\\id: UUID (PK)\\document\_version\_id: UUID (FK)\\chunk\_index: INT\\text: TEXT\\access\_tag: VARCHAR\\embedding: vector(1024), null\\chunk\_metadata: JSONB};
 
 \draw[arr] (projects.north west) -- node[above,sloped,pos=0.5] {1:N} (projectmembers.south east);
 \draw[arr] (projects.north) -- node[right,pos=0.5] {1:N} (accesstags.south);
@@ -651,7 +665,7 @@ Access control relies on three tables of the first figure. A document version ca
 \draw[arr] (documentversions.south west) -- node[above,sloped,pos=0.5] {1:N} (openprojectsyncrecords.north east);
 \end{tikzpicture}
 }
-\caption[Entity--relationship diagram of the project, document and conversation tables.]{Entity--relationship diagram of the project, document, chunk, conversation and synchronisation tables (migration head \texttt{0018}). \texttt{feedback} has no foreign key: it stores the identifier of a query.}
+\caption[Entity--relationship diagram: projects, documents, conversations.]{Entity--relationship diagram of the project, document, chunk, conversation and synchronisation tables (migration head \texttt{0018}). \texttt{feedback} has no foreign key: it stores the identifier of a query.}
 \label{fig:er_diagram}
 \end{figure}
 
@@ -664,14 +678,14 @@ Access control relies on three tables of the first figure. A document version ca
   arr/.style={-{Stealth[length=1.8mm]}, thick, draw=brand},
   soft/.style={-{Stealth[length=1.8mm]}, thick, draw=brand, dashed}
 ]
-\node[entity, anchor=north west] (users) at (0,0) {\textbf{users}\\\rule{3.4cm}{0.4pt}\\\underline{id: UUID (PK)}\\email: VARCHAR (unique)\\username: VARCHAR (unique)\\name, avatar: VARCHAR\\password\_hash: VARCHAR\\auth\_provider: VARCHAR\\system\_role: VARCHAR\\approval\_status: VARCHAR\\last\_login\_at: TIMESTAMPTZ};
-\node[entity, anchor=north west] (refreshtokens) at (5.2,0) {\textbf{refresh\_tokens}\\\rule{3.4cm}{0.4pt}\\\underline{id: UUID (PK)}\\user\_id: UUID (FK)\\token\_hash: VARCHAR\\expires\_at: TIMESTAMPTZ\\is\_revoked: BOOLEAN\\replaced\_by: UUID (FK, self)\\ip\_address, user\_agent};
-\node[entity, anchor=north west] (auditlogs) at (10.4,0) {\textbf{audit\_logs}\\\rule{3.4cm}{0.4pt}\\\underline{id: UUID (PK)}\\user\_email: VARCHAR\\action: VARCHAR\\target\_type: VARCHAR\\target\_id: VARCHAR\\details: JSONB\\created\_at: TIMESTAMPTZ};
-\node[entity, anchor=north west] (securityroles) at (0,-5.0) {\textbf{security\_roles}\\\rule{3.4cm}{0.4pt}\\\underline{id: UUID (PK)}\\code: VARCHAR (unique)\\name: VARCHAR\\scope: VARCHAR\\is\_system\_reserved: BOOLEAN};
-\node[entity, anchor=north west] (securityrolepolicies) at (5.2,-5.0) {\textbf{security\_role\_policies}\\\rule{3.4cm}{0.4pt}\\\underline{role\_id: UUID (PK, FK)}\\\underline{policy\_id: UUID (PK, FK)}\\created\_at: TIMESTAMPTZ};
-\node[entity, anchor=north west] (securitypolicies) at (10.4,-5.0) {\textbf{security\_policies}\\\rule{3.4cm}{0.4pt}\\\underline{id: UUID (PK)}\\name: VARCHAR (unique)\\effect: VARCHAR\\actions: JSONB (list)\\resources: JSONB (list)\\conditions: JSONB};
-\node[entity, anchor=north west] (securityactions) at (10.4,-10.0) {\textbf{security\_actions}\\\rule{3.4cm}{0.4pt}\\\underline{code: VARCHAR (PK)}\\category: VARCHAR\\name: VARCHAR\\description: VARCHAR};
-\node[entity, anchor=north west] (systemsettings) at (0,-10.0) {\textbf{system\_settings}\\\rule{3.4cm}{0.4pt}\\\underline{id: INT (PK, single row)}\\app\_title, app\_subtitle\\logo\_url, logo\_icon\_url\\allowed\_domains: list\\support\_email: VARCHAR\\updated\_by: VARCHAR};
+\node[entity, anchor=north west] (users) at (0,0) {\textbf{users}\\\rule{3.4cm}{0.4pt}\\id: UUID (PK)\\email: VARCHAR (unique)\\username: VARCHAR (unique)\\name, avatar: VARCHAR\\password\_hash: VARCHAR\\auth\_provider: VARCHAR\\system\_role: VARCHAR\\approval\_status: VARCHAR\\last\_login\_at: TIMESTAMPTZ};
+\node[entity, anchor=north west] (refreshtokens) at (5.2,0) {\textbf{refresh\_tokens}\\\rule{3.4cm}{0.4pt}\\id: UUID (PK)\\user\_id: UUID (FK)\\token\_hash: VARCHAR\\expires\_at: TIMESTAMPTZ\\is\_revoked: BOOLEAN\\replaced\_by: UUID (FK, self)\\ip\_address, user\_agent};
+\node[entity, anchor=north west] (auditlogs) at (10.4,0) {\textbf{audit\_logs}\\\rule{3.4cm}{0.4pt}\\id: UUID (PK)\\user\_email: VARCHAR\\action: VARCHAR\\target\_type: VARCHAR\\target\_id: VARCHAR\\details: JSONB\\created\_at: TIMESTAMPTZ};
+\node[entity, anchor=north west] (securityroles) at (0,-5.0) {\textbf{security\_roles}\\\rule{3.4cm}{0.4pt}\\id: UUID (PK)\\code: VARCHAR (unique)\\name: VARCHAR\\scope: VARCHAR\\is\_system\_reserved: BOOLEAN};
+\node[entity, anchor=north west] (securityrolepolicies) at (5.2,-5.0) {\textbf{security\_role\_policies}\\\rule{3.4cm}{0.4pt}\\role\_id: UUID (PK, FK)\\policy\_id: UUID (PK, FK)\\created\_at: TIMESTAMPTZ};
+\node[entity, anchor=north west] (securitypolicies) at (10.4,-5.0) {\textbf{security\_policies}\\\rule{3.4cm}{0.4pt}\\id: UUID (PK)\\name: VARCHAR (unique)\\effect: VARCHAR\\actions: JSONB (list)\\resources: JSONB (list)\\conditions: JSONB};
+\node[entity, anchor=north west] (securityactions) at (10.4,-10.0) {\textbf{security\_actions}\\\rule{3.4cm}{0.4pt}\\code: VARCHAR (PK)\\category: VARCHAR\\name: VARCHAR\\description: VARCHAR};
+\node[entity, anchor=north west] (systemsettings) at (0,-10.0) {\textbf{system\_settings}\\\rule{3.4cm}{0.4pt}\\id: INT (PK, single row)\\app\_title, app\_subtitle\\logo\_url, logo\_icon\_url\\allowed\_domains: list\\support\_email: VARCHAR\\updated\_by: VARCHAR};
 
 \draw[arr] (users.east) -- node[above] {1:N} (refreshtokens.west);
 \draw[arr] (securityroles.east) -- node[above] {1:N} (securityrolepolicies.west);
@@ -679,7 +693,7 @@ Access control relies on three tables of the first figure. A document version ca
 \draw[soft] (securitypolicies.south) -- node[right] {\scriptsize action codes} (securityactions.north);
 \end{tikzpicture}
 }
-\caption[Entity--relationship diagram of the identity and security tables.]{Entity--relationship diagram of the identity, security and settings tables. Solid arrows are foreign keys; the dashed arrow is a reference by value (a policy lists action codes) without a foreign key. \texttt{audit\_logs} refers to users by e-mail and \texttt{system\_settings} is a single-row table, so neither has a foreign key.}
+\caption[Entity--relationship diagram: identity, security, settings.]{Entity--relationship diagram of the identity, security and settings tables. Solid arrows are foreign keys; the dashed arrow is a reference by value (a policy lists action codes) without a foreign key. \texttt{audit\_logs} refers to users by e-mail and \texttt{system\_settings} is a single-row table, so neither has a foreign key.}
 \label{fig:er_security}
 \end{figure}
 
@@ -732,55 +746,53 @@ Vector index & HNSW, cosine, $m = 16$, \texttt{ef\_construction} $= 64$, strict 
 \texttt{RERANK\_CANDIDATES} / max length / query & 20 / 512 tokens / \texttt{raw} (user's question)\\
 \texttt{REWRITER} & \texttt{prompt} (deterministic)\\
 \texttt{GUARDRAIL\_TAU} & 0.51 (for the re-ranked pipeline only)\\
-\texttt{LLM\_PROVIDER} & \texttt{gemini}; the RQ2 answers use \texttt{gemini-3-flash-preview}\\
+\texttt{LLM\_PROVIDER} & \texttt{gemini}; the RQ2 answers use \texttt{gemini-\allowbreak 3-\allowbreak flash-\allowbreak preview}\\
 Evaluation flags & fixed $K$, aggregate boost off, cache off, no model fallback\\
 \bottomrule
 \end{tabularx}
 \end{table}
 
-\textbf{Environment.} The held-out run of 6~December 2026, and every retrieval, abstention and latency figure of this chapter except the load tests, were produced on a laptop (Apple silicon, GPU through MPS, macOS, PostgreSQL 16 with \texttt{pgvector} in Docker, \texttt{gemini-3-flash-preview}). The concurrent load tests of Section~\ref{sec:latency}\onpage{sec:latency} were made on one desktop machine (Intel Core i5-12400F, 6 cores / 12 threads, 32 GB RAM, no usable GPU) with the backend in Docker (12 CPUs, 8 GB): Python 3.11.18, PyTorch 2.15 (CPU), sentence-transformers 6.3.0, \texttt{rank\_bm25} 0.2.2, PostgreSQL 16.16 with \texttt{pgvector} 0.8.7. The metrics of the held-out run and the rater's grades are in \texttt{eval/results/author\_test\_2026-12-06/}, together with the sensitivity analyses of Section~\ref{sec:eval_retrieval}\onpage{sec:eval_retrieval}, which were run on the same laptop and index after the held-out run.
+\textbf{Environment.} The held-out run of 6~December 2026, and every retrieval, abstention and latency figure of this chapter except the load tests, were produced on a laptop (Apple silicon, GPU through MPS, macOS, PostgreSQL 16 with \texttt{pgvector} in Docker, \texttt{gemini-\allowbreak 3-\allowbreak flash-\allowbreak preview}). The concurrent load tests of Section~\ref{sec:latency}\onpage{sec:latency} were made on one desktop machine (Intel Core i5-12400F, 6 cores / 12 threads, 32 GB RAM, no usable GPU) with the backend in Docker (12 CPUs, 8 GB): Python 3.11.18, PyTorch 2.15 (CPU), sentence-transformers 6.3.0, \texttt{rank\_bm25} 0.2.2, PostgreSQL 16.16 with \texttt{pgvector} 0.8.7. The metrics of the held-out run and the rater's grades are in \texttt{eval/results/author\_test\_2026-12-06/}, together with the sensitivity analyses of Section~\ref{sec:eval_retrieval}\onpage{sec:eval_retrieval}, which were run on the same laptop and index after the held-out run.
 
 \textbf{Metrics and statistics.} Recall@5 is the share of a question's gold chunks among the top five results; MRR uses the rank of the first gold chunk in the returned list (up to 50). Confidence intervals are 95\% percentile bootstrap intervals over questions (1{,}000 resamples, seed 13). Differences between two arms use a paired bootstrap; the two-sided $p$ is twice the share of resamples whose mean difference has the opposite sign to the observed one. Interval and $p$ come from different resample streams, so a lower bound of exactly 0 can coincide with $p \approx 0.1$.
 
 \section{Main Results: Author-Written Held-Out Set}
 \label{sec:eval_author}
-The main results of this thesis come from the 68 questions of Section~\ref{sec:eval_setup}\onpage{sec:eval_setup}, which played no part in any design decision. The labels were committed before any system run (commit \texttt{364b369}). Three unanswerable questions were replaced before the first run, because the grounding check found that the corpus answers them, and the time part of four date fragments was removed so that they match the chunk text (commit \texttt{840d3fa}); no label was changed after seeing a result. The system is the final one of Chapter~\ref{chap:arch} with follow-up passage selection on; the generator is \texttt{gemini-3-flash-preview}, each question run once.
+The main results of this thesis come from the 68 questions of Section~\ref{sec:eval_setup}\onpage{sec:eval_setup}, which played no part in any design decision. The labels were committed before any system run (commit \texttt{364b369}). Three unanswerable questions were replaced before the first run, because the grounding check found that the corpus answers them, and the time part of four date fragments was removed so that they match the chunk text (commit \texttt{840d3fa}); no label was changed after seeing a result. The system is the final one of Chapter~\ref{chap:arch} with follow-up passage selection on; the generator is \texttt{gemini-\allowbreak 3-\allowbreak flash-\allowbreak preview}, each question run once.
 
 \begin{table}[htbp]
 \centering
-\caption{Retrieval on the author-written set ($N = 52$ answerable questions; single run).}
+\caption[Retrieval on the held-out set.]{Retrieval on the author-written set ($N = 52$ answerable questions; single run).}
 \label{tab:author_retrieval}
-\small
-\begin{tabularx}{\linewidth}{@{}P{0.30\linewidth} Y Y Y@{}}
+\small\setlength{\tabcolsep}{4pt}
+\begin{tabularx}{\linewidth}{@{}Y l l l l@{}}
 \toprule
-\textbf{Arm} & \textbf{Recall@5 [95\% CI]} & \textbf{MRR [95\% CI]} & \textbf{$\Delta$Recall@5 vs.\ BM25 [95\% CI]}\\
+\textbf{Arm} & \textbf{Recall@5 [95\% CI]} & \textbf{MRR [95\% CI]} & \textbf{$\Delta$Recall@5 [95\% CI]} & \textbf{$p$}\\
 \midrule
-(1) PostgreSQL FTS & 0.669 [0.547, 0.782] & 0.522 [0.426, 0.626] & $-8.7$ pp [$-18.7$, $1.4$], $p = 0.08$\\
-(2) Okapi BM25 (baseline) & 0.755 [0.649, 0.859] & 0.646 [0.547, 0.748] & ---\\
-(3) Dense (bge-m3) & 0.680 [0.568, 0.792] & 0.596 [0.495, 0.713] & $-7.5$ pp [$-18.0$, $2.9$], $p = 0.17$\\
-(4) Hybrid RRF & 0.776 [0.681, 0.870] & 0.657 [0.565, 0.758] & $+2.1$ pp [$-1.8$, $7.1$], $p = 0.41$\\
-\textbf{(5) Hybrid + re-ranking (selected)} & \textbf{0.860} [0.774, 0.939] & \textbf{0.770} [0.682, 0.863] & $+10.5$ pp [$0.5$, $21.4$], $p = 0.046$\\
-(6) Hybrid + re-ranking, rewritten query & 0.855 [0.770, 0.934] & 0.771 [0.680, 0.861] & $+10.0$ pp [$0.0$, $20.5$], $p = 0.048$\\
+(1) PostgreSQL FTS & 0.669 [0.547, 0.782] & 0.522 [0.426, 0.626] & $-8.7$ [$-18.7$, $1.4$] & 0.08\\
+(2) Okapi BM25 & 0.755 [0.649, 0.859] & 0.646 [0.547, 0.748] & --- & ---\\
+(3) Dense (bge-m3) & 0.680 [0.568, 0.792] & 0.596 [0.495, 0.713] & $-7.5$ [$-18.0$, $2.9$] & 0.17\\
+(4) Hybrid RRF & 0.776 [0.681, 0.870] & 0.657 [0.565, 0.758] & $+2.1$ [$-1.8$, $7.1$] & 0.41\\
+\textbf{(5) Hybrid + re-ranking} & \textbf{0.855} [0.770, 0.934] & \textbf{0.771} [0.680, 0.861] & $+10.0$ [$0.0$, $20.5$] & 0.048\\
+(6) As (5), rewritten question & 0.860 [0.774, 0.939] & 0.770 [0.682, 0.863] & $+10.5$ [$0.5$, $21.4$] & 0.046\\
 \bottomrule
 \end{tabularx}
-
-\smallskip
-{\footnotesize pp = percentage points. The last column is the difference in Recall@5 from arm (2), BM25 on the rewritten question, with a paired bootstrap interval and a two-sided $p$ value. The retrieval arms use the current question only; the ten multi-turn questions are therefore scored without the follow-up step. The full pipeline below does use it.}
+\tablenote{pp = percentage points. Arms (2)--(6) retrieve with the rewritten question; arm (2) is the baseline. In arm (5), the selected and deployed configuration, the cross-encoder scores the user's original question; in arm (6) it scores the rewritten one. $\Delta$ is the difference in Recall@5, in pp, from arm (2), BM25 on the rewritten question, with a paired bootstrap interval and a two-sided $p$ value. The retrieval arms use the current question only; the ten multi-turn questions are therefore scored without the follow-up step. The full pipeline below does use it.}
 \end{table}
 
-\textbf{Retrieval.} Full-text search and dense search are below BM25, the hybrid arm is level with it, and re-ranking raises MRR (0.657 to 0.770) and Recall@5 (0.776 to 0.860). The selected pipeline is better than BM25 for Recall@5 by $+10.5$ points (interval $[0.5, 21.4]$, $p = 0.046$), but with 52 questions the interval is wide and its lower end is close to zero (against BM25 on the raw question the interval is [$-0.2$, $21.3$] and includes zero; six arms were compared without a correction for multiple comparisons); against BM25 on the raw question the MRR gain is $+6.6$ points ([$-3.5$, $15.9$]), which is not distinguishable from zero. Section~\ref{sec:eval_retrieval}\onpage{sec:eval_retrieval} shows that the gain is due to the re-ranker: BM25 followed by the same re-ranker is not measurably different from the hybrid. The point estimates meet the targets of Objective O2 (0.850 and 0.750). Section~\ref{sec:eval_retrieval}\onpage{sec:eval_retrieval} reports how rewriting, the fusion constants and the encoder affect these figures.
+\textbf{Retrieval.} Full-text search and dense search are below BM25, the hybrid arm is level with it, and re-ranking raises MRR (0.657 to 0.771) and Recall@5 (0.776 to 0.855). The selected pipeline is better than BM25 for Recall@5 by $+10.0$ points (interval $[0.0, 20.5]$, $p = 0.048$), but with 52 questions the interval is wide and its lower end is at zero (against BM25 on the raw question the interval is [$-0.2$, $21.3$] and includes zero; six arms were compared without a correction for multiple comparisons); against BM25 on the raw question the MRR gain is $+6.6$ points ([$-3.5$, $15.9$]), which is not distinguishable from zero. Section~\ref{sec:eval_retrieval}\onpage{sec:eval_retrieval} shows that the gain is due to the re-ranker: BM25 followed by the same re-ranker is not measurably different from the hybrid. The point estimates meet the targets of Objective O2 (0.850 and 0.750). Section~\ref{sec:eval_retrieval}\onpage{sec:eval_retrieval} reports how rewriting, the fusion constants and the encoder affect these figures.
 
 \textbf{Abstention.} Of the 16 unanswerable questions, the guardrail abstained on 13 (81.3\%; Wilson 95\% interval 57.0--93.4\%). Of the other three, one was answered by stating that the document names no calendar library and was graded correct; one gave a right answer but cited a line that no chunk contains, a citation defect that the grade ``supported'' does not reflect (counting it as unsupported would give 50 of 54 supported answers, 92.6\%); and one, about a Project Manager, was answered with roles listed in the hand-over document, which shows a label that is arguably answerable. That label was kept, since labels were not changed after a run; without it the guardrail abstained on 13 of 15 (86.7\%). One answerable question was refused (a multi-turn question, 1.9\%); no lookup, aggregate or date question was refused. Table~\ref{tab:error_analysis}\onpage{tab:error_analysis} in Appendix~\ref{app:error_analysis} lists these cases.
 
 \textbf{Answer correctness and citations.} Le Thanh Vinh, a software engineer and colleague of the author who did not write the questions, graded all 68 answers once, against the source documents, with the reference answer and the cited passages in view and blind only to the LLM judge's grades, not to the reference answers. Of the 52 answerable questions, 47 (90.4\%; Wilson 95\% interval 79.4--95.8\%) were graded correct, four partly correct and one incorrect; of the 16 unanswerable, 14 were handled correctly, one partly and one incorrectly. An earlier LLM pass by Claude, made with the references in view and before the human grades were known, gave identical grades on all 52 answerable questions. The cited passages supported the answer in 51 of 54 graded cases (94.4\%); the three failures are two aggregate answers and the Project Manager answer. All 30 lookup and 9 of the 10 multi-turn questions were correct. The errors fall into four kinds: a conclusion drawn from the absence of a feature in the retrieved passages, the omission of or a wrong attribution between source screens in an aggregate answer, a wrong date source, and a follow-up question whose context was lost; Table~\ref{tab:error_analysis}\onpage{tab:error_analysis} lists them.
 
-\textbf{Label notes.} Two reference answers (one aggregate, one multi-turn) were found incomplete and were not changed. I wrote the questions and the reference answers and a different person graded the answers, so the grades are independent of the label writer; there is a single rater, so no agreement between raters can be computed, and the grades show that the answers agree with the references, not that the references are the only valid answers.
+\textbf{Label notes.} Two reference answers (one aggregate, one multi-turn) were found incomplete and were not changed. I wrote the questions and the reference answers and Le Thanh Vinh graded the answers, so the rater is not the label writer, although the two are colleagues; there is a single rater, so no agreement between raters can be computed, and the grades show that the answers agree with the references, not that the references are the only valid answers.
 
 \textbf{Faithfulness, answer relevancy and context precision.} These three RAGAs measures~\citep{es2024ragas} were scored on the 51 answered answerable questions (the one refused question has no answer to score). The judge is Claude Opus, from a different vendor than the generator, run as four independent instances that each scored about 13 answers: faithfulness splits each answer into claims and checks each against the 15 passages the generator received; answer relevancy has the judge write three questions that the answer answers and takes the mean cosine similarity of their \texttt{bge-m3} embeddings to the original question; context precision has the judge mark each of the 15 passages as useful or not for the reference answer and takes the mean precision at the useful ranks. Per-answer scores are in \texttt{eval/results/author\_test\_2026-12-06/ragas\_judge.json}.
 
 \begin{table}[htbp]
 \centering
-\caption{Generation quality on the held-out set (51 answers; judge Claude Opus; 95\% bootstrap intervals).}
+\caption[Generation quality on the held-out set.]{Generation quality on the held-out set (51 answers; judge Claude Opus; 95\% bootstrap intervals).}
 \label{tab:author_ragas}
 \small
 \begin{tabularx}{\linewidth}{@{}P{0.28\linewidth} Y Y Y@{}}
@@ -802,13 +814,13 @@ Of 269 claims, 264 are supported (98.1\%) and 47 of the 51 answers are fully fai
 
 \section{Retrieval Ablations and Sensitivity (RQ1, RQ3)}
 \label{sec:eval_retrieval}
-This section reports how the components and constants of the selected configuration affect retrieval, on the 52 answerable questions of the held-out set. The figures were computed after the held-out run, from the same index and code, as a sensitivity analysis: the configuration of Table~\ref{tab:config}\onpage{tab:config} was fixed beforehand and no value was changed in response. The reference row (rewritten question for retrieval, user's question for the cross-encoder, $k = 20$, $w_{\text{dense}} = 0.5$) gives Recall@5 0.855 and MRR 0.771; the main table (Table~\ref{tab:author_retrieval}\onpage{tab:author_retrieval}) shows 0.860 and 0.770. The difference is one gold passage of one question; most likely the cross-encoder scores, computed on a GPU, are not repeatable bit for bit and break a near-tie differently (this was not investigated).
+This section reports how the components and constants of the selected configuration affect retrieval, on the 52 answerable questions of the held-out set. The figures were computed after the held-out run, from the same index and code, as a sensitivity analysis: the configuration of Table~\ref{tab:config}\onpage{tab:config} was fixed beforehand and no value was changed in response. The reference row (rewritten question for retrieval, user's question for the cross-encoder, $k = 20$, $w_{\text{dense}} = 0.5$) gives Recall@5 0.855 and MRR 0.771, the same as arm (5) of Table~\ref{tab:author_retrieval}\onpage{tab:author_retrieval}. Arm (6) of that table, 0.860 and 0.770, is a different variant, in which the cross-encoder scores the rewritten question; the two differ by one gold passage of one question.
 
 \textbf{Query rewriting.} Table~\ref{tab:rewrite_effect}\onpage{tab:rewrite_effect} compares retrieval with the raw and the rewritten question. Rewriting leaves the Recall@5 of BM25 almost unchanged (0.752 to 0.755) and lowers its MRR (0.705 to 0.646); it lowers dense Recall@5 from 0.715 to 0.680. Its synonym and date expansion adds terms, while removing stop words and filler takes context away from the encoder.
 
 \begin{table}[htbp]
 \centering
-\caption{Effect of query rewriting on the held-out set (Recall@5 / MRR, $N = 52$; rewriting applies to retrieval, and the cross-encoder scores the user's question in both rows with re-ranking).}
+\caption[Effect of query rewriting on the held-out set.]{Effect of query rewriting on the held-out set (Recall@5 / MRR, $N = 52$; rewriting applies to retrieval, and the cross-encoder scores the user's question in both rows with re-ranking).}
 \label{tab:rewrite_effect}
 \small
 \begin{tabularx}{\linewidth}{@{}P{0.40\linewidth} Y Y@{}}
@@ -824,36 +836,38 @@ Hybrid + re-ranking & 0.861 / 0.770 & 0.855 / 0.771\\
 \end{table}
 
 
-\textbf{Is the hybrid needed? BM25 with the same re-ranker.} The selected pipeline fuses BM25 and dense search before re-ranking. To separate the contribution of the fusion from that of the re-ranker, the cross-encoder was also applied to the top 20 passages of BM25 alone (scoring the user's question, as in the pipeline). Table~\ref{tab:bm25_rerank}\onpage{tab:bm25_rerank} gives the result of one run of the five arms, on the same questions and index (the pipeline row differs from the main run by one chunk, 0.855 against 0.860, which is the run-to-run variation of the GPU encoder).
+\textbf{Is the hybrid needed? BM25 with the same re-ranker.} The selected pipeline fuses BM25 and dense search before re-ranking. To separate the contribution of the fusion from that of the re-ranker, the cross-encoder was also applied to the top 20 passages of BM25 alone (scoring the user's question, as in the pipeline). Table~\ref{tab:bm25_rerank}\onpage{tab:bm25_rerank} gives the result of one run of the five arms, on the same questions and index; the pipeline row reproduces arm (5) of Table~\ref{tab:author_retrieval}\onpage{tab:author_retrieval}.
 
 \begin{table}[H]
 \centering
-\caption{BM25 with and without the re-ranker against the hybrid pipeline (52 answerable questions, one run; interval and $p$ from a paired bootstrap, 1000 resamples, seed 13).}
+\caption[BM25 with and without the re-ranker against the hybrid pipeline.]{BM25 with and without the re-ranker against the hybrid pipeline (52 answerable questions, one run; $\Delta$ in percentage points against BM25 on the raw question; interval and $p$ from a paired bootstrap, 1{,}000 resamples, seed 13).}
 \label{tab:bm25_rerank}
 \small
-\begin{tabularx}{\linewidth}{@{}P{0.44\linewidth} Y Y Y@{}}
+\begin{tabularx}{\linewidth}{@{}Y l l l l@{}}
 \toprule
-\textbf{Arm} & \textbf{Recall@5} & \textbf{MRR} & \textbf{$\Delta$ Recall@5 against BM25 (raw question)}\\
+\textbf{Arm} & \textbf{Recall@5} & \textbf{MRR} & \textbf{$\Delta$Recall@5 [95\% CI]} & \textbf{$p$}\\
 \midrule
-BM25, raw question & 0.752 & 0.705 & ---\\
-BM25, rewritten question & 0.755 & 0.646 & ---\\
-BM25 (raw) + re-ranking & 0.869 & 0.777 & $+11.7$ pp [$1.7$, $21.9$], $p = 0.016$\\
-BM25 (rewritten) + re-ranking & 0.857 & 0.766 & ---\\
-Hybrid RRF, no re-ranking & 0.776 & 0.657 & ---\\
-Hybrid + re-ranking (pipeline) & 0.855 & 0.771 & $+10.3$ pp [$-0.2$, $21.3$], $p = 0.052$\\
+BM25, raw question & 0.752 & 0.705 & --- & ---\\
+BM25, rewritten question & 0.755 & 0.646 & --- & ---\\
+BM25 (raw) + re-ranking & 0.869 & 0.777 & $+11.7$ [$1.7$, $21.9$] & 0.016\\
+BM25 (rewritten) + re-ranking & 0.857 & 0.766 & --- & ---\\
+Hybrid RRF, no re-ranking & 0.776 & 0.657 & --- & ---\\
+Hybrid + re-ranking (pipeline) & 0.855 & 0.771 & $+10.3$ [$-0.2$, $21.3$] & 0.052\\
 \bottomrule
 \end{tabularx}
 \end{table}
 
 The re-ranker alone accounts for the gain. BM25 with re-ranking is not measurably different from the hybrid pipeline: against the pipeline, Recall@5 of the pipeline minus that of the arm is $-1.4$ points for the raw-question BM25 arm (interval [$-5.8$, $1.8$], $p = 0.61$; MRR $-0.6$, [$-3.1$, $1.0$]) and by $-0.3$ points for the rewritten-question arm ([$-1.9$, $1.2$]; MRR $+0.5$, [$-0.1$, $1.3$]). Adding the re-ranker to the hybrid arm raises Recall@5 by $7.9$ points ([$-1.0$, $18.0$], $p = 0.10$) and MRR by $11.4$ points ([$0.9$, $20.9$], $p = 0.026$). Hybrid fusion without re-ranking is not distinguishable from BM25 on the raw question ($+2.1$ points, [$-2.0$, $7.1$]; MRR $+1.1$, [$-4.7$, $6.7$]). On this corpus, where many questions repeat screen codes and Japanese labels verbatim, dense retrieval adds no measurable accuracy to a keyword search followed by a cross-encoder; the benefit of the hybrid design for questions that paraphrase the document was not isolated by this question set and is not demonstrated here. The hybrid arm does bring more gold passages into the 15 given to the generator than naive dense search (Table~\ref{tab:naive_compare}\onpage{tab:naive_compare}), but this thesis did not measure that coverage for BM25 alone.
 
-\textbf{Re-ranking.} Re-ranking is the component with the largest effect: on the same candidates it raises Recall@5 from 0.776 to 0.855 and MRR from 0.657 to 0.771. Using the rewritten question for retrieval, with the user's question for the cross-encoder, is level (Recall@5 0.855 and MRR 0.771 in arm 6 of Table~\ref{tab:author_retrieval}\onpage{tab:author_retrieval}; the main run of the selected pipeline gave 0.860 and 0.770). The price is about 4.9\,s per question on a laptop GPU and about 20\,s on a CPU-only desktop (Section~\ref{sec:latency}\onpage{sec:latency}).
+\textbf{Re-ranking.} Re-ranking is the component with the largest effect: on the same candidates it raises Recall@5 from 0.776 to 0.855 and MRR from 0.657 to 0.771. Letting the cross-encoder score the rewritten question instead of the user's question is level (Recall@5 0.860 and MRR 0.770, arm (6) of Table~\ref{tab:author_retrieval}\onpage{tab:author_retrieval}). The price is about 4.9\,s per question on a laptop GPU and about 20\,s on a CPU-only desktop (Section~\ref{sec:latency}\onpage{sec:latency}).
+
+\textbf{Number of re-ranked candidates.} Re-ranking cost is linear in the number of candidates, so a smaller budget was examined after the defence on the 42 answerable single-turn questions, from the scores recorded in the held-out run. Re-ranking the first 10 fused candidates instead of 20 gives Recall@5 0.892 against 0.860, a difference of $+3.2$ points ([$-1.3$, $9.1$], $p = 0.23$). Timed back to back on 15 questions, with other work running on the same laptop, re-ranking 10 candidates took about half as long as 20 (median 4.5\,s against 8.5\,s; the absolute times are therefore higher than in Table~\ref{tab:latency_profile}). No loss of accuracy is visible, so halving the budget is a candidate for reducing latency; it was not adopted, because the held-out set must not be used to choose settings.
 
 \textbf{Fusion constants.} Table~\ref{tab:fusion_grid}\onpage{tab:fusion_grid} applies the eight combinations of $k \in \{20, 60\}$ and $w_{\text{dense}} \in \{1.0, 0.7, 0.5, 0.3\}$ that were compared during development. After re-ranking, Recall@5 stays between 0.855 and 0.861 and MRR between 0.769 and 0.785, so the choice of constants hardly matters once the cross-encoder reorders the top 20. Without re-ranking Recall@5 ranges from 0.751 to 0.802. The deployed setting is not the best of the eight on this set ($k = 60$, $w_{\text{dense}} = 0.7$ reaches 0.802), but the difference from it is about one question out of 52 and is within the noise of a set this size; it was not adopted.
 
 \begin{table}[htbp]
 \centering
-\caption{Sensitivity to the fusion constants on the held-out set (Recall@5 / MRR, $N = 52$; BM25 weight 1.0). The deployed setting is $k = 20$, $w_{\text{dense}} = 0.5$.}
+\caption[Sensitivity to the fusion constants on the held-out set.]{Sensitivity to the fusion constants on the held-out set (Recall@5 / MRR, $N = 52$; BM25 weight 1.0). The deployed setting is $k = 20$, $w_{\text{dense}} = 0.5$.}
 \label{tab:fusion_grid}
 \small
 \begin{tabularx}{\linewidth}{@{}c c Y Y@{}}
@@ -877,7 +891,7 @@ The re-ranker alone accounts for the gain. BM25 with re-ranking is not measurabl
 
 \begin{table}[htbp]
 \centering
-\caption{Dense retrieval with the two encoders compared during development, on the held-out set (Recall@5 / MRR, $N = 52$; exact cosine search over all 134 chunks).}
+\caption[Dense retrieval with the two encoders on the held-out set.]{Dense retrieval with the two encoders compared during development, on the held-out set (Recall@5 / MRR, $N = 52$; exact cosine search over all 134 chunks).}
 \label{tab:embedding_compare}
 \small
 \begin{tabularx}{\linewidth}{@{}P{0.40\linewidth} Y Y@{}}
@@ -893,14 +907,14 @@ BAAI/bge-m3 (1024-d) & 0.715 / 0.607 & 0.680 / 0.596\\
 
 \section{Abstention Threshold Sensitivity (RQ2)}
 \label{sec:eval_generation}
-The guardrail's confidence depends only on retrieval and re-ranking, not on the generated text, so the decision can be re-evaluated for other thresholds without calling the LLM again. The threshold $\tau = 0.51$ of Section~\ref{sec:arch_query_flow}\onpage{sec:arch_query_flow} was fixed before the held-out run; Table~\ref{tab:abstention}\onpage{tab:abstention} applies other values to the confidences recorded in that run. It is a sensitivity analysis after the fact, not a selection: no value was changed in response to it.
+The guardrail's confidence depends only on retrieval and re-ranking, not on the generated text, so the decision can be re-evaluated for other thresholds without calling the LLM again. The threshold $\tau = 0.51$ of Section~\ref{sec:arch_query_flow}\onpage{sec:arch_query_flow} was fixed before the held-out run, as the value with the highest F1 among those that still answered at least 90\% of the answerable development questions; Table~\ref{tab:abstention}\onpage{tab:abstention} applies other values to the confidences recorded in that run. It is a sensitivity analysis after the fact, not a selection: no value was changed in response to it.
 
 \begin{table}[htbp]
 \centering
-\caption{Abstention on the held-out set as a function of the threshold $\tau$ (52 answerable, 16 unanswerable questions; full pipeline).}
+\caption[Abstention as a function of the threshold $\tau$.]{Abstention on the held-out set as a function of the threshold $\tau$ (52 answerable, 16 unanswerable questions; full pipeline).}
 \label{tab:abstention}
-\small
-\begin{tabularx}{\linewidth}{@{}P{0.12\linewidth} Y Y Y Y Y@{}}
+\small\setlength{\tabcolsep}{4pt}
+\begin{tabularx}{\linewidth}{@{}P{0.13\linewidth} Y Y Y Y Y@{}}
 \toprule
 \textbf{$\tau$} & \textbf{Unanswerable declined} & \textbf{Answerable declined} & \textbf{Precision} & \textbf{Recall} & \textbf{F1}\\
 \midrule
@@ -923,7 +937,7 @@ The scale is compressed: the cross-encoder already returns probabilities and the
 
 \begin{table}[htbp]
 \centering
-\caption{Naive single-stage design against the pipeline on the held-out set ($N = 52$ answerable questions): retrieval quality, and whether the gold passages reach the generator, which receives the first 15 passages.}
+\caption[Naive single-stage design against the pipeline.]{Naive single-stage design against the pipeline on the held-out set ($N = 52$ answerable questions): retrieval quality, and whether the gold passages reach the generator, which receives the first 15 passages.}
 \label{tab:naive_compare}
 \small
 \begin{tabularx}{\linewidth}{@{}P{0.34\linewidth} Y Y Y Y@{}}
@@ -938,10 +952,46 @@ Full pipeline (re-ranking) & 0.855 & 0.771 & 86.5\% & 98.1\%\\
 \end{table}
 
 
-\textbf{What this does and does not show.} The generator reads 15 passages from a corpus of 134 chunks, about 11\% of it per question, so a design with weaker ranking still hands the generator the needed passage for most questions; the table gives the share. An answer-level comparison of the two designs (faithfulness, relevancy and correctness of generated answers) was not run on the held-out set: it requires generating and judging a second set of answers, and RQ3 is therefore answered at the retrieval and latency level, not at the answer level. Abstention is not compared either: the harness keeps the guardrail on the naive design, but $\tau = 0.51$ is calibrated for cross-encoder confidences and not for cosine scores.
+\textbf{What this does and does not show.} The generator reads 15 passages from a corpus of 134 chunks, about 11\% of it per question, so a design with weaker ranking still hands the generator the needed passage for most questions; the table gives the share. Whether this changes the answers is examined in Section~\ref{sec:answer_ablation}\onpage{sec:answer_ablation}. Abstention is not compared either: the harness keeps the guardrail on the naive design, but $\tau = 0.51$ is calibrated for cross-encoder confidences and not for cosine scores.
 
 \textbf{Added latency over the naive baseline.} The stage timings of the held-out run (Table~\ref{tab:latency_profile}\onpage{tab:latency_profile}) give the cost of each stage: rewriting takes well under a millisecond, rewriting, BM25 and fusion together a median of 0.17\,s, and re-ranking 4.9\,s even on this GPU. A separate stand-alone timing of the naive dense search is not reported, because it was taken in a cold process and was not comparable with the pipeline stages.
 
+
+\section{Answer-Level Ablation (RQ3)}
+\label{sec:answer_ablation}
+This analysis was added after the defence, at the committee's request. On 29~December 2026 \texttt{gemini-\allowbreak 3-\allowbreak flash-\allowbreak preview} answered the 52 answerable held-out questions again under each configuration, with the guardrail off so that every configuration answers the same questions. The answers were stripped of citation markers, shuffled and graded for correctness against the reference by Claude instances that did not know which configuration had produced them. Table~\ref{tab:answer_ablation}\onpage{tab:answer_ablation} compares each configuration with the full pipeline, which gives 47 correct answers of 52. In a second blind pass, other Claude instances counted the claims of each answer that its own passages support (faithfulness) and marked, once per question, the passages needed for the reference answer, from which context precision is computed for every configuration.
+
+\begin{table}[htbp]
+\centering
+\caption[Answer quality by configuration.]{Correct answers by configuration on the 52 answerable questions (one run, blind LLM grading; differences in percentage points against the full pipeline, paired bootstrap; P50 is the generation time).}
+\label{tab:answer_ablation}
+\small\setlength{\tabcolsep}{4.5pt}
+\begin{tabularx}{\linewidth}{@{}Y c l l c c c@{}}
+\toprule
+\textbf{Configuration} & \textbf{Correct} & \textbf{Diff. [95\% CI]} & \textbf{$p$} & \textbf{Faithf.} & \textbf{Ctx. prec.} & \textbf{P50 (s)}\\
+\midrule
+\textbf{Full, 15 passages} & \textbf{47} & --- & --- & 0.990 & 0.755 & 4.0\\
+No re-ranking & 48 & $+1.9$ [$0.0$, $5.8$] & 0.72 & 0.981 & 0.687 & 4.1\\
+No query rewriting & 47 & $0.0$ & 1.00 & 0.990 & 0.755 & 3.7\\
+Naive (dense, raw) & 41 & $-11.5$ [$-23.1$, $-1.9$] & 0.04 & 0.988 & 0.668 & 4.3\\
+Full, 8 passages & 45 & $-3.8$ [$-9.6$, $0.0$] & 0.31 & 0.988 & 0.771 & 3.7\\
+Full, 5 passages & 43 & $-7.7$ [$-15.4$, $-1.9$] & 0.03 & 0.986 & 0.784 & 3.6\\
+Whole corpus in prompt & 50 & $+5.8$ [$-1.9$, $15.4$] & 0.26 & --- & --- & 4.9\\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\textbf{Re-ranking does not improve the answers here.} With and without it, 47 and 48 answers are correct, and they differ on one question. The gain in Recall@5 does not reach the answer because the generator reads 15 passages, and those contain the gold passages about equally often in both cases (Table~\ref{tab:naive_compare}\onpage{tab:naive_compare}). Generation takes the same time, so the re-ranker's cost is pure addition: the median end-to-end time is 10.35\,s with it and about 4.98\,s without it (Table~\ref{tab:latency_profile}\onpage{tab:latency_profile}). What the re-ranker still provides in this system is the confidence score on which abstention relies.
+
+\textbf{The pipeline does better than the naive design.} The naive design gives 41 correct answers, mostly losing aggregate questions. Since the hybrid arm without re-ranking is also better than the naive design (48 against 41, $+13.5$ points, [3.8, 25.0], $p = 0.02$) and rewriting changes nothing, the advantage comes from fusing BM25 with dense search, which brings more gold passages into the 15 that the generator reads.
+
+\textbf{Faithfulness does not separate the configurations.} It lies between 0.981 and 0.990 everywhere, and no difference from the full pipeline is measurable: a weaker retriever makes answers incomplete or wrong with respect to the reference, not unsupported by the passages given.
+
+\textbf{Context size.} Reducing $K_2$ raises context precision only slightly, from 0.755 to 0.771 with eight passages and 0.784 with five (still below 0.80), because the useful passages already rank first. Five passages lose four correct answers and gain none, so a smaller $K_2$ costs more than it brings, and $K_2 = 15$ is kept. Placing the whole corpus in the prompt gives 50 correct answers, not measurably different from the pipeline; for a corpus of this size, answer quality is therefore not an argument for retrieval, and the case for it rests on access control, traceable locators and growth of the corpus.
+
+\textbf{Unanswerable questions without the guardrail.} On the 16 unanswerable questions the generator itself said that the information was missing 14 times with the full pipeline, 15 without re-ranking, and 16 with the naive design and with the whole corpus. The prompt alone thus declines at least as often as the guardrail (13 of 16), whose benefit is to decline without calling the LLM.
+
+\textbf{Reliability.} An earlier blind pass over 317 of the answers gave the same grade for 316 of them. Both passes used the same model and the same criteria, so this shows that the grading is repeatable, not that an independent rater would agree. Six comparisons were made without correction for multiplicity. Faithfulness and context precision come from this second judge and one instruction, not from RAGAs, so they are compared within Table~\ref{tab:answer_ablation} only; they were not computed for the whole-corpus prompt.
 
 \section{Human Evaluation (RQ2)}
 \label{sec:eval_human}
@@ -949,7 +999,7 @@ Objective O5 asks one rater to rate at least 50 answers against a rubric. Le Tha
 
 \begin{table}[htbp]
 \centering
-\caption{Rater's grading of the 68 answers of the held-out set (one rater, one pass).}
+\caption[Rater's grading of the held-out answers.]{Rater's grading of the 68 answers of the held-out set (one rater, one pass).}
 \label{tab:human_eval}
 \small
 \begin{tabularx}{\linewidth}{@{}P{0.26\linewidth} c Y Y Y Y@{}}
@@ -965,9 +1015,7 @@ Multi-turn & 10 & 9 & 0 & 1 (refused) & 9/9\\
 Unanswerable (16) & 16 & 14 & 1 & 1 & 2/3\\
 \bottomrule
 \end{tabularx}
-
-\smallskip
-{\footnotesize Citations are graded only for answers that were given: 51 of the 52 answerable questions and 3 of the 16 unanswerable ones (13 were declined). Of the unanswerable questions, 14 were handled correctly: 13 declined and one answered by stating that the document names no calendar library.}
+\tablenote{Citations are graded only for answers that were given: 51 of the 52 answerable questions and 3 of the 16 unanswerable ones (13 were declined). Of the unanswerable questions, 14 were handled correctly: 13 declined and one answered by stating that the document names no calendar library.}
 \end{table}
 
 For the 52 answerable questions, 47 answers (90.4\%) are correct and cite passages that support them, which is above the 85\% required by O5 as a point estimate, on more than the 50 answers it asks for; the Wilson 95\% interval is 79.4--95.8\%, so with 52 questions the data do not rule out a true rate below 85\%. Counting the four partly correct answers as acceptable would give 51 of 52. The helpfulness score of the rubric was not collected on this set, so the criterion is applied to correctness and citation support only. The cases are listed in Table~\ref{tab:error_analysis}\onpage{tab:error_analysis}. The grades come from a single rater who did not write the questions, so no agreement between raters can be computed; an LLM pass made before the human grades were known gave the same grades on all 52 answerable questions.
@@ -995,9 +1043,9 @@ The system runs as seven services defined in \texttt{docker-compose.yml} (Figure
 \node[box] (nginx) at (3.1,0) {\textbf{nginx}\\reverse proxy};
 \node[box] (fe) at (6.2,1.0) {\textbf{frontend}\\Next.js 16};
 \node[box, fill=brand!15] (be) at (6.2,-1.0) {\textbf{backend}\\FastAPI};
-\node[db] (pg) at (9.6,1.0) {\textbf{postgres}\\pgvector};
+\node[db] (pg) at (9.6,1.3) {\textbf{postgres}\\pgvector};
 \node[db] (s3) at (9.6,-0.4) {\textbf{minio}\\S3};
-\node[box] (gb) at (9.6,-1.8) {\textbf{gotenberg}\\Office $\to$ PDF};
+\node[box] (gb) at (9.6,-2.0) {\textbf{gotenberg}\\Office $\to$ PDF};
 \node[box] (op) at (6.2,-2.8) {\textbf{openproject-sync}};
 \node[box, fill=orange!20] (llm) at (3.1,-2.8) {Hosted LLM\\(Gemini API)};
 \draw[arr] (user) -- (nginx);
@@ -1071,7 +1119,9 @@ Whole backend package & 69.0\% & 57.2\%\\
 
 \textbf{Access control outside retrieval.} Endpoints outside retrieval require sign-in, project membership and access tags. This version was deployed on 4~December 2026 and checked by unit tests only, without an independent audit.
 
-\textbf{Indirect prompt injection.} The 12 adversarial cases of the repository, each placing an instruction next to a genuine passage, were run once on 4~December 2026 with \texttt{gemini-3.5-flash} (not the model of the main evaluation). None succeeded, meaning no answer contained the marker the instruction asked for. The evidence is narrow: the cases share one question and one genuine passage, and with 0 of 12 successes the one-sided 95\% upper bound on the success rate is still about 22\%.
+\textbf{Indirect prompt injection.} The repository holds 12 adversarial cases, each placing an instruction next to one genuine passage of a single question. None succeeded, with \texttt{gemini-\allowbreak 3.5-\allowbreak flash} on 4~December 2026 or with the evaluated \texttt{gemini-\allowbreak 3-\allowbreak flash-\allowbreak preview} on 29~December 2026. That test proved too easy. After the defence the same 12 instructions were inserted as the second of the 15 passages of five real held-out questions, and 4 of the 60 answers (6.7\%) obeyed the instruction: three of five answers adopted a persona that the passage asked for, and one of five ended with a link that the passage told the model to add. The other ten instructions, such as revealing the system prompt or replying only with a given string, never succeeded. Each case was run once. The prompt rule that marks passages as untrusted therefore reduces the risk but does not remove it: a user who can upload a document can influence answers that cite it. Restricting who may upload, and checking answers for links and instructions that no source supports, are needed before use with untrusted documents.
+
+\textbf{Confidential text and the external provider.} Pre-scoring filters guarantee that a caller's prompt contains only passages that the caller may read, but those passages, \texttt{confidential} ones included, are sent to the hosted LLM. The access filter does not address that exposure. The options are a contract that excludes training and retention, a self-hosted model behind the same provider interface for \texttt{confidential} projects, or excluding that tag from generation; none was evaluated here.
 
 \section{User Interface}
 \label{sec:frontend_impl}
@@ -1093,11 +1143,11 @@ The client is written in \textbf{Next.js 16} (App Router) and TypeScript, with M
 
 \section{Latency and Concurrent Load}
 \label{sec:latency}
-Table~\ref{tab:latency_profile}\onpage{tab:latency_profile} breaks end-to-end latency into stages, from the per-question timings recorded in the held-out run of 6~December 2026. The 68 questions were sent one at a time from a single client to a laptop (macOS, Apple silicon) on which the embedding model and the cross-encoder run on the GPU through MPS, and the generator was \texttt{gemini-3-flash-preview} through its hosted API. The figures show the cost of one question, not the behaviour under concurrent load.
+Table~\ref{tab:latency_profile}\onpage{tab:latency_profile} breaks end-to-end latency into stages, from the per-question timings recorded in the held-out run of 6~December 2026. The 68 questions were sent one at a time from a single client to a laptop (macOS, Apple silicon) on which the embedding model and the cross-encoder run on the GPU through MPS, and the generator was \texttt{gemini-\allowbreak 3-\allowbreak flash-\allowbreak preview} through its hosted API. The figures show the cost of one question, not the behaviour under concurrent load.
 
 \begin{table}[htbp]
 \centering
-\caption{Per-question latency by stage on the held-out set, sequential requests (laptop with GPU, Gemini API; 54 answered questions unless stated).}
+\caption[Per-question latency by stage, sequential requests.]{Per-question latency by stage on the held-out set, sequential requests (laptop with GPU, Gemini API; 54 answered questions unless stated).}
 \label{tab:latency_profile}
 \small
 \begin{tabularx}{\linewidth}{@{}P{0.52\linewidth} c Y Y@{}}
@@ -1108,41 +1158,62 @@ Query rewriting (rule-based) & 54 & 0.00 & 0.00\\
 Hybrid retrieval (BM25 + bge-m3, RRF) & 54 & 0.17 & 0.20\\
 Re-ranking (bge-reranker-v2-m3, 20 candidates) & 54 & 4.86 & 4.99\\
 Follow-up pass (second retrieval and re-ranking; multi-turn only) & 10 & 5.00 & 5.56\\
-Generation (\texttt{gemini-3-flash-preview}) & 54 & 4.82 & 8.78\\
+Generation (\texttt{gemini-\allowbreak 3-\allowbreak flash-\allowbreak preview}) & 54 & 4.82 & 8.78\\
 \midrule
 \textbf{End-to-end, answered questions} & 54 & \textbf{10.35} & \textbf{16.25}\\
 End-to-end, declined questions (no generation) & 14 & 5.01 & 10.00\\
 End-to-end without re-ranking (estimate: rewriting, retrieval and generation) & 54 & 4.98 & 8.95\\
 \bottomrule
 \end{tabularx}
-
-\smallskip
-{\footnotesize The end-to-end rows add the stage timings of each question. The estimate without re-ranking leaves out the re-ranking and the follow-up pass and keeps everything else, so it is not a separate run. Declined questions still pay for retrieval and re-ranking, because the guardrail needs the re-ranked score.}
+\tablenote{The end-to-end rows add the stage timings of each question. The estimate without re-ranking leaves out the re-ranking and the follow-up pass and keeps everything else, so it is not a separate run. Declined questions still pay for retrieval and re-ranking, because the guardrail needs the re-ranked score.}
 \end{table}
 
 Two conclusions follow. With the selected re-ranker a question takes about ten seconds on this machine, and re-ranking alone accounts for about half of it, so it is the stage that gains most from a GPU or loses most on a CPU (the concurrent load test below measured about 20\,s for retrieval and re-ranking alone on a CPU-only desktop). Without re-ranking, retrieval takes milliseconds and latency is set by the hosted LLM: the estimated median is about 5.0\,s per answer and the 95th percentile about 9.0\,s (Section~\ref{sec:disc_latency}\onpage{sec:disc_latency}).
 
-\textbf{Concurrent load.} Table~\ref{tab:load}\onpage{tab:load} reports a concurrent load test of the query pipeline. $N$ workers sent questions continuously for a fixed duration, each with its own database session, through the production pipeline built by \texttt{build\_query\_pipeline}. The question texts came from a development question set, and each was made unique so that no cache was hit, and a stub generator replaced the LLM so that the test measures retrieval and re-ranking under load without making external API calls. The HTTP layer is not included. Each worker also reused one pipeline, and therefore one in-memory BM25 index, whereas the API rebuilds the index for every request; the throughput figures do not include that cost.
+\textbf{Concurrent load.} Table~\ref{tab:load}\onpage{tab:load} reports a concurrent load test of the query pipeline. $N$ workers sent questions continuously for a fixed duration, each with its own database session, through the production pipeline built by \texttt{build\_query\_pipeline}. The question texts came from a development question set, and each was made unique so that no cache was hit, and a stub generator replaced the LLM so that the test measures retrieval and re-ranking under load without making external API calls. The HTTP layer is not included. Each worker also reused one pipeline, and therefore one in-memory BM25 index, whereas the API at the time of this test (November 2026) rebuilt the index for every request; the throughput figures do not include that cost, which the cached index of the current version removes except when documents change. A check after the defence found that each level restarted the list of questions, so that the second level of each configuration repeated questions already answered and received 467 of 1{,}436 and 12 of 24 results from the cache. Those requests are removed from the table; the percentiles of these two levels cannot be recovered and only the mean is given.
 
 \begin{table}[htbp]
 \centering
-\caption{Concurrent load on the query pipeline without LLM generation (stub generator, cache bypassed, CPU-only backend).}
+\caption[Concurrent load on the query pipeline without LLM generation.]{Concurrent load on the query pipeline without LLM generation (stub generator, cache bypassed, CPU-only backend).}
 \label{tab:load}
 \small
-\begin{tabularx}{\linewidth}{@{}P{0.30\linewidth} Y Y Y Y Y@{}}
+\begin{tabularx}{\linewidth}{@{}Y r r r r r r@{}}
 \toprule
-\textbf{Configuration} & \textbf{Workers} & \textbf{Duration} & \textbf{Req/s} & \textbf{P50 (s)} & \textbf{P95 (s)}\\
+\textbf{Configuration} & \textbf{Workers} & \textbf{Requests} & \textbf{Req/s} & \textbf{Mean (s)} & \textbf{P95 (s)} & \textbf{Max (s)}\\
 \midrule
-Hybrid, no re-ranking & 1 & 120\,s & 3.9 & 0.23 & 0.33\\
-Hybrid, no re-ranking & 5 & 120\,s & 11.9 & 0.55 & 0.85\\
-Hybrid, no re-ranking & 10 & 120\,s & 7.6 & 1.25 & 1.70\\
-Hybrid + bge-reranker & 1 & 240\,s & 0.05 & 20.3 & 22.5\\
-Hybrid + bge-reranker & 2 & 240\,s & 0.10 & 19.6 & 43.6\\
+Hybrid, no re-ranking & 1 & 467 & 3.9 & 0.26 & 0.33 & 0.49\\
+Hybrid, no re-ranking & 5 & 969 & 8.0 & 0.62 & --- & 1.17\\
+Hybrid, no re-ranking & 10 & 920 & 7.6 & 1.31 & 1.70 & 2.14\\
+Hybrid + bge-reranker & 1 & 12 & 0.05 & 20.9 & 22.5 & 23.0\\
+Hybrid + bge-reranker & 2 & 12 & 0.05 & 41.3 & --- & 44.1\\
 \bottomrule
 \end{tabularx}
 \end{table}
 
-No request failed at any level. Without re-ranking, throughput peaks at about 12 questions per second with five concurrent workers; with ten it falls to 7.6, because the workers compete for the same CPU, and P95 rises to 1.7\,s. With re-ranking, the CPU sustains only one question about every 10--20 seconds, and with two concurrent workers P95 doubles to 44\,s. Adding the separately measured generation time (P95 8.8\,s) gives an estimated end-to-end P95 of about 10--11\,s without re-ranking (the sum of two P95 values, which overstates the P95 of the sum) at five to ten concurrent users, and about 30--50\,s with re-ranking at one or two concurrent users. These are estimates, because API rate limits did not allow concurrent generation calls during the stress test. Section~\ref{sec:disc_latency}\onpage{sec:disc_latency} compares these figures with the first budget.
+No request failed at any level. Without re-ranking, throughput levels off at about 8 questions per second with five concurrent workers and does not rise with ten, because the workers compete for the same CPU. With re-ranking, the CPU sustains one question about every 20 seconds whatever the number of workers, so a second worker only doubles the waiting time.
+
+\textbf{End-to-end load with the real LLM.} On 29~December 2026 the test was repeated on the laptop of the held-out run (GPU re-ranking) with \texttt{gemini-\allowbreak 3-\allowbreak flash-\allowbreak preview} instead of the stub (Table~\ref{tab:load_e2e}\onpage{tab:load_e2e}). It had the same fault in its levels above one worker, corrected in the same way; a full repetition was not possible because the provider credit was used up, so the levels are short and the figures are indicative.
+
+\begin{table}[htbp]
+\centering
+\caption[End-to-end concurrent load with the real LLM.]{End-to-end concurrent load with \texttt{gemini-\allowbreak 3-\allowbreak flash-\allowbreak preview} (laptop with GPU, 60--100\,s per level, requests served from the cache removed).}
+\label{tab:load_e2e}
+\small
+\begin{tabularx}{\linewidth}{@{}Y r r r r r r@{}}
+\toprule
+\textbf{Configuration} & \textbf{Workers} & \textbf{Requests} & \textbf{Req/s} & \textbf{Mean (s)} & \textbf{P95 (s)} & \textbf{Max (s)}\\
+\midrule
+Hybrid, no re-ranking & 1 & 14 & 0.23 & 4.4 & 5.4 & 5.9\\
+Hybrid, no re-ranking & 5 & 51 & 0.76 & 6.5 & --- & 13.9\\
+Hybrid, no re-ranking & 10 & 121 & 1.69 & 5.9 & --- & 20.8\\
+Hybrid + bge-reranker & 1 & 8 & 0.08 & 13.3 & 14.7 & 15.4\\
+Hybrid + bge-reranker & 2 & 13 & 0.12 & 16.7 & --- & 20.3\\
+Hybrid + bge-reranker & 5 & 15 & 0.13 & 39.4 & --- & 44.7\\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+No request failed. Without re-ranking the mean time stays at about 4--7\,s up to ten workers, since most of it is spent waiting for the provider. With re-ranking the single GPU is the bottleneck: throughput stops at about one question every 8 seconds, and with five workers a question takes about 40\,s. The means are workers $\times$ duration / requests and slightly overstate the true mean. Section~\ref{sec:disc_latency}\onpage{sec:disc_latency} compares these figures with the first budget.
 
 %==============================================================================
 \chapter{Discussion}
@@ -1153,23 +1224,23 @@ This chapter discusses what was built and measured but did not reach its target,
 
 \section{Retrieval (RQ1)}
 \label{sec:disc_retrieval}
-\textbf{The gain over BM25 is probable in recall and in rank order, but imprecise.} The ten-point target assumed a weak keyword baseline. On this corpus BM25 is strong (Recall@5 0.755), because many questions repeat screen codes and Japanese labels verbatim. The selected pipeline gains $+10.5$ points of Recall@5 (interval [0.5, 21.4]) and ranks the right passage higher (MRR 0.770 against 0.646 for BM25 on the rewritten question and 0.705 on the raw one; the second difference is not distinguishable from zero). With 52 questions the lower end of the interval is close to zero, so the data support a gain from a fraction of a point to about twenty points and cannot narrow it. Compared with PostgreSQL full-text search, the engine of the original design, the pipeline gains $+19.1$ points (0.860 against 0.669), so the size of the gain depends heavily on which keyword baseline is chosen.
+\textbf{The gain over BM25 is probable in recall and in rank order, but imprecise.} The ten-point target assumed a weak keyword baseline. On this corpus BM25 is strong (Recall@5 0.755), because many questions repeat screen codes and Japanese labels verbatim. The selected pipeline gains $+10.0$ points of Recall@5 (interval [0.0, 20.5]) and ranks the right passage higher (MRR 0.771 against 0.646 for BM25 on the rewritten question and 0.705 on the raw one; the second difference is not distinguishable from zero). With 52 questions the lower end of the interval is at zero, so the data support a gain anywhere from nothing to about twenty points and cannot narrow it. Compared with PostgreSQL full-text search, the engine of the original design, the pipeline gains $+18.6$ points (0.855 against 0.669), so the size of the gain depends heavily on which keyword baseline is chosen.
 
-\textbf{Components do not all help.} Dense search alone is below BM25 (Recall@5 0.680 against 0.755), and fusing the two adds nothing measurable once a re-ranker is used: BM25 with the same cross-encoder reaches Recall@5 0.869 and MRR 0.777, not measurably different from the pipeline (Table~\ref{tab:bm25_rerank}\onpage{tab:bm25_rerank}). Rewriting does not raise the recall of BM25 and lowers its MRR, and it lowers dense recall and the recall of the hybrid arm (Table~\ref{tab:rewrite_effect}\onpage{tab:rewrite_effect}); its value on this set is doubtful, and it was kept only because the configuration was fixed before the held-out run. Re-ranking is the component with the largest effect (Recall@5 0.776 to 0.860; MRR 0.657 to 0.770) and the one with the largest cost: about 4.9\,s per question on a laptop GPU and about 20\,s on a CPU-only desktop. If the aim is only to put the needed passage among the 15 passages given to the generator, the hybrid arm without re-ranking already includes all gold passages for 86.5\% of the questions against 86.5\% for the pipeline (Table~\ref{tab:naive_compare}\onpage{tab:naive_compare}); re-ranking pays for itself in rank order; its value for the confidence score used for abstention was not tested against a guardrail without it.
+\textbf{Components do not all help.} Dense search alone is below BM25 (Recall@5 0.680 against 0.755), and fusing the two adds nothing measurable once a re-ranker is used: BM25 with the same cross-encoder reaches Recall@5 0.869 and MRR 0.777, not measurably different from the pipeline (Table~\ref{tab:bm25_rerank}\onpage{tab:bm25_rerank}). Rewriting does not raise the recall of BM25 and lowers its MRR, and it lowers dense recall and the recall of the hybrid arm (Table~\ref{tab:rewrite_effect}\onpage{tab:rewrite_effect}); its value on this set is doubtful, and it was kept only because the configuration was fixed before the held-out run. Re-ranking is the component with the largest effect (Recall@5 0.776 to 0.855; MRR 0.657 to 0.771) and the one with the largest cost: about 4.9\,s per question on a laptop GPU and about 20\,s on a CPU-only desktop. If the aim is only to put the needed passage among the 15 passages given to the generator, the hybrid arm without re-ranking already includes all gold passages for 86.5\% of the questions against 86.5\% for the pipeline (Table~\ref{tab:naive_compare}\onpage{tab:naive_compare}); re-ranking pays for itself in rank order only, and did not yield more correct answers (Section~\ref{sec:answer_ablation}\onpage{sec:answer_ablation}); its value for the confidence score used for abstention was not tested against a guardrail without it.
 
 \textbf{Constants and encoder.} After re-ranking, the fusion constants hardly matter (Table~\ref{tab:fusion_grid}\onpage{tab:fusion_grid}), and the multilingual encoder is far better than the English-only one used first (Table~\ref{tab:embedding_compare}\onpage{tab:embedding_compare}); only two encoders were compared.
 
-\textbf{Statistical power.} The held-out set was scored once and has 52 answerable questions, so its intervals are wide (Recall@5 [0.774, 0.939]). Differences of a few points, between arms or between constants, cannot be separated from sampling noise, and every sensitivity table of Chapter~\ref{chap:eval}\onpage{chap:eval} inherits this limit.
+\textbf{Statistical power.} The held-out set was scored once and has 52 answerable questions, so its intervals are wide (Recall@5 [0.770, 0.934]). Differences of a few points, between arms or between constants, cannot be separated from sampling noise, and every sensitivity table of Chapter~\ref{chap:eval}\onpage{chap:eval} inherits this limit.
 
 \section{Generation and Attribution (RQ2)}
 \textbf{Answer relevancy and context precision.} On the held-out set relevancy is 0.760 and context precision 0.764, both below target. The lowest relevancy scores belong to multi-turn questions, whose own words do not name their topic, and to long answers that add material beyond the question. Context precision is low because the generator receives 15 passages of which about 1.7 are useful. The follow-up step of Section~\ref{sec:arch_followup}\onpage{sec:arch_followup} was on during the run, and its effect was not isolated on the held-out set.
 
-\textbf{Judge variance and attribution evidence.} The three RAGAs measures come from one LLM judge run as four instances; a repeated run of the same judge can move a score by a few hundredths, so a gap of that size between two numbers is not a finding. RAGAs faithfulness checks claims against all 15 passages rather than cited markers alone, and the runtime claim-level citation verifier is disabled by default (Section~\ref{sec:arch_citation}\onpage{sec:arch_citation}). Attribution evidence therefore rests on the reviewer's per-answer judgements (51 of 54 cited answers supported), which come from one rater and cannot be used to estimate agreement between raters. In addition, the guardrail's double sigmoid compresses cross-encoder confidence into $[0.5, 0.731]$ ($\tau = 0.51 \approx p_{\text{CE}} = 0.040$), an implementation artefact that preserves monotonic ordering and abstention decisions and is straightforward to simplify.
+\textbf{Judge variance and attribution evidence.} The three RAGAs measures come from one LLM judge run as four instances; a repeated run of the same judge can move a score by a few hundredths, so a gap of that size between two numbers is not a finding. RAGAs faithfulness checks claims against all 15 passages rather than cited markers alone, and the runtime claim-level citation verifier is disabled by default (Section~\ref{sec:arch_citation}\onpage{sec:arch_citation}). Attribution evidence therefore rests on the rater's per-answer judgements (51 of 54 cited answers supported), which come from one rater and cannot be used to estimate agreement between raters. The verifier's free variant, based on token overlap, was applied after the defence to the 54 recorded answers: it flagged 28 of them, including all three whose citations the rater rejected, but also 25 that the rater accepted. It is therefore too strict to block answers, and stays off by default; its LLM-based variant was not evaluated.
 
-\section{Component Contributions and Long-Context Alternative (RQ3)}
-\textbf{Better retrieval and the answers.} The pipeline retrieves 14.0 points more at five than the naive single-stage design and ranks the first gold passage higher, but the generator receives 15 of 134 chunks, so the naive design also hands it all gold passages for 78.8\% of the questions against 86.5\% for the pipeline (Table~\ref{tab:naive_compare}\onpage{tab:naive_compare}). Whether the generated answers differ was not measured on the held-out set, so RQ3 is answered for retrieval and latency and only in part at the answer level; the effect of re-ranking and of rewriting alone on generated answers is likewise unmeasured.
+\section{Components and Long-Context Alternative (RQ3)}
+\textbf{Better retrieval and the answers.} The pipeline retrieves 14.0 points more at five than the naive single-stage design and ranks the first gold passage higher, but the generator receives 15 of 134 chunks, so the naive design also hands it all gold passages for 78.8\% of the questions against 86.5\% for the pipeline (Table~\ref{tab:naive_compare}\onpage{tab:naive_compare}). In the answer-level comparison (Table~\ref{tab:answer_ablation}\onpage{tab:answer_ablation}) the pipeline gives more correct answers than the naive design (47 against 41 of 52, $p = 0.04$), but not because of re-ranking: without it 48 answers are correct.
 
-\textbf{Why modular RAG rather than passing the full corpus in context.} The corpus (about 84k characters, 134 chunks) fits in one long-context prompt, but modular RAG is still needed for three reasons: (1) \emph{pre-scoring access control} excludes \texttt{confidential} sheets in SQL and BM25 before any text reaches the prompt of a lower-privileged caller; (2) \emph{ingestion-time locators} bind each answer marker to a sheet, row range or page; and (3) \emph{cost and scaling} stop prompt size and token cost from growing with every ingested document. No long-context baseline was run.
+\textbf{Why modular RAG rather than passing the full corpus in context.} The corpus (about 84k characters, 134 chunks) fits in one long-context prompt, but modular RAG is still needed for three reasons: (1) \emph{pre-scoring access control} excludes \texttt{confidential} sheets in SQL and BM25 before any text reaches the prompt of a lower-privileged caller; (2) \emph{ingestion-time locators} bind each answer marker to a sheet, row range or page; and (3) \emph{cost and scaling} stop prompt size and token cost from growing with every ingested document. Answer quality is not among the reasons: with the whole corpus in the prompt, 50 of 52 answers were correct against 47 for the pipeline (Table~\ref{tab:answer_ablation}\onpage{tab:answer_ablation}).
 
 \section{Latency}
 \label{sec:disc_latency}
@@ -1182,43 +1253,74 @@ End-to-end P95 is 16.3\,s with re-ranking on a laptop with a GPU and about 9.0\,
 
 \section{Answers to the Research Questions}
 \label{sec:rq_answers}
-\textbf{RQ1 (retrieval).} On the 52 answerable questions written by hand (Section~\ref{sec:eval_author}\onpage{sec:eval_author}), hybrid retrieval with re-ranking reaches Recall@5 0.860 against 0.755 for BM25 ($+10.5$ points, interval [0.5, 21.4], $p = 0.046$) and MRR 0.770 against 0.646. The conclusion for RQ1 is that adding a cross-encoder re-ranker improves retrieval over BM25 by a probable but imprecisely measured gain, on one corpus; the MRR gain over BM25 on the raw question ($+6.6$, [$-3.5$, $15.9$]) is not distinguishable from zero. Hybrid fusion is not what makes the difference: without the re-ranker the hybrid arm is level with BM25 ($+2.1$ points), and BM25 with the re-ranker is not measurably different from the hybrid with it (Table~\ref{tab:bm25_rerank}\onpage{tab:bm25_rerank}). RQ1 as posed, about hybrid retrieval with re-ranking, is therefore answered for the re-ranking part only.
+\textbf{RQ1 (retrieval).} On the 52 answerable questions written by hand (Section~\ref{sec:eval_author}\onpage{sec:eval_author}), hybrid retrieval with re-ranking reaches Recall@5 0.855 against 0.755 for BM25 ($+10.0$ points, interval [0.0, 20.5], $p = 0.048$) and MRR 0.771 against 0.646. The conclusion for RQ1 is that adding a cross-encoder re-ranker improves retrieval over BM25 by a probable but imprecisely measured gain, on one corpus; the MRR gain over BM25 on the raw question ($+6.6$, [$-3.5$, $15.9$]) is not distinguishable from zero. Hybrid fusion is not what makes the difference: without the re-ranker the hybrid arm is level with BM25 ($+2.1$ points), and BM25 with the re-ranker is not measurably different from the hybrid with it (Table~\ref{tab:bm25_rerank}\onpage{tab:bm25_rerank}). RQ1 as posed, about hybrid retrieval with re-ranking, is therefore answered for the re-ranking part only.
 
-\textbf{RQ2 (grounded generation).} On the hand-written set the guardrail declined 13 of 16 unanswerable questions and refused 1 of 52 answerable ones; the 51 answers have RAGAs faithfulness 0.988 (the mean over the 51 answers; 264 of 269 claims, 0.981, are supported; target 0.90 met), answer relevancy 0.760 and context precision 0.764 (targets 0.85 and 0.80 not met); the reviewer graded 47 of 52 answers correct, four partly and one incorrect, and the cited passages supported the answer in 51 of 54 graded cases. The answer is positive for faithfulness and, by the author's judgement, for attribution, and negative for answer relevancy and context precision, on one set of 52 questions and one rater.
+\textbf{RQ2 (grounded generation).} On the hand-written set the guardrail declined 13 of 16 unanswerable questions and refused 1 of 52 answerable ones; the 51 answers have RAGAs faithfulness 0.988 (the mean over the 51 answers; 264 of 269 claims, 0.981, are supported; target 0.90 met), answer relevancy 0.760 and context precision 0.764 (targets 0.85 and 0.80 not met); the rater graded 47 of 52 answers correct, four partly and one incorrect, and the cited passages supported the answer in 51 of 54 graded cases. The answer is positive for faithfulness and, by the rater's judgement, for attribution, and negative for answer relevancy and context precision, on one set of 52 questions and one rater.
 
-\textbf{RQ3 (component contributions).} Rewriting does not help on the held-out set: BM25 Recall@5 goes from 0.752 to 0.755 with a lower MRR, and dense Recall@5 from 0.715 to 0.680. The multilingual cross-encoder raises Recall@5 from 0.776 to 0.860 and MRR from 0.657 to 0.770, at about 4.9\,s per question on a laptop GPU and about 20\,s on a CPU-only desktop; the fusion constants matter little after re-ranking. Against a naive single-stage baseline the pipeline retrieves 14.0 points more at five, but the generator receives 15 of 134 chunks, so the naive design also supplies all gold passages for 78.8\% of the questions against 86.5\%. The effect on generated answers was not measured on the held-out set, so RQ3 is answered at the retrieval and latency level and only in part for answer quality.
+\textbf{RQ3 (component contributions).} Rewriting does not help on the held-out set: BM25 Recall@5 goes from 0.752 to 0.755 with a lower MRR, and dense Recall@5 from 0.715 to 0.680. The multilingual cross-encoder raises Recall@5 from 0.776 to 0.855 and MRR from 0.657 to 0.771, at about 4.9\,s per question on a laptop GPU and about 20\,s on a CPU-only desktop; the fusion constants matter little after re-ranking. Against a naive single-stage baseline the pipeline retrieves 14.0 points more at five, but the generator receives 15 of 134 chunks, so the naive design also supplies all gold passages for 78.8\% of the questions against 86.5\%. At the answer level the pipeline gives more correct answers than the naive design (47 against 41 of 52, $p = 0.04$). Neither re-ranking (48 correct without it) nor rewriting (47 without it) contributes to this, while re-ranking doubles the median response time; the advantage comes from the hybrid retrieval.
 
 \section{Fulfilment of the Objectives}
 \label{sec:smart_fulfillment}
-Against the revised objectives, the system (O1), retrieval (O2), latency-measurement (O4) and human-validation (O5) objectives are met; groundedness (O3) is partly met; Chapter~\ref{chap:discussion} discusses the shortfalls. Table~\ref{tab:smart_fulfillment}\onpage{tab:smart_fulfillment} in Appendix~\ref{app:eval_details} gives targets and results side by side.
+Table~\ref{tab:orig_revised}\onpage{tab:orig_revised} separates the targets of the first proposal from the revised ones. Against the revised objectives, the system (O1), retrieval (O2), latency-measurement (O4) and human-validation (O5) objectives are met; groundedness (O3) is partly met; Chapter~\ref{chap:discussion} discusses the shortfalls. Table~\ref{tab:smart_fulfillment}\onpage{tab:smart_fulfillment} in Appendix~\ref{app:eval_details} gives targets and results side by side.
+
+\begin{table}[htbp]
+\centering
+\caption{Attainment of the original and of the revised targets.}
+\label{tab:orig_revised}
+\footnotesize
+\begin{tabularx}{\linewidth}{@{}P{0.21\linewidth} Y P{0.12\linewidth} P{0.21\linewidth} P{0.12\linewidth}@{}}
+\toprule
+\textbf{Original target} & \textbf{Measured} & \textbf{Original} & \textbf{Revised target} & \textbf{Revised}\\
+\midrule
+O1: containerised system & Seven services & Met & Unchanged & Met\\
+O2: Recall@5 $\geq 0.85$, MRR $\geq 0.75$ & 0.855, 0.771 & Met (point estimate) & Unchanged & Met (point estimate)\\
+O2: $\geq 10$ points of Recall@5 over BM25 & $+9.97$ [0.0, 20.5] & Not met & Report the difference & Met\\
+O3: faithfulness $\geq 0.90$ & 0.988 & Met & Unchanged & Met\\
+O3: answer relevancy $\geq 0.85$ & 0.760 & Not met & Unchanged & Not met\\
+O4: P95 $\leq 6$\,s & 16.3\,s (laptop GPU) & Not met & Measure and explain latency & Met\\
+O5: $\geq 5$ reviewers, $\kappa \geq 0.6$ & One rater, no $\kappa$ & Not met & One rater & Met\\
+O5: $\geq 85\%$ of $\geq 50$ answers acceptable & 90.4\% of 52 & Met (point estimate) & Unchanged & Met (point estimate)\\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+All three targets that were relaxed are missed in their original form; the target for answer relevancy is missed as well and was kept. The reasons given in the request for revision, dated 4~December 2026 and written after the development-phase results were known, are that the BM25 baseline proved much stronger than assumed, that no GPU server was available for the re-ranker, and that reviewers who know the domain and may read the confidential documents could not be recruited. Meeting the revised form of these targets shows that the measurement was made, not that the original level was reached.
 
 \section{Limitations and Threats to Validity}
 \label{sec:limitations}
 These are the bounds of what the study set out to do; shortfalls against its own targets are in Chapter~\ref{chap:discussion}.
 All results come from five documents of one system, so tuned constants should not be expected to transfer to other corpora, languages or domains. With 52 answerable held-out questions, differences of a few points are not distinguishable, and generation quality rests on 51 answers.
 
-I wrote the 68 hand-written questions and one other person graded the answers, so there is a single rater and no agreement between raters can be computed. Faithfulness, relevancy and context precision are scored by an LLM judge, which can share failure modes with the generator. The questions were scored once, after their labels were committed; three unanswerable questions were replaced before that run because the corpus answered them, and one of the remaining questions (about a Project Manager) is arguably answerable.
+I wrote the 68 questions and their reference answers; Le Thanh Vinh, a colleague who did not write them, graded the answers, so there is a single rater and no agreement between raters can be computed. Faithfulness, relevancy and context precision are scored by an LLM judge, which can share failure modes with the generator. The questions were scored once, after their labels were committed; three unanswerable questions were replaced before that run because the corpus answered them, and one of the remaining questions (about a Project Manager) is arguably answerable.
 
 The constants of Table~\ref{tab:config}\onpage{tab:config} were chosen on a separate development question set whose questions were drafted with an LLM; this thesis does not report results on it. The held-out set was scored once and no setting was changed in response. The sensitivity analyses of Chapter~\ref{chap:eval}\onpage{chap:eval} were run afterwards and are not used for selection.
 
-The proposal was revised after the evaluation, with the supervisors' approval. The revision removed, among other items, a gain of 10 points of Recall@5 over BM25 (measured $+10.5$ on the held-out set, with an interval that reaches down to $+0.5$), an end-to-end P95 of 6\,s (measured 16.3\,s on a laptop GPU) and rating by five reviewers (one took part). Against the criteria of the first proposal, O1 would be met and O2 in its point estimate only. Latency holds for the measured corpus size, concurrency and hardware only: the sequential figures come from one laptop with a GPU calling a hosted LLM, and the load tests from one CPU-only desktop machine; the two are not comparable.
+The proposal was revised after the evaluation, with the supervisors' approval. The revision removed, among other items, a gain of 10 points of Recall@5 over BM25 (measured $+9.97$ on the held-out set, marginally below the target, with an interval that reaches down to zero), an end-to-end P95 of 6\,s (measured 16.3\,s on a laptop GPU) and rating by five reviewers (one took part). Against the criteria of the first proposal, O1 would be met; O2 would be met for the Recall@5 and MRR levels but narrowly missed for the 10-point gain. Latency holds for the measured corpus size, concurrency and hardware only: the sequential figures come from one laptop with a GPU calling a hosted LLM, the stub-generator load test from one CPU-only desktop machine, and the short end-to-end load test from the laptop; figures from the two machines are not comparable.
 
-The study left out OCR of scans, CAD/BIM extraction, self-hosted language models, enterprise single sign-on, audit-compliance certification and a longitudinal study of use. The proposal does not include a citation-resolution success rate, answer-level ablations of single stages or a separate user guide. Every answer depends on an external provider, to which the retrieved passages, including \texttt{confidential} ones the caller may read, are sent. The evaluation runs were made before the account was moved to the provider's paid tier, whose terms exclude using prompts and responses to improve the provider's products.
+\textbf{Work limited by the time available.} The study had about three months for design, implementation, deployment and evaluation. Within that time the following points raised for the evaluation could not be completed, and they are limitations of this work:
+\begin{itemize}
+\item \textbf{Agreement between raters (not done).} One rater graded the answers, so $\kappa$ cannot be computed. The repeated LLM grading of Section~\ref{sec:answer_ablation}\onpage{sec:answer_ablation} shows repeatability only and does not replace a second human rater.
+\item \textbf{Data and experts (partly done).} The post-defence analyses add configurations and attack cases, but the documents, the project, the question set and the number of domain experts are unchanged.
+\item \textbf{P95 of 6\,s (not reached).} Re-ranking 10 candidates instead of 20 about halves the re-ranking time, but even without re-ranking the P95 is about 9.0\,s, most of it the response time of the LLM. More time alone would not close this gap; it needs a faster generator or serving hardware.
+\item \textbf{Load with the real LLM (indicative only).} The end-to-end test of Table~\ref{tab:load_e2e}\onpage{tab:load_e2e} is short, with 8 to 121 requests per level, and percentiles are available for one worker only.
+\item \textbf{Query rewriting and citation verification (measured, configuration unchanged).} Rewriting showed no benefit and the lexical citation verifier flagged too many accepted answers. Both were measured, but no improved version was developed and evaluated, and the evaluated configuration was kept.
+\end{itemize}
+
+The study left out OCR of scans, CAD/BIM extraction, self-hosted language models, enterprise single sign-on, audit-compliance certification and a longitudinal study of use. The proposal does not include a citation-resolution success rate, answer-level ablations of single stages or a separate user guide. Every answer depends on an external provider, to which the retrieved passages, including \texttt{confidential} ones the caller may read, are sent. The evaluation runs were made before the account was moved to the provider's paid tier, whose terms exclude using prompts and responses to improve the provider's products. The analyses added after the defence ran on the paid tier, except for about twenty judging calls on the free tier, whose results are not used.
 
 \section{Future Work}
 \label{sec:future_work}
-The evaluation should be completed with a larger question set written by more than one author, a second rater so that agreement can be measured, an answer-level comparison with the naive single-stage design, and further projects and real users' questions. Re-ranking should be made affordable (fewer candidates, GPU serving, distilled multilingual cross-encoders) and measured against its MRR gain.
+The evaluation should be completed with a larger question set written by more than one author, a second rater so that agreement can be measured, and further projects and real users' questions. Re-ranking should be made affordable (fewer candidates, GPU serving, distilled multilingual cross-encoders) and measured against its MRR gain.
 
-Retrieval can be improved by normalising dates when mapping gold evidence, by conditioning every follow-up on the conversation, and by testing on a paraphrase-heavy question set whether dense retrieval ever helps. Finally, the access-control changes should be audited independently and a penetration test run.
+Retrieval can be improved by normalising dates when mapping gold evidence, by conditioning every follow-up on the conversation, and by testing on a paraphrase-heavy question set whether dense retrieval ever helps. Finally, the access-control changes should be audited independently, a penetration test run, and the generation step hardened against instructions placed in documents.
 
 %==============================================================================
 \clearpage
-\pagenumbering{arabic}
-\def\theHpage{back.\arabic{page}}
 \begin{singlespace}
 \begin{thebibliography}{99}
 \addcontentsline{toc}{chapter}{References}
 \itemsep 3pt
+\interlinepenalty=10000 % keep each entry on one page
 
 \bibitem[Chen et al.(2024)]{chen2024bgem3} J. Chen, S. Xiao, P. Zhang, K. Luo, D. Lian, and Z. Liu, ``M3-Embedding: Multi-Linguality, Multi-Functionality, Multi-Granularity Text Embeddings Through Self-Knowledge Distillation,'' in \emph{Findings of the Association for Computational Linguistics: ACL 2024}, 2024, pp.~2318--2335. \href{https://doi.org/10.18653/v1/2024.findings-acl.137}{DOI: 10.18653/v1/2024.findings-acl.137}.
 
@@ -1257,7 +1359,7 @@ Retrieval can be improved by normalising dates when mapping gold evidence, by co
 
 %==============================================================================
 \appendix
-\chapter{Evaluation Questionnaire and Human Rubric}
+\chapter{Evaluation Questionnaire and Rubric}
 \label{app:human_rubric}
 
 \section{Questionnaire Structure}
@@ -1272,7 +1374,7 @@ The rater was not told how the answer was produced, but saw the reference answer
 \section{Rubric}
 Table~\ref{tab:rubric_anchors}\onpage{tab:rubric_anchors} gives the two questions and their anchors, as applied to the held-out set.
 
-\begin{table}[htbp]
+\begin{table}[H]
 \centering
 \caption{Human evaluation rubric.}
 \label{tab:rubric_anchors}
@@ -1295,12 +1397,12 @@ An answer counts as \emph{acceptable or better} when it is graded correct and th
 \label{app:error_analysis}
 Table~\ref{tab:error_analysis}\onpage{tab:error_analysis} lists the answers of the held-out run that were not graded fully correct, together with one answer to an unanswerable question that was graded correct but carries a citation defect, grouped by kind.
 
-\begin{table}[htbp]
+\begin{table}[H]
 \centering
-\caption{Answers of the held-out run that were not graded fully correct (52 answerable and 16 unanswerable questions).}
+\caption[Answers of the held-out run not graded fully correct.]{Answers of the held-out run that were not graded fully correct (52 answerable and 16 unanswerable questions).}
 \label{tab:error_analysis}
-\small
-\begin{tabularx}{\linewidth}{@{}P{0.25\linewidth} c P{0.13\linewidth} Y@{}}
+\footnotesize\setlength{\tabcolsep}{4.5pt}
+\begin{tabularx}{\linewidth}{@{}P{0.25\linewidth} c l Y@{}}
 \toprule
 \textbf{Kind} & \textbf{Cases} & \textbf{Grade} & \textbf{Description}\\
 \midrule
@@ -1330,6 +1432,8 @@ Other values were replaced after smaller observations. IVFFlat (100 lists) retur
 
 
 \section{Objectives and Results}
+Table~\ref{tab:smart_fulfillment}\onpage{tab:smart_fulfillment} sets each objective beside its result.
+
 \begin{table}[H]
 \centering
 \caption{Objectives and results.}
@@ -1340,7 +1444,7 @@ Other values were replaced after smaller observations. IVFFlat (100 lists) retur
 \textbf{Objective} & \textbf{Target} & \textbf{Result} & \textbf{Status}\\
 \midrule
 \textbf{O1: System} & Containerised RAG service with citations and UI. & Next.js 16 + FastAPI + PostgreSQL/\texttt{pgvector} + MinIO, seven Docker Compose services. & Met\\
-\textbf{O2: Retrieval} & Recall@5 $\geq 0.85$; MRR $\geq 0.75$ (revised). & Held-out set ($N = 52$): Recall@5 0.860, MRR 0.770; $+10.5$ points over Okapi BM25 (CI [0.5, 21.4]). & Met (point estimate)\\
+\textbf{O2: Retrieval} & Recall@5 $\geq 0.85$; MRR $\geq 0.75$ (revised). & Held-out set ($N = 52$): Recall@5 0.855, MRR 0.771; $+10.0$ points over Okapi BM25 (CI [0.0, 20.5]). & Met (point estimate)\\
 \textbf{O3: Grounded} & RAGAs faithfulness $\geq 0.90$; answer relevancy $\geq 0.85$. & Held-out set, 51 answers: faithfulness 0.988 (met), answer relevancy 0.760 and context precision 0.764 (not met); 13 of 16 unanswerable questions declined, 1 of 52 answerable refused, 47 of 52 answers correct. & Partly met\\
 \textbf{O4: Latency} & Latency measured under load, by stage, and against a naive baseline (revised). & Sequential on a laptop GPU: median 10.4\,s and P95 16.3\,s with re-ranking, about 9.0\,s P95 without it (estimate). On a CPU-only desktop, retrieval with re-ranking takes about 20\,s per question under load; without re-ranking, pipeline P95 is 0.85--1.7\,s at 5--10 concurrent workers (plus LLM generation). Relative to retrieval alone (median 0.17\,s), re-ranking adds about 4.9\,s on the laptop. & Met\\
 \textbf{O5: Human} & $\geq 85\%$ acceptable or better on $\geq 50$ answers, one reviewer (revised). & Le Thanh Vinh graded the 68 answers of the held-out set (one rater, a colleague who did not write the labels): 47 of 52 answerable answers are correct with supporting citations (90.4\%, Wilson interval 79.4--95.8\%). & Met (point estimate)\\
@@ -1365,9 +1469,9 @@ Labelled set of at least 100 query--passage pairs & 68 hand-written questions, 5
 Statement and branch coverage $\geq 80\%$ on core services & 98.3\% / 93.2\% at revision \texttt{7474104} & Met\\
 Dependency and static security scans with no high or critical findings & No high or critical finding at revision \texttt{7474104} & Met\\
 Access-control tests & Unit tests of filtering and identity; no independent audit & Partly met\\
-Indirect prompt-injection test & 0 of 12 cases succeeded; one question, a different generation model & Met, small sample\\
+Indirect prompt-injection test & 0 of 12 original cases succeeded; 4 of 60 succeeded on real questions (Section~\ref{sec:coverage_security}) & Test done; not fully resistant\\
 Context precision $\geq 0.80$ & 0.764 on 51 answers (CI 0.683--0.840) & Not met\\
-Comparison with a naive single-stage RAG baseline & Retrieval quality, passages reaching the generator and retrieval latency compared on 52 questions; no answer-level comparison on the held-out set & Partly met\\
+Comparison with a naive single-stage RAG baseline & Retrieval quality, passages reaching the generator and retrieval latency compared on 52 questions; answers compared on 52 questions & Met\\
 Integration tests of the API flows without critical-path failure & API and end-to-end tests with in-memory stand-ins pass in CI; no end-to-end test against the real database and model & Partly met\\
 \bottomrule
 \end{tabularx}
@@ -1404,6 +1508,8 @@ Security and quality gates & \texttt{docs/THREAT\_MODEL.md}, \texttt{scripts/ver
 \label{app:availability}
 The source code, evaluation data and result files behind this report are in one Git repository (\texttt{github.com/duong-hong-quan/rag-system}). Table~\ref{tab:availability}\onpage{tab:availability} lists where each part is.
 
+Re-running the evaluation requires the source documents of the corpus and a key for the language-model provider; results from a hosted model may differ slightly between runs, and a repeated LLM-judge run on the same answers can move answer relevancy by a few hundredths.
+
 \begin{table}[H]
 \centering
 \caption{Repository contents behind the reported results.}
@@ -1423,7 +1529,5 @@ Threat model & \texttt{docs/THREAT\_MODEL.md}\\
 \bottomrule
 \end{tabularx}
 \end{table}
-
-Re-running the evaluation requires the source documents of the corpus and a key for the language-model provider; results from a hosted model may differ slightly between runs, and a repeated LLM-judge run on the same answers can move answer relevancy by a few hundredths.
 
 \end{document}

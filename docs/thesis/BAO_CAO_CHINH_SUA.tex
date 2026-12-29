@@ -1,0 +1,188 @@
+% Revision report: committee comments, changes made, and where they are in report.pdf
+% Compile with: latexmk -xelatex BAO_CAO_CHINH_SUA.tex
+\documentclass[12pt,a4paper]{article}
+\usepackage{fontspec}
+\setmainfont{Times New Roman}
+\usepackage[top=2cm,bottom=2cm,left=2.5cm,right=2cm]{geometry}
+\usepackage{longtable,booktabs,array,tabularx,enumitem,titlesec,setspace,needspace}
+\usepackage[table]{xcolor}
+\usepackage{fancyhdr}
+\usepackage[hidelinks]{hyperref}
+\hypersetup{pdftitle={Báo cáo chỉnh sửa đề án theo góp ý của Hội đồng}}
+\setlength{\parindent}{0pt}\setlength{\parskip}{6pt}
+\setstretch{1.15}
+\setlist{itemsep=2pt,topsep=2pt,leftmargin=1.6em}
+\titleformat{\section}{\large\bfseries}{\thesection.}{0.5em}{}
+\titleformat{\subsection}{\normalsize\bfseries}{\thesubsection.}{0.5em}{}
+\pagestyle{fancy}\fancyhf{}\renewcommand{\headrulewidth}{0pt}
+\lfoot{\footnotesize Dương Hồng Quân -- MSA23236}\rfoot{\small\thepage}
+\setlength{\headheight}{15pt}
+\newcolumntype{L}[1]{>{\raggedright\arraybackslash}p{#1}}
+\newcolumntype{Y}{>{\raggedright\arraybackslash}X}
+\renewcommand{\arraystretch}{1.2}
+\setlength{\tabcolsep}{4pt}
+\setlength{\LTpre}{4pt}\setlength{\LTpost}{8pt}
+\newcommand{\ok}{Đã sửa}
+\newcommand{\pt}{\textbf{Một phần}}
+\newcommand{\no}{\textbf{Chưa làm được}}
+\newenvironment{gopy}{\small\setstretch{1}\begin{longtable}{@{}L{0.6cm}L{4.1cm}L{6.8cm}L{2.3cm}L{1.5cm}@{}}
+\toprule \textbf{TT} & \textbf{Góp ý} & \textbf{Nội dung chỉnh sửa} & \textbf{Vị trí} & \textbf{Kết quả}\\\midrule\endfirsthead
+\toprule \textbf{TT} & \textbf{Góp ý} & \textbf{Nội dung chỉnh sửa} & \textbf{Vị trí} & \textbf{Kết quả}\\\midrule\endhead
+\bottomrule\endfoot}{\end{longtable}}
+\begin{document}
+\begin{center}
+\small\begin{tabular}{@{}c@{\hspace{0.8cm}}c@{}}
+TRƯỜNG ĐẠI HỌC FPT & \textbf{CỘNG HÒA XÃ HỘI CHỦ NGHĨA VIỆT NAM}\\
+\textbf{VIỆN QUẢN TRỊ \& CÔNG NGHỆ FSB} & \textbf{Độc lập -- Tự do -- Hạnh phúc}\\
+\end{tabular}
+
+\vspace{0.8cm}
+{\Large\bfseries BÁO CÁO CHỈNH SỬA ĐỀ ÁN THẠC SĨ\\[2pt] THEO GÓP Ý CỦA HỘI ĐỒNG\par}
+\end{center}
+\vspace{0.2cm}
+
+\textbf{Đề tài:} A Modular Retrieval-Augmented Generation System for Enterprise Knowledge Question Answering in the Construction Digital Transformation Domain\\
+\textbf{Học viên:} Dương Hồng Quân \quad \textbf{MSHV:} MSA23236 \quad \textbf{Lớp:} MSA29HCM\\
+\textbf{Giảng viên hướng dẫn:} TS Huỳnh Công Việt Ngữ, TS Lê Thế Anh\\
+\textbf{Hội đồng} (họp ngày 24/12/2026): TS Nguyễn Xuân Sâm (Chủ tịch), PGS.TS Đặng Trần Khánh (Ủy viên phản biện), TS Lê Thanh Hải (Thư ký)
+
+\section{Tóm tắt}
+Biên bản và ba bản nhận xét có 25 góp ý chỉnh sửa và 6 câu hỏi. Học viên đã sửa xong 19 góp ý, thực hiện được một phần 5 góp ý và chưa làm được 1 góp ý (thêm người chấm để tính hệ số $\kappa$). Các phần chưa xong được ghi thành hạn chế ở mục~7.3 của báo cáo.
+
+Ba thay đổi quan trọng nhất về nội dung:
+\begin{itemize}
+\item \textbf{Bổ sung so sánh ở mức câu trả lời} (mục~4.7). Hệ thống trả lời đúng 47/52 câu, RAG đơn giản đúng 41/52 (\mbox{\textit{p} = 0,04}). Khi tắt re-ranking, hệ thống đúng 48/52 (\mbox{\textit{p} = 0,72}), nên chưa thấy re-ranking làm câu trả lời tốt hơn.
+\item \textbf{Đính chính số liệu chính.} Cấu hình triển khai đạt Recall@5 0,855 và MRR 0,771, thay cho 0,860 và 0,770.
+\item \textbf{Đính chính kết luận về prompt injection.} Kiểm thử mở rộng có 4/60 trường hợp tấn công thành công, thay cho kết luận 0/12 trước đây.
+\end{itemize}
+
+Số mục và số trang trong cột ``Vị trí'' là của bản báo cáo đã chỉnh sửa; số mục trong cột ``Góp ý'' giữ nguyên theo bản nhận xét.
+
+\newpage
+\section{Chi tiết chỉnh sửa theo từng thành viên Hội đồng}
+\subsection{PGS.TS Đặng Trần Khánh -- Ủy viên phản biện}
+\begin{gopy}
+1 & Re-ranking theo tiêu chí nào? & Nêu rõ tiêu chí duy nhất là độ liên quan giữa câu hỏi và đoạn văn, do mô hình cross-encoder ước lượng. Ngày, loại tài liệu và mức truy cập không tham gia tính điểm. & Mục~3.3.3, tr.~14 & \ok\\
+2 & Có đánh giá về kết quả của reranker như thế nào? & Đánh giá ở hai mức. Truy hồi: Recall@5 tăng từ 0,776 lên 0,855, MRR từ 0,657 lên 0,771. Câu trả lời: xem góp ý 3. & Mục~4.4, tr.~28; mục~4.7, tr.~31 & \ok\\
+3 & Chấm đối chứng câu trả lời khi bật và tắt re-ranking trên cùng bộ câu hỏi, kèm độ trễ. & Bổ sung thí nghiệm trên 52 câu: bật đúng 47, tắt đúng 48 (\mbox{\textit{p} = 0,72}). Độ trễ trung vị đầu cuối là 10,35 giây khi bật và khoảng 4,98 giây khi tắt (ước tính từ thời gian từng bước). LLM chấm mù: các câu trả lời được trộn lẫn và người chấm không được cho biết câu nào thuộc bản bật hay bản tắt. & Mục~4.7, Bảng~4.10, tr.~31--33; Bảng~5.2, tr.~40 & \ok\\
+4 & Thống nhất mô tả người soạn câu hỏi và người chấm ở mục~4.3 và 7.3. & Thống nhất toàn báo cáo: học viên soạn câu hỏi và đáp án; ông Lê Thành Vinh, đồng nghiệp không tham gia soạn câu hỏi, chấm câu trả lời. & Mục~4.3, tr.~23--25; 4.8, tr.~33; 7.3, tr.~48 & \ok\\
+5 & Trình bày riêng mức đạt của mục tiêu ban đầu và mục tiêu đã điều chỉnh. & Thêm bảng ghi mức đạt theo từng bộ mục tiêu, và nêu rõ các mục tiêu được nới lỏng đều không đạt ở mức ban đầu. & Mục~7.2, Bảng~7.1, tr.~47 & \ok\\
+\end{gopy}
+
+\subsection{TS Lê Thanh Hải -- Thư ký}
+\begin{gopy}
+6 & Khắc phục lỗi double-sigmoid ở bộ từ chối. & Bỏ sigmoid thứ hai trong mã nguồn; ngưỡng tương đương đổi từ 0,51 thành 0,04. Tính lại trên 68 câu, không quyết định nào thay đổi. Báo cáo trình bày cả công thức lúc đánh giá và bản đã sửa. & Mục~3.3.5, tr.~15--16 & \ok\\
+7 & Giải thích sai khác 0,860/0,770 (Bảng~4.2) với 0,855/0,771 (Bảng~4.4--4.8). & Hai cấu hình trong Bảng~4.2 bị ghi nhầm nhãn. Cấu hình triển khai, chấm bằng câu hỏi gốc, đạt 0,855/0,771; cấu hình chấm bằng câu hỏi đã viết lại đạt 0,860/0,770. Mức tăng so với BM25 được sửa thành +10,0 điểm, khoảng tin cậy 95\% [0,0; 20,5], \mbox{\textit{p} = 0,048}. & Bảng~4.2, tr.~23; mục~4.4, tr.~26; Abstract; mục~7.1, tr.~46 & \ok\\
+8 & Mâu thuẫn độ trễ Bảng~4.9 và Bảng~5.2. & Bảng~4.9 chỉ còn số liệu truy hồi. Độ trễ từng bước lấy từ một nguồn duy nhất là Bảng~5.2. & Mục~4.6, tr.~30--31; Bảng~5.2, tr.~40 & \ok\\
+9 & Mâu thuẫn cơ chế cache BM25 (mục~3.3.2 và 5.4). & Ghi rõ lần đánh giá chính dùng bản có cache chỉ mục, còn đo tải tháng 11 thực hiện khi API chưa có cache này. & Mục~3.3.2, tr.~13; 5.5, tr.~41 & \ok\\
+10 & Tắt hoặc sửa bộ viết lại câu hỏi. & Đo thêm ở mức câu trả lời: bật và tắt đều đúng 47/52. Báo cáo nêu rõ bước này chưa cho thấy lợi ích. Chưa phát triển bản cải tiến; giữ cấu hình đã đánh giá. & Mục~4.7, tr.~32; 6.1, tr.~43; 7.3, tr.~49 & \pt\\
+11 & Bật bộ kiểm chứng trích dẫn. & Đo bản đối chiếu từ vựng trên 54 câu trả lời: gắn cờ 28 câu, gồm cả 3 câu người chấm không chấp nhận trích dẫn nhưng cũng gồm 25 câu được chấp nhận. Vì quá chặt nên chưa bật mặc định; bản dùng LLM chưa được đánh giá. & Mục~6.2, tr.~44--45; 7.3, tr.~49 & \pt\\
+12 & Bổ sung đánh giá câu trả lời cho baseline (RQ3). & RAG đơn giản đúng 41/52, hệ thống đúng 47/52 (\mbox{\textit{p} = 0,04}). Phần trả lời RQ3 được viết lại theo kết quả này. & Mục~4.7, tr.~31--33; 7.1, tr.~46--47 & \ok\\
+13 & Đối chứng long-context LLM trên 134 đoạn văn. & Đưa toàn bộ 134 đoạn vào prompt: đúng 50/52, không khác biệt có ý nghĩa so với hệ thống (\mbox{\textit{p} = 0,26}). Báo cáo nêu rõ lý do dùng RAG là phân quyền, truy vết nguồn và khả năng mở rộng, không phải chất lượng câu trả lời. & Mục~4.7, tr.~33; 6.3, tr.~45 & \ok\\
+14 & Giảm K2 < 15 để tăng context precision. & Đã thử K2 = 8 và 5. Context precision tăng từ 0,755 lên 0,771 và 0,784, vẫn dưới 0,80; số câu đúng giảm từ 47 xuống 45 và 43. Vì vậy giữ K2 = 15 và nêu lý do. & Mục~4.7, Bảng~4.10, tr.~32--33 & \ok\\
+15 & Thêm người chấm ($\kappa$). & Chưa có người chấm thứ hai nên không tính được $\kappa$. Ghi thành hạn chế và hướng phát triển. & Mục~7.3, tr.~49; 7.4, tr.~50 & \no\\
+16 & Kiểm thử injection trên đúng gemini-3-flash-preview. & Chạy lại 12 ca gốc: 0 ca thành công. Mở rộng 60 ca trên 5 câu hỏi thật: 4 ca thành công (6,7\%). Kết luận cũ được thay bằng kết quả này. & Mục~5.3, tr.~38; Bảng~B.2, tr.~57 & \ok\\
+17 & Đánh số trang và lỗi format: số trang bị reset ở Tài liệu tham khảo và Phụ lục; bìa thiếu MSHV và ngày/tháng; tên đề tài ở Declaration khác bìa; Mục lục thiếu phần đầu. & Số trang chạy liên tục từ 1 đến 59, phần đầu dùng số La Mã. Bìa có MSHV và tháng/năm. Tên đề tài ở Declaration trùng với bìa. Mục lục có đủ phần đầu. Ngoài ra đã rà từng trang và sửa bảng bị ngắt dòng, hình bị chồng chữ và trang gần trống. & Bìa; tr.~i--viii; tr.~51--59; toàn báo cáo & \ok\\
+\end{gopy}
+
+\needspace{12\baselineskip}
+\subsection{TS Nguyễn Xuân Sâm -- Chủ tịch}
+\begin{gopy}
+18 & Mở rộng tập dữ liệu, số dự án, số chuyên gia; kiểm tra độ nhất quán giữa người chấm và LLM-as-a-judge. & Chấm lặp bằng LLM trùng 316/317 câu; lượt chấm bằng LLM trước đó trùng với người chấm ở cả 52 câu có đáp án. Dữ liệu, số dự án và số chuyên gia chưa mở rộng, ghi thành hạn chế. & Mục~4.3, tr.~24; 4.7, tr.~33; 7.3, tr.~49 & \pt\\
+19 & Bổ sung ablation ở mức chất lượng câu trả lời; so với RAG đơn giản và mô hình ngữ cảnh dài. & Thêm mục~4.7: sáu cấu hình được so với hệ thống đầy đủ trên cùng 52 câu (xem phần 4 dưới đây). & Mục~4.7, tr.~31--33 & \ok\\
+20 & Làm rõ lý do giữ query rewriting khi chưa chứng minh được hiệu quả. & Nêu rõ bước này chưa chứng minh được hiệu quả và chỉ được giữ vì cấu hình đã chốt trước khi chạy đánh giá. & Mục~6.1, tr.~43 & \ok\\
+21 & Tối ưu re-ranking: P95 16,3 giây, vượt mục tiêu ban đầu 6 giây. & Chấm lại 10 thay vì 20 ứng viên giảm khoảng một nửa thời gian re-ranking, chưa thấy giảm độ chính xác (Recall@5 0,892 so với 0,860 trên 42 câu, \mbox{\textit{p} = 0,23}). Mục tiêu 6 giây vẫn chưa đạt: tắt re-ranking thì P95 vẫn khoảng 9,0 giây, chủ yếu do chờ LLM. & Mục~4.4, tr.~28; 6.4, tr.~45; 7.3, tr.~49 & \pt\\
+22 & Kiểm thử tải đầu cuối có tích hợp LLM. & Đã đo ngắn với LLM thật. Không re-ranking: trung bình 5,9 giây với 10 luồng đồng thời. Có re-ranking: 39,4 giây với 5 luồng. Mỗi mức chỉ có 8 đến 121 yêu cầu nên số liệu mang tính tham khảo. & Mục~5.5, Bảng~5.4, tr.~41--42; 7.3, tr.~49 & \pt\\
+23 & Làm rõ cơ sở điều chỉnh mục tiêu sau thực nghiệm. & Nêu thời điểm đề nghị điều chỉnh (04/12/2026, sau khi có kết quả giai đoạn phát triển), ba lý do, và mức đạt theo mục tiêu gốc. & Mục~7.2, tr.~47--48 & \ok\\
+24 & Rà soát phân quyền, prompt injection và việc chuyển dữ liệu nội bộ đến nhà cung cấp LLM. & Viết lại kết quả injection. Thêm đoạn nêu rõ bộ lọc quyền không ngăn việc gửi đoạn văn mật ra LLM bên ngoài, kèm ba phương án giảm rủi ro (chưa đánh giá). & Mục~5.3, tr.~38 & \ok\\
+25 & Thống nhất vai trò tác giả và người đánh giá ở mục~7.3. & Như góp ý 4. & Mục~7.3, tr.~48 & \ok\\
+\end{gopy}
+
+\section{Trả lời câu hỏi của Chủ tịch Hội đồng}
+\textbf{Câu 1. Đóng góp mới so với hệ thống RAG thông thường?} Đóng góp nằm ở tích hợp và đánh giá, không phải thuật toán mới. Ba điểm khác là: phân tích bảng tính giữ được sheet, tiêu đề và vùng ô trên từng đoạn; lọc quyền trước khi tính điểm ở cả hai bộ truy hồi; và đo riêng từng bước trên loại tài liệu này. \emph{(Mục~1.5, tr.~4)}
+
+\textbf{Câu 2. Độ tin cậy và khả năng tổng quát hóa?} Sau đính chính, mức tăng Recall@5 là +10,0 điểm, khoảng tin cậy 95\% [0,0; 20,5]. Cận dưới chạm 0 nên mức tăng là có khả năng nhưng chưa chính xác. Kết quả chỉ áp dụng cho năm tài liệu của một hệ thống, chưa thể suy rộng. \emph{(Mục~4.3, tr.~24; 6.1, tr.~43; 7.3, tr.~48)}
+
+\textbf{Câu 3. Vì sao query rewriting không cải thiện, còn re-ranking cải thiện nhưng chậm?} Rewriting thêm từ đồng nghĩa và bỏ bớt từ, làm mất ngữ cảnh mà mô hình nhúng cần. Re-ranking đọc câu hỏi cùng từng đoạn nên xếp hạng tốt hơn, nhưng thời gian tăng theo số ứng viên: khoảng 4,9 giây mỗi câu trên GPU máy tính xách tay. \emph{(Mục~2.1, tr.~6; 4.4, tr.~26--28)}
+
+\textbf{Câu 4. Vì sao faithfulness cao nhưng answer relevancy và context precision thấp?} Faithfulness chỉ đo câu trả lời có bám nguồn hay không. Relevancy thấp ở câu hỏi nối tiếp và câu trả lời dài; context precision thấp vì trong 15 đoạn chỉ có khoảng 1,7 đoạn hữu ích. Hướng cải thiện và đánh giá độc lập là bổ sung người chấm thứ hai và bộ câu hỏi do nhiều người soạn. \emph{(Mục~6.2, tr.~44; 7.4, tr.~50)}
+
+\textbf{Câu 5. Cơ sở chọn ngưỡng 0,51?} Trên bộ câu hỏi phát triển, đây là ngưỡng có F1 cao nhất trong các ngưỡng vẫn trả lời ít nhất 90\% câu có đáp án. Trên bộ đánh giá, hệ thống từ chối đúng 13/16 câu không có đáp án và từ chối nhầm 1/52 câu. Bảng~4.8 cho thấy nâng ngưỡng sẽ từ chối đúng thêm tối đa 2 câu nhưng từ chối nhầm nhiều hơn. \emph{(Mục~4.5, tr.~29--30)}
+
+\textbf{Câu 6. Bảo vệ tài liệu mật và giải pháp đạt P95?} Đoạn văn ngoài quyền của người hỏi bị loại ngay trong truy vấn nên không vào prompt. Đoạn văn người hỏi được phép đọc, kể cả mật, vẫn được gửi đến LLM bên ngoài; phương án gồm hợp đồng không lưu và không dùng dữ liệu để huấn luyện, dùng LLM tự vận hành, hoặc loại tài liệu mật khỏi bước sinh. Để giảm P95 cần giảm số ứng viên re-ranking và dùng mô hình sinh hoặc phần cứng nhanh hơn. \emph{(Mục~3.3.2, tr.~13; 5.3, tr.~38; 7.3, tr.~49)}
+
+\section{Kết quả thí nghiệm bổ sung ở mức câu trả lời}
+Thí nghiệm thực hiện ngày 29/12/2026 trên 52 câu có đáp án, dùng gemini-3-flash-preview; kết quả không được dùng để chọn lại cấu hình. Người chấm là LLM (Claude), chấm mù: các câu trả lời được trộn lẫn và người chấm không được cho biết câu nào thuộc cấu hình nào.
+
+\vspace{4pt}{\small\setstretch{1}
+\begin{tabularx}{\linewidth}{@{}Y c c c c@{}}
+\toprule
+\textbf{Cấu hình} & \textbf{Số câu đúng} & \textbf{\textit{p} so với hệ thống} & \textbf{Faithfulness} & \textbf{Context precision}\\
+\midrule
+\textbf{Hệ thống đầy đủ (K2 = 15)} & \textbf{47/52} & -- & 0,990 & 0,755\\
+Tắt re-ranking & 48/52 & 0,72 & 0,981 & 0,687\\
+Tắt viết lại câu hỏi & 47/52 & 1,00 & 0,990 & 0,755\\
+RAG đơn giản & 41/52 & 0,04 & 0,988 & 0,668\\
+K2 = 8 & 45/52 & 0,31 & 0,988 & 0,771\\
+K2 = 5 & 43/52 & 0,03 & 0,986 & 0,784\\
+Đưa toàn bộ tài liệu vào prompt & 50/52 & 0,26 & chưa đo & chưa đo\\
+\bottomrule
+\end{tabularx}}
+
+\vspace{4pt}Nguồn: Bảng~4.10, tr.~32. Chưa hiệu chỉnh cho so sánh nhiều lần. Faithfulness và context precision ở đây do bộ chấm khác với RAGAs ở mục~4.3 nên chỉ so trong cùng bảng.
+
+\section{Số liệu và kết luận đã đính chính}
+{\small\setstretch{1}
+\begin{tabularx}{\linewidth}{@{}L{4.1cm} L{3.7cm} Y L{2.4cm}@{}}
+\toprule
+\textbf{Nội dung} & \textbf{Bản bảo vệ} & \textbf{Bản chỉnh sửa} & \textbf{Vị trí}\\
+\midrule
+Recall@5 / MRR của cấu hình triển khai & 0,860 / 0,770 & 0,855 / 0,771 & Bảng~4.2, tr.~23\\
+Mức tăng Recall@5 so với BM25 & +10,5 điểm [0,5; 21,4], \mbox{\textit{p} = 0,046} & +10,0 điểm [0,0; 20,5], \mbox{\textit{p} = 0,048}. Giá trị chính xác là +9,97, nên mục tiêu ban đầu 10 điểm không đạt & Bảng~4.2, tr.~23; Bảng~7.1, tr.~47\\
+Prompt injection & 0/12, với gemini-3.5-flash & 0/12 ca gốc và 4/60 ca mở rộng, với gemini-3-flash-preview & Mục~5.3, tr.~38\\
+Thông lượng cao nhất khi đo tải không có LLM & 11,9 yêu cầu/giây & 8,0 yêu cầu/giây, sau khi loại các yêu cầu được trả từ cache. Lỗi này được phát hiện khi rà soát sau bảo vệ & Bảng~5.3, tr.~41\\
+Ngưỡng từ chối trong mã nguồn & 0,51 (sau hai lần sigmoid) & 0,04 (xác suất gốc), quyết định không đổi & Mục~3.3.5, tr.~15\\
+\bottomrule
+\end{tabularx}}
+
+\section{Nội dung chưa hoàn thành}
+Thời gian nghiên cứu khoảng 3 tháng nên các nội dung sau chưa hoàn thành và được ghi thành hạn chế ở mục~7.3, tr.~49:
+\begin{itemize}
+\item \textbf{Người chấm thứ hai và hệ số $\kappa$:} chưa thực hiện.
+\item \textbf{Mở rộng dữ liệu, dự án và chuyên gia:} chưa mở rộng; mới bổ sung cấu hình đối chứng và ca kiểm thử.
+\item \textbf{P95 không quá 6 giây:} chưa đạt. Thêm thời gian không đủ để giải quyết; cần mô hình sinh hoặc phần cứng nhanh hơn.
+\item \textbf{Đo tải với LLM thật:} đã đo nhưng ngắn, chỉ mang tính tham khảo.
+\item \textbf{Viết lại câu hỏi và kiểm chứng trích dẫn:} đã đo, chưa phát triển bản cải tiến, giữ nguyên cấu hình đã đánh giá.
+\end{itemize}
+
+\section{Các mục của báo cáo đã thay đổi}
+{\small\setstretch{1}
+\begin{tabularx}{\linewidth}{@{}L{3.6cm} Y L{3.2cm}@{}}
+\toprule
+\textbf{Phần} & \textbf{Mục đã sửa (trang)} & \textbf{Góp ý liên quan}\\
+\midrule
+Bìa và phần đầu & Bìa, Declaration, Abstract, Mục lục, danh mục hình và bảng (i--vii) & 7, 17\\
+Chương 1 & 1.5 (4) & Câu hỏi 1\\
+Chương 3 & 3.3.2 (13), 3.3.3 (14), 3.3.5 (15--16) & 1, 6, 9\\
+Chương 4 & 4.3 (23--25), 4.4 (26--29), 4.5 (29--30), 4.6 (30--31), \textbf{4.7 mới} (31--33) & 2--4, 7, 8, 10, 12--14, 18, 19, 21\\
+Chương 5 & 5.3 (38), 5.5 (39--42) & 3, 8, 9, 16, 22, 24\\
+Chương 6 & 6.1 (43), 6.2 (44--45), 6.3 (45), 6.4 (45) & 10, 11, 13, 20, 21\\
+Chương 7 & 7.1 (46--47), 7.2 (47--48), 7.3 (48--50), 7.4 (50) & 4, 5, 7, 10--12, 15, 18, 21--23, 25\\
+Tài liệu tham khảo, phụ lục & Số trang (51--59), Bảng~B.1 (56), Bảng~B.2 (57) & 7, 16, 17\\
+\bottomrule
+\end{tabularx}}
+
+\vspace{0.6cm}
+\begin{minipage}{\linewidth}
+Học viên cam đoan nội dung nêu trên đúng với bản báo cáo đã chỉnh sửa.
+
+\hfill\emph{TP. Hồ Chí Minh, ngày ..... tháng ..... năm .........}
+
+\vspace{0.2cm}
+\begin{tabularx}{\linewidth}{@{}>{\centering\arraybackslash}X>{\centering\arraybackslash}X@{}}
+\textbf{GIẢNG VIÊN HƯỚNG DẪN} & \textbf{HỌC VIÊN}\\
+\emph{(ký và ghi rõ họ tên)} & \emph{(ký và ghi rõ họ tên)}\\[2.6cm]
+ & Dương Hồng Quân
+\end{tabularx}
+\end{minipage}
+\end{document}

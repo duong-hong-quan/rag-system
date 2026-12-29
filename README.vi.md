@@ -22,10 +22,10 @@
 [![Ruff](https://img.shields.io/badge/lint-ruff-D7FF64?logo=ruff&logoColor=black)](backend/pyproject.toml)
 [![mypy](https://img.shields.io/badge/types-mypy-2A6DB2)](backend/pyproject.toml)
 
-[![Recall@5](https://img.shields.io/badge/Recall%405-0.860-brightgreen)](eval/results/author_test_2026-12-06/README.md)
-[![MRR](https://img.shields.io/badge/MRR-0.770-brightgreen)](eval/results/author_test_2026-12-06/README.md)
+[![Recall@5](https://img.shields.io/badge/Recall%405-0.855-brightgreen)](eval/results/author_test_2026-12-06/README.md)
+[![MRR](https://img.shields.io/badge/MRR-0.771-brightgreen)](eval/results/author_test_2026-12-06/README.md)
 [![Faithfulness](https://img.shields.io/badge/Faithfulness-0.988-brightgreen)](eval/results/author_test_2026-12-06/README.md)
-[![Prompt injection](https://img.shields.io/badge/prompt%20injection-0%2F12%20th%C3%A0nh%20c%C3%B4ng-brightgreen)](docs/THREAT_MODEL.md)
+[![Prompt injection](https://img.shields.io/badge/prompt%20injection-4%2F60%20th%C3%A0nh%20c%C3%B4ng-yellow)](docs/THREAT_MODEL.md)
 [![Unit tests](https://img.shields.io/badge/unit%20tests-660%20pass-brightgreen)](backend/tests)
 
 </div>
@@ -61,17 +61,17 @@ Repo này chứa mã nguồn triển khai và bộ công cụ đánh giá của 
 
 | Chỉ số | Kết quả | Ngưỡng | Trạng thái |
 |---|---|---|---|
-| Recall@5 / MRR, truy hồi lai + xếp hạng lại (52 câu trả lời được) | 0.860 / 0.770 | 0.85 / 0.75 | ✅ đạt (ước lượng điểm) |
-| So với BM25 (0.755 / 0.646) | Recall@5 +10.5 điểm [0.5, 21.4], p = 0.046 | — | phần tăng đến từ bộ xếp hạng lại |
-| So với RAG một tầng chỉ dùng vector (0.715 / 0.607) | pipeline đầy đủ 0.855 / 0.771 (+14.0 điểm Recall@5) | — | chỉ so ở mức truy hồi |
+| Recall@5 / MRR, truy hồi lai + xếp hạng lại (52 câu trả lời được) | 0.855 / 0.771 | 0.85 / 0.75 | ✅ đạt (ước lượng điểm) |
+| So với BM25 (0.755 / 0.646) | Recall@5 +10.0 điểm [0.0, 20.5], p = 0.048 | — | phần tăng đến từ bộ xếp hạng lại |
+| So với RAG một tầng chỉ dùng vector (0.715 / 0.607) | pipeline đầy đủ 0.855 / 0.771 (+14.0 điểm Recall@5) | — | câu trả lời (sau bảo vệ, 52 câu): 47 so với 41 câu đúng, p = 0.04 |
 | Faithfulness (51 câu trả lời, giám khảo Claude Opus) | 0.988 [0.974, 0.998] | 0.90 | ✅ đạt |
 | Answer relevancy (51 câu trả lời) | 0.760 [0.737, 0.782] | 0.85 | ⚠️ chưa đạt |
 | Context precision (51 câu trả lời) | 0.764 [0.683, 0.840] | 0.80 | ⚠️ chưa đạt |
-| Từ chối trả lời, τ = 0.51 | từ chối 13 / 16 câu không trả lời được; từ chối nhầm 1 / 52 câu trả lời được | — | — |
+| Từ chối trả lời, τ = 0.51 (nay viết là 0.04 sau khi sửa lỗi sigmoid hai lần; quyết định không đổi) | từ chối 13 / 16 câu không trả lời được; từ chối nhầm 1 / 52 câu trả lời được | — | — |
 | Người chấm (một người, không phải tác giả câu hỏi) | 47 / 52 đúng (90.4 %, [79.4, 95.8]); trích dẫn hỗ trợ 51 / 54 câu trả lời | 85 % | ✅ đạt (ước lượng điểm) |
 | Độ trễ toàn trình, tuần tự (laptop có GPU) | P50 10.35 s, P95 16.25 s; P95 ≈ 9.0 s nếu không xếp hạng lại | — | — |
 | Xếp hạng lại trên máy chỉ có CPU (kiểm thử tải) | ≈ 20 s mỗi câu | — | cần GPU hoặc tắt xếp hạng lại |
-| Tấn công prompt injection | 0 / 12 thành công | — | mẫu nhỏ, một câu hỏi |
+| Tấn công prompt injection | 4 / 60 thành công (0 / 12 ở bộ gốc một câu hỏi) | — | 12 kiểu tấn công trên 5 câu hỏi thật, sau bảo vệ |
 
 Tệp kết quả theo từng bảng: [`eval/results/author_test_2026-12-06/`](eval/results/author_test_2026-12-06/README.md). Bộ dữ liệu: [`eval/datasets/`](eval/README.md).
 Các hạn chế (một người chấm, kho tài liệu nhỏ của một dự án, khoảng tin cậy rộng với 52 câu hỏi) được phân tích trong báo cáo luận văn.

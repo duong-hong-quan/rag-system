@@ -22,10 +22,10 @@
 [![Ruff](https://img.shields.io/badge/lint-ruff-D7FF64?logo=ruff&logoColor=black)](backend/pyproject.toml)
 [![mypy](https://img.shields.io/badge/types-mypy-2A6DB2)](backend/pyproject.toml)
 
-[![Recall@5](https://img.shields.io/badge/Recall%405-0.860-brightgreen)](eval/results/author_test_2026-12-06/README.md)
-[![MRR](https://img.shields.io/badge/MRR-0.770-brightgreen)](eval/results/author_test_2026-12-06/README.md)
+[![Recall@5](https://img.shields.io/badge/Recall%405-0.855-brightgreen)](eval/results/author_test_2026-12-06/README.md)
+[![MRR](https://img.shields.io/badge/MRR-0.771-brightgreen)](eval/results/author_test_2026-12-06/README.md)
 [![Faithfulness](https://img.shields.io/badge/Faithfulness-0.988-brightgreen)](eval/results/author_test_2026-12-06/README.md)
-[![Prompt injection](https://img.shields.io/badge/prompt%20injection-0%2F12%20succeeded-brightgreen)](docs/THREAT_MODEL.md)
+[![Prompt injection](https://img.shields.io/badge/prompt%20injection-4%2F60%20succeeded-yellow)](docs/THREAT_MODEL.md)
 [![Unit tests](https://img.shields.io/badge/unit%20tests-660%20passing-brightgreen)](backend/tests)
 
 </div>
@@ -61,17 +61,17 @@ This repository contains the implementation and evaluation harness of the thesis
 
 | Metric | Result | Target | Status |
 |---|---|---|---|
-| Recall@5 / MRR, hybrid + re-ranking (52 answerable) | 0.860 / 0.770 | 0.85 / 0.75 | ✅ met (point estimate) |
-| vs. BM25 baseline (0.755 / 0.646) | Recall@5 +10.5 pts [0.5, 21.4], p = 0.046 | — | gain comes from the re-ranker |
-| vs. naive single-stage dense RAG (0.715 / 0.607) | full pipeline 0.855 / 0.771 (+14.0 pts Recall@5) | — | compared at retrieval level only |
+| Recall@5 / MRR, hybrid + re-ranking (52 answerable) | 0.855 / 0.771 | 0.85 / 0.75 | ✅ met (point estimate) |
+| vs. BM25 baseline (0.755 / 0.646) | Recall@5 +10.0 pts [0.0, 20.5], p = 0.048 | — | gain comes from the re-ranker |
+| vs. naive single-stage dense RAG (0.715 / 0.607) | full pipeline 0.855 / 0.771 (+14.0 pts Recall@5) | — | answers (post-defence, 52 questions): 47 vs. 41 correct, p = 0.04 |
 | Faithfulness (51 answers, judge Claude Opus) | 0.988 [0.974, 0.998] | 0.90 | ✅ met |
 | Answer relevancy (51 answers) | 0.760 [0.737, 0.782] | 0.85 | ⚠️ not met |
 | Context precision (51 answers) | 0.764 [0.683, 0.840] | 0.80 | ⚠️ not met |
-| Abstention, τ = 0.51 | 13 / 16 unanswerable declined; 1 / 52 answerable refused | — | — |
+| Abstention, τ = 0.51 (now written 0.04 after the double-sigmoid fix; same decisions) | 13 / 16 unanswerable declined; 1 / 52 answerable refused | — | — |
 | Human grading (one rater, not the question author) | 47 / 52 correct (90.4 %, [79.4, 95.8]); citations support 51 / 54 answers | 85 % | ✅ met (point estimate) |
 | End-to-end latency, sequential (laptop GPU) | P50 10.35 s, P95 16.25 s; ≈ 9.0 s P95 without re-ranking | — | — |
 | Re-ranking on a CPU-only desktop (load test) | ≈ 20 s per question | — | needs a GPU or no re-ranker |
-| Prompt-injection attempts | 0 / 12 succeeded | — | small sample, one question |
+| Prompt-injection attempts | 4 / 60 succeeded (0 / 12 in the original one-question test) | — | 12 attacks on 5 real questions, post-defence |
 
 Per-table result files: [`eval/results/author_test_2026-12-06/`](eval/results/author_test_2026-12-06/README.md). Datasets: [`eval/datasets/`](eval/README.md).
 Limitations (a single rater, a small one-project corpus, wide intervals with 52 questions) are discussed in the thesis report.
