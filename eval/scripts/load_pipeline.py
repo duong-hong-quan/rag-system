@@ -4,7 +4,8 @@ N workers send questions concurrently for a fixed duration; each worker has its 
 session and builds the production pipeline (`build_query_pipeline`) from the current
 settings. Use a stub LLM (RAGAPP_LLM_PROVIDER=stub) to measure retrieval and re-ranking
 under load without spending provider quota; add the separately measured generation latency
-to obtain an end-to-end estimate. The query cache is bypassed by making every question unique.
+to obtain an end-to-end estimate. With a real provider the same script measures end-to-end latency
+(a declined question makes no LLM call and is counted). The query cache is bypassed by making every question unique.
 
 Run inside the backend container:
     RAGAPP_LLM_PROVIDER=stub python eval/scripts/load_pipeline.py \
@@ -17,6 +18,7 @@ import asyncio
 import itertools
 import json
 import time
+from collections.abc import Iterator
 from pathlib import Path
 
 import ragapp.evaluation  # noqa: F401  (registers ORM mappers)
@@ -34,17 +36,22 @@ async def _worker(questions, stop_at: float, access: AccessFilter, latencies: li
             q = next(questions)
             t0 = time.perf_counter()
             try:
-                await pipe.run(q, access)
+                result = await pipe.run(q, access)
+                if result.cache_hit:
+                    raise RuntimeError("cache hit: the question was not unique")
+                # Providers return an error message as text instead of raising: count it as an error.
+                provider_error = getattr(pipe._generation._provider, "last_error", None)
+                if provider_error and not result.abstained:
+                    errors.append(provider_error[:200])
+                    if "spending cap" in provider_error or "credits are depleted" in provider_error:
+                        return  # no further call can succeed
+                    continue
                 latencies.append((time.perf_counter() - t0) * 1000)
             except Exception as exc:  # noqa: BLE001  (a load test records failures, not raises)
                 errors.append(f"{type(exc).__name__}: {exc}"[:200])
 
 
-async def run_level(n_workers: int, duration_s: float, base: list[str], access: AccessFilter) -> dict:
-    counter = itertools.count()
-    cycle = itertools.cycle(base)
-    # Unique text per request so the query/result caches never serve a hit.
-    questions = (f"{next(cycle)} #{next(counter)}" for _ in itertools.count())
+async def run_level(n_workers: int, duration_s: float, questions: Iterator[str], access: AccessFilter) -> dict:
     latencies: list[float] = []
     errors: list[str] = []
     t0 = time.perf_counter()
@@ -82,8 +89,11 @@ async def main() -> None:
                    "duration_s": args.duration, "dataset": args.dataset.name, "cache": "bypassed (unique questions)"},
         "levels": [],
     }
+    # Unique text per request so the query/result caches never serve a hit. One stream for all levels:
+    # restarting the counter at each level would repeat the previous level's questions and hit the cache.
+    questions = (f"{q} #{i}" for i, q in enumerate(itertools.cycle(base)))
     for n in args.workers:
-        level = await run_level(n, args.duration, base, access)
+        level = await run_level(n, args.duration, questions, access)
         report["levels"].append(level)
         print(json.dumps(level), flush=True)
     if args.out:

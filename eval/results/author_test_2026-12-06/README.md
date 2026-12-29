@@ -15,7 +15,7 @@ outputs (`answers.jsonl`, `retrieval.json`) stay in the git-ignored `eval/report
 
 | Report location | File | Key(s) |
 |---|---|---|
-| Table 4.2, retrieval arms (Recall@5, MRR, CI, paired difference vs BM25) | `summary.json` | `retrieval`, `retrieval_meta` |
+| Table 4.2, retrieval arms (Recall@5, MRR, CI, paired difference vs BM25) | `summary.json` | `retrieval`, `retrieval_meta`; the selected pipeline, arm (5), is `hybrid_rerank_rawq` (cross-encoder scores the user's question), and arm (6) is `hybrid_rerank` (it scores the rewritten one) |
 | Table 4.3, faithfulness / answer relevancy / context precision (judge Claude Opus) | `ragas_judge.json` | `faithfulness`, `answer_relevancy`, `context_precision`, `by_type`, `per_answer` |
 | Table 4.4, effect of query rewriting | `gold_sens.json` | `bm25_raw`, `bm25_rw`, `dense_raw`, `dense_rw`, `rerank_rewrittenq`, `norewrite_rerank_rawq` |
 | Table 4.5, BM25 with and without the re-ranker vs the pipeline | `gold_bm25rr.json` | `metrics`, `delta_recall`, `delta_mrr` |
@@ -24,7 +24,7 @@ outputs (`answers.jsonl`, `retrieval.json`) stay in the git-ignored `eval/report
 | Table 4.8, abstention as a function of tau | `abstention_sweep.json` | `sweep`, `median_confidence` |
 | Section 4.3, abstention at the deployed tau | `summary.json` | `abstention` |
 | Table 4.9, naive single-stage baseline | `gold_sens2.json` | `naive_dense_raw`, `hybrid_norerank`, `full_pipeline` |
-| Table 4.10, rater's grading of the 68 answers; Table A.2, error analysis | `summary.json` | `human_grading`, `answer_correctness_llm_judge` |
+| Table 4.11, rater's grading of the 68 answers; Table A.2, error analysis | `summary.json` | `human_grading`, `answer_correctness_llm_judge` |
 | Table 5.2, per-stage latency (sequential, laptop GPU) | `latency_profile.json` | `stages_answered`, `end_to_end_*` |
 
 Table 5.3 (concurrent load, CPU-only desktop) comes from

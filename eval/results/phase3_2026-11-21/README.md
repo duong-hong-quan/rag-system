@@ -3,6 +3,8 @@
 > **Development-phase results.** The thesis now reports the author-written held-out set: see
 > [`../author_test_2026-12-06/README.md`](../author_test_2026-12-06/README.md). Of this folder, the report still
 > uses only the concurrent load test (Table 5.3: `load_pipeline_norerank.json`, `load_pipeline_rerank.json`).
+> In both files the second level repeated questions of the first and got them from the cache; the report uses the
+> corrected figures in [`../post_defense_2026-12-29/load_corrected.json`](../post_defense_2026-12-29/load_corrected.json).
 > The table numbers below refer to an earlier version of the report.
 
 Metrics-only copies of the development-phase evaluation runs (silver set).

@@ -114,7 +114,8 @@
   }
  },
  "human_grading": {
-  "grader": "the author of the questions, one pass, blind to the LLM judge's grades",
+  "grader": "Le Thanh Vinh (colleague of the author, did not write the questions), one pass, blind to the LLM judge's grades",
+  "grader_note": "Corrected 2026-12-29 on the author's confirmation; this field previously read 'the author of the questions'.",
   "answerable": {
    "correct": 47,
    "partial": 4,
