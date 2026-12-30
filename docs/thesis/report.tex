@@ -44,7 +44,9 @@
 \usepackage{fancyhdr}
 \usepackage{caption}
 \usepackage{subcaption}
-\usepackage[colorlinks=true,
+\usepackage[pdftitle={A Modular Retrieval-Augmented Generation System for Enterprise Knowledge Question Answering in the Construction Digital Transformation Domain},
+            pdfauthor={Duong Hong Quan},
+            colorlinks=true,
             linkcolor=brand,
             citecolor=brand,
             urlcolor=brand]{hyperref}
@@ -396,7 +398,7 @@ The system is organised around five design principles:
   \item \textbf{Permission-Aware Multi-Tenancy:} Every document belongs to one project, and every version and chunk carries an access tag; chunks reach their project through \texttt{document\_versions} and \texttt{documents}, and every retrieval query filters on access tag, and on project when the request names one.
   \item \textbf{Auditability and Attribution Traceability:} Every citation resolves to a chunk and its stored locator (section path, page, or sheet and row range), document title and version.
   \item \textbf{Fail-Safe Abstention:} Rather than returning speculative answers when retrieval confidence is low, the pipeline incorporates an explicit threshold-based abstention path.
-  \item \textbf{Containerized Orchestration:} The backend, PostgreSQL with \texttt{pgvector}, MinIO object storage, the document converter and the frontend run under Docker Compose.
+  \item \textbf{Containerised Orchestration:} The backend, PostgreSQL with \texttt{pgvector}, MinIO object storage, the document converter and the frontend run under Docker Compose.
 \end{enumerate}
 
 Figure~\ref{fig:arch_full}\onpage{fig:arch_full} depicts the top-level architectural topology of the platform.
@@ -528,7 +530,7 @@ Fixed-size overlapping windowing is used for DOCX, Markdown and plain text. Chun
 \label{sec:arch_query_flow}
 
 \subsection{Pre-Retrieval Query Rewriting}
-The user's raw prompt is ingested by a lightweight deterministic rewriting service (\texttt{PromptRewriter}). It performs four transformations: (1) normalizing specification screen codes (e.g., \texttt{SCREEN-7} to \texttt{SCREEN-007}); (2) expanding dates and a bilingual Vietnamese--English synonym list of UI and process terms; (3) stripping conversational filler words and Vietnamese stopwords; and (4) for short or pronoun-based follow-ups, carrying over ticket numbers from the previous question. The rewritten query is used for both lexical and dense retrieval; the cross-encoder scores the user's original question, because stop-word removal was expected to help BM25 but removes context that semantic models use; the held-out results show no recall gain for BM25 either (Section~\ref{sec:eval_retrieval}\onpage{sec:eval_retrieval}). An LLM-based rewriter and a no-op rewriter are available as alternative configurations and as ablation arms.
+The user's raw prompt is ingested by a lightweight deterministic rewriting service (\texttt{PromptRewriter}). It performs four transformations: (1) normalising specification screen codes (e.g., \texttt{SCREEN-7} to \texttt{SCREEN-007}); (2) expanding dates and a bilingual Vietnamese--English synonym list of UI and process terms; (3) stripping conversational filler words and Vietnamese stopwords; and (4) for short or pronoun-based follow-ups, carrying over ticket numbers from the previous question. The rewritten query is used for both lexical and dense retrieval; the cross-encoder scores the user's original question, because stop-word removal was expected to help BM25 but removes context that semantic models use; the held-out results show no recall gain for BM25 either (Section~\ref{sec:eval_retrieval}\onpage{sec:eval_retrieval}). An LLM-based rewriter and a no-op rewriter are available as alternative configurations and as ablation arms.
 
 \subsection{Permission-Aware Hybrid Retrieval}
 \label{sec:access_filtering}
@@ -752,7 +754,7 @@ Evaluation flags & fixed $K$, aggregate boost off, cache off, no model fallback\
 \end{tabularx}
 \end{table}
 
-\textbf{Environment.} The held-out run of 6~December 2026, and every retrieval, abstention and latency figure of this chapter except the load tests, were produced on a laptop (Apple silicon, GPU through MPS, macOS, PostgreSQL 16 with \texttt{pgvector} in Docker, \texttt{gemini-\allowbreak 3-\allowbreak flash-\allowbreak preview}). The concurrent load tests of Section~\ref{sec:latency}\onpage{sec:latency} were made on one desktop machine (Intel Core i5-12400F, 6 cores / 12 threads, 32 GB RAM, no usable GPU) with the backend in Docker (12 CPUs, 8 GB): Python 3.11.18, PyTorch 2.15 (CPU), sentence-transformers 6.3.0, \texttt{rank\_bm25} 0.2.2, PostgreSQL 16.16 with \texttt{pgvector} 0.8.7. The metrics of the held-out run and the rater's grades are in \texttt{eval/results/author\_test\_2026-12-06/}, together with the sensitivity analyses of Section~\ref{sec:eval_retrieval}\onpage{sec:eval_retrieval}, which were run on the same laptop and index after the held-out run.
+\textbf{Environment.} The held-out run of 6~December 2026, and every retrieval, abstention and latency figure of this chapter except the load tests, were produced on a laptop (Apple silicon, GPU through MPS, macOS, PostgreSQL 16 with \texttt{pgvector} in Docker, \texttt{gemini-\allowbreak 3-\allowbreak flash-\allowbreak preview}). The stub-generator load test of Section~\ref{sec:latency}\onpage{sec:latency} was made on one desktop machine (Intel Core i5-12400F, 6 cores / 12 threads, 32 GB RAM, no usable GPU) with the backend in Docker (12 CPUs, 8 GB): Python 3.11.18, PyTorch 2.15 (CPU), sentence-transformers 6.3.0, \texttt{rank\_bm25} 0.2.2, PostgreSQL 16.16 with \texttt{pgvector} 0.8.7. The metrics of the held-out run and the rater's grades are in \texttt{eval/results/author\_test\_2026-12-06/}, together with the sensitivity analyses of Section~\ref{sec:eval_retrieval}\onpage{sec:eval_retrieval}, which were run on the same laptop and index after the held-out run.
 
 \textbf{Metrics and statistics.} Recall@5 is the share of a question's gold chunks among the top five results; MRR uses the rank of the first gold chunk in the returned list (up to 50). Confidence intervals are 95\% percentile bootstrap intervals over questions (1{,}000 resamples, seed 13). Differences between two arms use a paired bootstrap; the two-sided $p$ is twice the share of resamples whose mean difference has the opposite sign to the observed one. Interval and $p$ come from different resample streams, so a lower bound of exactly 0 can coincide with $p \approx 0.1$.
 
@@ -788,7 +790,7 @@ The main results of this thesis come from the 68 questions of Section~\ref{sec:e
 
 \textbf{Label notes.} Two reference answers (one aggregate, one multi-turn) were found incomplete and were not changed. I wrote the questions and the reference answers and Le Thanh Vinh graded the answers, so the rater is not the label writer, although the two are colleagues; there is a single rater, so no agreement between raters can be computed, and the grades show that the answers agree with the references, not that the references are the only valid answers.
 
-\textbf{Faithfulness, answer relevancy and context precision.} These three RAGAs measures~\citep{es2024ragas} were scored on the 51 answered answerable questions (the one refused question has no answer to score). The judge is Claude Opus, from a different vendor than the generator, run as four independent instances that each scored about 13 answers: faithfulness splits each answer into claims and checks each against the 15 passages the generator received; answer relevancy has the judge write three questions that the answer answers and takes the mean cosine similarity of their \texttt{bge-m3} embeddings to the original question; context precision has the judge mark each of the 15 passages as useful or not for the reference answer and takes the mean precision at the useful ranks. Per-answer scores are in \texttt{eval/results/author\_test\_2026-12-06/ragas\_judge.json}.
+\textbf{Faithfulness, answer relevancy and context precision.} These three RAGAs measures~\citep{es2024ragas} were scored on the 51 answered answerable questions (the one refused question has no answer to score). The judge is Claude Opus, from a different vendor than the generator, run as four independent instances that each scored about 13 answers: faithfulness splits each answer into claims and checks each against the 15 passages the generator received; answer relevancy has the judge write three questions that the answer answers and takes the mean cosine similarity of their \texttt{bge-m3} embeddings to the original question; context precision has the judge mark each of the 15 passages as useful or not for the reference answer and takes the mean precision at the useful ranks. Table~\ref{tab:author_ragas} gives the results; per-answer scores are in \texttt{eval/results/author\_test\_2026-12-06/ragas\_judge.json}.
 
 \begin{table}[htbp]
 \centering
@@ -1096,7 +1098,7 @@ Delivery is automated with two GitHub Actions workflows and one deployment scrip
 
 \section{Test Coverage and Security Scanning}
 \label{sec:coverage_security}
-The proposal required at least 80\% statement and branch coverage on core services and no high or critical finding in dependency or static scans. Figures were measured on 5~December 2026 on \texttt{main} (\texttt{7474104}). All 660 unit tests pass (666 collected including integration tests). ``Core services'' means the ingestion, retrieval, query-pipeline, generation and citation modules.
+The proposal required at least 80\% statement and branch coverage on core services and no high or critical finding in dependency or static scans. The figures of Table~\ref{tab:coverage} were measured on 5~December 2026 on \texttt{main} (\texttt{7474104}). All 660 unit tests pass (666 collected including integration tests). ``Core services'' means the ingestion, retrieval, query-pipeline, generation and citation modules.
 
 \begin{table}[htbp]
 \centering
@@ -1125,7 +1127,7 @@ Whole backend package & 69.0\% & 57.2\%\\
 
 \section{User Interface}
 \label{sec:frontend_impl}
-The client is written in \textbf{Next.js 16} (App Router) and TypeScript, with Material Design 3 tokens and Material Symbols icons. Clicking an inline marker such as \texttt{[1]} opens a side panel with the cited excerpt, document name and version, and locator: for spreadsheets the panel renders the cited sheet region with the rows highlighted, and for PDF and DOCX the page or section (Figure~\ref{fig:ui}\onpage{fig:ui}). The interface is available in English and Vietnamese.
+The client is written in \textbf{Next.js 16} (App Router) and TypeScript, with Material Design 3 tokens. Clicking an inline marker such as \texttt{[1]} opens a side panel with the cited excerpt, document name and version, and locator: for spreadsheets the panel renders the cited sheet region with the rows highlighted, and for PDF and DOCX the page or section (Figure~\ref{fig:ui}\onpage{fig:ui}). The interface is available in English and Vietnamese. Figure~\ref{fig:ui_abstain} shows a declined question.
 
 \begin{figure}[htbp]
 \centering
@@ -1306,7 +1308,7 @@ The proposal was revised after the development-phase evaluation, with the superv
 \item \textbf{Query rewriting and citation verification (measured, configuration unchanged).} Rewriting showed no benefit and the lexical citation verifier flagged too many accepted answers. Both were measured, but no improved version was developed and evaluated, and the evaluated configuration was kept.
 \end{itemize}
 
-The study left out OCR of scans, CAD/BIM extraction, self-hosted language models, enterprise single sign-on, audit-compliance certification and a longitudinal study of use. The proposal does not include a citation-resolution success rate, answer-level ablations of single stages or a separate user guide. Every answer depends on an external provider, to which the retrieved passages, including \texttt{confidential} ones the caller may read, are sent. The evaluation runs were made before the account was moved to the provider's paid tier, whose terms exclude using prompts and responses to improve the provider's products. The analyses added after the defence ran on the paid tier, except for about twenty judging calls on the free tier, whose results are not used.
+The study left out OCR of scans, CAD/BIM extraction, self-hosted language models, enterprise single sign-on, audit-compliance certification and a longitudinal study of use. The proposal does not include a citation-resolution success rate or a separate user guide. Every answer depends on an external provider, to which the retrieved passages, including \texttt{confidential} ones the caller may read, are sent. The evaluation runs were made before the account was moved to the provider's paid tier, whose terms exclude using prompts and responses to improve the provider's products. The analyses added after the defence ran on the paid tier, except for about twenty judging calls on the free tier, whose results are not used.
 
 \section{Future Work}
 \label{sec:future_work}
@@ -1395,7 +1397,7 @@ An answer counts as \emph{acceptable or better} when it is graded correct and th
 %==============================================================================
 \section{Error Analysis of the Held-Out Run}
 \label{app:error_analysis}
-Table~\ref{tab:error_analysis}\onpage{tab:error_analysis} lists the answers of the held-out run that were not graded fully correct, together with one answer to an unanswerable question that was graded correct but carries a citation defect, grouped by kind.
+Table~\ref{tab:error_analysis}\onpage{tab:error_analysis} lists the answers of the held-out run that were not graded fully correct, together with one answer to an unanswerable question that was graded correct although the guardrail did not decline the question, grouped by kind.
 
 \begin{table}[H]
 \centering
@@ -1471,7 +1473,7 @@ Dependency and static security scans with no high or critical findings & No high
 Access-control tests & Unit tests of filtering and identity; no independent audit & Partly met\\
 Indirect prompt-injection test & 0 of 12 original cases succeeded; 4 of 60 succeeded on real questions (Section~\ref{sec:coverage_security}) & Test done; not fully resistant\\
 Context precision $\geq 0.80$ & 0.764 on 51 answers (CI 0.683--0.840) & Not met\\
-Comparison with a naive single-stage RAG baseline & Retrieval quality, passages reaching the generator and retrieval latency compared on 52 questions; answers compared on 52 questions & Met\\
+Comparison with a naive single-stage RAG baseline & Retrieval quality, passages reaching the generator and answers compared on 52 questions; the baseline was not timed end to end & Met\\
 Integration tests of the API flows without critical-path failure & API and end-to-end tests with in-memory stand-ins pass in CI; no end-to-end test against the real database and model & Partly met\\
 \bottomrule
 \end{tabularx}
@@ -1522,7 +1524,7 @@ Re-running the evaluation requires the source documents of the corpus and a key 
 Evaluated system (retrieval, generation) & Commit \texttt{38e3d33}\\
 Coverage, security scans, access-control fixes & Commit \texttt{7474104}, and later commits of the \texttt{main} branch\\
 Held-out questions and gold labels & \texttt{eval/datasets/} (\texttt{test\_author.jsonl}, \texttt{test\_author\_resolved.jsonl}, \texttt{injection\_cases.jsonl}); corpus listed in \texttt{corpus\_manifest.json}; description in \texttt{docs/DATASET.md}\\
-Result files & \texttt{eval/results/author\_test\_2026-12-06/}; reports in \texttt{eval/reports/}\\
+Result files & \texttt{eval/results/}: \texttt{author\_test\_2026-12-06/} (held-out run), \texttt{post\_defense\_2026-12-29/} (analyses added after the defence), \texttt{phase3\_2026-11-21/} (first load test)\\
 Evaluation and rating scripts & \texttt{eval/scripts/}; protocol in \texttt{docs/EVAL\_PROTOCOL.md}\\
 Reproduction steps & \texttt{docs/REPRODUCE.md}: set up PostgreSQL with \texttt{pgvector} and MinIO, ingest the corpus, apply the evaluation settings, run the commands of the protocol\\
 Threat model & \texttt{docs/THREAT\_MODEL.md}\\
