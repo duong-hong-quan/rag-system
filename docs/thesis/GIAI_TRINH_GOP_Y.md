@@ -13,7 +13,7 @@ Số trang là số in trên báo cáo. Trạng thái: **Đã sửa**, **Một p
 | Đánh giá kết quả của reranker thế nào? | Ở mức truy hồi: Recall@5 0,776 lên 0,855, MRR 0,657 lên 0,771. Ở mức câu trả lời: xem dòng dưới | 4.4, 4.7 (tr. 26, 31) | Đã sửa |
 | Chấm đối chứng câu trả lời khi bật/tắt re-ranking trên cùng bộ câu hỏi, kèm độ trễ | So trên đủ 52 câu: có re-ranking đúng 47, không có đúng 48 (p = 0,72), tức không thấy lợi ích ở câu trả lời. Độ trễ trung vị đầu cuối 10,35 s so với khoảng 4,98 s. Chấm mù bằng LLM | 4.7, Bảng 4.10 | Đã sửa |
 | Thống nhất người soạn câu hỏi và người chấm ở 4.3 và 7.3 | Tác giả soạn câu hỏi; Lê Thành Vinh chấm. Đã thống nhất toàn báo cáo | 4.3, 4.8, 7.1, 7.3 | Đã sửa |
-| Trình bày riêng mục tiêu ban đầu và mục tiêu điều chỉnh | Thêm bảng hai cột mức đạt | 7.2, Bảng 7.1 (tr. 47) | Đã sửa |
+| Trình bày riêng mục tiêu ban đầu và mục tiêu điều chỉnh | Thêm bảng hai cột mức đạt | 7.2, Bảng 7.1 (tr. 47–48) | Đã sửa |
 
 ## 2. TS Lê Thanh Hải (thư ký)
 
@@ -28,7 +28,7 @@ Số trang là số in trên báo cáo. Trạng thái: **Đã sửa**, **Một p
 | Đánh giá câu trả lời cho baseline (RQ3) | RAG đơn giản đúng 41/52, hệ thống đúng 47/52 (p = 0,04) | 4.7, 7.1 | Đã sửa |
 | Đối chứng long-context LLM | Đưa cả kho tài liệu vào prompt đúng 50/52, hệ thống đúng 47/52 (p = 0,26) | 4.7, 6.3 | Đã sửa |
 | Giảm K2 < 15 để tăng context precision | Context precision tăng nhẹ: 0,755 (K2 = 15), 0,771 (K2 = 8), 0,784 (K2 = 5), vẫn dưới 0,80. Số câu đúng giảm: 47, 45, 43 trên 52. Vì vậy giữ K2 = 15 | 4.7, Bảng 4.10 | Đã sửa |
-| Thêm người chấm (κ) | Vẫn một người chấm, không tính được κ. Ghi thành hạn chế do thời gian nghiên cứu khoảng 3 tháng | 7.3, 7.4 | Chưa làm được |
+| Thêm người chấm (κ) | Vẫn một người chấm, không tính được κ. Ghi thành hạn chế do thời gian nghiên cứu 16 tuần | 7.3, 7.4 | Chưa làm được |
 | Test injection trên đúng gemini-3-flash-preview | 12 ca gốc: 0 thành công. Mở rộng 60 ca trên 5 câu hỏi thật: 4 thành công. Kết luận cũ đã được sửa | 5.3, Bảng B.2 | Đã sửa |
 | Đánh số trang, bìa, Declaration, Mục lục | Số trang liên tục; bìa có MSHV và tháng/năm; bỏ "(RAG)" ở Declaration; Mục lục có danh mục hình và bảng | Bìa, phần đầu | Đã sửa |
 
@@ -36,7 +36,7 @@ Số trang là số in trên báo cáo. Trạng thái: **Đã sửa**, **Một p
 
 | Góp ý | Nội dung chỉnh sửa | Vị trí | Trạng thái |
 |---|---|---|---|
-| Mở rộng dữ liệu, dự án, chuyên gia; độ nhất quán người chấm và LLM-judge | Chấm lặp bằng LLM trùng 316/317 câu, chỉ cho thấy độ lặp lại, không thay được người chấm thứ hai. Phần còn lại ghi thành hạn chế do thời gian nghiên cứu khoảng 3 tháng | 4.7, 7.3, 7.4 | Một phần |
+| Mở rộng dữ liệu, dự án, chuyên gia; độ nhất quán người chấm và LLM-judge | Chấm lặp bằng LLM trùng 316/317 câu, chỉ cho thấy độ lặp lại, không thay được người chấm thứ hai. Phần còn lại ghi thành hạn chế do thời gian nghiên cứu 16 tuần | 4.7, 7.3, 7.4 | Một phần |
 | Ablation ở mức câu trả lời, so với RAG đơn giản và ngữ cảnh dài | Bổ sung mục 4.7: sáu cấu hình đối chứng trên 52 câu, gồm số câu đúng, faithfulness, context precision và thời gian sinh | 4.7 | Đã sửa |
 | Lý do giữ query rewriting | Nêu rõ chưa chứng minh được hiệu quả; giữ vì cấu hình đã chốt trước khi chạy đánh giá | 4.4, 6.1 | Đã sửa |
 | Tối ưu re-ranking (P95 16,3 s so với 6 s) | Rerank 10 thay vì 20 ứng viên giảm khoảng nửa thời gian rerank, Recall@5 0,892 so với 0,860 trên 42 câu (p = 0,23). Mục tiêu 6 s vẫn không đạt, kể cả khi tắt re-ranking (P95 khoảng 9,0 s); ghi thành hạn chế | 4.4, 6.4, 7.3 | Một phần |
