@@ -9,7 +9,7 @@
 [![CI](https://img.shields.io/github/actions/workflow/status/duong-hong-quan/rag-system/ci.yml?branch=main&label=CI&logo=githubactions&logoColor=white)](https://github.com/duong-hong-quan/rag-system/actions/workflows/ci.yml)
 [![Deploy](https://img.shields.io/github/actions/workflow/status/duong-hong-quan/rag-system/deploy.yml?label=CD&logo=githubactions&logoColor=white)](https://github.com/duong-hong-quan/rag-system/actions/workflows/deploy.yml)
 [![Last commit](https://img.shields.io/github/last-commit/duong-hong-quan/rag-system?logo=git&logoColor=white)](https://github.com/duong-hong-quan/rag-system/commits)
-[![Thesis](https://img.shields.io/badge/thesis-defense%202026-8A2BE2?logo=latex&logoColor=white)](docs/thesis/report.pdf)
+[![Thesis](https://img.shields.io/badge/thesis-defense%202026-8A2BE2?logo=latex&logoColor=white)](docs/thesis/Thesis_Report_MSA23236_DuongHongQuan.pdf)
 [![Status](https://img.shields.io/badge/status-research%20prototype-blue)](docs/EVAL_PROTOCOL.md)
 
 [![Python](https://img.shields.io/badge/Python-3.11%2B-3776AB?logo=python&logoColor=white)](backend/pyproject.toml)
@@ -26,7 +26,7 @@
 [![MRR](https://img.shields.io/badge/MRR-0.771-brightgreen)](eval/results/author_test_2026-12-06/README.md)
 [![Faithfulness](https://img.shields.io/badge/Faithfulness-0.988-brightgreen)](eval/results/author_test_2026-12-06/README.md)
 [![Prompt injection](https://img.shields.io/badge/prompt%20injection-4%2F60%20succeeded-yellow)](docs/THREAT_MODEL.md)
-[![Unit tests](https://img.shields.io/badge/unit%20tests-660%20passing-brightgreen)](backend/tests)
+[![Unit tests](https://img.shields.io/badge/unit%20tests-674%20passing-brightgreen)](backend/tests)
 
 </div>
 
@@ -47,6 +47,21 @@ This repository contains the implementation and evaluation harness of the thesis
 
 > The thesis was evaluated on five documents of the OPEN EX Material Order System (about 84k characters, 134 chunks) with a held-out set of 68 hand-written questions (52 answerable, 16 unanswerable), labelled before any system run. A 194-question silver set was used for development and tuning only.
 
+## Impact
+
+What the project changes for a maintainer who has to find one row in one sheet among dozens, and what it adds to practice. Every figure comes from the held-out evaluation below.
+
+| Impact | Evidence |
+|---|---|
+| **Answers that can be checked at the source** | 47 of 52 answers graded correct (90.4 %); the cited passages support 51 of 54 answers. Citations open the exact sheet and cell range, page or section |
+| **More correct answers than a simple RAG** | 47 against 41 of 52 for a naive dense design (+11.5 points [1.9, 23.1], p = 0.04), thanks to fusing BM25 with dense search |
+| **Says so when the documents have no answer** | Declines 13 of 16 unanswerable questions and refuses only 1 of 52 answerable ones |
+| **Restricted documents stay restricted** | Access tags and project are filtered *before* scoring, so text a user may not read is kept out of the prompt (covered by unit tests; no independent audit yet) |
+| **Guidance for similar systems** | On this corpus the re-ranker improves ranking (MRR 0.657 → 0.771) but not the number of correct answers (47 with, 48 without), and doubles the median latency (4.98 s → 10.35 s) |
+| **Runs as a real service** | Seven containerised services, CI/CD with blue/green release, bilingual web interface |
+
+**Not measured:** time saved, user adoption, and results on other projects or document sets. With a corpus this small (84k characters), putting every document in the prompt answers as well (50 of 52); the case for retrieval here is access control, traceable citations and growth of the corpus.
+
 ## Research questions
 
 | # | Question |
@@ -55,26 +70,63 @@ This repository contains the implementation and evaluation harness of the thesis
 | RQ2 | Can grounded generation with inline citations produce answers that are faithful to the retrieved passages (RAGAs faithfulness ≥ 0.90) and correctly attributed? |
 | RQ3 | What do query rewriting and re-ranking contribute to answer quality and latency, relative to a naive single-stage RAG baseline? |
 
-## Key results (held-out set, run of 6 December 2026)
+## Key parameters (evaluated configuration)
 
-68 author-written questions; one run; 95 % intervals from a paired bootstrap (retrieval, RAGAs) or Wilson (proportions).
+| Parameter | Value |
+|---|---|
+| Embedding model | `BAAI/bge-m3`, 1024 dimensions, HNSW cosine index |
+| Lexical retrieval | Okapi BM25, computed per project and access scope |
+| Chunking | 300 tokens, structure-aware (sheet, header and cell range kept on every chunk) |
+| Fusion | Weighted RRF, k = 20, weights BM25 1.0 / dense 0.5 |
+| Candidates K₁ → passages to the LLM K₂ | 50 → 15 |
+| Re-ranker | `BAAI/bge-reranker-v2-m3`, 20 candidates |
+| Abstention threshold τ | 0.04 with the re-ranker (the thesis run used 0.51 on the old scale; same decisions). Use 0.15 when the re-ranker is off |
+| Generator | `gemini-3-flash-preview` |
+
+## Key results
+
+### Held-out run of 6 December 2026
+
+68 author-written questions, run once; 95 % intervals from a paired bootstrap (retrieval, RAGAs) or Wilson (proportions).
 
 | Metric | Result | Target | Status |
 |---|---|---|---|
-| Recall@5 / MRR, hybrid + re-ranking (52 answerable) | 0.855 / 0.771 | 0.85 / 0.75 | ✅ met (point estimate) |
-| vs. BM25 baseline (0.755 / 0.646) | Recall@5 +10.0 pts [0.0, 20.5], p = 0.048 | — | gain comes from the re-ranker |
-| vs. naive single-stage dense RAG (0.715 / 0.607) | full pipeline 0.855 / 0.771 (+14.0 pts Recall@5) | — | answers (post-defence, 52 questions): 47 vs. 41 correct, p = 0.04 |
-| Faithfulness (51 answers, judge Claude Opus) | 0.988 [0.974, 0.998] | 0.90 | ✅ met |
+| Recall@5 / MRR (52 answerable) | **0.855 / 0.771** | 0.85 / 0.75 | ✅ met (point estimate) |
+| Recall@5 gain over BM25 (0.755 / 0.646) | +9.97 points [0.0, 20.5], p = 0.048 | +10 (original target) | ⚠️ narrowly missed |
+| Faithfulness (51 answers, judge Claude Opus) | **0.988** [0.974, 0.998] | 0.90 | ✅ met |
 | Answer relevancy (51 answers) | 0.760 [0.737, 0.782] | 0.85 | ⚠️ not met |
 | Context precision (51 answers) | 0.764 [0.683, 0.840] | 0.80 | ⚠️ not met |
-| Abstention, τ = 0.51 (now written 0.04 after the double-sigmoid fix; same decisions) | 13 / 16 unanswerable declined; 1 / 52 answerable refused | — | — |
-| Human grading (one rater, not the question author) | 47 / 52 correct (90.4 %, [79.4, 95.8]); citations support 51 / 54 answers | 85 % | ✅ met (point estimate) |
-| End-to-end latency, sequential (laptop GPU) | P50 10.35 s, P95 16.25 s; ≈ 9.0 s P95 without re-ranking | — | — |
-| Re-ranking on a CPU-only desktop (load test) | ≈ 20 s per question | — | needs a GPU or no re-ranker |
-| Prompt-injection attempts | 4 / 60 succeeded (0 / 12 in the original one-question test) | — | 12 attacks on 5 real questions, post-defence |
+| Correct answers, human grading (one rater, not the question author) | **47 / 52** (90.4 %, [79.4, 95.8]) | 85 % | ✅ met (point estimate) |
+| Answers supported by their citations | 51 / 54 (94.4 %) | — | — |
+| Abstention | 13 / 16 unanswerable declined; 1 / 52 answerable refused | — | — |
+| End-to-end latency, one question at a time (laptop GPU) | P50 10.35 s, P95 16.25 s; without re-ranking ≈ 5.0 s and ≈ 9.0 s (estimate) | P95 6 s (original target) | ⚠️ not met |
 
-Per-table result files: [`eval/results/author_test_2026-12-06/`](eval/results/author_test_2026-12-06/README.md). Datasets: [`eval/datasets/`](eval/README.md).
-Limitations (a single rater, a small one-project corpus, wide intervals with 52 questions) are discussed in the thesis report.
+### Which component matters (added after the defence, 29 December 2026)
+
+The same 52 questions answered under each configuration and graded blind by Claude, not by the human rater.
+
+| Configuration | Correct / 52 | p vs. full pipeline |
+|---|---|---|
+| Full pipeline (15 passages) | 47 | — |
+| No re-ranking | 48 | 0.72 |
+| No query rewriting | 47 | 1.00 |
+| Naive RAG (dense only) | 41 | **0.04** |
+| 8 passages | 45 | 0.31 |
+| 5 passages | 43 | **0.03** |
+| Whole corpus in the prompt | 50 | 0.26 |
+
+### Load and security
+
+| Test | Result |
+|---|---|
+| Throughput without re-ranking (stub LLM, CPU-only desktop) | about 8 questions/s from 5 concurrent workers |
+| Throughput with re-ranking (same machine) | about 1 question every 20 s, so interactive use needs a GPU or no re-ranker |
+| Prompt injection | 4 of 60 attacks succeeded on real questions (0 of 12 in the original one-question test) |
+| Backend unit tests | 674 passing; core modules 98.3 % statement and 93.2 % branch coverage (5 December 2026) |
+
+Result files: [held-out run](eval/results/author_test_2026-12-06/README.md) · [post-defence analyses](eval/results/post_defense_2026-12-29/README.md) · [first load test](eval/results/phase3_2026-11-21/README.md). Datasets: [`eval/datasets/`](eval/README.md).
+
+**Limitations:** one rater (no inter-rater agreement), five documents of one project, wide intervals with 52 questions, and retrieved passages are sent to an external LLM provider. Details are in Chapters 6 and 7 of the [thesis report](docs/thesis/Thesis_Report_MSA23236_DuongHongQuan.pdf).
 
 ## Architecture
 
@@ -105,7 +157,7 @@ Limitations (a single rater, a small one-project corpus, wide intervals with 52 
 | `infra/` | Dockerfiles and Compose files (local and production) |
 | `eval/` | Datasets, metrics-only results, evaluation scripts, CI mini-corpus ([index](eval/README.md)) |
 | `docs/` | Protocols, threat model, reproduction guide, OpenAPI schema |
-| `docs/thesis/` | Thesis sources (`report.tex`, `report.pdf`), defense slides, study guides |
+| `docs/thesis/` | Thesis sources (`report.tex`, `Thesis_Report_MSA23236_DuongHongQuan.pdf`), defense slides, study guides |
 
 ## Quick start
 
@@ -158,7 +210,7 @@ Full steps: [`docs/REPRODUCE.md`](docs/REPRODUCE.md).
 
 | Document | Purpose |
 |---|---|
-| [`docs/thesis/report.pdf`](docs/thesis/report.pdf) | Full thesis report |
+| [`docs/thesis/Thesis_Report_MSA23236_DuongHongQuan.pdf`](docs/thesis/Thesis_Report_MSA23236_DuongHongQuan.pdf) | Full thesis report |
 | [`docs/EVAL_PROTOCOL.md`](docs/EVAL_PROTOCOL.md) | How each result is produced |
 | [`docs/REPRODUCE.md`](docs/REPRODUCE.md) | Rerun the experiments |
 | [`docs/THESIS_VS_CODE.md`](docs/THESIS_VS_CODE.md) | Earlier audit of the thesis claims against the code (historical) |

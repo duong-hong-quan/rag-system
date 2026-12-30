@@ -684,10 +684,10 @@ Auto-generated — do not edit by hand.
 │   │   ├── STUDY_GUIDE_DEEP.md
 │   │   ├── STUDY_GUIDE_DEEP.pdf
 │   │   ├── SUMMARY_2026-12-04.md
+│   │   ├── Thesis_Report_MSA23236_DuongHongQuan.pdf
 │   │   ├── proposal.tex
 │   │   ├── proposal_revised.pdf
 │   │   ├── proposal_revised.tex
-│   │   ├── report.pdf
 │   │   ├── report.tex
 │   │   ├── spine.pdf
 │   │   └── spine.tex
